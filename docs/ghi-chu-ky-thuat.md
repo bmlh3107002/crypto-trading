@@ -1,0 +1,47 @@
+# Ghi chú kỹ thuật — Crypto Trading
+
+> **Chỉ đọc mục liên quan tới phần đang sửa.** Cập nhật khi đổi kiến trúc, quy ước hoặc thêm thành phần.
+
+## Trạng thái theo thành phần
+
+Chú thích: ✅ xong khung có test · 🟡 có một phần · ⬜ chưa làm
+
+| Thành phần | Trạng thái | Vị trí | Ghi chú |
+| --- | --- | --- | --- |
+| (chưa có code) | ⬜ | | Bắt đầu GĐ0 |
+
+## Nguồn gốc từ bot vàng (`gold_trading` @ `72b7dd2`, chỉ đọc)
+
+Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_trading` → `crypto_trading`, bỏ phần MT5/vàng, chạy lại đủ test, ghi nguồn trong nhật ký giai đoạn.
+
+**Dùng lại gần nguyên**
+
+| Khối | Nguồn bot vàng | Ghi chú |
+| --- | --- | --- |
+| Contract | `contracts/base.py`, `analyst`, `snapshot`, `market_view`, `safety`, `records` | Thêm KN-21 (`model_copy` kiểm lại) |
+| Tiện ích | `common/` | |
+| Point-in-time nguồn ngoài | `ingestion/point_in_time.py`, `source_status.py`, `api_keys.py`, `source_terms.py`, `revisions.py` | |
+| Lịch kinh tế Mỹ | `ingestion/sources/fed_fomc, bea, bls, census, dol, fed_h15`, `calendar_sync.py`, `economic_calendar.py`, `market/federal_holidays.py` | |
+| Khung tin | `ingestion/news.py`, `analysts/news_llm.py` | Đổi đối tượng sang BTC/ETH |
+| Event Orchestrator | `orchestrator/` | |
+| Làn nhanh | `risk/blocks.py`, `fast_lane.py`, `fast_lane_loop.py` | |
+| Analyst | `framework.py`, `indicators.py`, `technical.py`, `regime.py`, `event.py`, `patterns.py` | Ngưỡng cho H1, 24/7 |
+| Intelligence | `snapshot_builder`, `quality_gate`, `fusion`, `fusion_runner`, `audit` | |
+| Safety / Mode / Order FSM | `safety/`, `modes/manager.py`, `execution/order_fsm.py` | Mode: bỏ "người duyệt khác người bật" (DEC-07) |
+| Vận hành | `ops/logging.py`, `clock.py`, `storage_report.py`, `ops/backup/` | Bỏ DB Keycloak; thêm mẫu che khóa Binance |
+| Frontend | `styles/`, `components/ui/`, `i18n`, `lib/format`, `lib/connection` | |
+| CI / Docker | `.github/workflows/ci.yml`, `ops/scripts/ci_stack.sh`, Dockerfile | |
+
+**Viết lại theo Binance:** `mt5_gateway/` → `binance_gateway/`; Guardian EA → SL `STOP_MARKET closePosition` trên sàn + Safety; lịch phiên → phát hiện bảo trì / nến khối lượng 0 / WS đóng băng; spread lane → order book; `ingestion/candles.py` (giữ lõi, bỏ định danh MT5); Risk Engine / Ledger (viết mới, tránh F-02 + KN-02); `storage/schema.py`, `repository.py`; analyst vị thế → funding/OI/LS; analyst vĩ mô → quyết ở GĐ3.
+
+**Bỏ:** Keycloak / BFF / `auth/` / `accounts/` / đa người dùng (DEC-07); COT CFTC, GLD/IAU; `market/hours.py`, `holidays.py`, `usd_index.py`; CSV MT5.
+
+**Lưu ý:** bot vàng **chưa có** cảnh báo Telegram (KN-17 chưa làm) → viết mới ở GĐ8.
+
+## Quy ước
+
+- Biến môi trường `CT_*`; container `ct-*`; project compose `crypto-trading`; Dashboard `127.0.0.1:8090`.
+- Mọi thời gian UTC, datetime bắt buộc có tz.
+- Bảng sự kiện/audit chỉ-thêm, trigger DB chặn UPDATE/DELETE.
+- TimescaleDB: không dùng `ALTER TABLE … DISABLE/ENABLE TRIGGER` trên hypertable (bài học bot vàng).
+- Postgres + psycopg 3: `INSERT … ON CONFLICT DO NOTHING` trả `rowcount = -1` → dùng `RETURNING` (bài học bot vàng).

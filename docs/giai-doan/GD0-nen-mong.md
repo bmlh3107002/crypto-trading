@@ -1,0 +1,122 @@
+# GĐ0 — Nền móng
+
+> Một phần của bản đồ việc theo giai đoạn. Chỉ mục, nguyên tắc và bất biến: [`README.md`](README.md). Trạng thái chung: `PROGRESS.md`. Ghi chú kỹ thuật: `docs/ghi-chu-ky-thuat.md`.
+>
+> Tham khảo kiến trúc: repo `gold_trading` (bot vàng), commit `72b7dd2` — **chỉ đọc, không sửa**. Mỗi module chép sang phải ghi nguồn (file + commit) trong nhật ký bên dưới.
+
+## Mục tiêu
+
+Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures USDⓈ-M: monorepo, contract, DB TimescaleDB + Alembic, Docker chạy song song bot vàng, CI có TimescaleDB thật, đăng nhập một mật khẩu, bí mật và khóa API Binance, Safety/Mode/kill switch, sao lưu.
+
+**Ngoài phạm vi GĐ0:** nạp dữ liệu giá (GĐ1), mọi endpoint gửi/sửa/hủy lệnh (GĐ9), đòn bẩy và sizing (GĐ5), cảnh báo Telegram (GĐ8, có thể làm sớm nếu người dùng muốn).
+
+## Quyết định đã chốt (2026-12-14)
+
+| Mã | Quyết định | Lý do / ghi chú |
+| --- | --- | --- |
+| DEC-01 | Thị trường: **Binance Futures USDⓈ-M** ngay từ đầu (không qua Spot), margin **isolated** | Người dùng chọn. Hệ quả: GĐ1 phải có mark price, funding, OI; GĐ5 phải tính giá thanh lý + funding vào rủi ro |
+| DEC-02 | Cặp: **BTCUSDT + ETHUSDT** | Người dùng chọn. Hai cặp tương quan cao → Risk giới hạn **tổng rủi ro đang mở** cho cả hai, không chỉ từng cặp (làm ở GĐ5) |
+| DEC-03 | Khung chính: **H1** | Phí Futures tính theo % giá trị lệnh; khung lớn hơn → phí + trượt giá chiếm tỉ lệ nhỏ hơn biên độ mỗi lệnh. Chiến lược v1 chốt ở GĐ5 |
+| DEC-04 | Đòn bẩy mặc định **x30**, người dùng chỉnh được trên giao diện | Người dùng chọn. **Luật cứng kèm theo (làm ở GĐ5):** Risk tự tính giá thanh lý theo bậc margin thật của sàn và **từ chối** lệnh nếu giá thanh lý không nằm xa hơn SL một khoảng đệm. Ở x30 isolated, giá ngược ~3 % là bị thanh lý (1/30 ≈ 3,3 %, trừ margin duy trì — con số ước lượng, phải tính bằng dữ liệu sàn) |
+| DEC-05 | Rủi ro **2 %/lệnh · lỗ tối đa ngày 5 % · tuần 10 %**, là **luật cứng** | Người dùng chủ động chọn cao hơn bot vàng (0,25–0,5 %/lệnh) vì muốn lợi nhuận cao hơn. Đã báo: 10 lệnh thua liên tiếp ở 2 %/lệnh ≈ mất 18 % vốn. Rủi ro 2 % tính trên **khoảng SL + phí taker + trượt giá + funding** (bài học KN-02 bot vàng). Chạm ngưỡng ngày/tuần → chặn lệnh mới tới kỳ sau, mở lại phải bấm tay |
+| DEC-06 | Chạy bằng **Docker trên máy Windows**, **song song bot vàng** | Tách hẳn: tên project compose `crypto-trading`, tiền tố container `ct-`, volume riêng, cổng Dashboard `127.0.0.1:8090` (bot vàng dùng 8080), DB riêng |
+| DEC-07 | **Không Keycloak, không tài khoản, không phân quyền** — chỉ một người dùng; web bảo vệ bằng **một mật khẩu** + Tailscale | Người dùng chọn. Thao tác nguy hiểm (bật LIVE, đổi đòn bẩy, mở lại sau HALT) phải **nhập lại mật khẩu**. Kill switch HALT vẫn có lối CLI khi web hỏng |
+| DEC-08 | Môi trường Binance **tường minh**, mặc định **TESTNET**; MAINNET khóa mặc định | Base URL cố định trong code theo môi trường, không cho nhập URL tùy ý. LIVE chỉ có thể bật khi môi trường = MAINNET và kiểm khóa đạt |
+| DEC-09 | Một khóa API Binance duy nhất (một người dùng) | Khóa **chỉ bật đọc + Futures**, **không bật rút tiền**, **bật giới hạn IP**. Hệ thống tự kiểm lúc khởi động, sai → từ chối chạy chế độ gửi lệnh |
+| DEC-10 | Tên gọi: package `crypto_trading`, tiền tố biến môi trường `CT_` | Không đụng biến `GT_` của bot vàng |
+
+**Chờ chốt (không chặn GĐ0):** chế độ vị thế one-way hay hedge (đề xuất **one-way**, chốt ở GĐ5); repo GitHub và tên repo (cần để bật CI — OPS-05).
+
+## Việc
+
+**Trạng thái:** `[x]` xong (có test, đã kiểm chứng) · `[~]` có một phần · `[ ]` chưa làm · `[!]` chờ người dùng
+
+| Mã | Việc | TT | Vị trí / ghi chú |
+| --- | --- | --- | --- |
+| DOC-01 | `CLAUDE.md`, `PROGRESS.md`, `docs/giai-doan/README.md`, `docs/ghi-chu-ky-thuat.md` theo mẫu bot vàng | `[x]` | Commit đầu tiên |
+| DOC-02 | Ghi nguồn gốc mọi module chép từ bot vàng (file + commit) trong nhật ký GĐ | `[ ]` | Làm cùng từng việc |
+| CORE-01 | Contract Pydantic bất biến (`frozen`, `extra=forbid`, datetime có tz → UTC); `model_copy` **luôn kiểm lại** | `[ ]` | Từ `contracts/base.py` bot vàng + bản vá KN-21 |
+| CORE-02 | Contract → `contracts/openapi.json` → type TS; CI kiểm không lệch | `[ ]` | `backend/scripts/export_openapi.py`, `npm run gen:api` |
+| CORE-03 | Enum chuẩn: `SourceStatus`, `SafetyState`, `TradingMode` (`BACKTEST/PAPER/SHADOW/LIVE`), `BinanceEnv` (`TESTNET/MAINNET`) | `[ ]` | `common/enums.py` |
+| CORE-04 | Tiện ích thời gian (UTC, từ chối datetime không tz) / ID | `[ ]` | `common/time.py`, `common/ids.py` |
+| DB-01 | PostgreSQL/TimescaleDB (ghim phiên bản) + Alembic; migration chạy tự động khi khởi động | `[ ]` | `storage/schema.py`, `backend/migrations/` |
+| DB-02 | Bảng chỉ-thêm `safety_transitions`, `mode_changes`, `audit_log`, `login_events`; trigger DB chặn UPDATE/DELETE | `[ ]` | Migration `0001` |
+| DB-03 | Repository + khôi phục khi khởi động: ACTIVE → PAUSED (`STARTUP_REQUIRES_REVIEW`), HALTED giữ, LIVE/SHADOW → PAPER | `[ ]` | Có test chuỗi `"LIVE"` (bài học 0-C21 bot vàng) |
+| DB-04 | Sao lưu tự động mỗi 24 giờ (chờ 5 phút sau khởi động), kiểm SHA-256 + `pg_restore --list`, giữ 14 bản; lệnh khôi phục từ chối file hỏng / backend còn chạy; **diễn tập khôi phục** | `[ ]` | Từ `ops/backup/` bot vàng, bỏ DB Keycloak; TimescaleDB pre/post restore |
+| MOD-01 | Mode Manager: LIVE khóa mặc định; bật LIVE cần **nhập lại mật khẩu** + gõ xác nhận + đủ `LIVE_CHECKLIST` + `BinanceEnv=MAINNET` + kiểm khóa đạt | `[ ]` | Bỏ luật "người duyệt khác người bật" (DEC-07), thay bằng xác nhận hai bước |
+| MOD-02 | Dữ liệu `SAMPLE` chặn SHADOW/LIVE (cả khi khởi động) | `[ ]` | |
+| SAF-01 | Safety `ACTIVE/PAUSED/HALTED`, ghi DB **trước** khi đổi state, ghi lỗi → state giữ nguyên | `[ ]` | Từ `safety/supervisor.py` |
+| SAF-02 | Kill switch trên Dashboard (HALT), có xác nhận + audit; mở lại từ HALTED cần nhập lại mật khẩu | `[ ]` | Hủy lệnh chờ / đóng vị thế khi HALT làm ở GĐ9 |
+| SAF-03 | Lối HALT khẩn bằng CLI trong container (`ct-break-glass halt`): chỉ HALT, không resume/đổi mode; audit `actor=break-glass` | `[ ]` | Test quét AST như bot vàng |
+| SEC-01 | Đăng nhập **một mật khẩu**: lưu **băm** (scrypt) trong `.env`, không lưu mật khẩu thô; cookie phiên `HttpOnly; Secure; SameSite=Strict`, phiên trong bộ nhớ có hạn (idle + tối đa); sai nhiều lần → khóa tạm tăng dần; mọi lần đăng nhập ghi `login_events` | `[ ]` | Lệnh sinh băm: `ct-hash-password` |
+| SEC-02 | Mọi API cần đăng nhập trừ `/api/health`, `/api/auth/*`; test liệt kê đúng route công khai; chặn CSRF (Origin/Host), DNS rebinding | `[ ]` | Từ `auth/web.py` (phần không phụ thuộc Keycloak) |
+| SEC-03 | Bí mật chỉ từ biến môi trường; log che theo giá trị + tên tham số (`apiKey`, `secret`, `signature`, `listenKey`, cookie, băm mật khẩu); lỗi gọi Binance chỉ ghi mã ngắn | `[ ]` | Từ `ops/logging.py` + mẫu Binance |
+| SEC-04 | Kiểm khóa API lúc khởi động (MAINNET): `GET /sapi/v1/account/apiRestrictions` → bắt buộc `enableWithdrawals=false`, `ipRestrict=true`, `enableFutures=true`; sai / không đọc được → **không cho chế độ gửi lệnh**, Safety HALTED, báo rõ trên Dashboard | `[ ]` | TESTNET: Futures Testnet không có `/sapi` (phải kiểm lại khi làm) → ghi trạng thái "không áp dụng — TESTNET", LIVE vẫn khóa |
+| SEC-05 | Môi trường Binance tường minh (DEC-08): base URL REST/WS cố định theo `CT_BINANCE_ENV`; thiếu / giá trị lạ → không khởi động | `[ ]` | |
+| BNG-01 | Khung `binance_gateway/` (package riêng, `uv.lock` riêng): client REST ký HMAC-SHA256, `recvWindow`, đo lệch giờ với `/fapi/v1/time`, đọc `X-MBX-USED-WEIGHT-*`, 429 → lùi, 418 → dừng hẳn + HALT; **chỉ endpoint đọc** ở GĐ0 | `[ ]` | Test quét mã nguồn: không có endpoint `order`/`batchOrders`/`leverage`/`marginType`/`listenKey` (mở ở GĐ9, review riêng) |
+| BNG-02 | Lệnh `ct-gateway check`: in môi trường, lệch giờ server, weight, `exchangeInfo` có BTCUSDT/ETHUSDT ở trạng thái `TRADING`, kết quả SEC-04 | `[ ]` | Dùng để kiểm trên máy người dùng |
+| OPS-01 | Docker compose: `db` (TimescaleDB) + `backend` + `frontend` (nginx) + `backup`; tên project `crypto-trading`, container `ct-*`, volume riêng; migration tự chạy | `[ ]` | DEC-06 |
+| OPS-02 | Bản deploy build thẳng từ GitHub (`deploy/`) + hướng dẫn Windows | `[ ]` | Cần repo GitHub |
+| OPS-03 | Dashboard mặc định `127.0.0.1:8090`; máy khác qua **Tailscale Serve** HTTPS; không dùng `0.0.0.0` | `[ ]` | |
+| OPS-04 | `.env.example` đủ biến, thiếu bí mật bắt buộc → compose báo lỗi | `[ ]` | |
+| OPS-05 | CI GitHub Actions: backend, gateway, frontend, lệch contract, job `docker` dựng cả hệ thống với **TimescaleDB thật** (đăng nhập, kill switch, sao lưu/khôi phục, log không lộ bí mật) | `[!]` | Chờ người dùng tạo repo GitHub |
+| OPS-06 | Log JSON một dòng, `correlation_id`, xoay vòng (5 × 10 MB mỗi service) | `[ ]` | |
+| OPS-07 | Đồng hồ: lệch máy (NTP, trung vị nhiều nguồn) > 2 s cảnh báo; lệch với server Binance > `CT_MAX_SERVER_SKEW_MS` (đề xuất 1.000 ms) → chặn ký request ghi (dùng ở GĐ9), cảnh báo trên Dashboard | `[ ]` | Từ `ops/clock.py` + đo `/fapi/v1/time` (trừ nửa thời gian khứ hồi) |
+| OPS-08 | Theo dõi ổ đĩa: > 85 % cảnh báo; DB không ghi được → báo lỗi rõ, không mất dữ liệu đã ghi | `[ ]` | |
+| DSH-01 | Frontend khung: theme CutlotDesk, i18n tiếng Việt, trang Đăng nhập, Tổng quan (Safety, Mode, kill switch, môi trường Binance, kết quả kiểm khóa, đồng hồ, sao lưu); banner **TESTNET** / **Dữ liệu mẫu** luôn hiện | `[ ]` | Chép `styles/`, `components/ui/`, `i18n`, `lib/format`, `lib/connection` |
+
+## Bảng case
+
+| Mã | Tình huống | Hành vi bắt buộc (mặc định an toàn) | TT |
+| --- | --- | --- | --- |
+| 0-C01 | Backend khởi động lại khi đang ACTIVE | Về PAUSED, ghi `STARTUP_REQUIRES_REVIEW` | `[ ]` |
+| 0-C02 | Khởi động lại khi đang LIVE / SHADOW (kể cả lưu dạng chuỗi) | Về PAPER, ghi audit | `[ ]` |
+| 0-C03 | UPDATE/DELETE trực tiếp vào bảng chỉ-thêm | DB chặn (trigger), test trên TimescaleDB thật | `[ ]` |
+| 0-C04 | Mất volume DB / ổ hỏng | Khôi phục bản gần nhất theo hướng dẫn; khởi động sau khôi phục về PAUSED | `[ ]` |
+| 0-C05 | Ổ đĩa đầy | Cảnh báo ở 85 %; khi đầy báo lỗi rõ, không mất dữ liệu đã ghi | `[ ]` |
+| 0-C06 | `.env` thiếu bí mật bắt buộc / sai cú pháp / `CT_BINANCE_ENV` lạ | Không khởi động, báo lỗi rõ (không in giá trị bí mật) | `[ ]` |
+| 0-C07 | Gọi API không đăng nhập | 401 cho mọi route trừ danh sách công khai (test liệt kê) | `[ ]` |
+| 0-C08 | Sai mật khẩu nhiều lần | Khóa tạm tăng dần, ghi `login_events`; đúng mật khẩu trong lúc khóa vẫn bị từ chối | `[ ]` |
+| 0-C09 | Request từ web khác (CSRF), Origin lạ, DNS rebinding | Từ chối + audit | `[ ]` |
+| 0-C10 | Phiên hết hạn (idle / tối đa) | 401, đăng nhập lại | `[ ]` |
+| 0-C11 | Mật khẩu, băm mật khẩu, API key/secret, chữ ký, cookie xuất hiện trong log | Không bao giờ — test quét log sau luồng đầy đủ; thử đột biến tắt che → test phải đỏ | `[ ]` |
+| 0-C12 | Khóa API MAINNET **có quyền rút tiền** | Từ chối chế độ gửi lệnh, Safety HALTED, báo rõ "khóa có quyền rút — tắt quyền rút trên Binance" | `[ ]` |
+| 0-C13 | Khóa MAINNET **không giới hạn IP** | Như 0-C12 | `[ ]` |
+| 0-C14 | Không đọc được quyền khóa (timeout, 401, 5xx, JSON lạ) | Coi như **không đạt** (không đoán), không cho gửi lệnh, thử lại có backoff | `[ ]` |
+| 0-C15 | Khóa thiếu quyền Futures | Báo rõ, không cho gửi lệnh | `[ ]` |
+| 0-C16 | Trộn môi trường (khóa testnet với MAINNET hoặc ngược lại → `-2015`/401) | Báo "khóa không khớp môi trường", không cho gửi lệnh | `[ ]` |
+| 0-C17 | Đồng hồ máy lệch (NTP) | > 2 s cảnh báo; không đo được → cảnh báo, không âm thầm coi là OK | `[ ]` |
+| 0-C18 | Lệch giờ với server Binance vượt ngưỡng / không đo được | Cờ "không ký request ghi" bật; Dashboard báo | `[ ]` |
+| 0-C19 | Binance trả 429 khi kiểm lúc khởi động | Lùi theo `Retry-After`, không dồn request | `[ ]` |
+| 0-C20 | Binance trả **418** (IP bị cấm) | Dừng hẳn mọi request, Safety HALTED, báo rõ thời hạn cấm | `[ ]` |
+| 0-C21 | Chọn SHADOW/LIVE khi dữ liệu `SAMPLE` | Từ chối | `[ ]` |
+| 0-C22 | Bật LIVE: thiếu checklist, không nhập lại mật khẩu, nhập sai, `BinanceEnv=TESTNET`, kiểm khóa chưa đạt | Từ chối, audit lý do | `[ ]` |
+| 0-C23 | Web/đăng nhập hỏng khi cần dừng khẩn | `ct-break-glass halt` vẫn HALT được; backend nhận trong vài giây | `[ ]` |
+| 0-C24 | Mở lại từ HALTED không nhập lại mật khẩu | Từ chối; Safety không bao giờ tự sang ACTIVE | `[ ]` |
+| 0-C25 | Khôi phục từ file sao lưu hỏng, hoặc khi backend còn chạy | Từ chối, không đụng DB | `[ ]` |
+| 0-C26 | Chạy song song bot vàng: trùng cổng / tên container / volume / tên project | Không thể: test tĩnh kiểm compose không dùng `8080`, tiền tố `gt-`, volume hay biến `GT_` của bot vàng | `[ ]` |
+| 0-C27 | Mã nguồn `binance_gateway` chứa endpoint gửi lệnh trong GĐ0 | Test quét mã nguồn đỏ | `[ ]` |
+| 0-C28 | Migration hỏng trên TimescaleDB (lỗi chỉ thấy ở DB thật) | CI job `docker` đỏ → sửa trước khi làm tiếp | `[ ]` |
+
+## Gate GĐ0
+
+1. Mọi việc ở bảng trên `[x]` (trừ việc người dùng chủ động hoãn), mọi case 0-C01..C28 có test.
+2. `uv run pytest` + `uv run ruff check .` sạch ở `backend/` và `binance_gateway/`; `npm run build` + test frontend đạt; **CI xanh** gồm job `docker` với TimescaleDB thật.
+3. Trên máy Windows của người dùng: chạy **song song bot vàng** mà bot vàng không bị ảnh hưởng (bot vàng vẫn mở được ở 8080, dữ liệu không đổi); đăng nhập bằng mật khẩu qua HTTPS Tailscale trên máy tính và điện thoại; diễn tập kill switch trên web + `ct-break-glass`; diễn tập khôi phục DB; `ct-gateway check` với khóa **Testnet** đạt.
+4. Người dùng xác nhận đóng GĐ0.
+
+## Việc tiếp theo của GĐ0
+
+Thứ tự đề xuất: CORE-01..04 → DB-01..03 → SAF-01, MOD-01..02 → SEC-03, SEC-05 → BNG-01..02 + SEC-04 → SEC-01..02 → SAF-02..03 → OPS-01, 04, 06..08 → DB-04 → DSH-01 → OPS-05 (khi có repo GitHub) → OPS-02..03 → kiểm trên máy.
+
+Kế hoạch chi tiết + checklist: `docs/ke-hoach/GD0-ke-hoach.md` (viết khi bắt đầu code).
+
+## Nhật ký
+
+### 2026-12-14 — Khởi động dự án
+
+- Đọc bot vàng (commit `72b7dd2`, chỉ đọc): `CLAUDE.md`, `PROGRESS.md`, `docs/giai-doan/README.md`, đặc tả 01–12, `docs/ghi-chu-ky-thuat.md`, `docs/danh-gia/danh-gia-GD0-GD4.md`, lướt code backend theo khối.
+- Lập bảng phân loại Dùng lại / Viết lại / Bỏ (ghi ở `docs/ghi-chu-ky-thuat.md` mục "Nguồn gốc từ bot vàng"); người dùng duyệt.
+- Kiểm trong code bot vàng: **chưa có cảnh báo Telegram** (KN-17 chưa làm); Risk Engine / Ledger chỉ là khung (ledger trong bộ nhớ, `contract_size=100` gõ cứng); Strategy, Position, Performance rỗng; Execution chỉ có FSM. Hai lỗi phải tránh khi chép: F-02 (Risk không thấy lệnh cấm làn nhanh) và KN-02 (rủi ro chỉ tính khoảng SL).
+- Người dùng chốt DEC-01..07; DEC-08..10 là quy ước an toàn đi kèm.
+- Tạo repo, nhánh `develop`, DOC-01.
