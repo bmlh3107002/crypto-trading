@@ -1,0 +1,422 @@
+"""BNG-01: ký HMAC, đồng hồ server, weight / 429 / 418, client chỉ đọc."""
+
+from __future__ import annotations
+
+import ast
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from urllib.parse import parse_qsl
+
+import httpx
+import pytest
+
+from binance_gateway import client as client_mod
+from binance_gateway.client import READ_ONLY_PATHS, BinanceReadClient
+from binance_gateway.clock import ServerClock
+from binance_gateway.errors import (
+    ClockNotSyncedError,
+    ForbiddenEndpointError,
+    GatewayError,
+    IpBannedError,
+    RateLimitedError,
+)
+from binance_gateway.ratelimit import UNKNOWN_LIMIT, RateGuard
+from binance_gateway.signing import sign, signed_query
+
+FIX = Path(__file__).parent / "fixtures"
+T0 = datetime(2026, 12, 15, 1, 0, 0, tzinfo=UTC)
+
+# Ví dụ trong tài liệu chính thức (General Info, SIGNED Endpoint Examples — HMAC Keys).
+DOC_SECRET = "2b5eb11e18796d12d88f13dc27dbbd02c2cc51ff7059765ed9821957d82bb4d9"
+DOC_QUERY = ("symbol=BTCUSDT&side=BUY&type=LIMIT&quantity=1&price=9000&timeInForce=GTC"
+             "&recvWindow=5000&timestamp=1591702613943")
+DOC_SIG = "3c661234138461fcc7a7d8746c6558c9842d4e10870d2ecbedf7777cad694af9"
+
+
+class Key:
+    def __init__(self, v: str) -> None:
+        self._v = v
+
+    def reveal(self) -> str:
+        return self._v
+
+
+class Clock:
+    def __init__(self, t: datetime = T0) -> None:
+        self.t = t
+
+    def __call__(self) -> datetime:
+        return self.t
+
+
+# --- ký ------------------------------------------------------------------------------------
+
+
+def test_sign_matches_official_example():
+    assert sign(DOC_QUERY, DOC_SECRET) == DOC_SIG
+
+
+def test_signed_query_matches_official_example():
+    q = signed_query(
+        [("symbol", "BTCUSDT"), ("side", "BUY"), ("type", "LIMIT"), ("quantity", 1),
+         ("price", 9000), ("timeInForce", "GTC")],
+        timestamp_ms=1591702613943, secret=DOC_SECRET, recv_window_ms=5000)
+    assert q == f"{DOC_QUERY}&signature={DOC_SIG}"
+    assert q.endswith(f"&signature={DOC_SIG}")  # chữ ký đứng cuối
+
+
+def test_signed_query_signs_exactly_what_is_sent():
+    q = signed_query([("note", "a b&c=d")], timestamp_ms=1, secret="s" * 64)
+    body, sig = q.rsplit("&signature=", 1)
+    assert sign(body, "s" * 64) == sig
+    assert dict(parse_qsl(body))["note"] == "a b&c=d"
+
+
+@pytest.mark.parametrize("kw", [
+    dict(timestamp_ms=0), dict(timestamp_ms=-1), dict(timestamp_ms=True), dict(timestamp_ms=1.5),
+    dict(timestamp_ms=1, recv_window_ms=0), dict(timestamp_ms=1, recv_window_ms=60_001),
+])
+def test_signed_query_rejects_bad_args(kw):
+    with pytest.raises(ValueError):
+        signed_query([], secret="s" * 64, **kw)
+
+
+@pytest.mark.parametrize("name", ["signature", "timestamp", "recvWindow"])
+def test_signed_query_rejects_reserved_params(name):
+    with pytest.raises(ValueError):
+        signed_query([(name, "1")], timestamp_ms=1, secret="s" * 64)
+
+
+def test_sign_requires_secret():
+    with pytest.raises(ValueError):
+        sign("a=1", "")
+
+
+# --- đồng hồ server ------------------------------------------------------------------------
+
+
+def ms(dt: datetime) -> int:
+    return int((dt - datetime(1970, 1, 1, tzinfo=UTC)) / timedelta(milliseconds=1))
+
+
+def test_clock_offset_uses_midpoint():
+    c = Clock()
+    sc = ServerClock(c)
+    t1 = T0 + timedelta(milliseconds=200)
+    # Server nhanh hơn máy 300 ms tại điểm giữa (T0 + 100 ms).
+    s = sc.record(T0, ms(T0) + 100 + 300, t1)
+    assert (s.offset_ms, s.rtt_ms) == (300, 200)
+    c.t = t1
+    assert sc.signing_allowed() and sc.timestamp_ms() == ms(t1) + 300
+
+
+def test_clock_not_measured_blocks_signing():
+    sc = ServerClock(Clock())
+    assert sc.status() == "NOT_MEASURED"
+    with pytest.raises(ClockNotSyncedError):
+        sc.timestamp_ms()
+
+
+def test_clock_skew_above_threshold_blocks():
+    # 0-C18
+    sc = ServerClock(Clock())
+    sc.record(T0, ms(T0) + 1001, T0)
+    assert sc.status() == "SKEW_TOO_HIGH"
+    with pytest.raises(ClockNotSyncedError, match="SKEW"):
+        sc.timestamp_ms()
+    sc.record(T0, ms(T0) - 1000, T0)
+    assert sc.status() == "OK"
+
+
+@pytest.mark.parametrize("server,t1,err", [
+    (None, T0, "BAD_SERVER_TIME"), ("1797318001860", T0, "BAD_SERVER_TIME"),
+    (True, T0, "BAD_SERVER_TIME"), (0, T0, "BAD_SERVER_TIME"),
+    (1797318001860, T0 - timedelta(milliseconds=1), "LOCAL_CLOCK_WENT_BACKWARDS"),
+    (1797318001860, T0 + timedelta(milliseconds=2001), "RTT_TOO_HIGH"),
+])
+def test_bad_measurement_discards_previous_good_one(server, t1, err):
+    sc = ServerClock(Clock())
+    sc.record(T0, ms(T0), T0)
+    assert sc.signing_allowed()
+    sc.record(T0, server, t1)
+    assert sc.status() == err and not sc.signing_allowed()
+
+
+def test_clock_sample_goes_stale():
+    c = Clock()
+    sc = ServerClock(c)
+    sc.record(T0, ms(T0), T0)
+    c.t = T0 + timedelta(minutes=10, seconds=1)
+    assert sc.status() == "STALE"
+
+
+# --- weight / 429 / 418 --------------------------------------------------------------------
+
+
+def test_unknown_limit_is_conservative_and_learned_from_exchange_info():
+    g = RateGuard(Clock())
+    assert g.limit_1m is None
+    g.after_response(200, {"x-mbx-used-weight-1m": str(int(UNKNOWN_LIMIT * 0.8))})
+    with pytest.raises(RateLimitedError, match="NEAR_WEIGHT_LIMIT"):
+        g.before_request()
+    for name in ("testnet", "mainnet"):
+        data = json.loads((FIX / f"exchange_info_{name}_2026-12-15.json").read_text())
+        g2 = RateGuard(Clock())
+        g2.learn_limits(data["rateLimits"])
+        assert g2.limit_1m == {"testnet": 6000, "mainnet": 2400}[name]
+
+
+@pytest.mark.parametrize("bad", [None, {}, [{"rateLimitType": "REQUEST_WEIGHT"}],
+                                 [{"rateLimitType": "REQUEST_WEIGHT", "interval": "MINUTE",
+                                   "intervalNum": 1, "limit": "2400"}],
+                                 [{"rateLimitType": "REQUEST_WEIGHT", "interval": "SECOND",
+                                   "intervalNum": 10, "limit": 99999}],
+                                 [{"rateLimitType": "REQUEST_WEIGHT", "interval": "MINUTE",
+                                   "intervalNum": 1, "limit": True}]])
+def test_learn_limits_ignores_garbage(bad):
+    g = RateGuard(Clock())
+    g.learn_limits(bad)
+    assert g.limit_1m is None
+
+
+def test_weight_threshold_and_minute_reset():
+    c = Clock(T0 + timedelta(seconds=10))
+    g = RateGuard(c)
+    g.learn_limits([{"rateLimitType": "REQUEST_WEIGHT", "interval": "MINUTE",
+                     "intervalNum": 1, "limit": 2400}])
+    g.after_response(200, {"X-MBX-USED-WEIGHT-1M": "1919"})  # không phân biệt hoa thường
+    g.before_request(1)  # 1920 ≤ 1920
+    with pytest.raises(RateLimitedError):
+        g.before_request(2)
+    c.t = T0 + timedelta(minutes=1)  # phút mới → số đo cũ hết hiệu lực
+    g.before_request(2)
+
+
+def test_429_backs_off_with_retry_after_or_exponential():
+    c = Clock()
+    g = RateGuard(c)
+    g.after_response(429, {"Retry-After": "7"})
+    with pytest.raises(RateLimitedError, match="BACKING_OFF"):
+        g.before_request()
+    c.t = T0 + timedelta(seconds=7)
+    g.before_request()
+    g.after_response(429, {})  # lần 429 thứ hai liên tiếp → 120 s
+    c.t += timedelta(seconds=119)
+    with pytest.raises(RateLimitedError):
+        g.before_request()
+    c.t += timedelta(seconds=1)
+    g.before_request()
+    g.after_response(200, {})
+    g.after_response(429, {"Retry-After": "abc"})  # sau 200 → đếm lại từ 60 s
+    c.t += timedelta(seconds=60)
+    g.before_request()
+
+
+def test_418_bans_forever_and_calls_on_ban():
+    # 0-C20
+    calls = []
+    c = Clock()
+    g = RateGuard(c, on_ban=lambda: calls.append(1))
+    g.after_response(418, {"Retry-After": "120"})
+    assert g.banned and calls == [1]
+    c.t = T0 + timedelta(days=4)
+    with pytest.raises(IpBannedError):
+        g.before_request()
+    g.after_response(200, {})
+    assert g.banned
+
+
+# --- client --------------------------------------------------------------------------------
+
+
+def make(handler, base="https://fapi.binance.com", **kw):
+    c = Clock()
+    g = RateGuard(c, **kw)
+    sc = ServerClock(c)
+    cl = BinanceReadClient(base, guard=g, server_clock=sc, clock=c,
+                           transport=httpx.MockTransport(handler))
+    return cl, g, sc, c
+
+
+def test_sync_time_and_exchange_info_against_real_shapes():
+    ei = json.loads((FIX / "exchange_info_mainnet_2026-12-15.json").read_text())
+
+    def h(req: httpx.Request):
+        assert req.method == "GET" and "X-MBX-APIKEY" not in req.headers
+        if req.url.path == "/fapi/v1/time":
+            return httpx.Response(200, json={"serverTime": ms(T0)},
+                                  headers={"x-mbx-used-weight-1m": "1"})
+        return httpx.Response(200, json=ei, headers={"x-mbx-used-weight-1m": "2"})
+
+    cl, g, sc, _ = make(h)
+    assert cl.sync_time() == ms(T0) and sc.signing_allowed()
+    info = cl.exchange_info()
+    assert {s["symbol"] for s in info["symbols"]} == {"BTCUSDT", "ETHUSDT"}
+    assert g.limit_1m == 2400 and g.used_1m == 2
+
+
+def test_signed_request_has_key_header_and_valid_signature():
+    seen = {}
+
+    def h(req: httpx.Request):
+        if req.url.path == "/fapi/v1/time":
+            return httpx.Response(200, json={"serverTime": ms(T0)})
+        seen["key"] = req.headers.get("X-MBX-APIKEY")
+        seen["query"] = req.url.query.decode()
+        return httpx.Response(200, json={"ipRestrict": True})
+
+    cl, *_ = make(h, base="https://api.binance.com")
+    cl.sync_time()
+    out = cl.api_restrictions(Key("K" * 64), Key("S" * 64))
+    assert out == {"ipRestrict": True} and seen["key"] == "K" * 64
+    body, sig = seen["query"].rsplit("&signature=", 1)
+    assert sign(body, "S" * 64) == sig
+    assert dict(parse_qsl(body))["timestamp"] == str(ms(T0))
+
+
+def test_signed_request_refused_without_clock_sync():
+    sent = []
+    cl, *_ = make(lambda req: sent.append(req) or httpx.Response(200, json={}))
+    with pytest.raises(ClockNotSyncedError):
+        cl.api_restrictions(Key("K" * 64), Key("S" * 64))
+    assert sent == []  # không gửi gì
+
+
+@pytest.mark.parametrize("status,body,code", [
+    (401, {"code": -2015, "msg": "Invalid API-key, IP, or permissions for action."},
+     "KEY_REJECTED"),
+    (400, {"code": -1021, "msg": "x"}, "TIMESTAMP_OUT_OF_WINDOW"),
+    (400, {"code": -1022, "msg": "x"}, "INVALID_SIGNATURE"),
+    (400, {"code": -4000, "msg": "x"}, "BINANCE_-4000"),
+    (400, {"code": "x"}, "HTTP_400"),
+    (503, {"x": 1}, "HTTP_503"),
+    (500, "not json", "BAD_JSON"),
+])
+def test_errors_mapped_to_short_codes(status, body, code):
+    def h(req):
+        if isinstance(body, str):
+            return httpx.Response(status, text=body)
+        return httpx.Response(status, json=body)
+
+    cl, *_ = make(h)
+    with pytest.raises(GatewayError) as e:
+        cl.exchange_info()
+    assert e.value.code == code and str(e.value) == code
+
+
+def test_429_then_requests_blocked_without_sending():
+    sent = []
+
+    def h(req):
+        sent.append(req)
+        return httpx.Response(429, json={"code": -1003}, headers={"Retry-After": "30"})
+
+    cl, *_ = make(h)
+    with pytest.raises(RateLimitedError):
+        cl.exchange_info()
+    with pytest.raises(RateLimitedError):
+        cl.exchange_info()
+    assert len(sent) == 1  # lần hai không được gửi (không spam sau 429)
+
+
+def test_418_stops_everything():
+    sent, banned = [], []
+
+    def h(req):
+        sent.append(req)
+        return httpx.Response(418, json={"code": -1003})
+
+    cl, g, *_ = make(h, on_ban=lambda: banned.append(1))
+    with pytest.raises(IpBannedError):
+        cl.exchange_info()
+    with pytest.raises(IpBannedError):
+        cl.sync_time()
+    assert len(sent) == 1 and banned == [1]
+
+
+@pytest.mark.parametrize("exc,code", [(httpx.ReadTimeout("t"), "TIMEOUT"),
+                                      (httpx.ConnectError("c"), "NETWORK_ERROR")])
+def test_network_errors_short_codes_and_clock_invalidated(exc, code):
+    def h(req):
+        raise exc
+
+    cl, _, sc, _ = make(h)
+    sc.record(T0, ms(T0), T0)
+    with pytest.raises(GatewayError) as e:
+        cl.sync_time()
+    assert e.value.code == code and e.value.__cause__ is None
+    assert not sc.signing_allowed()  # đo hỏng → không dùng tiếp số đo cũ
+
+
+def test_redirect_not_followed():
+    def h(req):
+        return httpx.Response(302, headers={"Location": "https://evil.example/x"})
+
+    cl, *_ = make(h)
+    with pytest.raises(GatewayError, match="BAD_JSON|HTTP_302"):
+        cl.exchange_info()
+
+
+def test_non_https_base_rejected():
+    with pytest.raises(ValueError):
+        BinanceReadClient("http://fapi.binance.com", guard=RateGuard(Clock()),
+                          server_clock=ServerClock(Clock()))
+
+
+def test_unlisted_path_forbidden_before_sending():
+    sent = []
+    cl, *_ = make(lambda req: sent.append(req) or httpx.Response(200, json={}))
+    for p in ("/fapi/v1/order", "/fapi/v1/leverage", "/fapi/v1/listenKey", "/fapi/v2/account"):
+        with pytest.raises(ForbiddenEndpointError):
+            cl._get(p)
+    assert sent == []
+
+
+# --- chỉ đọc (0-C27) -----------------------------------------------------------------------
+
+SRC = Path(client_mod.__file__).parent
+WRITE_ENDPOINT_WORDS = ("/order", "batchOrders", "/leverage", "marginType", "positionMargin",
+                        "listenKey", "allOpenOrders", "countdownCancelAll", "positionSide/dual",
+                        "/transfer", "withdraw")
+
+
+def _code_strings(tree: ast.AST) -> list[str]:
+    """Mọi chuỗi literal trong mã, trừ docstring (module / lớp / hàm)."""
+    doc_ids = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            body = n.body
+            if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
+                doc_ids.add(id(body[0].value))
+    return [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant)
+            and isinstance(n.value, str) and id(n) not in doc_ids]
+
+
+def test_source_contains_no_write_endpoints():
+    for f in SRC.glob("*.py"):
+        strings = _code_strings(ast.parse(f.read_text(encoding="utf-8")))
+        for w in WRITE_ENDPOINT_WORDS:
+            assert not any(w in s for s in strings), (f.name, w)
+
+
+def test_scanner_would_catch_a_write_endpoint():
+    # Tự kiểm bộ quét: thêm một endpoint ghi vào mã (không phải docstring) phải bị bắt.
+    tree = ast.parse('"""Không có /fapi/v1/order ở đây."""\nP = {"/fapi/v1/order": 1}\n')
+    strings = _code_strings(tree)
+    assert "/fapi/v1/order" in strings
+    assert not any("Không có" in s for s in strings)
+
+
+def test_source_uses_only_get():
+    for f in SRC.glob("*.py"):
+        tree = ast.parse(f.read_text(encoding="utf-8"))
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Attribute) and n.attr in {"post", "put", "delete", "patch",
+                                                            "request", "stream", "send"}:
+                pytest.fail(f"{f.name}: gọi HTTP .{n.attr} (GĐ0 chỉ GET)")
+
+
+def test_allowed_paths_are_exactly_read_only():
+    assert set(READ_ONLY_PATHS) == {"/fapi/v1/time", "/fapi/v1/exchangeInfo",
+                                    "/sapi/v1/account/apiRestrictions"}

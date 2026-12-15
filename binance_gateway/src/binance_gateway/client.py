@@ -1,0 +1,142 @@
+"""Client REST Binance — **CHỈ ĐỌC** ở GĐ0 (BNG-01).
+
+- Chỉ có phương thức GET, chỉ tới các đường dẫn trong ``READ_ONLY_PATHS``. Endpoint gửi / sửa /
+  hủy lệnh, đổi đòn bẩy, margin, listenKey **không có ở đây** (GĐ9, review riêng); test quét mã
+  nguồn để chắc chắn.
+- Mọi request đi qua ``RateGuard`` (weight, 429, 418). Request SIGNED cần ``ServerClock`` đã đồng
+  bộ, nếu không → không ký, không gửi.
+- Lỗi chỉ mang mã ngắn; log chỉ ghi đường dẫn (không query string), mã HTTP, mã lỗi.
+- Khóa nhận qua đối tượng có ``reveal()`` (``Secret`` của backend) — gateway không giữ chuỗi khóa
+  lâu hơn lúc dựng request.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from typing import Any, Protocol
+
+import httpx
+
+from binance_gateway.clock import ServerClock
+from binance_gateway.errors import (
+    BINANCE_CODES,
+    ForbiddenEndpointError,
+    GatewayError,
+    IpBannedError,
+    RateLimitedError,
+)
+from binance_gateway.ratelimit import RateGuard
+from binance_gateway.signing import signed_query
+
+log = logging.getLogger("binance_gateway")
+
+#: Đường dẫn được phép (GĐ0) → weight (đo thật 2026-12-15: time 1, exchangeInfo 1;
+#: apiRestrictions 1 theo tài liệu).
+READ_ONLY_PATHS: dict[str, int] = {
+    "/fapi/v1/time": 1,
+    "/fapi/v1/exchangeInfo": 1,
+    "/sapi/v1/account/apiRestrictions": 1,
+}
+DEFAULT_TIMEOUT = httpx.Timeout(10.0)
+
+
+class Revealable(Protocol):
+    def reveal(self) -> str: ...
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class BinanceReadClient:
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        guard: RateGuard,
+        server_clock: ServerClock,
+        clock: Callable[[], datetime] = _utcnow,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        if not base_url.startswith("https://"):
+            raise ValueError("base_url phải là https")
+        self.base_url = base_url.rstrip("/")
+        self.guard = guard
+        self.server_clock = server_clock
+        self._clock = clock
+        self._http = httpx.Client(base_url=self.base_url, timeout=DEFAULT_TIMEOUT,
+                                  transport=transport, follow_redirects=False)
+
+    def close(self) -> None:
+        self._http.close()
+
+    # --- lõi ----------------------------------------------------------------------------------
+
+    def _get(self, path: str, *, query: str = "", headers: dict[str, str] | None = None) -> Any:
+        weight = READ_ONLY_PATHS.get(path)
+        if weight is None:
+            raise ForbiddenEndpointError("ENDPOINT_NOT_ALLOWED")
+        self.guard.before_request(weight)
+        url = f"{path}?{query}" if query else path
+        try:
+            resp = self._http.get(url, headers=headers)
+        except httpx.TimeoutException:
+            log.warning("binance GET %s lỗi", path, extra={"error": "TIMEOUT"})
+            raise GatewayError("TIMEOUT") from None
+        except httpx.HTTPError:
+            log.warning("binance GET %s lỗi", path, extra={"error": "NETWORK_ERROR"})
+            raise GatewayError("NETWORK_ERROR") from None
+        self.guard.after_response(resp.status_code, resp.headers)
+        log.info("binance GET %s %s", path, resp.status_code)
+        if resp.status_code == 418:
+            raise IpBannedError("IP_BANNED", http_status=418)
+        if resp.status_code == 429:
+            raise RateLimitedError("RATE_LIMITED", http_status=429)
+        try:
+            data = resp.json()
+        except ValueError:
+            raise GatewayError("BAD_JSON", http_status=resp.status_code) from None
+        if resp.status_code != 200:
+            bcode = data.get("code") if isinstance(data, dict) else None
+            if isinstance(bcode, bool) or not isinstance(bcode, int):
+                bcode = None
+            code = BINANCE_CODES.get(bcode, f"BINANCE_{bcode}" if bcode is not None
+                                     else f"HTTP_{resp.status_code}")
+            raise GatewayError(code, http_status=resp.status_code, binance_code=bcode)
+        return data
+
+    def _signed_get(self, path: str, api_key: Revealable, api_secret: Revealable,
+                    params: Sequence[tuple[str, str | int]] = ()) -> Any:
+        ts = self.server_clock.timestamp_ms()  # ClockNotSyncedError nếu chưa đồng bộ
+        query = signed_query(params, timestamp_ms=ts, secret=api_secret.reveal())
+        return self._get(path, query=query, headers={"X-MBX-APIKEY": api_key.reveal()})
+
+    # --- endpoint -----------------------------------------------------------------------------
+
+    def sync_time(self) -> int | None:
+        """Gọi ``/fapi/v1/time``, ghi số đo lệch giờ. Trả ``serverTime`` hoặc ``None`` nếu hỏng."""
+        t0 = self._clock()
+        try:
+            data = self._get("/fapi/v1/time")
+        except GatewayError:
+            self.server_clock.record(t0, None, self._clock())
+            raise
+        t1 = self._clock()
+        st = data.get("serverTime") if isinstance(data, dict) else None
+        return st if self.server_clock.record(t0, st, t1) is not None else None
+
+    def exchange_info(self) -> dict[str, Any]:
+        data = self._get("/fapi/v1/exchangeInfo")
+        if not isinstance(data, dict) or not isinstance(data.get("symbols"), list):
+            raise GatewayError("BAD_EXCHANGE_INFO")
+        self.guard.learn_limits(data.get("rateLimits"))
+        return data
+
+    def api_restrictions(self, api_key: Revealable, api_secret: Revealable) -> dict[str, Any]:
+        """``GET /sapi/v1/account/apiRestrictions`` (SIGNED). Chỉ gọi trên host có ``/sapi``."""
+        data = self._signed_get("/sapi/v1/account/apiRestrictions", api_key, api_secret)
+        if not isinstance(data, dict):
+            raise GatewayError("BAD_API_RESTRICTIONS")
+        return data

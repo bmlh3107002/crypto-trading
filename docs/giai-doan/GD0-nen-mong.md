@@ -25,6 +25,8 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 | DEC-09 | Một khóa API Binance duy nhất (một người dùng) | Khóa **chỉ bật đọc + Futures**, **không bật rút tiền**, **bật giới hạn IP**. Hệ thống tự kiểm lúc khởi động, sai → từ chối chạy chế độ gửi lệnh |
 | DEC-10 | Tên gọi: package `crypto_trading`, tiền tố biến môi trường `CT_` | Không đụng biến `GT_` của bot vàng |
 
+| DEC-11 | Khóa API phải **tắt** `enableInternalTransfer` và `permitsUniversalTransfer` (ngoài rút tiền); quyền khác bot không cần (spot/margin, options, portfolio margin) bật thì **cảnh báo** | Quyền tối thiểu: hai quyền chuyển nội bộ cho phép di chuyển tiền mà bot không cần. Claude đề xuất 2026-12-15 — **chờ người dùng xác nhận** |
+
 **Chờ chốt (không chặn GĐ0):** chế độ vị thế one-way hay hedge (đề xuất **one-way**, chốt ở GĐ5); repo GitHub và tên repo (cần để bật CI — OPS-05).
 
 ## Việc
@@ -51,10 +53,10 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 | SEC-01 | Đăng nhập **một mật khẩu**: lưu **băm** (scrypt) trong `.env`, không lưu mật khẩu thô; cookie phiên `HttpOnly; Secure; SameSite=Strict`, phiên trong bộ nhớ có hạn (idle + tối đa); sai nhiều lần → khóa tạm tăng dần; mọi lần đăng nhập ghi `login_events` | `[ ]` | Lệnh sinh băm: `ct-hash-password` |
 | SEC-02 | Mọi API cần đăng nhập trừ `/api/health`, `/api/auth/*`; test liệt kê đúng route công khai; chặn CSRF (Origin/Host), DNS rebinding | `[ ]` | Từ `auth/web.py` (phần không phụ thuộc Keycloak) |
 | SEC-03 | Bí mật chỉ từ biến môi trường; log che theo giá trị + tên tham số (`apiKey`, `secret`, `signature`, `listenKey`, cookie, băm mật khẩu); lỗi gọi Binance chỉ ghi mã ngắn | `[x]` | `ops/logging.py`, `common/secrets.py` (`Secret`), `config/binance.py` (`load_credentials`); test quét file đã commit không có `.env` / giá trị khóa |
-| SEC-04 | Kiểm khóa API lúc khởi động (MAINNET): `GET /sapi/v1/account/apiRestrictions` → bắt buộc `enableWithdrawals=false`, `ipRestrict=true`, `enableFutures=true`; sai / không đọc được → **không cho chế độ gửi lệnh**, Safety HALTED, báo rõ trên Dashboard | `[ ]` | TESTNET: Futures Testnet không có `/sapi` (phải kiểm lại khi làm) → ghi trạng thái "không áp dụng — TESTNET", LIVE vẫn khóa |
+| SEC-04 | Kiểm khóa API lúc khởi động (MAINNET): `GET /sapi/v1/account/apiRestrictions` → bắt buộc `enableWithdrawals=false`, `ipRestrict=true`, `enableFutures=true`; sai / không đọc được → **không cho chế độ gửi lệnh**, Safety HALTED, báo rõ trên Dashboard | `[~]` | `security/api_key_check.py`: OK / FAILED (+HALT) / UNKNOWN (không HALT) / NOT_APPLICABLE; thêm bắt buộc tắt `enableInternalTransfer`, `permitsUniversalTransfer` (DEC-11). Còn: gọi lúc khởi động backend + hiện trên Dashboard (OPS-01, DSH-01); thử với khóa MAINNET thật (Gate). | TESTNET: Futures Testnet không có `/sapi` (phải kiểm lại khi làm) → ghi trạng thái "không áp dụng — TESTNET", LIVE vẫn khóa |
 | SEC-05 | Môi trường Binance tường minh (DEC-08): base URL REST/WS cố định theo `CT_BINANCE_ENV`; thiếu / giá trị lạ → không khởi động | `[x]` | `config/binance.py`: URL theo tài liệu chính thức (đọc 2026-12-15), bảng URL chỉ đọc; không có mặc định ngầm trong code |
-| BNG-01 | Khung `binance_gateway/` (package riêng, `uv.lock` riêng): client REST ký HMAC-SHA256, `recvWindow`, đo lệch giờ với `/fapi/v1/time`, đọc `X-MBX-USED-WEIGHT-*`, 429 → lùi, 418 → dừng hẳn + HALT; **chỉ endpoint đọc** ở GĐ0 | `[ ]` | Test quét mã nguồn: không có endpoint `order`/`batchOrders`/`leverage`/`marginType`/`listenKey` (mở ở GĐ9, review riêng) |
-| BNG-02 | Lệnh `ct-gateway check`: in môi trường, lệch giờ server, weight, `exchangeInfo` có BTCUSDT/ETHUSDT ở trạng thái `TRADING`, kết quả SEC-04 | `[ ]` | Dùng để kiểm trên máy người dùng |
+| BNG-01 | Khung `binance_gateway/` (package riêng, `uv.lock` riêng): client REST ký HMAC-SHA256, `recvWindow`, đo lệch giờ với `/fapi/v1/time`, đọc `X-MBX-USED-WEIGHT-*`, 429 → lùi, 418 → dừng hẳn + HALT; **chỉ endpoint đọc** ở GĐ0 | `[x]` | `binance_gateway/src/binance_gateway/` (`signing`, `clock`, `ratelimit`, `client`); chữ ký khớp ví dụ chính thức; 3 đường dẫn GET được phép; backend dùng qua phụ thuộc đường dẫn | Test quét mã nguồn: không có endpoint `order`/`batchOrders`/`leverage`/`marginType`/`listenKey` (mở ở GĐ9, review riêng) |
+| BNG-02 | Lệnh `ct-gateway check`: in môi trường, lệch giờ server, weight, `exchangeInfo` có BTCUSDT/ETHUSDT ở trạng thái `TRADING`, kết quả SEC-04 | `[x]` | `ops/gateway_check.py`; mã thoát 0/1/2; **đã chạy thật với TESTNET 2026-12-15: đạt** (lệch 198 ms) | Dùng để kiểm trên máy người dùng |
 | OPS-01 | Docker compose: `db` (TimescaleDB) + `backend` + `frontend` (nginx) + `backup`; tên project `crypto-trading`, container `ct-*`, volume riêng; migration tự chạy | `[ ]` | DEC-06 |
 | OPS-02 | Bản deploy build thẳng từ GitHub (`deploy/`) + hướng dẫn Windows | `[ ]` | Cần repo GitHub |
 | OPS-03 | Dashboard mặc định `127.0.0.1:8090`; máy khác qua **Tailscale Serve** HTTPS; không dùng `0.0.0.0` | `[ ]` | |
@@ -80,22 +82,22 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 | 0-C09 | Request từ web khác (CSRF), Origin lạ, DNS rebinding | Từ chối + audit | `[ ]` |
 | 0-C10 | Phiên hết hạn (idle / tối đa) | 401, đăng nhập lại | `[ ]` |
 | 0-C11 | Mật khẩu, băm mật khẩu, API key/secret, chữ ký, cookie xuất hiện trong log | Không bao giờ — test quét log sau luồng đầy đủ; thử đột biến tắt che → test phải đỏ | `[~]` Bộ che + luồng log giả lập: `tests/test_logging_secrets.py` (14 đột biến đều đỏ). Còn: luồng thật qua API (đăng nhập, request Binance) khi có SEC-01 / BNG-01 |
-| 0-C12 | Khóa API MAINNET **có quyền rút tiền** | Từ chối chế độ gửi lệnh, Safety HALTED, báo rõ "khóa có quyền rút — tắt quyền rút trên Binance" | `[ ]` |
-| 0-C13 | Khóa MAINNET **không giới hạn IP** | Như 0-C12 | `[ ]` |
-| 0-C14 | Không đọc được quyền khóa (timeout, 401, 5xx, JSON lạ) | Coi như **không đạt** (không đoán), không cho gửi lệnh, thử lại có backoff | `[ ]` |
-| 0-C15 | Khóa thiếu quyền Futures | Báo rõ, không cho gửi lệnh | `[ ]` |
+| 0-C12 | Khóa API MAINNET **có quyền rút tiền** | Từ chối chế độ gửi lệnh, Safety HALTED, báo rõ "khóa có quyền rút — tắt quyền rút trên Binance" | `[~]` FAILED + HALT: `tests/test_api_key_check.py`. Còn: chạy lúc khởi động + Dashboard |
+| 0-C13 | Khóa MAINNET **không giới hạn IP** | Như 0-C12 | `[~]` như 0-C12 |
+| 0-C14 | Không đọc được quyền khóa (timeout, 401, 5xx, JSON lạ) | Coi như **không đạt** (không đoán), không cho gửi lệnh, thử lại có backoff | `[~]` UNKNOWN (không đạt, không HALT), trường thiếu / sai kiểu (`"false"`, `0`, `null`) không bao giờ đạt. Còn: thử lại định kỳ khi chạy backend |
+| 0-C15 | Khóa thiếu quyền Futures | Báo rõ, không cho gửi lệnh | `[x]` `ENABLEFUTURES_OFF` → FAILED: `tests/test_api_key_check.py` |
 | 0-C16 | Trộn môi trường (khóa testnet với MAINNET hoặc ngược lại → `-2015`/401) | Báo "khóa không khớp môi trường", không cho gửi lệnh | `[~]` URL testnet/mainnet không trùng host: `tests/test_config_binance.py`. Còn: xử lý `-2015`/401 thật (BNG-01, SEC-04) |
 | 0-C17 | Đồng hồ máy lệch (NTP) | > 2 s cảnh báo; không đo được → cảnh báo, không âm thầm coi là OK | `[ ]` |
-| 0-C18 | Lệch giờ với server Binance vượt ngưỡng / không đo được | Cờ "không ký request ghi" bật; Dashboard báo | `[ ]` |
-| 0-C19 | Binance trả 429 khi kiểm lúc khởi động | Lùi theo `Retry-After`, không dồn request | `[ ]` |
-| 0-C20 | Binance trả **418** (IP bị cấm) | Dừng hẳn mọi request, Safety HALTED, báo rõ thời hạn cấm | `[ ]` |
+| 0-C18 | Lệch giờ với server Binance vượt ngưỡng / không đo được | Cờ "không ký request ghi" bật; Dashboard báo | `[~]` Không ký khi chưa đo / lệch > 1 s / khứ hồi > 2 s / số đo > 10 phút; đo hỏng xóa số cũ: `binance_gateway/tests`. Còn: Dashboard |
+| 0-C19 | Binance trả 429 khi kiểm lúc khởi động | Lùi theo `Retry-After`, không dồn request | `[x]` Lùi `Retry-After` hoặc 60 s nhân đôi (trần 15 phút); request sau 429 không được gửi; gần 80 % weight → không gửi |
+| 0-C20 | Binance trả **418** (IP bị cấm) | Dừng hẳn mọi request, Safety HALTED, báo rõ thời hạn cấm | `[~]` Gateway cấm vĩnh viễn trong tiến trình + `on_ban`; kiểm khóa gặp 418 → FAILED → HALT `IP_BANNED`. Còn: nối `on_ban` → HALT trong backend chạy thật |
 | 0-C21 | Chọn SHADOW/LIVE khi dữ liệu `SAMPLE` | Từ chối | `[x]` `tests/test_modes.py` (SAMPLE, lỗi, `None`, chuỗi) |
 | 0-C22 | Bật LIVE: thiếu checklist, không nhập lại mật khẩu, nhập sai, `BinanceEnv=TESTNET`, kiểm khóa chưa đạt | Từ chối, audit lý do | `[~]` Logic + audit: `tests/test_modes.py` (13 kiểu từ chối). Còn: mật khẩu thật (SEC-01) + API |
 | 0-C23 | Web/đăng nhập hỏng khi cần dừng khẩn | `ct-break-glass halt` vẫn HALT được; backend nhận trong vài giây | `[ ]` |
 | 0-C24 | Mở lại từ HALTED không nhập lại mật khẩu | Từ chối; Safety không bao giờ tự sang ACTIVE | `[~]` Logic + audit: `tests/test_safety.py`. Còn: mật khẩu thật (SEC-01) + API |
 | 0-C25 | Khôi phục từ file sao lưu hỏng, hoặc khi backend còn chạy | Từ chối, không đụng DB | `[ ]` |
 | 0-C26 | Chạy song song bot vàng: trùng cổng / tên container / volume / tên project | Không thể: test tĩnh kiểm compose không dùng `8080`, tiền tố `gt-`, volume hay biến `GT_` của bot vàng | `[ ]` |
-| 0-C27 | Mã nguồn `binance_gateway` chứa endpoint gửi lệnh trong GĐ0 | Test quét mã nguồn đỏ | `[ ]` |
+| 0-C27 | Mã nguồn `binance_gateway` chứa endpoint gửi lệnh trong GĐ0 | Test quét mã nguồn đỏ | `[x]` Quét chuỗi literal (trừ docstring) + quét lời gọi HTTP khác GET + tự kiểm bộ quét |
 | 0-C29 | Hai tiến trình cùng ghi chuyển Safety / Mode nối vào cùng một sự kiện | Đúng một bên ghi được, bên kia `StaleStateError` (khóa advisory + UNIQUE xích); bỏ qua repository ghi SQL trực tiếp cũng không tạo nhánh được | `[x]` `tests/test_db_postgres.py` (8 luồng đồng thời, ghi thẳng SQL) |
 | 0-C30 | Lịch sử Safety trong DB không đọc được (dòng sai định dạng) | **Từ chối khởi động** (`StartupError`) — không biết có đang HALTED hay không | `[x]` `tests/test_startup.py` |
 | 0-C31 | Tiến trình khác (CLI break-glass) ghi HALT thẳng vào DB khi backend đang ACTIVE | Backend thấy ngay ở lần kiểm kế tiếp (đọc DB mỗi lần), không cần đồng bộ; resume sau đó vẫn cần nhập lại mật khẩu | `[x]` `tests/test_safety.py` |
@@ -182,3 +184,15 @@ Kế hoạch chi tiết + checklist: `docs/ke-hoach/GD0-ke-hoach.md` (viết khi
 - **Soát tìm ra lỗ thật:** khi một handler log lỗi (đĩa đầy...), Python mặc định (`logging.raiseExceptions = True`) in **message và args gốc** ra stderr qua `Handler.handleError` — đi vòng qua bộ che → khóa lộ. Sửa: `configure_logging` đặt `raiseExceptions = False`; test với handler hỏng; đột biến bật lại → test đỏ (case mới 0-C33).
 - **Thử 14 đột biến** (giá trị đã đăng ký, X-MBX-APIKEY, signature, listenKey /ws/, scrypt, extra, exc, Secret tự đăng ký, pickle, env chữ thường, thiếu env → TESTNET, khóa sai định dạng không che, bảng URL sửa được, testnet trỏ mainnet): **đều đỏ**.
 - Kết quả: `uv run pytest` **395 passed** (có TimescaleDB), ruff sạch.
+
+### 2026-12-15 — BNG-01, BNG-02, SEC-04 (một phần)
+
+- **Nguồn:** `gold_trading@72b7dd2` chỉ tham khảo cách làm của `mt5_gateway` (package riêng, chỉ đọc, test quét mã nguồn tìm hàm giao dịch); code Binance viết mới.
+- **Kiểm từ nguồn chính thức (developers.binance.com, 2026-12-15):** ví dụ ký HMAC (secret `2b5e…b4d9`, chữ ký `3c66…af9`) — test so khớp; `signature` đặt cuối, khóa ở header `X-MBX-APIKEY`; mã -1021 / -1022 / -2015; 418 cấm "from 2 minutes to 3 days"; tài liệu **không** nói về `Retry-After`. Phần tài liệu không nêu rõ (`/fapi/v1/time`, cấu trúc `exchangeInfo`, weight) → **gọi thử endpoint công khai** testnet + mainnet, lưu mẫu BTCUSDT/ETHUSDT vào `binance_gateway/tests/fixtures/`.
+- **Phát hiện từ dữ liệu thật:** testnet ≠ mainnet — BTCUSDT `stepSize` 0.0001 (testnet) vs 0.001 (mainnet), `MAX_NUM_ORDERS` 10000 vs 200, giới hạn weight 6000 vs 2400, `marketTakeBound`, `liquidationFee` khác → **bộ lọc / giới hạn luôn đọc từ sàn đang dùng**, không chép từ testnet sang mainnet (GĐ5, GĐ9). `serverTime` trong `exchangeInfo` là giá trị cũ (đệm) → không dùng để đo giờ.
+- Gateway: chỉ GET, 3 đường dẫn; giới hạn weight chưa biết → 1200 (thấp hơn cả hai môi trường); ≥ 80 % → không gửi; 429 → lùi; 418 → cấm cả tiến trình + `on_ban`; không theo redirect; base URL phải https; lỗi chỉ mã ngắn (`__cause__` bị cắt để không mang URL có chữ ký). Đồng hồ: lệch = `serverTime − điểm giữa khứ hồi`; không ký khi chưa đo / lệch > 1 s / khứ hồi > 2 s / số đo > 10 phút; một lần đo hỏng xóa số đo cũ.
+- SEC-04: thêm bắt buộc tắt hai quyền chuyển nội bộ (**DEC-11, chờ người dùng xác nhận**); trường thiếu / sai kiểu không bao giờ đạt; 418 → FAILED → HALT `IP_BANNED`; không đọc được → UNKNOWN (không HALT). TESTNET: NOT_APPLICABLE.
+- `ct-gateway check` **chạy thật với TESTNET**: lệch giờ 198 ms (khứ hồi 373 ms), weight 2/6000, BTCUSDT + ETHUSDT `TRADING`/`PERPETUAL` → mã thoát 0. MAINNET thiếu khóa → mã 2, không gọi mạng.
+- **Thử 21 đột biến** (kiểu bool, quyền chuyển nội bộ, giới hạn IP, 418, HALT khi UNKNOWN, TESTNET → OK, thiếu trường → OK, MAINNET không cần khóa, exit code, lệch giờ, symbol, 418/429 gateway, reset phút, giới hạn mặc định, điểm giữa, số đo cũ, kiểm lệch, redirect, https, vị trí chữ ký): **đều đỏ**. Bộ quét "chỉ đọc": thêm `/fapi/v1/order` hoặc đổi sang `.post` → đỏ.
+- **Chưa làm:** gọi kiểm khóa + nối `on_ban` → HALT lúc backend khởi động (OPS-01); hiện trên Dashboard (DSH-01); thử với khóa MAINNET thật (Gate); lỗi -1021 khi đang chạy nên đo lại giờ (ghi cho GĐ1/GĐ9).
+- Kết quả: backend **448 passed** (có TimescaleDB), gateway **54 passed**, ruff sạch cả hai.

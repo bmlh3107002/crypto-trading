@@ -12,6 +12,7 @@ Chú thích: ✅ xong khung có test · 🟡 có một phần · ⬜ chưa làm
 | Lưu trữ vận hành | ✅ | `storage/schema.py`, `storage/repository.py`, `storage/startup.py`, `backend/migrations/` | DB-01..03: 4 bảng chỉ-thêm (trigger UPDATE/DELETE/TRUNCATE, CHECK enum, xích `prev_*_id`), khởi động: ACTIVE→PAUSED, HALTED giữ, mode luôn PAPER |
 | Safety / Mode | ✅ | `safety/supervisor.py`, `modes/manager.py` | SAF-01, MOD-01..02: đọc DB mỗi lần; LIVE cần `LiveGates` (mặc định chặn) + mật khẩu + câu xác nhận + checklist |
 | Bí mật / log / môi trường Binance | ✅ | `ops/logging.py`, `common/secrets.py`, `config/binance.py` | SEC-03, SEC-05: che log theo giá trị + mẫu Binance; `Secret`; URL cố định theo `CT_BINANCE_ENV` |
+| Binance gateway (chỉ đọc) + kiểm khóa | ✅ | `binance_gateway/`, `security/api_key_check.py`, `ops/gateway_check.py` | BNG-01/02, SEC-04: ký HMAC, đồng hồ server, weight/429/418, 3 GET; `ct-gateway check` |
 | Enum / thời gian / ID | ✅ | `backend/src/crypto_trading/common/` | CORE-03/04: `BinanceEnv`; mốc mili-giây Binance bằng số nguyên; `Clock` tiêm được |
 
 ## Nguồn gốc từ bot vàng (`gold_trading` @ `72b7dd2`, chỉ đọc)
@@ -55,6 +56,8 @@ Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_
 - Bảng mới: thêm vào `schema.py` **và** migration mới (không sửa migration đã có); bảng chỉ-thêm thêm vào `APPEND_ONLY_TABLES` (test kiểm mọi bảng có trigger). Bảng có trạng thái đổi được phải ghi rõ ngoại lệ.
 - Bí mật mới: giữ trong `Secret` (tự đăng ký che log); loại bí mật mới có dạng riêng → thêm mẫu vào `ops/logging.py::_PATTERNS` + test. Lỗi gọi dịch vụ ngoài → `error_code_for_http` / `error_code_for_exception`, không ghi thông điệp gốc.
 - URL Binance chỉ lấy từ `config/binance.py::endpoints_for`; đổi URL phải ghi nguồn tài liệu + ngày đọc.
+- `binance_gateway` **chỉ GET** tới `READ_ONLY_PATHS`; thêm endpoint ghi = việc GĐ9, review riêng, sửa test quét. Backend dùng gateway qua phụ thuộc đường dẫn (`[tool.uv.sources]`) — Docker phải chép cả hai thư mục.
+- Bộ lọc sàn / giới hạn weight **khác nhau giữa testnet và mainnet** (đo 2026-12-15) → luôn đọc từ `exchangeInfo` của môi trường đang dùng.
 - Code gửi lệnh (GĐ9) phải gọi `SafetySupervisor.allows_new_orders()` **ngay trước** khi gửi; không cache kết quả.
 - Ghi chuyển Safety / Mode: luôn đặt `prev_*_id` = sự kiện cuối đã đọc; `StaleStateError` → đọc lại, không ghi đè.
 
