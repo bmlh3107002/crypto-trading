@@ -10,6 +10,7 @@ Chú thích: ✅ xong khung có test · 🟡 có một phần · ⬜ chưa làm
 | --- | --- | --- | --- |
 | Data contract gốc | ✅ | `backend/src/crypto_trading/contracts/base.py` | CORE-01: `frozen`, `extra=forbid`, không NaN/Inf, kiểm mặc định, kiểm lại instance; `model_copy` kiểm lại; cấm `model_construct` và `copy` |
 | Lưu trữ vận hành | ✅ | `storage/schema.py`, `storage/repository.py`, `storage/startup.py`, `backend/migrations/` | DB-01..03: 4 bảng chỉ-thêm (trigger UPDATE/DELETE/TRUNCATE, CHECK enum, xích `prev_*_id`), khởi động: ACTIVE→PAUSED, HALTED giữ, mode luôn PAPER |
+| Safety / Mode | ✅ | `safety/supervisor.py`, `modes/manager.py` | SAF-01, MOD-01..02: đọc DB mỗi lần; LIVE cần `LiveGates` (mặc định chặn) + mật khẩu + câu xác nhận + checklist |
 | Enum / thời gian / ID | ✅ | `backend/src/crypto_trading/common/` | CORE-03/04: `BinanceEnv`; mốc mili-giây Binance bằng số nguyên; `Clock` tiêm được |
 
 ## Nguồn gốc từ bot vàng (`gold_trading` @ `72b7dd2`, chỉ đọc)
@@ -51,6 +52,7 @@ Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_
 - Mốc thời gian Binance (ms) **chỉ** đổi qua `from_epoch_ms` / `to_epoch_ms` / `floor_epoch_ms` (`common/time.py`), không tự viết `timestamp() * 1000`.
 - Code phụ thuộc thời gian nhận `clock: Clock` thay vì gọi thẳng `datetime.now`.
 - Bảng mới: thêm vào `schema.py` **và** migration mới (không sửa migration đã có); bảng chỉ-thêm thêm vào `APPEND_ONLY_TABLES` (test kiểm mọi bảng có trigger). Bảng có trạng thái đổi được phải ghi rõ ngoại lệ.
+- Code gửi lệnh (GĐ9) phải gọi `SafetySupervisor.allows_new_orders()` **ngay trước** khi gửi; không cache kết quả.
 - Ghi chuyển Safety / Mode: luôn đặt `prev_*_id` = sự kiện cuối đã đọc; `StaleStateError` → đọc lại, không ghi đè.
 
 ## Test DB

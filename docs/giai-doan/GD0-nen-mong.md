@@ -43,9 +43,9 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 | DB-02 | Bảng chỉ-thêm `safety_transitions`, `mode_changes`, `audit_log`, `login_events`; trigger DB chặn UPDATE/DELETE | `[x]` | Migration `0001`: trigger chặn UPDATE/DELETE **và TRUNCATE**, CHECK giá trị enum, xích `prev_*_id` UNIQUE `NULLS NOT DISTINCT`; contract `contracts/records.py` |
 | DB-03 | Repository + khôi phục khi khởi động: ACTIVE → PAUSED (`STARTUP_REQUIRES_REVIEW`), HALTED giữ, LIVE/SHADOW → PAPER | `[x]` | `storage/repository.py`, `storage/startup.py`: mode khởi động **luôn PAPER**; lịch sử Safety không đọc được → từ chối khởi động |
 | DB-04 | Sao lưu tự động mỗi 24 giờ (chờ 5 phút sau khởi động), kiểm SHA-256 + `pg_restore --list`, giữ 14 bản; lệnh khôi phục từ chối file hỏng / backend còn chạy; **diễn tập khôi phục** | `[ ]` | Từ `ops/backup/` bot vàng, bỏ DB Keycloak; TimescaleDB pre/post restore |
-| MOD-01 | Mode Manager: LIVE khóa mặc định; bật LIVE cần **nhập lại mật khẩu** + gõ xác nhận + đủ `LIVE_CHECKLIST` + `BinanceEnv=MAINNET` + kiểm khóa đạt | `[ ]` | Bỏ luật "người duyệt khác người bật" (DEC-07), thay bằng xác nhận hai bước |
-| MOD-02 | Dữ liệu `SAMPLE` chặn SHADOW/LIVE (cả khi khởi động) | `[ ]` | |
-| SAF-01 | Safety `ACTIVE/PAUSED/HALTED`, ghi DB **trước** khi đổi state, ghi lỗi → state giữ nguyên | `[ ]` | Từ `safety/supervisor.py` |
+| MOD-01 | Mode Manager: LIVE khóa mặc định; bật LIVE cần **nhập lại mật khẩu** + gõ xác nhận + đủ `LIVE_CHECKLIST` + `BinanceEnv=MAINNET` + kiểm khóa đạt | `[x]` | `modes/manager.py` (`LiveGates` mặc định chặn hết; câu xác nhận `BAT LIVE TIEN THAT`; từ chối ghi audit). Cờ `reauthenticated` do SEC-01 cung cấp; nối API ở SAF-02/DSH-01. | Bỏ luật "người duyệt khác người bật" (DEC-07), thay bằng xác nhận hai bước |
+| MOD-02 | Dữ liệu `SAMPLE` chặn SHADOW/LIVE (cả khi khởi động) | `[x]` | `modes/manager.py`: SAMPLE **hoặc không xác định** → chặn; khởi động luôn PAPER (DB-03) |
+| SAF-01 | Safety `ACTIVE/PAUSED/HALTED`, ghi DB **trước** khi đổi state, ghi lỗi → state giữ nguyên | `[x]` | `safety/supervisor.py`: trạng thái **đọc DB mỗi lần** (không bản sao bộ nhớ), DB lỗi → không cho lệnh mới |
 | SAF-02 | Kill switch trên Dashboard (HALT), có xác nhận + audit; mở lại từ HALTED cần nhập lại mật khẩu | `[ ]` | Hủy lệnh chờ / đóng vị thế khi HALT làm ở GĐ9 |
 | SAF-03 | Lối HALT khẩn bằng CLI trong container (`ct-break-glass halt`): chỉ HALT, không resume/đổi mode; audit `actor=break-glass` | `[ ]` | Test quét AST như bot vàng |
 | SEC-01 | Đăng nhập **một mật khẩu**: lưu **băm** (scrypt) trong `.env`, không lưu mật khẩu thô; cookie phiên `HttpOnly; Secure; SameSite=Strict`, phiên trong bộ nhớ có hạn (idle + tối đa); sai nhiều lần → khóa tạm tăng dần; mọi lần đăng nhập ghi `login_events` | `[ ]` | Lệnh sinh băm: `ct-hash-password` |
@@ -89,15 +89,17 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 | 0-C18 | Lệch giờ với server Binance vượt ngưỡng / không đo được | Cờ "không ký request ghi" bật; Dashboard báo | `[ ]` |
 | 0-C19 | Binance trả 429 khi kiểm lúc khởi động | Lùi theo `Retry-After`, không dồn request | `[ ]` |
 | 0-C20 | Binance trả **418** (IP bị cấm) | Dừng hẳn mọi request, Safety HALTED, báo rõ thời hạn cấm | `[ ]` |
-| 0-C21 | Chọn SHADOW/LIVE khi dữ liệu `SAMPLE` | Từ chối | `[ ]` |
-| 0-C22 | Bật LIVE: thiếu checklist, không nhập lại mật khẩu, nhập sai, `BinanceEnv=TESTNET`, kiểm khóa chưa đạt | Từ chối, audit lý do | `[ ]` |
+| 0-C21 | Chọn SHADOW/LIVE khi dữ liệu `SAMPLE` | Từ chối | `[x]` `tests/test_modes.py` (SAMPLE, lỗi, `None`, chuỗi) |
+| 0-C22 | Bật LIVE: thiếu checklist, không nhập lại mật khẩu, nhập sai, `BinanceEnv=TESTNET`, kiểm khóa chưa đạt | Từ chối, audit lý do | `[~]` Logic + audit: `tests/test_modes.py` (13 kiểu từ chối). Còn: mật khẩu thật (SEC-01) + API |
 | 0-C23 | Web/đăng nhập hỏng khi cần dừng khẩn | `ct-break-glass halt` vẫn HALT được; backend nhận trong vài giây | `[ ]` |
-| 0-C24 | Mở lại từ HALTED không nhập lại mật khẩu | Từ chối; Safety không bao giờ tự sang ACTIVE | `[ ]` |
+| 0-C24 | Mở lại từ HALTED không nhập lại mật khẩu | Từ chối; Safety không bao giờ tự sang ACTIVE | `[~]` Logic + audit: `tests/test_safety.py`. Còn: mật khẩu thật (SEC-01) + API |
 | 0-C25 | Khôi phục từ file sao lưu hỏng, hoặc khi backend còn chạy | Từ chối, không đụng DB | `[ ]` |
 | 0-C26 | Chạy song song bot vàng: trùng cổng / tên container / volume / tên project | Không thể: test tĩnh kiểm compose không dùng `8080`, tiền tố `gt-`, volume hay biến `GT_` của bot vàng | `[ ]` |
 | 0-C27 | Mã nguồn `binance_gateway` chứa endpoint gửi lệnh trong GĐ0 | Test quét mã nguồn đỏ | `[ ]` |
 | 0-C29 | Hai tiến trình cùng ghi chuyển Safety / Mode nối vào cùng một sự kiện | Đúng một bên ghi được, bên kia `StaleStateError` (khóa advisory + UNIQUE xích); bỏ qua repository ghi SQL trực tiếp cũng không tạo nhánh được | `[x]` `tests/test_db_postgres.py` (8 luồng đồng thời, ghi thẳng SQL) |
 | 0-C30 | Lịch sử Safety trong DB không đọc được (dòng sai định dạng) | **Từ chối khởi động** (`StartupError`) — không biết có đang HALTED hay không | `[x]` `tests/test_startup.py` |
+| 0-C31 | Tiến trình khác (CLI break-glass) ghi HALT thẳng vào DB khi backend đang ACTIVE | Backend thấy ngay ở lần kiểm kế tiếp (đọc DB mỗi lần), không cần đồng bộ; resume sau đó vẫn cần nhập lại mật khẩu | `[x]` `tests/test_safety.py` |
+| 0-C32 | DB không đọc được / lịch sử Safety hỏng khi đang chạy | `allows_new_orders()` = `False` | `[x]` `tests/test_safety.py` |
 | 0-C28 | Migration hỏng trên TimescaleDB (lỗi chỉ thấy ở DB thật) | CI job `docker` đỏ → sửa trước khi làm tiếp | `[~]` Test trên TimescaleDB thật: migration khớp `schema.py` (`compare_metadata`), downgrade → upgrade lại. Còn: chạy trong CI (OPS-05, `CT_REQUIRE_PG_TESTS=1`) |
 
 ## Gate GĐ0
@@ -159,3 +161,12 @@ Kế hoạch chi tiết + checklist: `docs/ke-hoach/GD0-ke-hoach.md` (viết khi
 - **Thử đột biến** (10 đột biến, chạy cả test TimescaleDB): bỏ trigger TRUNCATE / UPDATE-DELETE, bỏ `NULLS NOT DISTINCT`, bỏ CHECK, bỏ kiểm xích safety / mode, ACTIVE giữ nguyên, SHADOW giữ nguyên, lỗi lịch sử coi như trống → **đều đỏ**. Bỏ riêng khóa advisory → vẫn xanh (đúng thiết kế: UNIQUE xích vẫn chặn); bỏ cả khóa lẫn UNIQUE → test 8 luồng đồng thời đỏ 2/3 lần (test dựa thời điểm, không bắt mọi lần — giới hạn đã biết).
 - Lần đầu chạy đột biến bị sai: `ruff` lỗi làm `export CT_TEST_DATABASE_URL` không chạy → test Postgres bị bỏ qua, kết quả không tính; chạy lại đúng ở trên. Bài học: CI phải đặt `CT_REQUIRE_PG_TESTS=1` để thiếu DB là đỏ, không bỏ qua.
 - Kết quả: `uv run pytest` **228 passed** (có TimescaleDB); không có DB → 180 passed, 48 skipped. Ruff sạch.
+
+### 2026-12-15 — SAF-01, MOD-01, MOD-02
+
+- **Nguồn:** `gold_trading@72b7dd2` `safety/supervisor.py`, `modes/manager.py`.
+- Safety: **DB là nguồn sự thật duy nhất** — `state` / `allows_new_orders()` đọc DB mỗi lần thay vì giữ bản sao trong bộ nhớ + đồng bộ 2 giây như bot vàng → HALT từ tiến trình khác có hiệu lực ngay (case mới 0-C31); đọc lỗi / lịch sử hỏng → không cho lệnh mới (0-C32). Thoát HALTED cần `reauthenticated is True` (chỉ đúng `True`, không nhận giá trị "truthy"); lần bị từ chối ghi audit.
+- Mode: bỏ "người duyệt thứ hai" (DEC-07). Bật LIVE cần đủ: `live_unlocked`, `BinanceEnv.MAINNET`, khóa API đạt (SEC-04), dữ liệu không SAMPLE, nhập lại mật khẩu, gõ đúng `BAT LIVE TIEN THAT`, đủ `LIVE_CHECKLIST` (thay `guardian_ea_tested` bằng `exchange_stop_loss_tested`). `LiveGates` mặc định **chặn tất cả**; hàm kiểm lỗi / trả giá trị không phải `bool` → hướng chặn. `BACKTEST` không chuyển tới được. Mọi lần từ chối ghi audit; audit lỗi không biến từ chối thành chấp nhận.
+- **Thử 17 đột biến** (allows_new_orders khi lỗi, reauth, pause hạ HALTED, đọc bộ nhớ thay DB, chặn SAMPLE, SAMPLE lỗi, khóa LIVE, MAINNET, khóa API lỗi, nhận truthy, câu xác nhận, checklist truthy, BACKTEST, audit): **đều đỏ**.
+- **Giới hạn đã biết:** `allows_new_orders()` là kiểm tại một thời điểm; giữa lúc kiểm và lúc gửi lệnh Safety có thể đổi → Execution (GĐ9) phải kiểm lại ngay trước gửi và dựa vào SL trên sàn.
+- Kết quả: `uv run pytest` **325 passed** (có TimescaleDB), ruff sạch.

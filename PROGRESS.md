@@ -7,7 +7,7 @@
 
 ## Trạng thái hiện tại
 
-- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 28 case, Gate, DEC-01..10). **Xong:** CORE-01, 03, 04, DB-02, DB-03; DB-01 một phần (chạy migration khi khởi động → OPS-01). Tiếp: SAF-01, MOD-01..02 (Safety / Mode dựng trên repository).
+- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 28 case, Gate, DEC-01..10). **Xong:** CORE-01, 03, 04, DB-02, DB-03, SAF-01, MOD-01, MOD-02; DB-01 một phần (migration khi khởi động → OPS-01). Tiếp: SEC-03 + SEC-05 (bí mật, che log, môi trường Binance).
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI chưa có (OPS-05).
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -45,4 +45,4 @@ cd binance_gateway && uv sync && uv run pytest -q && uv run ruff check .
 cd frontend && npm install && npm run check && npm run build
 ```
 
-Kết quả lần cuối (2026-12-15): backend 228 passed (có TimescaleDB thật), ruff sạch.
+Kết quả lần cuối (2026-12-15): backend 325 passed (có TimescaleDB thật), ruff sạch.
