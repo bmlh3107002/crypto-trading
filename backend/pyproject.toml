@@ -1,0 +1,31 @@
+[project]
+name = "crypto-trading"
+version = "0.1.0"
+description = "Crypto Trading — backend cho Binance Futures USDⓈ-M (intelligence, strategy, risk, safety, execution)"
+requires-python = ">=3.12"
+dependencies = [
+  "pydantic>=2.8",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/crypto_trading"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

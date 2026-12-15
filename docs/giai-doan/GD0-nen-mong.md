@@ -35,7 +35,7 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 | --- | --- | --- | --- |
 | DOC-01 | `CLAUDE.md`, `PROGRESS.md`, `docs/giai-doan/README.md`, `docs/ghi-chu-ky-thuat.md` theo mẫu bot vàng | `[x]` | Commit đầu tiên |
 | DOC-02 | Ghi nguồn gốc mọi module chép từ bot vàng (file + commit) trong nhật ký GĐ | `[ ]` | Làm cùng từng việc |
-| CORE-01 | Contract Pydantic bất biến (`frozen`, `extra=forbid`, datetime có tz → UTC); `model_copy` **luôn kiểm lại** | `[ ]` | Từ `contracts/base.py` bot vàng + bản vá KN-21 |
+| CORE-01 | Contract Pydantic bất biến (`frozen`, `extra=forbid`, datetime có tz → UTC); `model_copy` **luôn kiểm lại** | `[x]` | `backend/src/crypto_trading/contracts/base.py`, `common/time.py` (`UtcDatetime`); 36 test `tests/test_contract_base.py` |
 | CORE-02 | Contract → `contracts/openapi.json` → type TS; CI kiểm không lệch | `[ ]` | `backend/scripts/export_openapi.py`, `npm run gen:api` |
 | CORE-03 | Enum chuẩn: `SourceStatus`, `SafetyState`, `TradingMode` (`BACKTEST/PAPER/SHADOW/LIVE`), `BinanceEnv` (`TESTNET/MAINNET`) | `[ ]` | `common/enums.py` |
 | CORE-04 | Tiện ích thời gian (UTC, từ chối datetime không tz) / ID | `[ ]` | `common/time.py`, `common/ids.py` |
@@ -120,3 +120,14 @@ Kế hoạch chi tiết + checklist: `docs/ke-hoach/GD0-ke-hoach.md` (viết khi
 - Kiểm trong code bot vàng: **chưa có cảnh báo Telegram** (KN-17 chưa làm); Risk Engine / Ledger chỉ là khung (ledger trong bộ nhớ, `contract_size=100` gõ cứng); Strategy, Position, Performance rỗng; Execution chỉ có FSM. Hai lỗi phải tránh khi chép: F-02 (Risk không thấy lệnh cấm làn nhanh) và KN-02 (rủi ro chỉ tính khoảng SL).
 - Người dùng chốt DEC-01..07; DEC-08..10 là quy ước an toàn đi kèm.
 - Tạo repo, nhánh `develop`, DOC-01.
+
+### 2026-12-15 — CORE-01: lớp gốc `Contract`
+
+- **Nguồn:** `gold_trading@72b7dd2` `backend/src/gold_trading/contracts/base.py` + bản vá `model_copy` ở `contracts/market_view.py` đưa lên lớp gốc (KN-21 / F-10); `common/time.py` (chỉ kiểu `UtcDatetime`).
+- Dựng khung `backend/` (uv, Python 3.12, Pydantic 2.14.4, ruff). Máy dev chưa có `uv` → cài qua Homebrew.
+- Thêm so với bot vàng: `allow_inf_nan=False` (NaN/±Inf không bao giờ là giá hợp lệ), `validate_default=True`, `revalidate_instances="always"`, cấm `model_construct`.
+- **Soát bằng kịch bản riêng** (thử mọi đường tạo contract sai): tìm ra `BaseModel.copy(update=...)` — API cũ của Pydantic v1 vẫn còn ở v2 — **lách được kiểm tra** → cấm hẳn, thêm test. `__replace__`, pickle, `model_validate(dict)` an toàn.
+- **Thử đột biến** (gỡ từng lớp bảo vệ: `model_copy`, `model_construct`, `copy`, NaN, `forbid`, `revalidate_instances`, `validate_default`): ban đầu gỡ `revalidate_instances` mà test vẫn xanh vì test chỉ dùng luật chéo trường (Pydantic vẫn chạy lại validator `after`) → thêm test sai ở mức một trường; sau đó **mọi đột biến đều làm test đỏ**.
+- **Giới hạn còn lại:** `object.__setattr__` vẫn sửa được instance tại chỗ (Python không chặn được); instance bị sửa sẽ bị từ chối ở lần `model_copy` / `model_validate` / lồng vào contract khác. Code dự án không được dùng cách này.
+- Chuỗi số (Binance trả giá dạng chuỗi) → `Decimal` giữ chính xác; quy ước dùng `Decimal` hay `float` cho giá/tiền chốt khi làm contract nến (GĐ1).
+- Kết quả: `uv run pytest` 36 passed; `uv run ruff check .` sạch.

@@ -7,8 +7,8 @@
 
 ## Trạng thái hiện tại
 
-- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 28 case, Gate, DEC-01..10). Bắt đầu code từ CORE-01.
-- **Chờ người dùng:** tạo repo GitHub (để push + bật CI — OPS-05).
+- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 28 case, Gate, DEC-01..10). **CORE-01 xong** (2026-12-15). Tiếp: CORE-02 (cần FastAPI → làm cùng khung API) hoặc CORE-03/04.
+- Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI chưa có (OPS-05).
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
 ## Quyết định đã chốt
@@ -43,4 +43,4 @@ cd binance_gateway && uv sync && uv run pytest -q && uv run ruff check .
 cd frontend && npm install && npm run check && npm run build
 ```
 
-Kết quả lần cuối: chưa có code.
+Kết quả lần cuối (2026-12-15): backend 36 passed, ruff sạch.

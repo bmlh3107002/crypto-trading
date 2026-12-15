@@ -8,7 +8,7 @@ Chú thích: ✅ xong khung có test · 🟡 có một phần · ⬜ chưa làm
 
 | Thành phần | Trạng thái | Vị trí | Ghi chú |
 | --- | --- | --- | --- |
-| (chưa có code) | ⬜ | | Bắt đầu GĐ0 |
+| Data contract gốc | ✅ | `backend/src/crypto_trading/contracts/base.py` | CORE-01: `frozen`, `extra=forbid`, không NaN/Inf, kiểm mặc định, kiểm lại instance; `model_copy` kiểm lại; cấm `model_construct` và `copy` |
 
 ## Nguồn gốc từ bot vàng (`gold_trading` @ `72b7dd2`, chỉ đọc)
 
@@ -45,3 +45,4 @@ Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_
 - Bảng sự kiện/audit chỉ-thêm, trigger DB chặn UPDATE/DELETE.
 - TimescaleDB: không dùng `ALTER TABLE … DISABLE/ENABLE TRIGGER` trên hypertable (bài học bot vàng).
 - Postgres + psycopg 3: `INSERT … ON CONFLICT DO NOTHING` trả `rowcount = -1` → dùng `RETURNING` (bài học bot vàng).
+- Contract mới **luôn kế thừa `Contract`**; không dùng `object.__setattr__`, `model_construct`, `copy` để tạo/sửa contract.
