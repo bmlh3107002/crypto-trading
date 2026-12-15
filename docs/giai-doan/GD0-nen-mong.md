@@ -37,8 +37,8 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 | DOC-02 | Ghi nguồn gốc mọi module chép từ bot vàng (file + commit) trong nhật ký GĐ | `[ ]` | Làm cùng từng việc |
 | CORE-01 | Contract Pydantic bất biến (`frozen`, `extra=forbid`, datetime có tz → UTC); `model_copy` **luôn kiểm lại** | `[x]` | `backend/src/crypto_trading/contracts/base.py`, `common/time.py` (`UtcDatetime`); 36 test `tests/test_contract_base.py` |
 | CORE-02 | Contract → `contracts/openapi.json` → type TS; CI kiểm không lệch | `[ ]` | `backend/scripts/export_openapi.py`, `npm run gen:api` |
-| CORE-03 | Enum chuẩn: `SourceStatus`, `SafetyState`, `TradingMode` (`BACKTEST/PAPER/SHADOW/LIVE`), `BinanceEnv` (`TESTNET/MAINNET`) | `[ ]` | `common/enums.py` |
-| CORE-04 | Tiện ích thời gian (UTC, từ chối datetime không tz) / ID | `[ ]` | `common/time.py`, `common/ids.py` |
+| CORE-03 | Enum chuẩn: `SourceStatus`, `SafetyState`, `TradingMode` (`BACKTEST/PAPER/SHADOW/LIVE`), `BinanceEnv` (`TESTNET/MAINNET`) | `[x]` | `common/enums.py` (+ `MODES_BLOCKED_ON_SAMPLE`); `tests/test_enums.py` |
+| CORE-04 | Tiện ích thời gian (UTC, từ chối datetime không tz) / ID | `[x]` | `common/time.py` (`Clock`, `ensure_utc`, mốc mili-giây Binance bằng số nguyên), `common/ids.py`; `tests/test_time_ids.py` |
 | DB-01 | PostgreSQL/TimescaleDB (ghim phiên bản) + Alembic; migration chạy tự động khi khởi động | `[ ]` | `storage/schema.py`, `backend/migrations/` |
 | DB-02 | Bảng chỉ-thêm `safety_transitions`, `mode_changes`, `audit_log`, `login_events`; trigger DB chặn UPDATE/DELETE | `[ ]` | Migration `0001` |
 | DB-03 | Repository + khôi phục khi khởi động: ACTIVE → PAUSED (`STARTUP_REQUIRES_REVIEW`), HALTED giữ, LIVE/SHADOW → PAPER | `[ ]` | Có test chuỗi `"LIVE"` (bài học 0-C21 bot vàng) |
@@ -131,3 +131,13 @@ Kế hoạch chi tiết + checklist: `docs/ke-hoach/GD0-ke-hoach.md` (viết khi
 - **Giới hạn còn lại:** `object.__setattr__` vẫn sửa được instance tại chỗ (Python không chặn được); instance bị sửa sẽ bị từ chối ở lần `model_copy` / `model_validate` / lồng vào contract khác. Code dự án không được dùng cách này.
 - Chuỗi số (Binance trả giá dạng chuỗi) → `Decimal` giữ chính xác; quy ước dùng `Decimal` hay `float` cho giá/tiền chốt khi làm contract nến (GĐ1).
 - Kết quả: `uv run pytest` 36 passed; `uv run ruff check .` sạch.
+
+### 2026-12-15 — CORE-03, CORE-04: enum, thời gian, ID
+
+- **Nguồn:** `gold_trading@72b7dd2` `backend/src/gold_trading/common/enums.py` (chỉ `SourceStatus`, `SafetyState`, `TradingMode`; enum khác thêm ở giai đoạn dùng tới), `common/time.py` (`utcnow`), `common/ids.py` (`new_id`).
+- Thêm mới: `BinanceEnv` (DEC-08), `MODES_BLOCKED_ON_SAMPLE`; `@unique` cho mọi enum; test khóa **đúng tập giá trị** (thêm/bớt trạng thái an toàn phải sửa cả test). Pydantic từ chối giá trị "gần đúng" (`"live"`, `" LIVE"`, `"mainnet"`).
+- Thời gian: `Clock` (tiêm được cho test), `ensure_utc`, `from_epoch_ms` / `to_epoch_ms` / `floor_epoch_ms` cho mốc mili-giây Binance — hoàn toàn bằng số nguyên; `from_epoch_ms` chỉ nhận `int` không âm (từ chối `bool`, `float`, chuỗi); `to_epoch_ms` từ chối phần dưới mili-giây (không làm tròn âm thầm). Giá trị tham chiếu (1499040000000 = 2017-07-03, 1577836800000, 1704067200000) kiểm chéo bằng `calendar.timegm`.
+- `new_id`: kiểm tiền tố (chữ thường/số, 1–16 ký tự). ID tất định (`jobKey`, `newClientOrderId`) **không** dùng hàm này — làm ở giai đoạn dùng tới.
+- **Soát bằng kịch bản riêng:** (1) docstring ban đầu nói "float làm tròn sai" — thử 200.000 mốc thật thì float **chưa lệch lần nào** → sửa lời cho đúng (dùng số nguyên vì có bảo đảm, không phải vì đã thấy float sai); (2) mốc vượt năm 9999 ném `OverflowError` thay vì `ValueError` rõ → sửa + test; (3) Pydantic nhận `b"LIVE"` cho enum (bytes → str, đúng giá trị) — không nguy hiểm, giữ nguyên.
+- **Thử đột biến** 8 kiểm tra (kiểu int, âm, dưới mili-giây, đổi sang float, trước epoch, tz, tiền tố, overflow): mọi đột biến đều làm test đỏ.
+- Kết quả: `uv run pytest` 108 passed; ruff sạch.
