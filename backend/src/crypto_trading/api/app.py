@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from crypto_trading.api import safety as safety_api
 from crypto_trading.auth.web import AuthService
 from crypto_trading.common.enums import SafetyState, TradingMode
 from crypto_trading.common.time import Clock, utcnow
@@ -63,4 +64,5 @@ def create_app(
                       allows_new_orders=safety.allows_new_orders())
 
     app.include_router(auth.router())
+    app.include_router(safety_api.router(repo, safety, auth, clock))
     return app

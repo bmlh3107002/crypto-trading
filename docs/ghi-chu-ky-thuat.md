@@ -14,6 +14,7 @@ Chú thích: ✅ xong khung có test · 🟡 có một phần · ⬜ chưa làm
 | Bí mật / log / môi trường Binance | ✅ | `ops/logging.py`, `common/secrets.py`, `config/binance.py` | SEC-03, SEC-05: che log theo giá trị + mẫu Binance; `Secret`; URL cố định theo `CT_BINANCE_ENV` |
 | Binance gateway (chỉ đọc) + kiểm khóa | ✅ | `binance_gateway/`, `security/api_key_check.py`, `ops/gateway_check.py` | BNG-01/02, SEC-04: ký HMAC, đồng hồ server, weight/429/418, 3 GET; `ct-gateway check` |
 | Đăng nhập + khung API | ✅ | `security/password.py`, `config/auth.py`, `auth/`, `api/app.py` | SEC-01/02: một mật khẩu (scrypt), phiên bộ nhớ, khóa tạm, reauth một lần; mọi route cần đăng nhập trừ `/api/health`, `/api/auth/login` |
+| Kill switch | ✅ | `api/safety.py`, `safety/break_glass.py` | SAF-02 (API), SAF-03: HALT không cần reauth; thoát HALTED cần reauth; `ct-break-glass` chỉ HALT |
 | Enum / thời gian / ID | ✅ | `backend/src/crypto_trading/common/` | CORE-03/04: `BinanceEnv`; mốc mili-giây Binance bằng số nguyên; `Clock` tiêm được |
 
 ## Nguồn gốc từ bot vàng (`gold_trading` @ `72b7dd2`, chỉ đọc)

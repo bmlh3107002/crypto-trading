@@ -15,6 +15,7 @@ dependencies = [
 [project.scripts]
 ct-gateway = "crypto_trading.ops.gateway_check:main"
 ct-hash-password = "crypto_trading.security.password:main"
+ct-break-glass = "crypto_trading.safety.break_glass:main"
 
 [dependency-groups]
 dev = [
