@@ -7,7 +7,7 @@
 
 ## Trạng thái hiện tại
 
-- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 28 case, Gate, DEC-01..10). **Xong:** CORE-01, 03, 04, DB-02, DB-03, SAF-01, SAF-03, MOD-01, MOD-02, SEC-01, SEC-02, SEC-03, SEC-05, BNG-01, BNG-02; một phần: DB-01, SEC-04, SAF-02 (API xong, nút Dashboard → DSH-01). Tiếp: OPS (Docker compose, .env, log, đồng hồ, ổ đĩa) → DB-04 → DSH-01.
+- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 33 case, Gate, DEC-01..11). **Xong:** CORE-01, 03, 04, DB-02, DB-03, SAF-01, SAF-03, MOD-01, MOD-02, SEC-01, SEC-02, SEC-03, SEC-05, BNG-01, BNG-02; một phần: DB-01, SEC-04, SAF-02 (API xong, nút Dashboard → DSH-01). Tiếp: OPS (Docker compose, .env, log, đồng hồ, ổ đĩa) → DB-04 → DSH-01.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI chưa có (OPS-05).
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
