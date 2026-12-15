@@ -7,7 +7,7 @@
 
 ## Trạng thái hiện tại
 
-- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 28 case, Gate, DEC-01..10). **Xong:** CORE-01, 03, 04, DB-02, DB-03, SAF-01, MOD-01, MOD-02, SEC-03, SEC-05, BNG-01, BNG-02; một phần: DB-01, SEC-04 (nối lúc khởi động → OPS-01). **Chờ người dùng:** xác nhận DEC-11. Tiếp: SEC-01..02 (đăng nhập một mật khẩu).
+- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 28 case, Gate, DEC-01..10). **Xong:** CORE-01, 03, 04, DB-02, DB-03, SAF-01, MOD-01, MOD-02, SEC-03, SEC-05, BNG-01, BNG-02; một phần: DB-01, SEC-04 (nối lúc khởi động → OPS-01). Tiếp: SEC-01..02 (đăng nhập một mật khẩu).
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI chưa có (OPS-05).
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -22,7 +22,7 @@
 | Nơi chạy | Docker trên máy Windows, song song bot vàng: project `crypto-trading`, container `ct-*`, cổng `127.0.0.1:8090` (DEC-06) |
 | Người dùng | Một người; **không Keycloak**, đăng nhập **một mật khẩu** (băm trong `.env`) + Tailscale (DEC-07) |
 | Môi trường | Mặc định **TESTNET**; MAINNET + LIVE khóa mặc định (DEC-08) |
-| Khóa API | Một khóa: đọc + Futures, không quyền rút, có giới hạn IP, tự kiểm lúc khởi động (DEC-09) |
+| Khóa API | Một khóa: đọc + Futures, không quyền rút, có giới hạn IP, tự kiểm lúc khởi động (DEC-09); tắt cả quyền chuyển nội bộ (DEC-11) |
 | Ngôn ngữ / stack | Python + `uv`, FastAPI/Pydantic, SQLAlchemy 2 Core + psycopg 3, Alembic, TimescaleDB; React 18 + TS + Vite, i18next tiếng Việt, theme CutlotDesk, `lightweight-charts@4.2.1` |
 | Cấu trúc | Monorepo: `backend/`, `binance_gateway/`, `frontend/`, `contracts/`, `ops/`, `deploy/` |
 | Contract | Pydantic là nguồn sự thật → `contracts/openapi.json` → type TS |
