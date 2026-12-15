@@ -13,6 +13,7 @@ Chú thích: ✅ xong khung có test · 🟡 có một phần · ⬜ chưa làm
 | Safety / Mode | ✅ | `safety/supervisor.py`, `modes/manager.py` | SAF-01, MOD-01..02: đọc DB mỗi lần; LIVE cần `LiveGates` (mặc định chặn) + mật khẩu + câu xác nhận + checklist |
 | Bí mật / log / môi trường Binance | ✅ | `ops/logging.py`, `common/secrets.py`, `config/binance.py` | SEC-03, SEC-05: che log theo giá trị + mẫu Binance; `Secret`; URL cố định theo `CT_BINANCE_ENV` |
 | Binance gateway (chỉ đọc) + kiểm khóa | ✅ | `binance_gateway/`, `security/api_key_check.py`, `ops/gateway_check.py` | BNG-01/02, SEC-04: ký HMAC, đồng hồ server, weight/429/418, 3 GET; `ct-gateway check` |
+| Đăng nhập + khung API | ✅ | `security/password.py`, `config/auth.py`, `auth/`, `api/app.py` | SEC-01/02: một mật khẩu (scrypt), phiên bộ nhớ, khóa tạm, reauth một lần; mọi route cần đăng nhập trừ `/api/health`, `/api/auth/login` |
 | Enum / thời gian / ID | ✅ | `backend/src/crypto_trading/common/` | CORE-03/04: `BinanceEnv`; mốc mili-giây Binance bằng số nguyên; `Clock` tiêm được |
 
 ## Nguồn gốc từ bot vàng (`gold_trading` @ `72b7dd2`, chỉ đọc)
@@ -58,6 +59,8 @@ Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_
 - URL Binance chỉ lấy từ `config/binance.py::endpoints_for`; đổi URL phải ghi nguồn tài liệu + ngày đọc.
 - `binance_gateway` **chỉ GET** tới `READ_ONLY_PATHS`; thêm endpoint ghi = việc GĐ9, review riêng, sửa test quét. Backend dùng gateway qua phụ thuộc đường dẫn (`[tool.uv.sources]`) — Docker phải chép cả hai thư mục.
 - Bộ lọc sàn / giới hạn weight **khác nhau giữa testnet và mainnet** (đo 2026-12-15) → luôn đọc từ `exchangeInfo` của môi trường đang dùng.
+- Route mới mặc định cần đăng nhập. Thêm route công khai = sửa `auth/web.py::PUBLIC_PATHS` **và** test `test_public_paths_are_exactly_the_allowed_ones`. Thao tác nguy hiểm gọi `app.state.auth.require_reauth(request)`.
+- Test API: `TestClient(app, base_url=CT_PUBLIC_URL, headers={"Origin": CT_PUBLIC_URL})`; băm mật khẩu test dùng `n=2**14` cho nhanh.
 - Code gửi lệnh (GĐ9) phải gọi `SafetySupervisor.allows_new_orders()` **ngay trước** khi gửi; không cache kết quả.
 - Ghi chuyển Safety / Mode: luôn đặt `prev_*_id` = sự kiện cuối đã đọc; `StaleStateError` → đọc lại, không ghi đè.
 
