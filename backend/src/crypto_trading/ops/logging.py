@@ -6,7 +6,8 @@ Nguồn: gold_trading@72b7dd2 ``ops/logging.py`` (``redact``, ``register_secret`
 - Bỏ mẫu của Keycloak / OIDC / token Gateway MT5 (không còn dùng). Bỏ ``code``/``state`` khỏi danh
   sách tên tham số (ở đây ``state=ACTIVE`` là trạng thái Safety, không phải bí mật OIDC).
 - Thêm mẫu Binance: header ``X-MBX-APIKEY``, tham số ``signature`` / ``apiKey`` / ``listenKey`` /
-  ``secret``, listenKey trong đường dẫn WebSocket, cookie phiên ``__Host-ct_session``, băm mật khẩu.
+  ``secret``, listenKey trong đường dẫn WebSocket, cookie phiên ``__Host-ct_session``, băm mật
+  khẩu (``scrypt:…``).
 - Che cả các trường ``extra`` của bản ghi log, không chỉ ``msg``.
 
 ``register_secret()``: bí mật đã biết giá trị (khóa API, mật khẩu băm, listenKey) bị che ở **mọi
@@ -48,7 +49,7 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     # Mật khẩu trong URL database.
     (re.compile(r"(?i)(postgres(?:ql)?(?:\+\w+)?://[^:/\s@]+:)[^@\s]+@"), r"\1***@"),
     # Chuỗi băm mật khẩu scrypt (SEC-01) đứng một mình.
-    (re.compile(r"\bscrypt\$[A-Za-z0-9$=+/._-]+"), "scrypt$***"),
+    (re.compile(r"\bscrypt:[A-Za-z0-9:=+/._-]+"), "scrypt:***"),
 ]
 
 _KNOWN_SECRETS: set[str] = set()

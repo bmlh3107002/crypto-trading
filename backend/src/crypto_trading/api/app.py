@@ -8,6 +8,7 @@ dependency toàn cục). Chỉ chép phần khung; route nghiệp vụ thêm ở
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Literal
 
 from fastapi import Depends, FastAPI
 from pydantic import BaseModel
@@ -15,7 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from crypto_trading.api import safety as safety_api
 from crypto_trading.auth.web import AuthService
-from crypto_trading.common.enums import SafetyState, TradingMode
+from crypto_trading.common.enums import BinanceEnv, SafetyState, TradingMode
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.config.auth import AuthConfig
 from crypto_trading.modes.manager import ModeManager
@@ -29,16 +30,25 @@ class Health(BaseModel):
     status: str
 
 
+KeyCheckView = Literal["NOT_RUN", "OK", "FAILED", "UNKNOWN", "NOT_APPLICABLE"]
+
+
 class Status(BaseModel):
     safety: SafetyState
     mode: TradingMode
     allows_new_orders: bool
+    binance_env: BinanceEnv
+    #: Kết quả kiểm quyền khóa lần gần nhất (SEC-04). ``NOT_RUN`` = chưa chạy (nối ở OPS-01).
+    api_key_check: KeyCheckView
+    #: Nguồn dữ liệu giá. GĐ0 chưa nạp giá → ``NONE`` (không bao giờ giả là có).
+    market_data: Literal["NONE", "SAMPLE", "BINANCE"]
 
 
 def create_app(
     repo: SqlRepository,
     auth_config: AuthConfig,
     *,
+    binance_env: BinanceEnv,
     clock: Clock = utcnow,
     verify: Callable[[object], bool] | None = None,
 ) -> FastAPI:
@@ -52,6 +62,8 @@ def create_app(
     app.state.auth = auth
     app.state.safety = safety
     app.state.modes = modes
+    app.state.binance_env = BinanceEnv(binance_env)
+    app.state.api_key_check = "NOT_RUN"
 
     @app.get("/api/health", response_model=Health)
     def health() -> Health:
@@ -61,7 +73,9 @@ def create_app(
     @app.get("/api/status", response_model=Status)
     def status() -> Status:
         return Status(safety=safety.state, mode=modes.mode,
-                      allows_new_orders=safety.allows_new_orders())
+                      allows_new_orders=safety.allows_new_orders(),
+                      binance_env=app.state.binance_env, api_key_check=app.state.api_key_check,
+                      market_data="NONE")
 
     app.include_router(auth.router())
     app.include_router(safety_api.router(repo, safety, auth, clock))

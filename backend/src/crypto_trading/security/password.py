@@ -1,7 +1,9 @@
 """Băm và kiểm mật khẩu Dashboard (SEC-01, DEC-07).
 
 - Thuật toán: scrypt (``hashlib.scrypt``, thư viện chuẩn) — không lưu mật khẩu thô ở đâu cả.
-- Định dạng chuỗi băm: ``scrypt$<n>$<r>$<p>$<salt base64>$<hash base64>``.
+- Định dạng chuỗi băm: ``scrypt:<n>:<r>:<p>:<salt base64>:<hash base64>``. Dùng ``:`` (không dùng
+  ``$`` như nhiều thư viện): ``$`` bị shell và file ``.env`` của Docker Compose hiểu là biến → chuỗi
+  bị cắt âm thầm (lỗi gặp khi chạy thử 2026-12-15).
   Mặc định n = 2^15, r = 8, p = 1, muối 16 byte, khóa 32 byte (đo trên máy dev: ~0,06 s / lần).
 - Chuỗi băm đặt trong ``.env`` (``CT_DASHBOARD_PASSWORD_HASH``), sinh bằng lệnh
   ``ct-hash-password``.
@@ -60,15 +62,15 @@ def hash_password(password: str, *, n: int = N_DEFAULT, salt: bytes | None = Non
     salt = salt if salt is not None else secrets.token_bytes(SALT_BYTES)
     key = _derive(password, salt, n, R_DEFAULT, P_DEFAULT)
     b = base64.b64encode
-    return f"scrypt${n}${R_DEFAULT}${P_DEFAULT}${b(salt).decode()}${b(key).decode()}"
+    return f"scrypt:{n}:{R_DEFAULT}:{P_DEFAULT}:{b(salt).decode()}:{b(key).decode()}"
 
 
 def parse_hash(encoded: str) -> ScryptHash:
     if not isinstance(encoded, str):
         raise PasswordHashError("chuỗi băm phải là chuỗi")
-    parts = encoded.split("$")
+    parts = encoded.split(":")
     if len(parts) != 6 or parts[0] != "scrypt":
-        raise PasswordHashError("chuỗi băm không đúng định dạng scrypt$n$r$p$salt$hash")
+        raise PasswordHashError("chuỗi băm không đúng định dạng scrypt:n:r:p:salt:hash")
     try:
         n, r, p = (int(x) for x in parts[1:4])
         salt = base64.b64decode(parts[4], validate=True)

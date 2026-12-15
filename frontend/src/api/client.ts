@@ -1,0 +1,82 @@
+import type { components } from "./schema";
+
+export type Status = components["schemas"]["Status"];
+export type SafetyView = components["schemas"]["SafetyView"];
+export type SafetyTransition = components["schemas"]["SafetyTransition"];
+export type SafetyCommand = components["schemas"]["SafetyCommand"];
+export type SafetyState = components["schemas"]["SafetyState"];
+export type TradingMode = components["schemas"]["TradingMode"];
+export type BinanceEnv = components["schemas"]["BinanceEnv"];
+export type AuthStatus = components["schemas"]["AuthStatus"];
+
+export type ApiErrorKind =
+  | "network"
+  | "unauthorized"
+  | "forbidden"
+  | "locked"
+  | "conflict"
+  | "validation"
+  | "server";
+
+/** Lỗi đã phân loại. UI chỉ hiện thông báo i18n theo `kind`, không hiện chi tiết thô từ API. */
+export class ApiError extends Error {
+  constructor(
+    public readonly kind: ApiErrorKind,
+    public readonly status: number | null,
+  ) {
+    super(kind);
+    this.name = "ApiError";
+  }
+}
+
+type UnauthorizedListener = () => void;
+const unauthorizedListeners = new Set<UnauthorizedListener>();
+/** Gọi khi API trả 401 (phiên hết hạn): App chuyển về màn hình đăng nhập. */
+export function onUnauthorized(fn: UnauthorizedListener): () => void {
+  unauthorizedListeners.add(fn);
+  return () => {
+    unauthorizedListeners.delete(fn);
+  };
+}
+
+export function kindFor(status: number): ApiErrorKind {
+  if (status === 401) return "unauthorized";
+  if (status === 403 || status === 404) return "forbidden";
+  if (status === 423) return "locked";
+  if (status === 409) return "conflict";
+  if (status === 400 || status === 422) return "validation";
+  return "server";
+}
+
+async function request<T>(path: string, init?: RequestInit, opts: { authCall?: boolean } = {}): Promise<T> {
+  let res: Response;
+  try {
+    // Cookie phiên HttpOnly do trình duyệt tự gửi (cùng origin); JS không đọc / giữ token.
+    res = await fetch(path, {
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      ...init,
+    });
+  } catch {
+    throw new ApiError("network", null);
+  }
+  if (!res.ok) {
+    const kind = kindFor(res.status);
+    // Sai mật khẩu ở form đăng nhập / nhập lại cũng là 401 — không coi là hết phiên.
+    if (kind === "unauthorized" && !opts.authCall) unauthorizedListeners.forEach((fn) => fn());
+    throw new ApiError(kind, res.status);
+  }
+  return (await res.json()) as T;
+}
+
+const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
+
+export const api = {
+  me: () => request<AuthStatus>("/api/auth/me", undefined, { authCall: true }),
+  login: (password: string) => request<AuthStatus>("/api/auth/login", post({ password }), { authCall: true }),
+  logout: () => request<AuthStatus>("/api/auth/logout", post({})),
+  reauth: (password: string) => request<AuthStatus>("/api/auth/reauth", post({ password }), { authCall: true }),
+  status: () => request<Status>("/api/status"),
+  safety: () => request<SafetyView>("/api/safety"),
+  safetyCommand: (action: SafetyCommand["action"]) => request<SafetyView>("/api/safety", post({ action })),
+};

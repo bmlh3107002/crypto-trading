@@ -15,6 +15,7 @@ Chú thích: ✅ xong khung có test · 🟡 có một phần · ⬜ chưa làm
 | Binance gateway (chỉ đọc) + kiểm khóa | ✅ | `binance_gateway/`, `security/api_key_check.py`, `ops/gateway_check.py` | BNG-01/02, SEC-04: ký HMAC, đồng hồ server, weight/429/418, 3 GET; `ct-gateway check` |
 | Đăng nhập + khung API | ✅ | `security/password.py`, `config/auth.py`, `auth/`, `api/app.py` | SEC-01/02: một mật khẩu (scrypt), phiên bộ nhớ, khóa tạm, reauth một lần; mọi route cần đăng nhập trừ `/api/health`, `/api/auth/login` |
 | Kill switch | ✅ | `api/safety.py`, `safety/break_glass.py` | SAF-02 (API), SAF-03: HALT không cần reauth; thoát HALTED cần reauth; `ct-break-glass` chỉ HALT |
+| Frontend | 🟡 | `frontend/` | DSH-01: Đăng nhập, Tổng quan, kill switch; theme CutlotDesk; type TS sinh từ `contracts/openapi.json` |
 | Enum / thời gian / ID | ✅ | `backend/src/crypto_trading/common/` | CORE-03/04: `BinanceEnv`; mốc mili-giây Binance bằng số nguyên; `Clock` tiêm được |
 
 ## Nguồn gốc từ bot vàng (`gold_trading` @ `72b7dd2`, chỉ đọc)
@@ -78,3 +79,13 @@ cd backend && CT_TEST_DATABASE_URL=postgresql+psycopg://ct:ct_test_only@127.0.0.
 ```
 
 Mỗi test một DB mới tạo từ DB mẫu `ct_test_template` (đã migrate, `ALLOW_CONNECTIONS false`). Mật khẩu `ct_test_only` chỉ dùng cho container test cục bộ.
+
+## Chạy dev (máy Mac)
+
+1. Container DB test (mục "Test DB") + database `ct_dev`.
+2. `backend/.env.dev.local` theo mẫu `backend/.env.example` (git bỏ qua `.env.*`); mật khẩu: `cd backend && uv run ct-hash-password`.
+3. Backend: `bash ops/scripts/dev_backend.sh` (127.0.0.1:8000, tự chạy migration). Frontend: `cd frontend && npm run dev` (5173, proxy `/api`). Mở `http://localhost:5173` (`CT_PUBLIC_URL` phải đúng địa chỉ này).
+
+- Chuỗi băm mật khẩu dạng `scrypt:n:r:p:muối:băm` — **không dùng `$`** (shell và `.env` của Docker Compose nội suy `$`).
+- Test API bằng `TestClient` phải dùng base URL `https://` (httpx không gửi cookie `Secure` qua http, trình duyệt thì có với localhost).
+- Đổi contract / API: `cd backend && uv run python scripts/export_openapi.py` rồi `cd frontend && npm run gen:api`.

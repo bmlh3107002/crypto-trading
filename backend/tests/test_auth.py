@@ -70,8 +70,23 @@ def test_hash_reference_value_with_fixed_salt():
     salt = bytes(range(16))
     want = hashlib.scrypt(PASSWORD.encode(), salt=salt, n=2**14, r=8, p=1, dklen=32)
     h = hash_password(PASSWORD, n=2**14, salt=salt)
-    assert h == (f"scrypt$16384$8$1${base64.b64encode(salt).decode()}$"
+    assert h == (f"scrypt:16384:8:1:{base64.b64encode(salt).decode()}:"
                  f"{base64.b64encode(want).decode()}")
+
+
+def test_hash_is_env_file_safe():
+    # Dán thẳng vào .env (shell, Docker Compose, PowerShell) không bị hiểu sai: không có $ ` " ' \
+    # khoảng trắng hay #.
+    import re
+
+    for _ in range(20):
+        h = hash_password(PASSWORD, n=2**14)
+        assert re.fullmatch(r"scrypt:[0-9]+:[0-9]+:[0-9]+:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+", h)
+
+
+def test_old_dollar_format_rejected():
+    with pytest.raises(PasswordHashError):
+        parse_hash(HASH.replace(":", "$"))
 
 
 @pytest.mark.parametrize("bad", ["", "short", "x" * 11, "x" * 1025, None])
@@ -81,13 +96,13 @@ def test_hash_rejects_bad_passwords(bad):
 
 
 @pytest.mark.parametrize("bad", [
-    "", "plain", "bcrypt$1$2$3$4$5", "scrypt$16384$8$1$AAAA", HASH.replace("scrypt", "SCRYPT"),
-    HASH.replace("$16384$", "$1024$"),  # n quá yếu
-    HASH.replace("$16384$", "$20000$"),  # không phải lũy thừa 2
-    HASH.replace("$8$1$", "$1$1$"),  # r khác
-    HASH.rsplit("$", 1)[0] + "$!!!notbase64",
-    HASH.rsplit("$", 1)[0] + "$" + "QUFB",  # khóa 3 byte
-    "scrypt$16384$8$1$QUFB$" + HASH.rsplit("$", 1)[1],  # muối 3 byte
+    "", "plain", "bcrypt:1:2:3:4:5", "scrypt:16384:8:1:AAAA", HASH.replace("scrypt", "SCRYPT"),
+    HASH.replace(":16384:", ":1024:"),  # n quá yếu
+    HASH.replace(":16384:", ":20000:"),  # không phải lũy thừa 2
+    HASH.replace(":8:1:", ":1:1:"),  # r khác
+    HASH.rsplit(":", 1)[0] + ":!!!notbase64",
+    HASH.rsplit(":", 1)[0] + ":" + "QUFB",  # khóa 3 byte
+    "scrypt:16384:8:1:QUFB:" + HASH.rsplit(":", 1)[1],  # muối 3 byte
 ])
 def test_parse_hash_rejects_weak_or_broken(bad):
     with pytest.raises(PasswordHashError):
@@ -105,7 +120,7 @@ def test_hash_cli_never_prints_password(capsys):
     out = capsys.readouterr()
     assert PASSWORD not in out.out + out.err
     line = out.out.strip()
-    assert line.startswith(f"{PASSWORD_HASH_VAR}=scrypt$")
+    assert line.startswith(f"{PASSWORD_HASH_VAR}=scrypt:")
     assert verify_password(PASSWORD, parse_hash(line.split("=", 1)[1]))
 
 
@@ -113,7 +128,7 @@ def test_hash_cli_never_prints_password(capsys):
 def test_hash_cli_mismatch_or_short(answers, code, capsys):
     it = iter(answers)
     assert pw.main([], ask=lambda _: next(it)) == code
-    assert "scrypt$" not in capsys.readouterr().out
+    assert "scrypt:" not in capsys.readouterr().out
 
 
 # --- cấu hình -----------------------------------------------------------------------------
@@ -140,8 +155,8 @@ def test_auth_config_missing_or_bad_hash_refuses_start():
     with pytest.raises(ConfigError, match="Thiếu"):
         load_auth_config({PUBLIC_URL_VAR: URL})
     with pytest.raises(ConfigError) as e:
-        load_auth_config({PUBLIC_URL_VAR: URL, PASSWORD_HASH_VAR: HASH.replace("$8$1$", "$1$1$")})
-    assert HASH.rsplit("$", 1)[1] not in str(e.value)  # không in chuỗi băm
+        load_auth_config({PUBLIC_URL_VAR: URL, PASSWORD_HASH_VAR: HASH.replace(":8:1:", ":1:1:")})
+    assert HASH.rsplit(":", 1)[1] not in str(e.value)  # không in chuỗi băm
     cfg = load_auth_config({PUBLIC_URL_VAR: URL, PASSWORD_HASH_VAR: HASH})
     assert HASH not in repr(cfg)
 
@@ -162,7 +177,7 @@ def app_repo(sqlite_file_repo):
 @pytest.fixture
 def client(app_repo, clock):
     cfg = load_auth_config({PUBLIC_URL_VAR: URL, PASSWORD_HASH_VAR: HASH})
-    app = create_app(app_repo, cfg, clock=clock)
+    app = create_app(app_repo, cfg, clock=clock, binance_env="TESTNET")
     with TestClient(app, base_url=URL, headers={"Origin": URL}) as c:
         yield c
 
@@ -202,7 +217,8 @@ def test_login_flow_cookie_flags_and_status(client, app_repo):
         assert flag.lower() in sc.lower()
     assert "domain" not in sc.lower()  # cookie __Host- không được có Domain
     s = client.get("/api/status").json()
-    assert s == {"safety": "PAUSED", "mode": "PAPER", "allows_new_orders": False}
+    assert s == {"safety": "PAUSED", "mode": "PAPER", "allows_new_orders": False,
+                 "binance_env": "TESTNET", "api_key_check": "NOT_RUN", "market_data": "NONE"}
     assert client.get("/api/auth/me").json() == {"authenticated": True}
     ev = app_repo.login_events()[0]
     assert ev.outcome == "SUCCESS" and ev.reason_code is None
@@ -249,7 +265,7 @@ def test_lockout_does_not_verify_password_while_locked(app_repo, clock):
         calls.append(p)
         return False
 
-    app = create_app(app_repo, cfg, clock=clock, verify=verify)
+    app = create_app(app_repo, cfg, clock=clock, verify=verify, binance_env="TESTNET")
     with TestClient(app, base_url=URL, headers={"Origin": URL}) as c:
         for _ in range(5):
             login(c, "x")

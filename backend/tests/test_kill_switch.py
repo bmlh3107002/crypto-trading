@@ -31,7 +31,7 @@ def clock():
 @pytest.fixture
 def client(repo, clock):
     cfg = load_auth_config({PUBLIC_URL_VAR: URL, PASSWORD_HASH_VAR: HASH})
-    with TestClient(create_app(repo, cfg, clock=clock), base_url=URL,
+    with TestClient(create_app(repo, cfg, clock=clock, binance_env="TESTNET"), base_url=URL,
                     headers={"Origin": URL}) as c:
         assert c.post("/api/auth/login", json={"password": PASSWORD}).status_code == 200
         yield c
@@ -46,7 +46,7 @@ def cmd(c, action):
 
 def test_requires_login(repo, clock):
     cfg = load_auth_config({PUBLIC_URL_VAR: URL, PASSWORD_HASH_VAR: HASH})
-    with TestClient(create_app(repo, cfg, clock=clock), base_url=URL,
+    with TestClient(create_app(repo, cfg, clock=clock, binance_env="TESTNET"), base_url=URL,
                     headers={"Origin": URL}) as c:
         assert c.get("/api/safety").status_code == 401
         assert cmd(c, "HALT").status_code == 401

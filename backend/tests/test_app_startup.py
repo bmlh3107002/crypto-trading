@@ -1,0 +1,75 @@
+"""CORE-02 (OpenAPI không lệch) + khởi động từ biến môi trường (DB-01: migration tự chạy)."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+from crypto_trading.api.main import create_app_from_env
+from crypto_trading.config.binance import ConfigError
+from crypto_trading.ops.logging import _clear_registered_secrets_for_tests
+from crypto_trading.storage.repository import SqlRepository
+from tests.test_auth import HASH, PASSWORD
+from tests.test_records import st
+
+BACKEND = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    _clear_registered_secrets_for_tests()
+    yield
+    _clear_registered_secrets_for_tests()
+
+
+def test_openapi_json_in_sync_with_code():
+    r = subprocess.run([sys.executable, "scripts/export_openapi.py", "--check"], cwd=BACKEND,
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+def env_for(url: str, **over: str) -> dict[str, str]:
+    e = {"CT_DATABASE_URL": url, "CT_BINANCE_ENV": "TESTNET",
+         "CT_PUBLIC_URL": "https://localhost:8090", "CT_DASHBOARD_PASSWORD_HASH": HASH,
+         "CT_LOG_LEVEL": "WARNING"}
+    e.update(over)
+    return {k: v for k, v in e.items() if v != ""}
+
+
+@pytest.mark.parametrize("missing", ["CT_DATABASE_URL", "CT_BINANCE_ENV", "CT_PUBLIC_URL",
+                                     "CT_DASHBOARD_PASSWORD_HASH"])
+def test_missing_config_refuses_to_start(missing):
+    with pytest.raises(ConfigError):
+        create_app_from_env(env_for("postgresql+psycopg://x:y@127.0.0.1:1/z", **{missing: ""}))
+
+
+def test_fresh_db_migrated_and_app_works(pg_template):
+    from tests.conftest import drop_database, fresh_database
+
+    url = fresh_database(pg_template, template=None)  # DB rỗng, chưa migrate
+    try:
+        app = create_app_from_env(env_for(url))
+        with TestClient(app, base_url="https://localhost:8090",
+                        headers={"Origin": "https://localhost:8090"}) as c:
+            assert c.post("/api/auth/login", json={"password": PASSWORD}).status_code == 200
+            s = c.get("/api/status").json()
+            assert (s["safety"], s["mode"], s["binance_env"]) == ("PAUSED", "PAPER", "TESTNET")
+        repo = SqlRepository.from_url(url)
+        with repo.engine.connect() as conn:
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0001"
+        repo.engine.dispose()
+    finally:
+        drop_database(pg_template, url)
+
+
+def test_restart_applies_startup_rules(pg_url):
+    repo = SqlRepository.from_url(pg_url)
+    repo.append_safety(st(from_state="PAUSED", to_state="ACTIVE"))
+    create_app_from_env(env_for(pg_url))
+    assert repo.last_safety().to_state == "PAUSED"  # ACTIVE → PAUSED khi khởi động
+    repo.engine.dispose()
