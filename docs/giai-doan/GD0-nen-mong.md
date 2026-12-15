@@ -39,9 +39,9 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 | CORE-02 | Contract → `contracts/openapi.json` → type TS; CI kiểm không lệch | `[ ]` | `backend/scripts/export_openapi.py`, `npm run gen:api` |
 | CORE-03 | Enum chuẩn: `SourceStatus`, `SafetyState`, `TradingMode` (`BACKTEST/PAPER/SHADOW/LIVE`), `BinanceEnv` (`TESTNET/MAINNET`) | `[x]` | `common/enums.py` (+ `MODES_BLOCKED_ON_SAMPLE`); `tests/test_enums.py` |
 | CORE-04 | Tiện ích thời gian (UTC, từ chối datetime không tz) / ID | `[x]` | `common/time.py` (`Clock`, `ensure_utc`, mốc mili-giây Binance bằng số nguyên), `common/ids.py`; `tests/test_time_ids.py` |
-| DB-01 | PostgreSQL/TimescaleDB (ghim phiên bản) + Alembic; migration chạy tự động khi khởi động | `[ ]` | `storage/schema.py`, `backend/migrations/` |
-| DB-02 | Bảng chỉ-thêm `safety_transitions`, `mode_changes`, `audit_log`, `login_events`; trigger DB chặn UPDATE/DELETE | `[ ]` | Migration `0001` |
-| DB-03 | Repository + khôi phục khi khởi động: ACTIVE → PAUSED (`STARTUP_REQUIRES_REVIEW`), HALTED giữ, LIVE/SHADOW → PAPER | `[ ]` | Có test chuỗi `"LIVE"` (bài học 0-C21 bot vàng) |
+| DB-01 | PostgreSQL/TimescaleDB (ghim phiên bản) + Alembic; migration chạy tự động khi khởi động | `[~]` | `storage/schema.py`, `backend/migrations/` (0001), TimescaleDB `2.17.2-pg16`. Còn: chạy migration tự động khi khởi động container (làm cùng OPS-01) |
+| DB-02 | Bảng chỉ-thêm `safety_transitions`, `mode_changes`, `audit_log`, `login_events`; trigger DB chặn UPDATE/DELETE | `[x]` | Migration `0001`: trigger chặn UPDATE/DELETE **và TRUNCATE**, CHECK giá trị enum, xích `prev_*_id` UNIQUE `NULLS NOT DISTINCT`; contract `contracts/records.py` |
+| DB-03 | Repository + khôi phục khi khởi động: ACTIVE → PAUSED (`STARTUP_REQUIRES_REVIEW`), HALTED giữ, LIVE/SHADOW → PAPER | `[x]` | `storage/repository.py`, `storage/startup.py`: mode khởi động **luôn PAPER**; lịch sử Safety không đọc được → từ chối khởi động |
 | DB-04 | Sao lưu tự động mỗi 24 giờ (chờ 5 phút sau khởi động), kiểm SHA-256 + `pg_restore --list`, giữ 14 bản; lệnh khôi phục từ chối file hỏng / backend còn chạy; **diễn tập khôi phục** | `[ ]` | Từ `ops/backup/` bot vàng, bỏ DB Keycloak; TimescaleDB pre/post restore |
 | MOD-01 | Mode Manager: LIVE khóa mặc định; bật LIVE cần **nhập lại mật khẩu** + gõ xác nhận + đủ `LIVE_CHECKLIST` + `BinanceEnv=MAINNET` + kiểm khóa đạt | `[ ]` | Bỏ luật "người duyệt khác người bật" (DEC-07), thay bằng xác nhận hai bước |
 | MOD-02 | Dữ liệu `SAMPLE` chặn SHADOW/LIVE (cả khi khởi động) | `[ ]` | |
@@ -69,9 +69,9 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 
 | Mã | Tình huống | Hành vi bắt buộc (mặc định an toàn) | TT |
 | --- | --- | --- | --- |
-| 0-C01 | Backend khởi động lại khi đang ACTIVE | Về PAUSED, ghi `STARTUP_REQUIRES_REVIEW` | `[ ]` |
-| 0-C02 | Khởi động lại khi đang LIVE / SHADOW (kể cả lưu dạng chuỗi) | Về PAPER, ghi audit | `[ ]` |
-| 0-C03 | UPDATE/DELETE trực tiếp vào bảng chỉ-thêm | DB chặn (trigger), test trên TimescaleDB thật | `[ ]` |
+| 0-C01 | Backend khởi động lại khi đang ACTIVE | Về PAUSED, ghi `STARTUP_REQUIRES_REVIEW` | `[x]` `tests/test_startup.py` (SQLite + TimescaleDB) |
+| 0-C02 | Khởi động lại khi đang LIVE / SHADOW (kể cả lưu dạng chuỗi) | Về PAPER, ghi audit | `[x]` `tests/test_startup.py` (LIVE, SHADOW, BACKTEST, chuỗi lạ, dòng không đọc được) |
+| 0-C03 | UPDATE/DELETE trực tiếp vào bảng chỉ-thêm | DB chặn (trigger), test trên TimescaleDB thật | `[x]` `tests/test_db_postgres.py` (UPDATE, DELETE, TRUNCATE, TRUNCATE CASCADE × 4 bảng) |
 | 0-C04 | Mất volume DB / ổ hỏng | Khôi phục bản gần nhất theo hướng dẫn; khởi động sau khôi phục về PAUSED | `[ ]` |
 | 0-C05 | Ổ đĩa đầy | Cảnh báo ở 85 %; khi đầy báo lỗi rõ, không mất dữ liệu đã ghi | `[ ]` |
 | 0-C06 | `.env` thiếu bí mật bắt buộc / sai cú pháp / `CT_BINANCE_ENV` lạ | Không khởi động, báo lỗi rõ (không in giá trị bí mật) | `[ ]` |
@@ -96,7 +96,9 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 | 0-C25 | Khôi phục từ file sao lưu hỏng, hoặc khi backend còn chạy | Từ chối, không đụng DB | `[ ]` |
 | 0-C26 | Chạy song song bot vàng: trùng cổng / tên container / volume / tên project | Không thể: test tĩnh kiểm compose không dùng `8080`, tiền tố `gt-`, volume hay biến `GT_` của bot vàng | `[ ]` |
 | 0-C27 | Mã nguồn `binance_gateway` chứa endpoint gửi lệnh trong GĐ0 | Test quét mã nguồn đỏ | `[ ]` |
-| 0-C28 | Migration hỏng trên TimescaleDB (lỗi chỉ thấy ở DB thật) | CI job `docker` đỏ → sửa trước khi làm tiếp | `[ ]` |
+| 0-C29 | Hai tiến trình cùng ghi chuyển Safety / Mode nối vào cùng một sự kiện | Đúng một bên ghi được, bên kia `StaleStateError` (khóa advisory + UNIQUE xích); bỏ qua repository ghi SQL trực tiếp cũng không tạo nhánh được | `[x]` `tests/test_db_postgres.py` (8 luồng đồng thời, ghi thẳng SQL) |
+| 0-C30 | Lịch sử Safety trong DB không đọc được (dòng sai định dạng) | **Từ chối khởi động** (`StartupError`) — không biết có đang HALTED hay không | `[x]` `tests/test_startup.py` |
+| 0-C28 | Migration hỏng trên TimescaleDB (lỗi chỉ thấy ở DB thật) | CI job `docker` đỏ → sửa trước khi làm tiếp | `[~]` Test trên TimescaleDB thật: migration khớp `schema.py` (`compare_metadata`), downgrade → upgrade lại. Còn: chạy trong CI (OPS-05, `CT_REQUIRE_PG_TESTS=1`) |
 
 ## Gate GĐ0
 
@@ -141,3 +143,19 @@ Kế hoạch chi tiết + checklist: `docs/ke-hoach/GD0-ke-hoach.md` (viết khi
 - **Soát bằng kịch bản riêng:** (1) docstring ban đầu nói "float làm tròn sai" — thử 200.000 mốc thật thì float **chưa lệch lần nào** → sửa lời cho đúng (dùng số nguyên vì có bảo đảm, không phải vì đã thấy float sai); (2) mốc vượt năm 9999 ném `OverflowError` thay vì `ValueError` rõ → sửa + test; (3) Pydantic nhận `b"LIVE"` cho enum (bytes → str, đúng giá trị) — không nguy hiểm, giữ nguyên.
 - **Thử đột biến** 8 kiểm tra (kiểu int, âm, dưới mili-giây, đổi sang float, trước epoch, tz, tiền tố, overflow): mọi đột biến đều làm test đỏ.
 - Kết quả: `uv run pytest` 108 passed; ruff sạch.
+
+### 2026-12-15 — DB-01 (một phần), DB-02, DB-03
+
+- **Nguồn:** `gold_trading@72b7dd2` `storage/schema.py`, `migrations/versions/0001_initial.py`, `migrations/env.py`, `alembic.ini`, `storage/repository.py` (`SqlRepository`, `append_safety(expected_last=)`, khóa advisory, `restore_safety_state`, `restore_mode`), `accounts/runtime.py` (`_build`), `contracts/safety.py`. Bỏ tài khoản / người dùng / MT5 / `approver` (DEC-07).
+- Thêm so với bot vàng (mỗi cái có test):
+  - Trigger chặn cả **TRUNCATE** (bot vàng chỉ chặn UPDATE/DELETE).
+  - **CHECK** giá trị enum ở DB (`ck_*`) — giá trị như `"RUNNING"`, `"TURBO"` không ghi được, kể cả bằng SQL trực tiếp.
+  - **Xích sự kiện** `prev_transition_id` / `prev_change_id` UNIQUE `NULLS NOT DISTINCT`: mỗi sự kiện chỉ một sự kiện nối tiếp, chỉ một sự kiện đầu tiên → không tạo được nhánh kể cả khi bỏ qua repository. Thay cho `expected_last` của bot vàng (cùng mục đích, nay DB bảo đảm).
+  - Repository kiểm `from_*` = trạng thái hiện tại; contract từ chối chuyển "không đổi" và chuỗi có ký tự điều khiển (chống chèn dòng giả vào log).
+  - Khởi động: mode **luôn PAPER** (bot vàng giữ SHADOW); lịch sử Safety không đọc được → `StartupError` (case mới 0-C30).
+  - Payload audit ghi dạng JSON thuần (datetime/Decimal → chuỗi) để đọc lại giống hệt.
+- Test chạy trên **TimescaleDB thật** (container `ct-test-db`, `timescale/timescaledb:2.17.2-pg16`, cổng `127.0.0.1:55432`): mỗi test một DB mới tạo từ DB mẫu đã migrate. Lỗi gặp khi dựng: DB mẫu bị phiên khác giữ → `env.py` dùng `NullPool` + `dispose`, DB mẫu `ALLOW_CONNECTIONS false`.
+- **Soát:** hai test "dữ liệu hỏng" ban đầu cố ghi enum lạ vào SQLite — thất bại vì SQLite cũng thực thi CHECK (tốt) → đổi sang hỏng thật có thể xảy ra (trường sai định dạng mà DB không kiểm) + test riêng DB từ chối enum lạ.
+- **Thử đột biến** (10 đột biến, chạy cả test TimescaleDB): bỏ trigger TRUNCATE / UPDATE-DELETE, bỏ `NULLS NOT DISTINCT`, bỏ CHECK, bỏ kiểm xích safety / mode, ACTIVE giữ nguyên, SHADOW giữ nguyên, lỗi lịch sử coi như trống → **đều đỏ**. Bỏ riêng khóa advisory → vẫn xanh (đúng thiết kế: UNIQUE xích vẫn chặn); bỏ cả khóa lẫn UNIQUE → test 8 luồng đồng thời đỏ 2/3 lần (test dựa thời điểm, không bắt mọi lần — giới hạn đã biết).
+- Lần đầu chạy đột biến bị sai: `ruff` lỗi làm `export CT_TEST_DATABASE_URL` không chạy → test Postgres bị bỏ qua, kết quả không tính; chạy lại đúng ở trên. Bài học: CI phải đặt `CT_REQUIRE_PG_TESTS=1` để thiếu DB là đỏ, không bỏ qua.
+- Kết quả: `uv run pytest` **228 passed** (có TimescaleDB); không có DB → 180 passed, 48 skipped. Ruff sạch.

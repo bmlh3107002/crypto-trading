@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "Crypto Trading — backend cho Binance Futures USDⓈ-M (intelligence, strategy, risk, safety, execution)"
 requires-python = ">=3.12"
 dependencies = [
+  "alembic>=1.14",
+  "psycopg[binary]>=3.2.3",
   "pydantic>=2.8",
+  "sqlalchemy>=2.0.36",
 ]
 
 [dependency-groups]

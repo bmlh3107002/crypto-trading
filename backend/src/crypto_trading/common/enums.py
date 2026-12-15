@@ -55,3 +55,21 @@ class BinanceEnv(StrEnum):
 
 #: Chế độ có thể dẫn tới lệnh thật hoặc ảnh hưởng quyết định thật → bị chặn khi dữ liệu SAMPLE.
 MODES_BLOCKED_ON_SAMPLE: frozenset[TradingMode] = frozenset({TradingMode.SHADOW, TradingMode.LIVE})
+
+
+@unique
+class AuditOutcome(StrEnum):
+    """Kết quả một hành động ghi audit."""
+
+    ACCEPTED = "ACCEPTED"
+    REJECTED = "REJECTED"
+    NOOP = "NOOP"
+
+
+@unique
+class LoginOutcome(StrEnum):
+    """Kết quả một lần đăng nhập Dashboard (SEC-01)."""
+
+    SUCCESS = "SUCCESS"
+    FAILURE = "FAILURE"
+    LOCKED_OUT = "LOCKED_OUT"

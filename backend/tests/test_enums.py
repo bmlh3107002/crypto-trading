@@ -7,7 +7,9 @@ from pydantic import ValidationError
 
 from crypto_trading.common.enums import (
     MODES_BLOCKED_ON_SAMPLE,
+    AuditOutcome,
     BinanceEnv,
+    LoginOutcome,
     SafetyState,
     SourceStatus,
     TradingMode,
@@ -19,6 +21,8 @@ EXPECTED = {
     SafetyState: {"ACTIVE", "PAUSED", "HALTED"},
     TradingMode: {"BACKTEST", "PAPER", "SHADOW", "LIVE"},
     BinanceEnv: {"TESTNET", "MAINNET"},
+    AuditOutcome: {"ACCEPTED", "REJECTED", "NOOP"},
+    LoginOutcome: {"SUCCESS", "FAILURE", "LOCKED_OUT"},
 }
 
 
