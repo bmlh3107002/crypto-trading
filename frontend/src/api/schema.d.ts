@@ -212,7 +212,11 @@ export interface components {
              * Api Key Check
              * @enum {string}
              */
-            api_key_check: "NOT_RUN" | "OK" | "FAILED" | "UNKNOWN" | "NOT_APPLICABLE";
+            api_key_check: "NOT_RUN" | "RUNNING" | "OK" | "FAILED" | "UNKNOWN" | "NOT_APPLICABLE";
+            /** Api Key Reasons */
+            api_key_reasons: string[];
+            /** Api Key Warnings */
+            api_key_warnings: string[];
             binance_env: components["schemas"]["BinanceEnv"];
             /**
              * Market Data

@@ -1,0 +1,77 @@
+# Crypto Trading — chạy bằng Docker, SONG SONG bot vàng (DEC-06): project, container, volume,
+# cổng, biến môi trường (tiền tố CT_) đều tách riêng với bot vàng (cổng 8080).
+#
+#   cp .env.example .env      # rồi điền các biến bắt buộc (xem chú thích trong file)
+#   docker compose up -d --build
+#   mở http://localhost:8090
+#
+# Thiếu biến bắt buộc → compose dừng ngay và báo tên biến (OPS-04, case 0-C06).
+name: crypto-trading
+
+x-logging: &logging
+  # Giới hạn log để không đầy ổ đĩa (OPS-06): tối đa 5 file x 10 MB mỗi service.
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    image: timescale/timescaledb:2.17.2-pg16
+    container_name: ct-db
+    environment:
+      POSTGRES_USER: ct
+      POSTGRES_PASSWORD: ${CT_DB_PASSWORD:?Thiếu CT_DB_PASSWORD trong .env (chỉ chữ và số)}
+      POSTGRES_DB: crypto_trading
+    # Không mở cổng DB ra máy host (tránh trùng 5432 của bot vàng). Dev dùng ct-test-db riêng.
+    volumes:
+      - ct_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ct -d crypto_trading"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+    restart: unless-stopped
+
+  backend:
+    image: crypto-trading/backend:latest
+    container_name: ct-backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      CT_DATABASE_URL: postgresql+psycopg://ct:${CT_DB_PASSWORD:?Thiếu CT_DB_PASSWORD}@db:5432/crypto_trading
+      # Bắt buộc, không có mặc định: TESTNET hoặc MAINNET (DEC-08, SEC-05).
+      CT_BINANCE_ENV: ${CT_BINANCE_ENV:?Thiếu CT_BINANCE_ENV trong .env (TESTNET hoặc MAINNET)}
+      CT_PUBLIC_URL: ${CT_PUBLIC_URL:-http://localhost:8090}
+      CT_DASHBOARD_PASSWORD_HASH: ${CT_DASHBOARD_PASSWORD_HASH:?Thiếu CT_DASHBOARD_PASSWORD_HASH trong .env (tạo bằng ct-hash-password)}
+      # Khóa Binance: bắt buộc với MAINNET (backend tự kiểm và từ chối khởi động nếu thiếu).
+      CT_BINANCE_API_KEY: ${CT_BINANCE_API_KEY:-}
+      CT_BINANCE_API_SECRET: ${CT_BINANCE_API_SECRET:-}
+      CT_LOG_LEVEL: ${CT_LOG_LEVEL:-INFO}
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+    restart: unless-stopped
+
+  frontend:
+    image: crypto-trading/frontend:latest
+    container_name: ct-frontend
+    build:
+      context: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      # Chỉ mở ở localhost (OPS-03). Máy khác (điện thoại) dùng Tailscale Serve (HTTPS):
+      #   tailscale serve --bg --https=8443 http://127.0.0.1:8090
+      # rồi đặt CT_PUBLIC_URL=https://<tên máy>.<tailnet>.ts.net:8443 trong .env.
+      # KHÔNG dùng 0.0.0.0.
+      - "127.0.0.1:${CT_DASHBOARD_PORT:-8090}:80"
+    logging: *logging
+    restart: unless-stopped
+
+volumes:
+  ct_db_data:

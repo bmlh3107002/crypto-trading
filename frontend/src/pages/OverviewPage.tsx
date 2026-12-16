@@ -19,6 +19,7 @@ const KEY_TONE: Record<Status["api_key_check"], BadgeTone> = {
   FAILED: "loss",
   UNKNOWN: "gold",
   NOT_RUN: "neutral",
+  RUNNING: "neutral",
   NOT_APPLICABLE: "neutral",
 };
 
@@ -83,6 +84,16 @@ export function OverviewPage({
             </Metric>
             <Metric label={t("overview.keyCheck")}>
               <Badge tone={KEY_TONE[s.api_key_check]}>{t(`keyCheck.${s.api_key_check}`)}</Badge>
+              {s.api_key_reasons.map((code) => (
+                <span key={code} className="card__desc" data-testid="key-reason">
+                  {t(`keyReason.${code}`, { defaultValue: code })}
+                </span>
+              ))}
+              {s.api_key_warnings.map((code) => (
+                <span key={code} className="card__desc" data-testid="key-warning">
+                  {t("overview.keyWarning", { code })}
+                </span>
+              ))}
               <span className="card__desc">
                 {t("overview.marketData")}: {t(`marketData.${s.market_data}`)}
               </span>

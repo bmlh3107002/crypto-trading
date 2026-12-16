@@ -63,6 +63,7 @@ const vi = {
     blocked: "Đang chặn",
     env: "Môi trường Binance",
     keyCheck: "Kiểm quyền khóa API",
+    keyWarning: "Cảnh báo: khóa bật quyền không cần ({{code}})",
     marketData: "Dữ liệu giá",
   },
   safetyState: {
@@ -83,10 +84,21 @@ const vi = {
   },
   keyCheck: {
     NOT_RUN: "Chưa chạy",
+    RUNNING: "Đang kiểm…",
     OK: "Đạt",
     FAILED: "KHÔNG ĐẠT",
     UNKNOWN: "Không đọc được",
     NOT_APPLICABLE: "Không áp dụng (Testnet)",
+  },
+  keyReason: {
+    ENABLEWITHDRAWALS_ON: "Khóa có quyền RÚT TIỀN — tắt trên Binance",
+    IPRESTRICT_OFF: "Khóa chưa giới hạn IP — bật giới hạn IP trên Binance",
+    ENABLEFUTURES_OFF: "Khóa chưa bật quyền Futures",
+    ENABLEINTERNALTRANSFER_ON: "Khóa có quyền chuyển tiền nội bộ — tắt trên Binance",
+    PERMITSUNIVERSALTRANSFER_ON: "Khóa có quyền Universal Transfer — tắt trên Binance",
+    IP_BANNED: "Binance cấm IP này (418) — đã HALT",
+    KEY_REJECTED: "Binance từ chối khóa (sai khóa hoặc sai môi trường)",
+    TESTNET_HAS_NO_SAPI: "Testnet không có endpoint kiểm quyền khóa",
   },
   marketData: {
     NONE: "Chưa có",

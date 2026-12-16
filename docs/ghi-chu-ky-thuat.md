@@ -89,3 +89,19 @@ Mỗi test một DB mới tạo từ DB mẫu `ct_test_template` (đã migrate, 
 - Chuỗi băm mật khẩu dạng `scrypt:n:r:p:muối:băm` — **không dùng `$`** (shell và `.env` của Docker Compose nội suy `$`).
 - Test API bằng `TestClient` phải dùng base URL `https://` (httpx không gửi cookie `Secure` qua http, trình duyệt thì có với localhost).
 - Đổi contract / API: `cd backend && uv run python scripts/export_openapi.py` rồi `cd frontend && npm run gen:api`.
+
+## Chạy bằng Docker (máy chạy thật)
+
+```bash
+cp .env.example .env            # điền CT_DB_PASSWORD (openssl rand -hex 24)
+docker build -f backend/Dockerfile -t crypto-trading/backend:latest .
+docker run --rm -it crypto-trading/backend:latest ct-hash-password   # dán kết quả vào .env
+docker compose up -d --build    # mở http://localhost:8090
+docker exec ct-backend ct-break-glass halt --reason web_hong          # dừng khẩn khi web hỏng
+```
+
+- Context image backend = **gốc repo** (cần `binance_gateway/`); `.dockerignore` ở gốc loại `.env*`, `tests`, `.git`.
+- DB không mở cổng ra máy host; muốn xem DB: `docker exec -it ct-db psql -U ct crypto_trading`.
+- Phiên đăng nhập nằm trong bộ nhớ: khởi động lại backend → đăng nhập lại.
+- Access log: uvicorn tắt hẳn (`ops/logging.py` chặn `uvicorn.access` — `--no-access-log` một mình không đủ); nginx chỉ ghi `$uri`.
+

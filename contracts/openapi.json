@@ -197,6 +197,7 @@
           "api_key_check": {
             "enum": [
               "NOT_RUN",
+              "RUNNING",
               "OK",
               "FAILED",
               "UNKNOWN",
@@ -204,6 +205,20 @@
             ],
             "title": "Api Key Check",
             "type": "string"
+          },
+          "api_key_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Api Key Reasons",
+            "type": "array"
+          },
+          "api_key_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Api Key Warnings",
+            "type": "array"
           },
           "binance_env": {
             "$ref": "#/components/schemas/BinanceEnv"
@@ -230,6 +245,8 @@
           "allows_new_orders",
           "binance_env",
           "api_key_check",
+          "api_key_reasons",
+          "api_key_warnings",
           "market_data"
         ],
         "title": "Status",

@@ -21,6 +21,7 @@ ct-break-glass = "crypto_trading.safety.break_glass:main"
 [dependency-groups]
 dev = [
   "pytest>=8",
+  "pyyaml>=6",
   "ruff>=0.6",
 ]
 

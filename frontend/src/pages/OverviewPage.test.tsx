@@ -13,6 +13,8 @@ function status(over: Partial<Status> = {}): Status {
     allows_new_orders: false,
     binance_env: "TESTNET",
     api_key_check: "NOT_APPLICABLE",
+    api_key_reasons: [],
+    api_key_warnings: [],
     market_data: "NONE",
     ...over,
   };
@@ -67,6 +69,25 @@ describe("OverviewPage", () => {
     renderPage(status({ binance_env: "MAINNET", api_key_check: "FAILED" }));
     expect(screen.getByText(/MAINNET — tài khoản Binance thật/)).toBeInTheDocument();
     expect(screen.getByText("KHÔNG ĐẠT")).toBeInTheDocument();
+  });
+
+  it("kiểm khóa không đạt → hiện lý do dễ hiểu và cảnh báo", () => {
+    renderPage(
+      status({
+        binance_env: "MAINNET",
+        api_key_check: "FAILED",
+        api_key_reasons: ["ENABLEWITHDRAWALS_ON", "SOMETHING_NEW"],
+        api_key_warnings: ["ENABLEMARGIN_ON"],
+      }),
+    );
+    const reasons = screen.getAllByTestId("key-reason").map((e) => e.textContent);
+    expect(reasons).toEqual(["Khóa có quyền RÚT TIỀN — tắt trên Binance", "SOMETHING_NEW"]);
+    expect(screen.getByTestId("key-warning")).toHaveTextContent("ENABLEMARGIN_ON");
+  });
+
+  it("đang kiểm khóa lần đầu", () => {
+    renderPage(status({ binance_env: "MAINNET", api_key_check: "RUNNING" }));
+    expect(screen.getByText("Đang kiểm…")).toBeInTheDocument();
   });
 
   it("không có dữ liệu → báo lỗi, không hiện số giả", () => {

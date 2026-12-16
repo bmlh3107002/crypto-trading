@@ -1,0 +1,16 @@
+# Context của image backend = gốc repo. Không bao giờ đưa bí mật / môi trường cục bộ vào image.
+**/.env
+**/.env.*
+**/*.env
+!**/.env.example
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+**/dist
+**/tests
+.git
+docs
+frontend
+backups

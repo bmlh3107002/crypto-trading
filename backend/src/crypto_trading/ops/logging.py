@@ -134,4 +134,12 @@ def configure_logging(level: str = "INFO", stream=None) -> logging.Handler:
         lg = logging.getLogger(name)
         lg.handlers.clear()
         lg.propagate = True
+    # httpx ghi INFO cả URL có query (``signature=``...): bộ che đã che, nhưng không cần ghi —
+    # ``binance_gateway`` tự log path + mã trạng thái (không query). Lớp bảo vệ thứ hai.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+    # Access log của uvicorn ghi cả query string → tắt hẳn (``--no-access-log`` bị vô hiệu vì
+    # dòng ``propagate = True`` ở trên chạy SAU uvicorn — gặp khi dựng Docker thật). OPS-06 thay
+    # bằng log truy cập riêng không ghi query.
+    logging.getLogger("uvicorn.access").setLevel(logging.CRITICAL + 1)
     return handler

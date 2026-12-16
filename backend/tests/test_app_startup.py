@@ -73,3 +73,13 @@ def test_restart_applies_startup_rules(pg_url):
     create_app_from_env(env_for(pg_url))
     assert repo.last_safety().to_state == "PAUSED"  # ACTIVE → PAUSED khi khởi động
     repo.engine.dispose()
+
+
+@pytest.mark.parametrize("key,secret", [("", ""), ("ngắn", "ngắn"), ("x" * 64, "")])
+def test_mainnet_without_valid_key_refuses_to_start(key, secret):
+    # 0-C06: MAINNET mà thiếu / sai khóa → không khởi động (trước khi đụng DB).
+    env = env_for("postgresql+psycopg://x:y@127.0.0.1:1/z", CT_BINANCE_ENV="MAINNET",
+                  CT_BINANCE_API_KEY=key, CT_BINANCE_API_SECRET=secret)
+    with pytest.raises(ConfigError) as e:
+        create_app_from_env(env)
+    assert "ngắn" not in str(e.value) and "x" * 32 not in str(e.value)
