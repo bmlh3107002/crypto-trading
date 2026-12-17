@@ -131,6 +131,37 @@ def test_hash_cli_mismatch_or_short(answers, code, capsys):
     assert "scrypt:" not in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("raw", [PASSWORD.encode() + b"\r\n", PASSWORD.encode() + b"\n",
+                                 PASSWORD.encode()])
+def test_hash_cli_stdin_prints_only_hash(raw, capsys):
+    # Script cài đặt Windows: mật khẩu qua stdin (không qua tham số / biến môi trường).
+    import io
+    assert pw.main(["--stdin"], stdin=io.BytesIO(raw)) == 0
+    out = capsys.readouterr()
+    assert PASSWORD not in out.out + out.err
+    line = out.out.strip()
+    assert line.startswith("scrypt:") and "\n" not in line
+    assert verify_password(PASSWORD, parse_hash(line))
+
+
+def test_hash_cli_stdin_unicode_password(capsys):
+    import io
+    secret = "mật-khẩu-đủ-dài-ố"
+    assert pw.main(["--stdin"], stdin=io.BytesIO(secret.encode() + b"\r\n")) == 0
+    assert verify_password(secret, parse_hash(capsys.readouterr().out.strip()))
+
+
+@pytest.mark.parametrize("raw", [b"ngan\n", b"\n", b"", b"\xff\xfe-khong-phai-utf8-du-dai\n"])
+def test_hash_cli_stdin_rejects(raw, capsys):
+    import io
+    assert pw.main(["--stdin"], stdin=io.BytesIO(raw)) == 1
+    assert "scrypt:" not in capsys.readouterr().out
+
+
+def test_hash_cli_unknown_args():
+    assert pw.main(["--mat-khau", "x"]) == 2
+
+
 # --- cấu hình -----------------------------------------------------------------------------
 
 

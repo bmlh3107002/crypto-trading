@@ -1,0 +1,198 @@
+# Chạy Crypto Trading trên máy Windows (OPS-02)
+
+Hệ thống chạy bằng Docker, **song song bot vàng** mà không đụng tới nó: tên container `ct-*`, dữ liệu riêng, Dashboard ở cổng **8090** (bot vàng ở 8080). Không cần cài git, Python hay Node: Docker tự tải code từ GitHub và build.
+
+Máy Windows **chỉ cài commit mà CI trên GitHub đã chạy xanh**. Script `cap-nhat.ps1` tự tìm commit đó; nó không lấy thẳng đầu nhánh `develop`, vì commit vừa push có thể chưa chạy CI xong hoặc CI đang đỏ.
+
+> Mặc định là **TESTNET** (tiền giả). Bản này chưa đặt lệnh nào: giai đoạn 0 chỉ có nền móng, đăng nhập, kill switch và sao lưu.
+
+## 1. Chuẩn bị (một lần)
+
+1. **Docker Desktop** đã có (bot vàng đang dùng). Mở lên, đợi trạng thái "running".
+2. Tạo thư mục **riêng**, khác thư mục bot vàng, ví dụ `C:\crypto-trading`.
+3. Mở **PowerShell** trong thư mục đó, tải script:
+
+```powershell
+curl.exe -fsSLO https://raw.githubusercontent.com/bmlh3107002/crypto-trading/develop/deploy/cap-nhat.ps1
+```
+
+```powershell
+Unblock-File .\cap-nhat.ps1
+```
+
+`Unblock-File` gỡ dấu "tải từ mạng" để Windows cho chạy script này. Nếu PowerShell vẫn báo *running scripts is disabled*, chạy bằng lệnh sau (chỉ bỏ chặn cho lần chạy đó):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\cap-nhat.ps1
+```
+
+## 2. Cài lần đầu
+
+```powershell
+.\cap-nhat.ps1
+```
+
+Script sẽ:
+
+1. Tạo `.env` với **mật khẩu DB ngẫu nhiên** và `CT_BINANCE_ENV=TESTNET`. Bí mật không được in ra màn hình.
+2. Chọn commit CI xanh mới nhất, tải `docker-compose.yml` của đúng commit đó.
+3. Build image từ GitHub. Lần đầu mất vài phút.
+4. Hỏi **mật khẩu Dashboard** hai lần (ít nhất 12 ký tự, không hiện ra màn hình). Trong `.env` chỉ lưu **chuỗi băm**, không lưu mật khẩu.
+5. Chạy hệ thống, chờ backend sẵn sàng, rồi in địa chỉ Dashboard.
+
+Mở **http://localhost:8090** và đăng nhập bằng mật khẩu vừa đặt. Trang Tổng quan phải hiện:
+
+- banner **TESTNET**;
+- Safety **Tạm dừng** (hoặc HALT);
+- Chế độ **Paper**;
+- Kiểm quyền khóa **Không áp dụng (Testnet)**;
+- thẻ Đồng hồ, Ổ đĩa, Sao lưu. Thẻ Sao lưu báo "Chưa có thông tin" trong 5 phút đầu, sau đó chuyển "Đã sao lưu".
+
+**Nên làm ngay:** đặt nơi chứa bản sao lưu ra **ổ khác** hoặc thư mục **OneDrive**. Nếu để cùng ổ với DB, hỏng ổ là mất cả hai. Mở `.env` bằng Notepad và sửa dòng:
+
+```
+CT_BACKUP_DIR=D:/ct-backups
+```
+
+Lưu file, rồi chạy lại script (script **tạo sẵn thư mục** trên máy trước khi chạy Docker):
+
+```powershell
+.\cap-nhat.ps1
+```
+
+Không tự sửa `CT_BACKUP_DIR` rồi chỉ chạy `docker compose up -d`. Nếu thư mục chưa có trên máy, Docker Desktop có thể tạo nó **bên trong máy ảo của Docker**: bản sao lưu vẫn báo "xong" nhưng không nằm trong thư mục bạn thấy (đã gặp khi thử). Sau lần sao lưu đầu, mở thư mục đó và kiểm có file `crypto_trading-....dump`.
+
+## 3. Cập nhật và quay về bản cũ
+
+```powershell
+.\cap-nhat.ps1
+```
+
+- Trước khi cập nhật, script **sao lưu DB**. Nếu sao lưu lỗi thì script dừng, không cập nhật. Nếu chấp nhận rủi ro, thêm `-BoQuaSaoLuu`.
+- Script in commit đang chạy và lệnh để quay về bản đó.
+- **Quay về** một commit cũ (commit đó cũng phải có CI xanh):
+
+```powershell
+.\cap-nhat.ps1 -Ref <sha 40 ký tự>
+```
+
+- Đổi mật khẩu Dashboard:
+
+```powershell
+.\cap-nhat.ps1 -DoiMatKhau
+```
+
+- Nếu script báo *có cap-nhat.ps1 mới*: tải lại script (lệnh `curl.exe` ở mục 1).
+
+Sau mỗi lần khởi động, Safety **không bao giờ tự ở trạng thái Hoạt động**: ACTIVE chuyển về PAUSED, HALTED giữ nguyên, chế độ chạy về PAPER. Muốn mở lại phải bấm trên Dashboard.
+
+## 4. Mở từ điện thoại / máy khác (HTTPS qua Tailscale Serve)
+
+Cookie đăng nhập bắt buộc HTTPS khi mở từ máy khác. Dashboard vẫn chỉ mở ở `127.0.0.1`; Tailscale Serve cấp HTTPS, và chỉ máy trong mạng Tailscale của bạn vào được. Bot vàng đã dùng cổng HTTPS mặc định (443), nên bot crypto dùng **cổng 8443**:
+
+1. Trên máy chạy Docker, mở PowerShell:
+
+```powershell
+tailscale serve --bg --https=8443 http://127.0.0.1:8090
+```
+
+2. Xem địa chỉ bằng lệnh dưới. Kết quả có dạng `https://<tên-máy>.<tailnet>.ts.net:8443`. Kiểm luôn rằng dòng của bot vàng (`:443` → `127.0.0.1:8080`) **vẫn còn**.
+
+```powershell
+tailscale serve status
+```
+
+3. Trong `.env`, sửa dòng sau (đủ `:8443`, không có `/` ở cuối):
+
+```
+CT_PUBLIC_URL=https://<tên-máy>.<tailnet>.ts.net:8443
+```
+
+4. Chạy `docker compose up -d`. Mở địa chỉ đó trên máy tính và trên điện thoại (điện thoại phải bật Tailscale).
+
+- Backend từ chối khởi động nếu `CT_PUBLIC_URL` là `http://` mà không phải `localhost`.
+- **Không** đổi cổng Dashboard sang `0.0.0.0`.
+
+## 5. Dừng khẩn cấp
+
+- **Trên Dashboard:** bấm **HALT — dừng khẩn** rồi xác nhận. Muốn mở lại phải nhập lại mật khẩu.
+- **Khi web hỏng hoặc không đăng nhập được** (lệnh này chỉ dừng, không bao giờ mở lại):
+
+```powershell
+docker exec ct-backend ct-break-glass halt --reason web_hong
+```
+
+```powershell
+docker exec ct-backend ct-break-glass status
+```
+
+## 6. Sao lưu và khôi phục
+
+Sao lưu tự chạy mỗi 24 giờ và giữ 14 bản trong `CT_BACKUP_DIR`. Muốn sao lưu ngay:
+
+```powershell
+docker exec ct-backup /usr/local/bin/ct/backup.sh once
+```
+
+**Khôi phục** (khi mất volume DB, ổ hỏng...). Phải dừng backend trước; nếu backend còn chạy, lệnh khôi phục tự từ chối:
+
+```powershell
+docker compose stop backend
+```
+
+```powershell
+docker compose run --rm backup restore latest
+```
+
+```powershell
+docker compose up -d
+```
+
+- Muốn chọn bản cụ thể: thay `latest` bằng tên file, ví dụ `crypto_trading-20261217T030000Z.dump`.
+- File hỏng (sai SHA-256, đọc không được) → bị từ chối, DB hiện tại không đổi.
+- DB trước khi khôi phục được giữ ở `crypto_trading_truoc_khoi_phuc`. Khi đã chắc chắn, xóa bằng:
+
+```powershell
+docker exec ct-db psql -U ct -d postgres -c "DROP DATABASE crypto_trading_truoc_khoi_phuc"
+```
+
+- Lúc sao lưu, `pg_dump` in cảnh báo *circular foreign-key constraints*. Đây là cảnh báo bình thường của TimescaleDB, không phải lỗi.
+
+## 7. Chạy song song bot vàng: cái gì tách riêng
+
+| | Bot vàng | Bot crypto |
+| --- | --- | --- |
+| Project Docker | `gold_trading` | `crypto-trading` |
+| Container | `gold_trading-*` | `ct-db`, `ct-backend`, `ct-backup`, `ct-frontend` |
+| Dashboard | `127.0.0.1:8080` | `127.0.0.1:8090` |
+| HTTPS Tailscale | `:443` | `:8443` |
+| Dữ liệu | volume `gold_trading_db_data`... | volume `crypto-trading_ct_db_data` |
+| Bản sao lưu | `GT_BACKUP_DIR` | `CT_BACKUP_DIR` (đặt thư mục khác) |
+| Biến môi trường | `GT_*` | `CT_*` |
+
+Không chạy `docker compose down -v` ở thư mục bot crypto khi chưa chắc: lệnh đó xóa toàn bộ dữ liệu **của bot crypto** (bot vàng không bị đụng), và khi đó chỉ còn cách khôi phục từ bản sao lưu.
+
+## 8. Lệnh thường dùng
+
+| Việc | Lệnh |
+| --- | --- |
+| Xem trạng thái | `docker compose ps` |
+| Xem log | `docker compose logs -f backend` |
+| Kiểm kết nối Binance (giờ server, cặp BTC/ETH) | `docker exec ct-backend ct-gateway check` |
+| Dừng (giữ dữ liệu) | `docker compose down` |
+| Chạy lại đúng bản đang cài | `docker compose up -d` |
+| Dọn image cũ sau nhiều lần cập nhật | `docker image prune -f` |
+
+## 9. Kiểm Gate GĐ0 trên máy này
+
+Trên máy Windows, bạn tự kiểm từng mục dưới đây rồi báo lại kết quả, nếu được thì kèm ảnh chụp:
+
+1. [ ] Cài lần đầu bằng `cap-nhat.ps1` đạt; Dashboard `http://localhost:8090` đăng nhập được.
+2. [ ] Bot vàng **vẫn chạy bình thường**: `http://localhost:8080` mở được, đăng nhập được, dữ liệu vẫn như trước.
+3. [ ] Tailscale Serve: mở `https://<máy>.<tailnet>.ts.net:8443` trên **máy tính** và **điện thoại**, đăng nhập được; địa chỉ HTTPS của bot vàng vẫn chạy.
+4. [ ] Kill switch trên web: bấm HALT → Safety về "Dừng khẩn"; bấm Mở lại → hỏi mật khẩu.
+5. [ ] `docker exec ct-backend ct-break-glass halt --reason thu_gate` → Dashboard hiện HALT ngay.
+6. [ ] Khởi động lại máy (hoặc Docker Desktop) → hệ thống tự chạy lại, Safety vẫn HALT. Docker Desktop phải bật **Start Docker Desktop when you sign in** (Settings → General), giống bot vàng.
+7. [ ] Mở thư mục `CT_BACKUP_DIR` trong File Explorer, thấy file `crypto_trading-....dump` + `.sha256`. Diễn tập khôi phục (mục 6): sao lưu ngay → khôi phục khi backend **đang chạy** (phải bị từ chối) → dừng backend → khôi phục → chạy lại → đăng nhập được.
+8. [ ] `docker exec ct-backend ct-gateway check` với TESTNET: các dòng **ĐẠT**.
+9. [ ] (Khi có khóa MAINNET chỉ đọc + Futures, **không quyền rút**, **có giới hạn IP** theo IP máy này) đặt vào `.env` cùng `CT_BINANCE_ENV=MAINNET` → Dashboard "Kiểm quyền khóa: Đạt" → **đặt lại TESTNET** ngay sau đó. Khóa chỉ nằm trong `.env`; không dán vào chat.

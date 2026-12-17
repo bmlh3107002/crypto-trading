@@ -108,6 +108,10 @@ docker exec ct-backend ct-break-glass halt --reason web_hong          # dừng k
 - Phiên đăng nhập nằm trong bộ nhớ: khởi động lại backend → đăng nhập lại.
 - Access log: uvicorn tắt hẳn (`ops/logging.py` chặn `uvicorn.access` — `--no-access-log` một mình không đủ); nginx chỉ ghi `$uri`.
 
+## Máy chạy thật (Windows)
+
+Hướng dẫn đầy đủ: [`deploy/README.md`](../deploy/README.md). `deploy/docker-compose.yml` phải **giống hệt** `docker-compose.yml` gốc trừ phần `build` (test kiểm) — sửa compose gốc thì sửa cả bản `deploy/`. `deploy/cap-nhat.ps1` lưu UTF-8 có BOM + CRLF (Windows PowerShell 5.1); chỉ cài commit CI xanh.
+
 ## Sao lưu và khôi phục
 
 Service `ct-backup` tự sao lưu mỗi `CT_BACKUP_INTERVAL_HOURS` giờ (mặc định 24, lần đầu sau 5 phút), giữ `CT_BACKUP_KEEP` bản (14) ở `CT_BACKUP_DIR/db/` — **nên đặt ra ổ khác hoặc thư mục đồng bộ đám mây**. Dashboard (Tổng quan → Sao lưu) hiện lần chạy gần nhất.
@@ -123,3 +127,4 @@ docker compose up -d                                # backend: ACTIVE → PAUSED
 - Quay về DB trước khôi phục: dừng backend, rồi trong `psql -U ct -d postgres`: `ALTER DATABASE crypto_trading RENAME TO crypto_trading_bo; ALTER DATABASE crypto_trading_truoc_khoi_phuc RENAME TO crypto_trading;`.
 - `pg_dump` in cảnh báo "circular foreign-key constraints" (bảng nội bộ TimescaleDB): bình thường.
 - Test chạy image thật: `CT_TEST_DOCKER=1` + biến DB test (mục "Test DB").
+- Thư mục `CT_BACKUP_DIR` phải **có sẵn trên máy** trước khi chạy compose (Docker Desktop có thể tạo nó trong máy ảo → không thấy bản sao lưu).

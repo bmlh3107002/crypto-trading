@@ -7,7 +7,7 @@
 
 ## Trạng thái hiện tại
 
-- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 37 case, Gate, DEC-01..11). **Xong:** CORE-01..04, DB-01..04, SAF-01..03, MOD-01, MOD-02, SEC-01..03, SEC-05, BNG-01, BNG-02, OPS-01, OPS-04..08, DSH-01; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03. Tiếp: OPS-02 deploy + hướng dẫn Windows → Gate trên máy Windows.
+- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 37 case, Gate, DEC-01..11). **Xong:** CORE-01..04, DB-01..04, SAF-01..03, MOD-01, MOD-02, SEC-01..03, SEC-05, BNG-01, BNG-02, OPS-01, OPS-02, OPS-04..08, DSH-01; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). Tiếp: **Gate trên máy Windows** (checklist `deploy/README.md` mục 9) → người dùng xác nhận đóng GĐ0.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -45,4 +45,4 @@ cd binance_gateway && uv sync && uv run pytest -q && uv run ruff check .
 cd frontend && npm install && npm run check && npm run build
 ```
 
-Kết quả lần cuối (2026-12-17): backend 750 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), frontend 48 passed + build đạt, binance_gateway 54 passed, ruff sạch. Docker máy dev: 4 container; diễn tập khôi phục đạt.
+Kết quả lần cuối (2026-12-17): backend 763 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), frontend 48 passed + build đạt, binance_gateway 54 passed, ruff sạch; CI xanh. Bản `deploy/` build từ GitHub theo commit + e2e đạt (Mac).

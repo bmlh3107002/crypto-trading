@@ -22,6 +22,7 @@ import secrets
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import IO
 
 N_DEFAULT = 2**15
 N_MIN = 2**14
@@ -95,9 +96,30 @@ def verify_password(password: object, h: ScryptHash) -> bool:
 
 
 def main(argv: Sequence[str] | None = None, *,
-         ask: Callable[[str], str] = getpass.getpass) -> int:
+         ask: Callable[[str], str] = getpass.getpass, stdin: IO[bytes] | None = None) -> int:
     """``ct-hash-password``: hỏi mật khẩu 2 lần (không hiện trên màn hình), in chuỗi băm để dán vào
-    ``.env``. Không bao giờ in mật khẩu."""
+    ``.env``. Không bao giờ in mật khẩu.
+
+    ``ct-hash-password --stdin``: đọc **một dòng** UTF-8 từ stdin (script cài đặt Windows đã tự hỏi
+    2 lần), in **chỉ chuỗi băm**. Mật khẩu không đi qua tham số dòng lệnh hay biến môi trường.
+    """
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args == ["--stdin"]:
+        raw = (stdin or sys.stdin.buffer).readline(4096)
+        try:
+            pw = raw.decode("utf-8").rstrip("\r\n")
+        except UnicodeDecodeError:
+            print("Mật khẩu phải là UTF-8.", file=sys.stderr)
+            return 1
+        try:
+            print(hash_password(pw))
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            return 1
+        return 0
+    if args:
+        print("Dùng: ct-hash-password [--stdin]", file=sys.stderr)
+        return 2
     pw = ask("Mật khẩu Dashboard (≥ 12 ký tự): ")
     if pw != ask("Nhập lại: "):
         print("Hai lần nhập không khớp.", file=sys.stderr)

@@ -1,0 +1,107 @@
+# Crypto Trading — bản CHẠY THẬT (OPS-02): build thẳng từ GitHub theo đúng một commit, không cần
+# clone code. Dùng cùng script cập nhật (deploy/cap-nhat.ps1): script chỉ chọn commit mà CI đã
+# XANH, tải đúng file compose của commit đó, đặt CT_REF trong .env rồi chạy compose.
+#
+#   .\cap-nhat.ps1                  # cài lần đầu / cập nhật lên commit CI xanh mới nhất
+#   docker compose up -d            # chạy lại đúng commit đang ghi trong .env (CT_REF)
+#   docker compose logs -f          # xem log
+#
+# GIỮ ĐỒNG BỘ với docker-compose.yml ở gốc repo: chỉ khác phần "build" (test kiểm).
+name: crypto-trading
+
+x-logging: &logging
+  # Giới hạn log để không đầy ổ đĩa (OPS-06): tối đa 5 file x 10 MB mỗi service.
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    image: timescale/timescaledb:2.17.2-pg16
+    container_name: ct-db
+    environment:
+      POSTGRES_USER: ct
+      POSTGRES_PASSWORD: ${CT_DB_PASSWORD:?Thiếu CT_DB_PASSWORD trong .env (chỉ chữ và số)}
+      POSTGRES_DB: crypto_trading
+    # Không mở cổng DB ra máy host (tránh trùng 5432 của bot vàng). Dev dùng ct-test-db riêng.
+    volumes:
+      - ct_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ct -d crypto_trading"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+    restart: unless-stopped
+
+  backend:
+    image: crypto-trading/backend:latest
+    container_name: ct-backend
+    build:
+      context: https://github.com/bmlh3107002/crypto-trading.git#${CT_REF:?Thiếu CT_REF trong .env (chạy cap-nhat.ps1)}
+      dockerfile: backend/Dockerfile
+    environment:
+      CT_DATABASE_URL: postgresql+psycopg://ct:${CT_DB_PASSWORD:?Thiếu CT_DB_PASSWORD}@db:5432/crypto_trading
+      # Bắt buộc, không có mặc định: TESTNET hoặc MAINNET (DEC-08, SEC-05).
+      CT_BINANCE_ENV: ${CT_BINANCE_ENV:?Thiếu CT_BINANCE_ENV trong .env (TESTNET hoặc MAINNET)}
+      CT_PUBLIC_URL: ${CT_PUBLIC_URL:-http://localhost:8090}
+      CT_DASHBOARD_PASSWORD_HASH: ${CT_DASHBOARD_PASSWORD_HASH:?Thiếu CT_DASHBOARD_PASSWORD_HASH trong .env (tạo bằng ct-hash-password)}
+      # Khóa Binance: bắt buộc với MAINNET (backend tự kiểm và từ chối khởi động nếu thiếu).
+      CT_BINANCE_API_KEY: ${CT_BINANCE_API_KEY:-}
+      CT_BINANCE_API_SECRET: ${CT_BINANCE_API_SECRET:-}
+      CT_LOG_LEVEL: ${CT_LOG_LEVEL:-INFO}
+      CT_MAX_SERVER_SKEW_MS: ${CT_MAX_SERVER_SKEW_MS:-}
+      # Đọc status.json của service backup (chỉ đọc) → Dashboard hiện tình trạng sao lưu.
+      CT_BACKUP_STATUS_DIR: /backups
+    volumes:
+      - ${CT_BACKUP_DIR:-./backups}:/backups:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+    restart: unless-stopped
+
+  # Sao lưu tự động mỗi 24 giờ, giữ 14 bản (DB-04). Bản sao lưu nằm ở CT_BACKUP_DIR (mặc định
+  # ./backups cạnh file này) — NÊN đặt ra ổ khác / thư mục đồng bộ đám mây (hỏng ổ không mất cả
+  # DB lẫn bản sao lưu). Khôi phục: docs/ghi-chu-ky-thuat.md mục "Sao lưu và khôi phục".
+  backup:
+    image: crypto-trading/backup:latest
+    container_name: ct-backup
+    build:
+      context: https://github.com/bmlh3107002/crypto-trading.git#${CT_REF:?Thiếu CT_REF trong .env (chạy cap-nhat.ps1)}:ops/backup
+    environment:
+      PGHOST: db
+      PGUSER: ct
+      PGDATABASE: crypto_trading
+      PGPASSWORD: ${CT_DB_PASSWORD:?Thiếu CT_DB_PASSWORD}
+      CT_BACKUP_INTERVAL_HOURS: ${CT_BACKUP_INTERVAL_HOURS:-24}
+      CT_BACKUP_KEEP: ${CT_BACKUP_KEEP:-14}
+      CT_BACKUP_START_DELAY_S: ${CT_BACKUP_START_DELAY_S:-300}
+    volumes:
+      - ${CT_BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+    restart: unless-stopped
+
+  frontend:
+    image: crypto-trading/frontend:latest
+    container_name: ct-frontend
+    build:
+      context: https://github.com/bmlh3107002/crypto-trading.git#${CT_REF:?Thiếu CT_REF trong .env (chạy cap-nhat.ps1)}:frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      # Chỉ mở ở localhost (OPS-03). Máy khác (điện thoại) dùng Tailscale Serve (HTTPS):
+      #   tailscale serve --bg --https=8443 http://127.0.0.1:8090
+      # rồi đặt CT_PUBLIC_URL=https://<tên máy>.<tailnet>.ts.net:8443 trong .env.
+      # KHÔNG dùng 0.0.0.0.
+      - "127.0.0.1:${CT_DASHBOARD_PORT:-8090}:80"
+    logging: *logging
+    restart: unless-stopped
+
+volumes:
+  ct_db_data:

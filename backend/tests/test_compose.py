@@ -6,6 +6,7 @@ Kiểm tĩnh (luôn chạy) + ``docker compose config`` (khi có Docker CLI — 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -148,3 +149,71 @@ def test_compose_resolves_with_required_only():
     assert port["host_ip"] == "127.0.0.1" and port["published"] == "8090"
     assert {s["container_name"] for s in cfg["services"].values()} == {
         "ct-db", "ct-backend", "ct-backup", "ct-frontend"}
+
+
+# --- bản chạy thật (deploy/, OPS-02) -------------------------------------------------------------
+
+DEPLOY = ROOT / "deploy" / "docker-compose.yml"
+DEPLOY_DOC = yaml.safe_load(DEPLOY.read_text(encoding="utf-8"))
+GIT = "https://github.com/bmlh3107002/crypto-trading.git#${CT_REF:?"
+
+
+def test_deploy_compose_matches_root_except_build():
+    # Bản chạy thật phải giống hệt bản dev (cổng, biến, volume, healthcheck...), chỉ khác "build".
+    def strip(doc):
+        d = json.loads(json.dumps(doc))
+        for svc in d["services"].values():
+            svc.pop("build", None)
+        return d
+    assert strip(DEPLOY_DOC) == strip(DOC)
+
+
+def test_deploy_builds_only_from_pinned_commit():
+    # Không bao giờ build từ đầu nhánh (có thể chưa qua CI): CT_REF bắt buộc, không mặc định.
+    builds = {name: svc["build"] for name, svc in DEPLOY_DOC["services"].items() if "build" in svc}
+    assert set(builds) == {"backend", "backup", "frontend"}
+    assert builds["backend"]["context"].startswith(GIT)
+    assert builds["backend"]["dockerfile"] == "backend/Dockerfile"
+    assert builds["backup"]["context"].startswith(GIT) and builds["backup"]["context"].endswith(
+        ":ops/backup")
+    assert builds["frontend"]["context"].startswith(GIT) and builds["frontend"]["context"].endswith(
+        ":frontend")
+    raw = DEPLOY.read_text(encoding="utf-8")
+    assert "CT_REF:-" not in raw and "#develop" not in raw and "#main" not in raw
+
+
+@needs_docker
+def test_deploy_compose_refuses_without_ct_ref():
+    env = {**os.environ, **GOOD_ENV}
+    env.pop("CT_REF", None)
+    r = subprocess.run(["docker", "compose", "-f", str(DEPLOY), "--env-file", os.devnull,
+                        "config", "--format", "json"], capture_output=True, text=True, env=env)
+    assert r.returncode != 0 and "CT_REF" in r.stderr
+    r = subprocess.run(["docker", "compose", "-f", str(DEPLOY), "--env-file", os.devnull,
+                        "config", "--format", "json"], capture_output=True, text=True,
+                       env={**env, "CT_REF": "a" * 40})
+    assert r.returncode == 0, r.stderr
+    ctx = json.loads(r.stdout)["services"]["frontend"]["build"]["context"]
+    assert ctx.endswith("#" + "a" * 40 + ":frontend")
+
+
+def test_windows_script_encoding_and_safety():
+    ps = ROOT / "deploy" / "cap-nhat.ps1"
+    raw = ps.read_bytes()
+    # Windows PowerShell 5.1 đọc file không BOM theo ANSI → hỏng chữ tiếng Việt.
+    assert raw.startswith(b"\xef\xbb\xbf")
+    assert b"\r\n" in raw and raw.count(b"\n") == raw.count(b"\r\n")
+    assert "*.ps1 -text" in (ROOT / ".gitattributes").read_text(encoding="utf-8")
+    text = raw.decode("utf-8-sig")
+    # Chỉ commit CI xanh; không tự đặt MAINNET; mật khẩu qua stdin; .env không BOM.
+    assert "status=success" in text and "ci.yml" in text
+    assert "CT_BINANCE_ENV=TESTNET" in text and "CT_BINANCE_ENV=MAINNET" not in text
+    assert "ct-hash-password --stdin" in text
+    assert "UTF8Encoding($false)" in text
+    assert "Set-Content" not in text and "Out-File" not in text  # 5.1 ghi BOM / UTF-16
+    # Thư mục sao lưu tạo trên máy TRƯỚC khi compose chạy (nếu không: nằm trong máy ảo Docker).
+    mkdir = text.index("New-Item -ItemType Directory")
+    up = text.index("Invoke-Docker compose up -d")
+    assert 0 < mkdir < up
+    # Sao lưu trước khi build bản mới.
+    assert text.index("backup.sh once") < text.index("Invoke-Docker compose build")
