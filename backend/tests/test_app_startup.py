@@ -14,8 +14,10 @@ from crypto_trading.api.main import create_app_from_env
 from crypto_trading.config.binance import ConfigError
 from crypto_trading.ops.clock import ClockMonitor
 from crypto_trading.ops.logging import _clear_registered_secrets_for_tests
+from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
 from tests.test_auth import HASH, PASSWORD
+from tests.test_presence import client_count
 from tests.test_records import st
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -62,6 +64,11 @@ def test_fresh_db_migrated_and_app_works(pg_template):
             assert c.post("/api/auth/login", json={"password": PASSWORD}).status_code == 200
             s = c.get("/api/status").json()
             assert (s["safety"], s["mode"], s["binance_env"]) == ("PAUSED", "PAPER", "TESTNET")
+            assert s["backup"]["state"] == "DISABLED"  # chưa đặt CT_BACKUP_STATUS_DIR
+            # DB-04: backend chạy thật giữ kết nối "có mặt" → lệnh khôi phục sẽ thấy.
+            assert client_count(url) == 1
+            assert not BackendPresence.from_url(url).acquire()  # backend thứ hai không chạy được
+        assert client_count(url) == 0
         repo = SqlRepository.from_url(url)
         with repo.engine.connect() as conn:
             assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0001"
@@ -94,3 +101,15 @@ def test_bad_server_skew_refuses_to_start(raw):
     with pytest.raises(ConfigError):
         create_app_from_env(env_for("postgresql+psycopg://x:y@127.0.0.1:1/z",
                                     CT_MAX_SERVER_SKEW_MS=raw))
+
+
+def test_backup_dir_adds_status_and_disk(pg_url, tmp_path):
+    (tmp_path / "status.json").write_text(
+        '{"result": "FAILED", "finished_at": "2026-12-15T00:00:00Z"}')
+    app = create_app_from_env(env_for(pg_url, CT_BACKUP_STATUS_DIR=str(tmp_path)))
+    with TestClient(app, base_url="https://localhost:8090",
+                    headers={"Origin": "https://localhost:8090"}) as c:
+        c.post("/api/auth/login", json={"password": PASSWORD})
+        s = c.get("/api/status").json()
+    assert s["backup"]["state"] == "FAILED"
+    assert [d["name"] for d in s["disks"]] == ["docker", "backup"]

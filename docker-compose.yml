@@ -51,6 +51,34 @@ services:
       CT_BINANCE_API_SECRET: ${CT_BINANCE_API_SECRET:-}
       CT_LOG_LEVEL: ${CT_LOG_LEVEL:-INFO}
       CT_MAX_SERVER_SKEW_MS: ${CT_MAX_SERVER_SKEW_MS:-}
+      # Đọc status.json của service backup (chỉ đọc) → Dashboard hiện tình trạng sao lưu.
+      CT_BACKUP_STATUS_DIR: /backups
+    volumes:
+      - ${CT_BACKUP_DIR:-./backups}:/backups:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+    restart: unless-stopped
+
+  # Sao lưu tự động mỗi 24 giờ, giữ 14 bản (DB-04). Bản sao lưu nằm ở CT_BACKUP_DIR (mặc định
+  # ./backups cạnh file này) — NÊN đặt ra ổ khác / thư mục đồng bộ đám mây (hỏng ổ không mất cả
+  # DB lẫn bản sao lưu). Khôi phục: docs/ghi-chu-ky-thuat.md mục "Sao lưu và khôi phục".
+  backup:
+    image: crypto-trading/backup:latest
+    container_name: ct-backup
+    build:
+      context: ./ops/backup
+    environment:
+      PGHOST: db
+      PGUSER: ct
+      PGDATABASE: crypto_trading
+      PGPASSWORD: ${CT_DB_PASSWORD:?Thiếu CT_DB_PASSWORD}
+      CT_BACKUP_INTERVAL_HOURS: ${CT_BACKUP_INTERVAL_HOURS:-24}
+      CT_BACKUP_KEEP: ${CT_BACKUP_KEEP:-14}
+      CT_BACKUP_START_DELAY_S: ${CT_BACKUP_START_DELAY_S:-300}
+    volumes:
+      - ${CT_BACKUP_DIR:-./backups}:/backups
     depends_on:
       db:
         condition: service_healthy

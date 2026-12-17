@@ -134,6 +134,25 @@ export interface components {
             authenticated: boolean;
         };
         /**
+         * BackupView
+         * @description DB-04. ``finished_at`` = lần chạy gần nhất (thành công hoặc lỗi, theo ``state``).
+         */
+        BackupView: {
+            /** Count */
+            count: number | null;
+            /** File */
+            file: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Interval Hours */
+            interval_hours: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "OK" | "STALE" | "FAILED" | "MISSING" | "DISABLED";
+        };
+        /**
          * BinanceEnv
          * @description Môi trường Binance (DEC-08). Base URL cố định theo giá trị này, không cho nhập URL tùy ý.
          *
@@ -263,6 +282,7 @@ export interface components {
             api_key_reasons: string[];
             /** Api Key Warnings */
             api_key_warnings: string[];
+            backup: components["schemas"]["BackupView"];
             binance_env: components["schemas"]["BinanceEnv"];
             clock: components["schemas"]["ClockView"] | null;
             /** Disks */

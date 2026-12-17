@@ -14,6 +14,9 @@ Trình tự khởi động (mặc định an toàn):
    có backoff (``ops/key_monitor.py``).
 7. Theo dõi đồng hồ (OPS-07) ở luồng nền: đồng hồ máy + lệch với server Binance
    (``CT_MAX_SERVER_SKEW_MS``, mặc định 1.000, chỉ được siết; sai → không khởi động).
+8. Kết nối "có mặt" + khóa advisory (DB-04): lệnh khôi phục nhận ra backend đang chạy; backend thứ
+   hai trên cùng DB không khởi động. ``CT_BACKUP_STATUS_DIR`` (tùy chọn): thư mục sao lưu (chỉ
+   đọc) → Dashboard hiện tình trạng sao lưu + dung lượng ổ chứa bản sao lưu.
 
 Mỗi host Binance có **một** ``RateGuard`` dùng chung cho mọi client (418 ở đâu cũng HALT, và sau đó
 không client nào gửi tiếp tới host đó).
@@ -36,9 +39,11 @@ from crypto_trading.common.time import utcnow
 from crypto_trading.config.auth import load_auth_config
 from crypto_trading.config.binance import ConfigError, load_binance_env, load_credentials
 from crypto_trading.ops.clock import ClockConfigError, ClockMonitor, load_max_server_skew
+from crypto_trading.ops.disk import DEFAULT_PATHS
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, binance_guard, binance_key_check
 from crypto_trading.ops.logging import configure_logging
 from crypto_trading.safety.supervisor import SafetySupervisor
+from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.startup import apply_startup
 
@@ -47,6 +52,7 @@ if TYPE_CHECKING:
     from binance_gateway.ratelimit import RateGuard
 
 DB_VAR = "CT_DATABASE_URL"
+BACKUP_DIR_VAR = "CT_BACKUP_STATUS_DIR"
 ALEMBIC_VAR = "CT_ALEMBIC_INI"
 log = logging.getLogger("crypto_trading.startup")
 
@@ -89,8 +95,11 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
                                   "binance_env": benv.value})
     key_monitor, clock_monitor = build_monitors(
         env, benv, SafetySupervisor(repo, SAFETY_POLICY), max_skew)
+    backup_dir = env.get(BACKUP_DIR_VAR) or None
+    disks = DEFAULT_PATHS + ((("backup", backup_dir),) if backup_dir else ())
     return create_app(repo, auth_cfg, binance_env=benv, key_monitor=key_monitor,
-                      clock_monitor=clock_monitor)
+                      clock_monitor=clock_monitor, disk_paths=disks,
+                      presence=BackendPresence.from_url(url), backup_status_dir=backup_dir)
 
 
 def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySupervisor,

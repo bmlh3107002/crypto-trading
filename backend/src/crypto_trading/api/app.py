@@ -25,12 +25,15 @@ from crypto_trading.common.enums import BinanceEnv, SafetyState, TradingMode
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.config.auth import AuthConfig
 from crypto_trading.modes.manager import ModeManager
+from crypto_trading.ops.backup_status import BackupState, backup_info
 from crypto_trading.ops.clock import BinanceClockState, ClockMonitor, HostState
 from crypto_trading.ops.disk import DEFAULT_PATHS, DiskState, disk_usage
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, KeyCheckSnapshot, KeyCheckView
 from crypto_trading.ops.logging import CorrelationMiddleware
 from crypto_trading.safety.supervisor import SafetySupervisor
+from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
+from crypto_trading.storage.startup import StartupError
 
 SAFETY_POLICY = "safety-1"
 log = logging.getLogger("crypto_trading.api")
@@ -62,6 +65,15 @@ class DiskView(BaseModel):
     free_gb: float | None
 
 
+class BackupView(BaseModel):
+    """DB-04. ``finished_at`` = lần chạy gần nhất (thành công hoặc lỗi, theo ``state``)."""
+    state: BackupState
+    finished_at: datetime | None
+    file: str | None
+    count: int | None
+    interval_hours: int | None
+
+
 class Status(BaseModel):
     safety: SafetyState
     mode: TradingMode
@@ -77,6 +89,7 @@ class Status(BaseModel):
     #: ``None`` = chưa có bộ theo dõi đồng hồ (test / chưa nối).
     clock: ClockView | None
     disks: list[DiskView]
+    backup: BackupView
 
 
 def create_app(
@@ -89,6 +102,8 @@ def create_app(
     key_monitor: KeyCheckMonitor | None = None,
     clock_monitor: ClockMonitor | None = None,
     disk_paths: tuple[tuple[str, str], ...] = DEFAULT_PATHS,
+    presence: BackendPresence | None = None,
+    backup_status_dir: str | None = None,
 ) -> FastAPI:
     auth = AuthService(auth_config, repo, clock=clock, verify=verify)
     safety = SafetySupervisor(repo, SAFETY_POLICY, clock=clock)
@@ -96,6 +111,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # Giữ kết nối "có mặt" trước mọi thứ khác: backend thứ hai trên cùng DB → không chạy.
+        if presence is not None and not presence.acquire():
+            raise StartupError("Đã có backend khác đang chạy trên DB này (khóa có mặt bị giữ)")
         for m in (key_monitor, clock_monitor):
             if m is not None:
                 m.start()
@@ -105,6 +123,8 @@ def create_app(
             for m in (key_monitor, clock_monitor):
                 if m is not None:
                     m.stop()
+            if presence is not None:
+                presence.release()
 
     app = FastAPI(title="Crypto Trading", docs_url=None, redoc_url=None, openapi_url=None,
                   dependencies=[Depends(auth.dependency())], lifespan=lifespan)
@@ -131,7 +151,10 @@ def create_app(
 
     @app.get("/api/health", response_model=Health)
     def health() -> Health:
-        # Công khai cho healthcheck Docker: không lộ trạng thái nào.
+        # Công khai cho healthcheck Docker: không lộ trạng thái nào. Docker gọi 10 s / lần →
+        # nhân tiện giữ kết nối "có mặt" (nối lại nếu DB vừa khởi động lại).
+        if presence is not None:
+            presence.ensure()
         return Health(status="ok")
 
     def clock_view() -> ClockView | None:
@@ -154,7 +177,8 @@ def create_app(
                       binance_env=app.state.binance_env, api_key_check=key.status,
                       api_key_reasons=list(key.reasons), api_key_warnings=list(key.warnings),
                       market_data="NONE", clock=clock_view(),
-                      disks=[DiskView(**vars(disk_usage(n, p))) for n, p in disk_paths])
+                      disks=[DiskView(**vars(disk_usage(n, p))) for n, p in disk_paths],
+                      backup=BackupView(**vars(backup_info(backup_status_dir, clock))))
 
     app.include_router(auth.router())
     app.include_router(safety_api.router(repo, safety, auth, clock))

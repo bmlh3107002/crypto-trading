@@ -67,6 +67,25 @@ const vi = {
     marketData: "Dữ liệu giá",
     clock: "Đồng hồ",
     disk: "Ổ đĩa",
+    backup: "Sao lưu",
+  },
+  backupState: {
+    OK: "Đã sao lưu",
+    STALE: "QUÁ HẠN",
+    FAILED: "LẦN GẦN NHẤT LỖI",
+    MISSING: "Chưa có thông tin",
+    DISABLED: "Chưa bật",
+  },
+  backupHint: {
+    OK: "Tự động mỗi {{hours}} giờ.",
+    STALE: "Lần thành công gần nhất cũ hơn {{hours}} giờ + 2 giờ — xem log container ct-backup.",
+    FAILED: "Sao lưu gần nhất thất bại — xem log container ct-backup.",
+    MISSING: "Chưa có bản sao lưu nào hoặc không đọc được trạng thái (lần đầu chạy sau 5 phút).",
+    DISABLED: "Backend không được cấu hình đọc thư mục sao lưu (chạy dev).",
+  },
+  backup: {
+    finishedAt: "Lần chạy gần nhất: {{at}}",
+    count: "Đang giữ {{count}} bản",
   },
   clock: {
     notMonitored: "Chưa theo dõi",
@@ -99,7 +118,7 @@ const vi = {
     IP_BANNED: "IP BỊ CẤM (418) — đã HALT",
   },
   disk: {
-    names: { docker: "Ổ Docker (chứa DB)" },
+    names: { docker: "Ổ Docker (chứa DB)", backup: "Ổ chứa bản sao lưu" },
     usage: "Đã dùng {{pct}} % · còn {{free}} GB",
     unknownUsage: "Không đọc được dung lượng",
     warnHint: "Trên 85 % — dọn ổ đĩa trước khi DB hết chỗ ghi",

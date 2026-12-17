@@ -97,6 +97,13 @@ def test_status_lists_disks(sqlite_file_repo, make_client, tmp_path):
     assert disks[1] == {"name": "mất", "state": "UNKNOWN", "used_pct": None, "free_gb": None}
 
 
+def seed_history(repo) -> None:
+    # Lịch sử thật (2 sự kiện) — pause từ trạng thái đầu PAUSED là NOOP, không ghi gì.
+    s = SafetySupervisor(repo, "safety-1")
+    s.resume("SEED_RESUME", trigger_source="t", actor="system")
+    s.pause("SEED_PAUSE", trigger_source="t", actor="system")
+
+
 def disk_full(*a, **k):
     raise OperationalError("INSERT ...", {"secret_param": "x"},
                            Exception("could not extend file: No space left on device"))
@@ -105,8 +112,9 @@ def disk_full(*a, **k):
 def test_halt_db_write_failure_clear_503_and_nothing_lost(sqlite_file_repo, make_client,
                                                           monkeypatch):
     # Có sẵn lịch sử → ghi hỏng không được làm mất / đổi lịch sử đó.
-    SafetySupervisor(sqlite_file_repo, "safety-1").pause("X", trigger_source="t", actor="system")
+    seed_history(sqlite_file_repo)
     before = sqlite_file_repo.safety_history()
+    assert len(before) == 2
     c = make_client(sqlite_file_repo)
     buf = io.StringIO()
     configure_logging("DEBUG", stream=buf)
@@ -136,8 +144,9 @@ def test_db_read_failure_on_status_is_503_not_fake_state(sqlite_file_repo, make_
 
 def test_halt_on_real_timescaledb_disk_full(pg_repo, make_client):
     # Giả lập đĩa đầy thật ở DB (SQLSTATE 53100 disk_full) bằng trigger tạm.
-    SafetySupervisor(pg_repo, "safety-1").pause("X", trigger_source="t", actor="system")
+    seed_history(pg_repo)
     before = pg_repo.safety_history()
+    assert len(before) == 2
     with pg_repo.engine.begin() as conn:
         conn.execute(text(
             "CREATE FUNCTION ct_test_disk_full() RETURNS trigger LANGUAGE plpgsql AS $$ "
@@ -156,5 +165,5 @@ def test_halt_on_real_timescaledb_disk_full(pg_repo, make_client):
     r = c.post("/api/safety", json={"action": "HALT"})
     assert r.status_code == 200 and r.json()["state"] == SafetyState.HALTED.value
     after = pg_repo.safety_history()
-    assert len(after) == len(before) + 1 and after[1:] == before
+    assert len(after) == len(before) + 1 and after[:-1] == before  # cũ → mới
     assert st  # (fixture dữ liệu dùng chung)

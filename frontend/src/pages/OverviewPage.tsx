@@ -22,6 +22,7 @@ type ControlError =
   | "server";
 type Clock = NonNullable<Status["clock"]>;
 type Disk = Status["disks"][number];
+type Backup = Status["backup"];
 
 const SAFETY_TONE: Record<Status["safety"], BadgeTone> = { ACTIVE: "profit", PAUSED: "gold", HALTED: "loss" };
 const KEY_TONE: Record<Status["api_key_check"], BadgeTone> = {
@@ -33,6 +34,13 @@ const KEY_TONE: Record<Status["api_key_check"], BadgeTone> = {
   NOT_APPLICABLE: "neutral",
 };
 const HOST_TONE: Record<Clock["host_state"], BadgeTone> = { OK: "profit", WARN: "loss", UNKNOWN: "gold" };
+const BACKUP_TONE: Record<Backup["state"], BadgeTone> = {
+  OK: "profit",
+  STALE: "loss",
+  FAILED: "loss",
+  MISSING: "gold",
+  DISABLED: "neutral",
+};
 const DISK_TONE: Record<Disk["state"], BadgeTone> = { OK: "profit", WARN: "loss", UNKNOWN: "gold" };
 
 /** Trang Tổng quan (DSH-01, GĐ0): trạng thái + điều khiển an toàn. Không có số liệu giả. */
@@ -111,9 +119,10 @@ export function OverviewPage({
               </span>
             </Metric>
           </div>
-          <div className="grid-2">
+          <div className="grid-3">
             <ClockCard clock={s.clock} />
             <DiskCard disks={s.disks} />
+            <BackupCard backup={s.backup} />
           </div>
           <ControlPanel state={s.safety} onChanged={refresh} />
           <SafetyHistory view={safety.data} />
@@ -203,6 +212,30 @@ function DiskCard({ disks }: { disks: Status["disks"] }) {
           {d.state === "WARN" && <span className="card__desc">{t("disk.warnHint")}</span>}
         </div>
       ))}
+    </Metric>
+  );
+}
+
+/** DB-04: tình trạng sao lưu (service backup ghi, backend chỉ đọc). Không có → nói rõ. */
+function BackupCard({ backup }: { backup: Backup }) {
+  const { t } = useTranslation();
+  return (
+    <Metric label={t("overview.backup")}>
+      <Badge tone={BACKUP_TONE[backup.state]} dot>
+        {t(`backupState.${backup.state}`)}
+      </Badge>
+      <span className="card__desc" data-testid="backup-hint">
+        {t(`backupHint.${backup.state}`, { hours: backup.interval_hours ?? 24 })}
+      </span>
+      {backup.finished_at && (
+        <span className="card__desc">{t("backup.finishedAt", { at: formatDateTime(backup.finished_at) })}</span>
+      )}
+      {backup.file && (
+        <span className="card__desc">
+          <code>{backup.file}</code>
+        </span>
+      )}
+      {backup.count != null && <span className="card__desc">{t("backup.count", { count: backup.count })}</span>}
     </Metric>
   );
 }

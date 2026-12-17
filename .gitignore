@@ -9,3 +9,6 @@ node_modules/
 dist/
 .pytest_cache/
 .ruff_cache/
+
+# Bản sao lưu DB (DB-04) — dữ liệu thật, không bao giờ vào repo
+backups/

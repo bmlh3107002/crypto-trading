@@ -108,3 +108,18 @@ docker exec ct-backend ct-break-glass halt --reason web_hong          # dừng k
 - Phiên đăng nhập nằm trong bộ nhớ: khởi động lại backend → đăng nhập lại.
 - Access log: uvicorn tắt hẳn (`ops/logging.py` chặn `uvicorn.access` — `--no-access-log` một mình không đủ); nginx chỉ ghi `$uri`.
 
+## Sao lưu và khôi phục
+
+Service `ct-backup` tự sao lưu mỗi `CT_BACKUP_INTERVAL_HOURS` giờ (mặc định 24, lần đầu sau 5 phút), giữ `CT_BACKUP_KEEP` bản (14) ở `CT_BACKUP_DIR/db/` — **nên đặt ra ổ khác hoặc thư mục đồng bộ đám mây**. Dashboard (Tổng quan → Sao lưu) hiện lần chạy gần nhất.
+
+```bash
+docker compose run --rm backup once                 # sao lưu ngay
+docker compose stop backend                         # BẮT BUỘC trước khi khôi phục
+docker compose run --rm backup restore latest       # hoặc: restore crypto_trading-<giờ UTC>.dump
+docker compose up -d                                # backend: ACTIVE → PAUSED, mode → PAPER
+```
+
+- Khôi phục từ chối nếu: file hỏng / thiếu `.sha256` / tên lạ, hoặc backend còn chạy. Khôi phục vào DB tạm rồi mới đổi tên; DB trước đó giữ ở `crypto_trading_truoc_khoi_phuc` — xóa khi chắc chắn: `docker exec ct-db psql -U ct -d postgres -c 'DROP DATABASE crypto_trading_truoc_khoi_phuc'`.
+- Quay về DB trước khôi phục: dừng backend, rồi trong `psql -U ct -d postgres`: `ALTER DATABASE crypto_trading RENAME TO crypto_trading_bo; ALTER DATABASE crypto_trading_truoc_khoi_phuc RENAME TO crypto_trading;`.
+- `pg_dump` in cảnh báo "circular foreign-key constraints" (bảng nội bộ TimescaleDB): bình thường.
+- Test chạy image thật: `CT_TEST_DOCKER=1` + biến DB test (mục "Test DB").

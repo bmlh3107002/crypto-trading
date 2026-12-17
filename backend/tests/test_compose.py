@@ -94,6 +94,27 @@ def test_backend_no_access_log_with_query():
     assert "$http_cookie" not in fmt
 
 
+def test_backup_service_and_read_only_mount():
+    # DB-04: service backup ghi thư mục sao lưu; backend chỉ ĐỌC (status.json), không mở cổng.
+    svc = DOC["services"]
+    b = svc["backup"]
+    assert b["container_name"] == "ct-backup" and "ports" not in b
+    assert b["build"]["context"] == "./ops/backup"
+    assert b["volumes"] == ["${CT_BACKUP_DIR:-./backups}:/backups"]
+    assert b["environment"]["PGPASSWORD"].startswith("${CT_DB_PASSWORD:?")
+    assert b["environment"]["PGDATABASE"] == "crypto_trading"
+    assert b["depends_on"]["db"]["condition"] == "service_healthy"
+    assert svc["backend"]["volumes"] == ["${CT_BACKUP_DIR:-./backups}:/backups:ro"]
+    assert svc["backend"]["environment"]["CT_BACKUP_STATUS_DIR"] == "/backups"
+    for name in ("db", "frontend"):
+        assert not any("backups" in v for v in svc[name].get("volumes", [])), name
+
+
+def test_backups_never_in_git_or_images():
+    assert "backups/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "backups" in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+
+
 # --- docker compose config (cần Docker CLI, không cần daemon) ------------------------------
 
 needs_docker = pytest.mark.skipif(shutil.which("docker") is None, reason="không có Docker CLI")
@@ -126,4 +147,4 @@ def test_compose_resolves_with_required_only():
     port = cfg["services"]["frontend"]["ports"][0]
     assert port["host_ip"] == "127.0.0.1" and port["published"] == "8090"
     assert {s["container_name"] for s in cfg["services"].values()} == {
-        "ct-db", "ct-backend", "ct-frontend"}
+        "ct-db", "ct-backend", "ct-backup", "ct-frontend"}

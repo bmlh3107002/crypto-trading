@@ -18,6 +18,7 @@ function status(over: Partial<Status> = {}): Status {
     market_data: "NONE",
     clock: null,
     disks: [],
+    backup: { state: "DISABLED", finished_at: null, file: null, count: null, interval_hours: null },
     ...over,
   };
 }
@@ -238,5 +239,39 @@ describe("OverviewPage", () => {
     // Màu: gần đầy = đỏ, không rõ = vàng (không bao giờ xanh như "ổn").
     expect(within(d1).getByText("GẦN ĐẦY").closest(".badge")).toHaveClass("badge--loss");
     expect(within(d2).getByText("Không rõ").closest(".badge")).toHaveClass("badge--gold");
+  });
+
+  it("sao lưu: lỗi / quá hạn tô đỏ, chưa có thông tin không tô xanh", () => {
+    const b = (over: Partial<Status["backup"]>): Status["backup"] => ({
+      state: "OK",
+      finished_at: "2026-12-17T01:00:00Z",
+      file: "crypto_trading-20261217T010000Z.dump",
+      count: 3,
+      interval_hours: 24,
+      ...over,
+    });
+    const { unmount } = render(
+      <OverviewPage status={polled(status({ backup: b({}) }))} safety={polled(view)} refresh={vi.fn()} />,
+    );
+    expect(screen.getByText("Đã sao lưu").closest(".badge")).toHaveClass("badge--profit");
+    expect(screen.getByText("crypto_trading-20261217T010000Z.dump")).toBeInTheDocument();
+    expect(screen.getByText("Đang giữ 3 bản")).toBeInTheDocument();
+    unmount();
+    for (const [state, label, tone] of [
+      ["FAILED", "LẦN GẦN NHẤT LỖI", "badge--loss"],
+      ["STALE", "QUÁ HẠN", "badge--loss"],
+      ["MISSING", "Chưa có thông tin", "badge--gold"],
+    ] as const) {
+      const r = render(
+        <OverviewPage
+          status={polled(status({ backup: b({ state, file: null, count: null }) }))}
+          safety={polled(view)}
+          refresh={vi.fn()}
+        />,
+      );
+      expect(screen.getByText(label).closest(".badge")).toHaveClass(tone);
+      expect(screen.queryByText("Đã sao lưu")).not.toBeInTheDocument();
+      r.unmount();
+    }
   });
 });
