@@ -1,0 +1,98 @@
+# CI (OPS-05): chạy lại đúng các bước kiểm tra trong CLAUDE.md cho mỗi lần đẩy code.
+# Nguồn: gold_trading@72b7dd2 .github/workflows/ci.yml. Khác: test backend chạy với TimescaleDB
+# THẬT (bắt buộc — thiếu DB là đỏ, không lặng lẽ bỏ qua) + test chạy image sao lưu thật.
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      timescaledb:
+        image: timescale/timescaledb:2.17.2-pg16 # giống docker-compose.yml
+        env:
+          POSTGRES_USER: ct
+          POSTGRES_PASSWORD: ct_test_only
+          POSTGRES_DB: ct
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U ct -d ct" --health-interval 5s --health-timeout 3s
+          --health-retries 20
+    env:
+      CT_TEST_DATABASE_URL: postgresql+psycopg://ct:ct_test_only@127.0.0.1:55432/ct
+      CT_REQUIRE_PG_TESTS: "1" # thiếu DB → đỏ (không skip)
+      CT_TEST_DOCKER: "1" # test chạy image ops/backup thật (Docker có sẵn trên runner)
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6 # dùng .python-version (3.12, giống backend/Dockerfile)
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - name: pytest (không test nào được bỏ qua — thiếu DB / Docker phải làm đỏ)
+        run: |
+          set -o pipefail
+          uv run pytest -q -rs 2>&1 | tee /tmp/pytest.txt | tail -5
+          if grep -qE "[0-9]+ skipped" /tmp/pytest.txt; then echo "Có test bị bỏ qua" >&2; exit 1; fi
+      - name: OpenAPI không lệch với code
+        run: uv run python scripts/export_openapi.py --check
+
+  binance_gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: binance_gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # giống frontend/Dockerfile
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Type TS không lệch với contracts/openapi.json
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/schema.d.ts
+      - run: npm run check
+      - run: npm run build
+
+  docker:
+    # Máy Windows build đúng các Dockerfile này khi deploy: lỗi build phải bị chặn ở đây. Sau đó
+    # dựng CẢ HỆ THỐNG (TimescaleDB thật) và kiểm đầu-cuối: đăng nhập, kill switch, break-glass,
+    # sao lưu / khôi phục, khởi động lại, log không lộ bí mật.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image + kiểm thử cả hệ thống
+        run: ops/scripts/ci_stack.sh
