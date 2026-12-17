@@ -7,8 +7,8 @@
 
 ## Trạng thái hiện tại
 
-- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 37 case, Gate, DEC-01..11). **Xong:** CORE-01..04, DB-01..04, SAF-01..03, MOD-01, MOD-02, SEC-01..03, SEC-05, BNG-01, BNG-02, OPS-01, OPS-04, OPS-06..08, DSH-01; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03. Tiếp: OPS-05 CI → OPS-02 deploy + hướng dẫn Windows → Gate trên máy Windows.
-- Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI chưa có (OPS-05).
+- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 37 case, Gate, DEC-01..11). **Xong:** CORE-01..04, DB-01..04, SAF-01..03, MOD-01, MOD-02, SEC-01..03, SEC-05, BNG-01, BNG-02, OPS-01, OPS-04..08, DSH-01; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03. Tiếp: OPS-02 deploy + hướng dẫn Windows → Gate trên máy Windows.
+- Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
 ## Quyết định đã chốt
