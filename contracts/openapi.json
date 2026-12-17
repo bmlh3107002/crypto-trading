@@ -23,6 +23,166 @@
         "title": "BinanceEnv",
         "type": "string"
       },
+      "ClockView": {
+        "description": "OPS-07. ``binance_signing_allowed`` = được ký request (GĐ9 dùng); ``False`` khi chưa đo.",
+        "properties": {
+          "binance_measured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binance Measured At"
+          },
+          "binance_offset_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binance Offset Ms"
+          },
+          "binance_rtt_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binance Rtt Ms"
+          },
+          "binance_signing_allowed": {
+            "title": "Binance Signing Allowed",
+            "type": "boolean"
+          },
+          "binance_state": {
+            "enum": [
+              "OK",
+              "SKEW_TOO_HIGH",
+              "STALE",
+              "NOT_MEASURED",
+              "RTT_TOO_HIGH",
+              "BAD_SERVER_TIME",
+              "LOCAL_CLOCK_WENT_BACKWARDS",
+              "UNREACHABLE",
+              "RATE_LIMITED",
+              "IP_BANNED"
+            ],
+            "title": "Binance State",
+            "type": "string"
+          },
+          "host_measured_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host Measured At"
+          },
+          "host_offset_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Host Offset S"
+          },
+          "host_sources": {
+            "title": "Host Sources",
+            "type": "integer"
+          },
+          "host_state": {
+            "enum": [
+              "OK",
+              "WARN",
+              "UNKNOWN"
+            ],
+            "title": "Host State",
+            "type": "string"
+          },
+          "max_server_skew_ms": {
+            "title": "Max Server Skew Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "host_state",
+          "host_offset_s",
+          "host_sources",
+          "host_measured_at",
+          "binance_state",
+          "binance_offset_ms",
+          "binance_rtt_ms",
+          "binance_measured_at",
+          "max_server_skew_ms",
+          "binance_signing_allowed"
+        ],
+        "title": "ClockView",
+        "type": "object"
+      },
+      "DiskView": {
+        "properties": {
+          "free_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Gb"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "OK",
+              "WARN",
+              "UNKNOWN"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "used_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Pct"
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "used_pct",
+          "free_gb"
+        ],
+        "title": "DiskView",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -223,6 +383,23 @@
           "binance_env": {
             "$ref": "#/components/schemas/BinanceEnv"
           },
+          "clock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClockView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disks": {
+            "items": {
+              "$ref": "#/components/schemas/DiskView"
+            },
+            "title": "Disks",
+            "type": "array"
+          },
           "market_data": {
             "enum": [
               "NONE",
@@ -247,7 +424,9 @@
           "api_key_check",
           "api_key_reasons",
           "api_key_warnings",
-          "market_data"
+          "market_data",
+          "clock",
+          "disks"
         ],
         "title": "Status",
         "type": "object"

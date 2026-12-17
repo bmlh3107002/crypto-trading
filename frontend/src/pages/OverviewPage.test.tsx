@@ -16,6 +16,8 @@ function status(over: Partial<Status> = {}): Status {
     api_key_reasons: [],
     api_key_warnings: [],
     market_data: "NONE",
+    clock: null,
+    disks: [],
     ...over,
   };
 }
@@ -153,5 +155,88 @@ describe("OverviewPage", () => {
     renderPage(status({ safety: "ACTIVE", allows_new_orders: true }));
     await userEvent.click(screen.getByRole("button", { name: "Tạm dừng" }));
     expect(await screen.findByText(/vừa đổi ở nơi khác/)).toBeInTheDocument();
+  });
+
+  it("503 khi HALT → báo rõ HALT CHƯA có hiệu lực", async () => {
+    stubFetch({ "/api/safety": 503 });
+    renderPage(status());
+    await userEvent.click(screen.getByRole("button", { name: /HALT — dừng khẩn/ }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Xác nhận HALT" }));
+    expect(await screen.findByText(/CHƯA có hiệu lực/)).toBeInTheDocument();
+  });
+
+  it("đồng hồ chưa theo dõi → nói rõ, không hiện Đồng bộ", () => {
+    renderPage(status({ clock: null }));
+    expect(screen.getByText("Chưa theo dõi")).toBeInTheDocument();
+    expect(screen.queryByText("Đồng bộ")).not.toBeInTheDocument();
+  });
+
+  it("đồng hồ: số đo thật + ký request bị chặn khi lệch quá ngưỡng", () => {
+    renderPage(
+      status({
+        clock: {
+          host_state: "WARN",
+          host_offset_s: 3.5,
+          host_sources: 5,
+          host_measured_at: "2026-12-17T01:00:00Z",
+          binance_state: "SKEW_TOO_HIGH",
+          binance_offset_ms: 1500,
+          binance_rtt_ms: 80,
+          binance_measured_at: "2026-12-17T01:00:00Z",
+          max_server_skew_ms: 1000,
+          binance_signing_allowed: false,
+        },
+      }),
+    );
+    expect(screen.getByText("LỆCH GIỜ > 2 giây")).toBeInTheDocument();
+    expect(screen.getByTestId("host-offset")).toHaveTextContent("Lệch 3,5 giây so với giờ chuẩn (5 nguồn)");
+    expect(screen.getByText("LỆCH QUÁ NGƯỠNG")).toBeInTheDocument();
+    expect(screen.getByTestId("binance-offset")).toHaveTextContent("Lệch 1500 ms · khứ hồi 80 ms · ngưỡng 1000 ms");
+    expect(screen.getByTestId("signing")).toHaveTextContent("Đang chặn");
+  });
+
+  it("đồng hồ chưa đo được → không hiện số", () => {
+    renderPage(
+      status({
+        clock: {
+          host_state: "UNKNOWN",
+          host_offset_s: null,
+          host_sources: 1,
+          host_measured_at: null,
+          binance_state: "NOT_MEASURED",
+          binance_offset_ms: null,
+          binance_rtt_ms: null,
+          binance_measured_at: null,
+          max_server_skew_ms: 1000,
+          binance_signing_allowed: false,
+        },
+      }),
+    );
+    expect(screen.getByText("Không đo được")).toBeInTheDocument();
+    expect(screen.getByTestId("host-offset")).toHaveTextContent("Không đủ nguồn");
+    expect(screen.getByTestId("binance-offset")).toHaveTextContent("Chưa có số đo hợp lệ");
+    expect(screen.getByTestId("signing")).toHaveTextContent("Đang chặn");
+  });
+
+  it("ổ đĩa: gần đầy cảnh báo, không đọc được → Không rõ", () => {
+    renderPage(
+      status({
+        disks: [
+          { name: "docker", state: "WARN", used_pct: 91.2, free_gb: 8.4 },
+          { name: "backup", state: "UNKNOWN", used_pct: null, free_gb: null },
+        ],
+      }),
+    );
+    const [d1, d2] = screen.getAllByTestId("disk");
+    expect(d1).toHaveTextContent("Ổ Docker (chứa DB)");
+    expect(d1).toHaveTextContent("GẦN ĐẦY");
+    expect(d1).toHaveTextContent("Đã dùng 91,2 % · còn 8,4 GB");
+    expect(d1).toHaveTextContent("Trên 85 %");
+    expect(d2).toHaveTextContent("Không rõ");
+    expect(d2).toHaveTextContent("Không đọc được dung lượng");
+    expect(d2).not.toHaveTextContent("Ổn");
+    // Màu: gần đầy = đỏ, không rõ = vàng (không bao giờ xanh như "ổn").
+    expect(within(d1).getByText("GẦN ĐẦY").closest(".badge")).toHaveClass("badge--loss");
+    expect(within(d2).getByText("Không rõ").closest(".badge")).toHaveClass("badge--gold");
   });
 });

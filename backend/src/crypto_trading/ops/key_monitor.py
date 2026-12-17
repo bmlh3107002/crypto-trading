@@ -21,12 +21,15 @@ import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from crypto_trading.common.enums import BinanceEnv
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.security.api_key_check import KeyCheckResult, KeyCheckStatus, enforce
+
+if TYPE_CHECKING:
+    from binance_gateway.ratelimit import RateGuard
 
 log = logging.getLogger("crypto_trading.key_check")
 
@@ -119,21 +122,33 @@ class KeyCheckMonitor:
             self._thread.join(timeout)
 
 
-def binance_key_check(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySupervisor, *,
-                      transport: object | None = None,
-                      clock: Clock = utcnow) -> Callable[[], KeyCheckResult]:
-    """Hàm kiểm thật: đo giờ server (cần để ký) rồi gọi ``apiRestrictions``. 418 → HALT ngay."""
-    from binance_gateway.client import BinanceReadClient
-    from binance_gateway.clock import ServerClock
-    from binance_gateway.errors import GatewayError, IpBannedError
+def binance_guard(safety: SafetySupervisor, clock: Clock = utcnow) -> RateGuard:
+    """``RateGuard`` có ``on_ban`` → HALT ``IP_BANNED`` (0-C20). Backend tạo **một** guard cho mỗi
+    host Binance và dùng chung cho mọi client tới host đó (kiểm khóa, đồng hồ...): sau 418 không
+    client nào gửi thêm request tới host đó nữa."""
     from binance_gateway.ratelimit import RateGuard
-
-    from crypto_trading.config.binance import ConfigError, endpoints_for, load_credentials
-    from crypto_trading.security.api_key_check import check_api_key
 
     def on_ban() -> None:
         log.critical("Binance trả 418 — IP bị cấm, HALT")
         safety.halt("IP_BANNED", trigger_source="binance-gateway", actor="system")
+
+    return RateGuard(clock, on_ban=on_ban)
+
+
+def binance_key_check(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySupervisor, *,
+                      transport: object | None = None, clock: Clock = utcnow,
+                      fapi_guard: RateGuard | None = None,
+                      sapi_guard: RateGuard | None = None) -> Callable[[], KeyCheckResult]:
+    """Hàm kiểm thật: đo giờ server (cần để ký) rồi gọi ``apiRestrictions``. 418 → HALT ngay."""
+    from binance_gateway.client import BinanceReadClient
+    from binance_gateway.clock import ServerClock
+    from binance_gateway.errors import GatewayError, IpBannedError
+
+    from crypto_trading.config.binance import ConfigError, endpoints_for, load_credentials
+    from crypto_trading.security.api_key_check import check_api_key
+
+    fapi_guard = fapi_guard or binance_guard(safety, clock)
+    sapi_guard = sapi_guard or binance_guard(safety, clock)
 
     def run() -> KeyCheckResult:
         if benv is BinanceEnv.TESTNET:
@@ -145,8 +160,8 @@ def binance_key_check(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySu
         ep = endpoints_for(benv)
         sc = ServerClock(clock)
         kw = {"server_clock": sc, "clock": clock, "transport": transport}
-        fapi = BinanceReadClient(ep.futures_rest, guard=RateGuard(clock, on_ban=on_ban), **kw)
-        sapi = BinanceReadClient(ep.sapi_rest or "", guard=RateGuard(clock, on_ban=on_ban), **kw)
+        fapi = BinanceReadClient(ep.futures_rest, guard=fapi_guard, **kw)
+        sapi = BinanceReadClient(ep.sapi_rest or "", guard=sapi_guard, **kw)
         try:
             try:
                 fapi.sync_time()

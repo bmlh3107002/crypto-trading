@@ -16,6 +16,7 @@ export type ApiErrorKind =
   | "locked"
   | "conflict"
   | "validation"
+  | "unavailable"
   | "server";
 
 /** Lỗi đã phân loại. UI chỉ hiện thông báo i18n theo `kind`, không hiện chi tiết thô từ API. */
@@ -45,6 +46,8 @@ export function kindFor(status: number): ApiErrorKind {
   if (status === 423) return "locked";
   if (status === 409) return "conflict";
   if (status === 400 || status === 422) return "validation";
+  // 503 = backend không đọc/ghi được DB (OPS-08): thao tác CHƯA có hiệu lực.
+  if (status === 503) return "unavailable";
   return "server";
 }
 

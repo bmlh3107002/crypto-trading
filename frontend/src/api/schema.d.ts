@@ -141,6 +141,52 @@ export interface components {
          * @enum {string}
          */
         BinanceEnv: "TESTNET" | "MAINNET";
+        /**
+         * ClockView
+         * @description OPS-07. ``binance_signing_allowed`` = được ký request (GĐ9 dùng); ``False`` khi chưa đo.
+         */
+        ClockView: {
+            /** Binance Measured At */
+            binance_measured_at: string | null;
+            /** Binance Offset Ms */
+            binance_offset_ms: number | null;
+            /** Binance Rtt Ms */
+            binance_rtt_ms: number | null;
+            /** Binance Signing Allowed */
+            binance_signing_allowed: boolean;
+            /**
+             * Binance State
+             * @enum {string}
+             */
+            binance_state: "OK" | "SKEW_TOO_HIGH" | "STALE" | "NOT_MEASURED" | "RTT_TOO_HIGH" | "BAD_SERVER_TIME" | "LOCAL_CLOCK_WENT_BACKWARDS" | "UNREACHABLE" | "RATE_LIMITED" | "IP_BANNED";
+            /** Host Measured At */
+            host_measured_at: string | null;
+            /** Host Offset S */
+            host_offset_s: number | null;
+            /** Host Sources */
+            host_sources: number;
+            /**
+             * Host State
+             * @enum {string}
+             */
+            host_state: "OK" | "WARN" | "UNKNOWN";
+            /** Max Server Skew Ms */
+            max_server_skew_ms: number;
+        };
+        /** DiskView */
+        DiskView: {
+            /** Free Gb */
+            free_gb: number | null;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "OK" | "WARN" | "UNKNOWN";
+            /** Used Pct */
+            used_pct: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -218,6 +264,9 @@ export interface components {
             /** Api Key Warnings */
             api_key_warnings: string[];
             binance_env: components["schemas"]["BinanceEnv"];
+            clock: components["schemas"]["ClockView"] | null;
+            /** Disks */
+            disks: components["schemas"]["DiskView"][];
             /**
              * Market Data
              * @enum {string}

@@ -65,6 +65,9 @@ Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_
 - Test API: `TestClient(app, base_url=CT_PUBLIC_URL, headers={"Origin": CT_PUBLIC_URL})`; băm mật khẩu test dùng `n=2**14` cho nhanh.
 - Code gửi lệnh (GĐ9) phải gọi `SafetySupervisor.allows_new_orders()` **ngay trước** khi gửi; không cache kết quả.
 - Ghi chuyển Safety / Mode: luôn đặt `prev_*_id` = sự kiện cuối đã đọc; `StaleStateError` → đọc lại, không ghi đè.
+- Client Binance mới trong backend dùng **guard chung theo host** (`build_monitors` trong `api/main.py`), không tự tạo `RateGuard` (418 ở một client phải chặn mọi client cùng host).
+- Luồng nền mới (monitor) nối vào `lifespan` của `create_app`; test khởi động không được gọi mạng thật (patch `check`).
+- Lỗi DB ở route → để `SQLAlchemyError` nổi lên: handler chung trả 503 "CHƯA có hiệu lực", log chỉ loại lỗi.
 
 ## Test DB
 

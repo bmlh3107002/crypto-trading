@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from crypto_trading.api.main import create_app_from_env
 from crypto_trading.config.binance import ConfigError
+from crypto_trading.ops.clock import ClockMonitor
 from crypto_trading.ops.logging import _clear_registered_secrets_for_tests
 from crypto_trading.storage.repository import SqlRepository
 from tests.test_auth import HASH, PASSWORD
@@ -21,8 +22,10 @@ BACKEND = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(autouse=True)
-def _clean():
+def _clean(monkeypatch):
     _clear_registered_secrets_for_tests()
+    # Test khởi động không gọi mạng thật (đồng hồ: Google... + Binance) — đo đồng hồ có test riêng.
+    monkeypatch.setattr(ClockMonitor, "check", lambda self: self.snapshot)
     yield
     _clear_registered_secrets_for_tests()
 
@@ -83,3 +86,11 @@ def test_mainnet_without_valid_key_refuses_to_start(key, secret):
     with pytest.raises(ConfigError) as e:
         create_app_from_env(env)
     assert "ngắn" not in str(e.value) and "x" * 32 not in str(e.value)
+
+
+@pytest.mark.parametrize("raw", ["1500", "abc", "50"])
+def test_bad_server_skew_refuses_to_start(raw):
+    # OPS-07: ngưỡng lệch giờ sai / nới lỏng → không khởi động (trước khi đụng DB).
+    with pytest.raises(ConfigError):
+        create_app_from_env(env_for("postgresql+psycopg://x:y@127.0.0.1:1/z",
+                                    CT_MAX_SERVER_SKEW_MS=raw))

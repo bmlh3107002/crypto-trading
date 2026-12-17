@@ -194,6 +194,11 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--gap);
 }
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
 .grid-main {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -277,7 +282,8 @@
 }
 
 @media (max-width: 480px) {
-  .grid-4 {
+  .grid-4,
+  .grid-2 {
     grid-template-columns: minmax(0, 1fr);
   }
 }

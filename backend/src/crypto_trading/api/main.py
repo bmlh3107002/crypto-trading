@@ -12,6 +12,11 @@ Trình tự khởi động (mặc định an toàn):
 5. MAINNET: khóa Binance bắt buộc có và đúng định dạng (không thì không khởi động).
 6. Kiểm quyền khóa (SEC-04) ở luồng nền khi app lên: ``FAILED`` / 418 → HALT; ``UNKNOWN`` → thử lại
    có backoff (``ops/key_monitor.py``).
+7. Theo dõi đồng hồ (OPS-07) ở luồng nền: đồng hồ máy + lệch với server Binance
+   (``CT_MAX_SERVER_SKEW_MS``, mặc định 1.000, chỉ được siết; sai → không khởi động).
+
+Mỗi host Binance có **một** ``RateGuard`` dùng chung cho mọi client (418 ở đâu cũng HALT, và sau đó
+không client nào gửi tiếp tới host đó).
 """
 
 from __future__ import annotations
@@ -19,19 +24,27 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Mapping
+from datetime import timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from fastapi import FastAPI
 
 from crypto_trading.api.app import SAFETY_POLICY, create_app
 from crypto_trading.common.enums import BinanceEnv
+from crypto_trading.common.time import utcnow
 from crypto_trading.config.auth import load_auth_config
 from crypto_trading.config.binance import ConfigError, load_binance_env, load_credentials
-from crypto_trading.ops.key_monitor import KeyCheckMonitor, binance_key_check
+from crypto_trading.ops.clock import ClockConfigError, ClockMonitor, load_max_server_skew
+from crypto_trading.ops.key_monitor import KeyCheckMonitor, binance_guard, binance_key_check
 from crypto_trading.ops.logging import configure_logging
 from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.startup import apply_startup
+
+if TYPE_CHECKING:
+    from binance_gateway.client import BinanceReadClient
+    from binance_gateway.ratelimit import RateGuard
 
 DB_VAR = "CT_DATABASE_URL"
 ALEMBIC_VAR = "CT_ALEMBIC_INI"
@@ -65,11 +78,38 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
     auth_cfg = load_auth_config(env)
     if benv is BinanceEnv.MAINNET:
         load_credentials(env)  # thiếu / sai định dạng → ConfigError, không khởi động (0-C06)
+    try:
+        max_skew = load_max_server_skew(env)
+    except ClockConfigError as e:
+        raise ConfigError(str(e)) from None
     migrate(url, _alembic_ini(env))
     repo = SqlRepository.from_url(url)
     result = apply_startup(repo)
     log.info("khởi động", extra={"safety": result.safety.value, "mode": result.mode.value,
                                   "binance_env": benv.value})
-    safety = SafetySupervisor(repo, SAFETY_POLICY)
-    monitor = KeyCheckMonitor(binance_key_check(env, benv, safety), safety)
-    return create_app(repo, auth_cfg, binance_env=benv, key_monitor=monitor)
+    key_monitor, clock_monitor = build_monitors(
+        env, benv, SafetySupervisor(repo, SAFETY_POLICY), max_skew)
+    return create_app(repo, auth_cfg, binance_env=benv, key_monitor=key_monitor,
+                      clock_monitor=clock_monitor)
+
+
+def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySupervisor,
+                   max_skew: timedelta) -> tuple[KeyCheckMonitor, ClockMonitor]:
+    """Kiểm khóa + đồng hồ, dùng **chung** guard theo host (418 ở đâu cũng chặn mọi client)."""
+    fapi_guard, sapi_guard = binance_guard(safety), binance_guard(safety)
+    key_monitor = KeyCheckMonitor(binance_key_check(env, benv, safety, fapi_guard=fapi_guard,
+                                                    sapi_guard=sapi_guard), safety)
+    return key_monitor, ClockMonitor(binance_time_client(benv, fapi_guard, max_skew))
+
+
+def binance_time_client(benv: BinanceEnv, guard: RateGuard, max_skew: timedelta,
+                        transport: object | None = None) -> BinanceReadClient:
+    """Client fapi chỉ để đo giờ (``/fapi/v1/time`` là endpoint công khai: không cần khóa)."""
+    from binance_gateway.client import BinanceReadClient
+    from binance_gateway.clock import ServerClock
+
+    from crypto_trading.config.binance import endpoints_for
+
+    return BinanceReadClient(endpoints_for(benv).futures_rest, guard=guard,
+                             server_clock=ServerClock(utcnow, max_skew=max_skew),
+                             transport=transport)

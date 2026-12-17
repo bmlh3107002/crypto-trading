@@ -7,12 +7,16 @@ dependency toàn cục). Chỉ chép phần khung; route nghiệp vụ thêm ở
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Literal
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from crypto_trading.api import safety as safety_api
@@ -21,15 +25,41 @@ from crypto_trading.common.enums import BinanceEnv, SafetyState, TradingMode
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.config.auth import AuthConfig
 from crypto_trading.modes.manager import ModeManager
+from crypto_trading.ops.clock import BinanceClockState, ClockMonitor, HostState
+from crypto_trading.ops.disk import DEFAULT_PATHS, DiskState, disk_usage
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, KeyCheckSnapshot, KeyCheckView
+from crypto_trading.ops.logging import CorrelationMiddleware
 from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.repository import SqlRepository
 
 SAFETY_POLICY = "safety-1"
+log = logging.getLogger("crypto_trading.api")
+DB_ERROR_DETAIL = "Không đọc/ghi được DB (ổ đĩa đầy hoặc DB lỗi) — thao tác CHƯA có hiệu lực"
 
 
 class Health(BaseModel):
     status: str
+
+
+class ClockView(BaseModel):
+    """OPS-07. ``binance_signing_allowed`` = được ký request (GĐ9 dùng); ``False`` khi chưa đo."""
+    host_state: HostState
+    host_offset_s: float | None
+    host_sources: int
+    host_measured_at: datetime | None
+    binance_state: BinanceClockState
+    binance_offset_ms: int | None
+    binance_rtt_ms: int | None
+    binance_measured_at: datetime | None
+    max_server_skew_ms: int
+    binance_signing_allowed: bool
+
+
+class DiskView(BaseModel):
+    name: str
+    state: DiskState
+    used_pct: float | None
+    free_gb: float | None
 
 
 class Status(BaseModel):
@@ -44,6 +74,9 @@ class Status(BaseModel):
     api_key_warnings: list[str]
     #: Nguồn dữ liệu giá. GĐ0 chưa nạp giá → ``NONE`` (không bao giờ giả là có).
     market_data: Literal["NONE", "SAMPLE", "BINANCE"]
+    #: ``None`` = chưa có bộ theo dõi đồng hồ (test / chưa nối).
+    clock: ClockView | None
+    disks: list[DiskView]
 
 
 def create_app(
@@ -54,6 +87,8 @@ def create_app(
     clock: Clock = utcnow,
     verify: Callable[[object], bool] | None = None,
     key_monitor: KeyCheckMonitor | None = None,
+    clock_monitor: ClockMonitor | None = None,
+    disk_paths: tuple[tuple[str, str], ...] = DEFAULT_PATHS,
 ) -> FastAPI:
     auth = AuthService(auth_config, repo, clock=clock, verify=verify)
     safety = SafetySupervisor(repo, SAFETY_POLICY, clock=clock)
@@ -61,22 +96,35 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        if key_monitor is not None:
-            key_monitor.start()
+        for m in (key_monitor, clock_monitor):
+            if m is not None:
+                m.start()
         try:
             yield
         finally:
-            if key_monitor is not None:
-                key_monitor.stop()
+            for m in (key_monitor, clock_monitor):
+                if m is not None:
+                    m.stop()
 
     app = FastAPI(title="Crypto Trading", docs_url=None, redoc_url=None, openapi_url=None,
                   dependencies=[Depends(auth.dependency())], lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=auth_config.allowed_hosts)
+    # Thêm SAU → nằm NGOÀI TrustedHost: request bị chặn (Host lạ) vẫn có log truy cập + id.
+    app.add_middleware(CorrelationMiddleware)
     app.state.auth = auth
     app.state.safety = safety
     app.state.modes = modes
     app.state.binance_env = BinanceEnv(binance_env)
     app.state.key_monitor = key_monitor
+    app.state.clock_monitor = clock_monitor
+
+    @app.exception_handler(SQLAlchemyError)
+    async def db_error(_: Request, e: SQLAlchemyError) -> JSONResponse:
+        # OPS-08: DB không ghi được (đĩa đầy...) → báo rõ, không 500 chung chung. Giao dịch đã
+        # rollback → dữ liệu đã ghi trước đó không đổi. Log chỉ loại lỗi (thông điệp có thể
+        # chứa câu SQL / tham số).
+        log.critical("lỗi DB", extra={"error_type": type(e).__name__})
+        return JSONResponse({"detail": DB_ERROR_DETAIL}, status_code=503)
 
     def key_snapshot() -> KeyCheckSnapshot:
         return key_monitor.snapshot if key_monitor is not None else KeyCheckSnapshot("NOT_RUN")
@@ -86,6 +134,18 @@ def create_app(
         # Công khai cho healthcheck Docker: không lộ trạng thái nào.
         return Health(status="ok")
 
+    def clock_view() -> ClockView | None:
+        if clock_monitor is None:
+            return None
+        c = clock_monitor.snapshot
+        return ClockView(host_state=c.host_state, host_offset_s=c.host_offset_s,
+                         host_sources=c.host_sources, host_measured_at=c.host_measured_at,
+                         binance_state=c.binance_state, binance_offset_ms=c.binance_offset_ms,
+                         binance_rtt_ms=c.binance_rtt_ms,
+                         binance_measured_at=c.binance_measured_at,
+                         max_server_skew_ms=c.max_server_skew_ms,
+                         binance_signing_allowed=c.signing_allowed)
+
     @app.get("/api/status", response_model=Status)
     def status() -> Status:
         key = key_snapshot()
@@ -93,7 +153,8 @@ def create_app(
                       allows_new_orders=safety.allows_new_orders(),
                       binance_env=app.state.binance_env, api_key_check=key.status,
                       api_key_reasons=list(key.reasons), api_key_warnings=list(key.warnings),
-                      market_data="NONE")
+                      market_data="NONE", clock=clock_view(),
+                      disks=[DiskView(**vars(disk_usage(n, p))) for n, p in disk_paths])
 
     app.include_router(auth.router())
     app.include_router(safety_api.router(repo, safety, auth, clock))

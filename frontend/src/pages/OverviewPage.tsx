@@ -9,9 +9,19 @@ import { Dialog } from "../components/ui/Dialog";
 import { Field } from "../components/ui/Field";
 import { ErrorState, LoadingState } from "../components/ui/StateView";
 import { usePolling } from "../hooks/usePolling";
-import { formatDateTime } from "../lib/format";
+import { formatDateTime, formatNumber } from "../lib/format";
 
-type ControlError = "forbidden" | "conflict" | "unauthorized" | "locked" | "network" | "validation" | "server";
+type ControlError =
+  | "forbidden"
+  | "conflict"
+  | "unauthorized"
+  | "locked"
+  | "network"
+  | "validation"
+  | "unavailable"
+  | "server";
+type Clock = NonNullable<Status["clock"]>;
+type Disk = Status["disks"][number];
 
 const SAFETY_TONE: Record<Status["safety"], BadgeTone> = { ACTIVE: "profit", PAUSED: "gold", HALTED: "loss" };
 const KEY_TONE: Record<Status["api_key_check"], BadgeTone> = {
@@ -22,6 +32,8 @@ const KEY_TONE: Record<Status["api_key_check"], BadgeTone> = {
   RUNNING: "neutral",
   NOT_APPLICABLE: "neutral",
 };
+const HOST_TONE: Record<Clock["host_state"], BadgeTone> = { OK: "profit", WARN: "loss", UNKNOWN: "gold" };
+const DISK_TONE: Record<Disk["state"], BadgeTone> = { OK: "profit", WARN: "loss", UNKNOWN: "gold" };
 
 /** Trang Tổng quan (DSH-01, GĐ0): trạng thái + điều khiển an toàn. Không có số liệu giả. */
 export function OverviewPage({
@@ -99,6 +111,10 @@ export function OverviewPage({
               </span>
             </Metric>
           </div>
+          <div className="grid-2">
+            <ClockCard clock={s.clock} />
+            <DiskCard disks={s.disks} />
+          </div>
           <ControlPanel state={s.safety} onChanged={refresh} />
           <SafetyHistory view={safety.data} />
         </>
@@ -115,6 +131,79 @@ function Metric({ label, children }: { label: string; children: React.ReactNode 
         <div className="metric__value">{children}</div>
       </div>
     </Card>
+  );
+}
+
+/** OPS-07: đồng hồ máy + lệch với server Binance. Không có số đo → nói rõ, không hiện "OK". */
+function ClockCard({ clock }: { clock: Status["clock"] }) {
+  const { t } = useTranslation();
+  if (!clock) {
+    return (
+      <Metric label={t("overview.clock")}>
+        <Badge tone="gold">{t("clock.notMonitored")}</Badge>
+      </Metric>
+    );
+  }
+  const binanceTone: BadgeTone =
+    clock.binance_state === "OK" ? "profit" : clock.binance_state === "NOT_MEASURED" ? "neutral" : "loss";
+  return (
+    <Metric label={t("overview.clock")}>
+      <span className="card__desc">{t("clock.host")}</span>
+      <Badge tone={HOST_TONE[clock.host_state]} dot>
+        {t(`hostState.${clock.host_state}`)}
+      </Badge>
+      <span className="card__desc" data-testid="host-offset">
+        {clock.host_offset_s == null
+          ? t("clock.hostNone")
+          : t("clock.hostOffset", {
+              offset: formatNumber(clock.host_offset_s, 1),
+              sources: clock.host_sources,
+            })}
+      </span>
+      <span className="card__desc">{t("clock.binance")}</span>
+      <Badge tone={binanceTone} dot>
+        {t(`binanceClock.${clock.binance_state}`)}
+      </Badge>
+      <span className="card__desc" data-testid="binance-offset">
+        {clock.binance_offset_ms == null
+          ? t("clock.binanceNone")
+          : t("clock.binanceOffset", {
+              offset: clock.binance_offset_ms,
+              rtt: clock.binance_rtt_ms,
+              max: clock.max_server_skew_ms,
+            })}
+      </span>
+      {clock.binance_measured_at && (
+        <span className="card__desc">{t("clock.measuredAt", { at: formatDateTime(clock.binance_measured_at) })}</span>
+      )}
+      <span className="card__desc" data-testid="signing">
+        {t("clock.signing")}: {clock.binance_signing_allowed ? t("clock.signingOk") : t("clock.signingBlocked")}
+      </span>
+    </Metric>
+  );
+}
+
+/** OPS-08: ổ đĩa. > 85 % → GẦN ĐẦY; không đọc được → "Không rõ" (không coi là ổn). */
+function DiskCard({ disks }: { disks: Status["disks"] }) {
+  const { t } = useTranslation();
+  return (
+    <Metric label={t("overview.disk")}>
+      {disks.length === 0 && <span className="card__desc">{t("disk.none")}</span>}
+      {disks.map((d) => (
+        <div key={d.name} className="metric__value" data-testid="disk">
+          <span className="card__desc">{t(`disk.names.${d.name}`, { defaultValue: d.name })}</span>
+          <Badge tone={DISK_TONE[d.state]} dot>
+            {t(`diskState.${d.state}`)}
+          </Badge>
+          <span className="card__desc">
+            {d.used_pct == null || d.free_gb == null
+              ? t("disk.unknownUsage")
+              : t("disk.usage", { pct: formatNumber(d.used_pct, 1), free: formatNumber(d.free_gb, 1) })}
+          </span>
+          {d.state === "WARN" && <span className="card__desc">{t("disk.warnHint")}</span>}
+        </div>
+      ))}
+    </Metric>
   );
 }
 

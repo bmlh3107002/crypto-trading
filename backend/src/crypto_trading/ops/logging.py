@@ -1,4 +1,4 @@
-"""Log JSON có cấu trúc + che bí mật (SEC-03, một phần OPS-06; case 0-C11).
+"""Log JSON có cấu trúc + che bí mật + correlation id (SEC-03, OPS-06; case 0-C11).
 
 Nguồn: gold_trading@72b7dd2 ``ops/logging.py`` (``redact``, ``register_secret``, ``JsonFormatter``,
 ``configure_logging``). Khác bot vàng:
@@ -9,6 +9,10 @@ Nguồn: gold_trading@72b7dd2 ``ops/logging.py`` (``redact``, ``register_secret`
   ``secret``, listenKey trong đường dẫn WebSocket, cookie phiên ``__Host-ct_session``, băm mật
   khẩu (``scrypt:…``).
 - Che cả các trường ``extra`` của bản ghi log, không chỉ ``msg``.
+
+``CorrelationMiddleware`` (OPS-06): mỗi request một ``correlation_id`` (lấy ``X-Request-ID`` do
+nginx đặt nếu hợp lệ, không thì tự sinh), gắn vào mọi dòng log trong request và trả lại ở header;
+ghi log truy cập riêng **chỉ có method + path + mã + thời gian** — không query, không header.
 
 ``register_secret()``: bí mật đã biết giá trị (khóa API, mật khẩu băm, listenKey) bị che ở **mọi
 chỗ** xuất hiện, kể cả khi không đứng sau tên tham số nào.
@@ -22,7 +26,11 @@ import logging
 import re
 import sys
 import threading
+import time
+import uuid
+from collections.abc import Awaitable, Callable, MutableMapping
 from datetime import UTC, datetime
+from typing import Any
 
 correlation_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "correlation_id", default=None
@@ -139,7 +147,75 @@ def configure_logging(level: str = "INFO", stream=None) -> logging.Handler:
     for name in ("httpx", "httpcore"):
         logging.getLogger(name).setLevel(logging.WARNING)
     # Access log của uvicorn ghi cả query string → tắt hẳn (``--no-access-log`` bị vô hiệu vì
-    # dòng ``propagate = True`` ở trên chạy SAU uvicorn — gặp khi dựng Docker thật). OPS-06 thay
-    # bằng log truy cập riêng không ghi query.
+    # dòng ``propagate = True`` ở trên chạy SAU uvicorn — gặp khi dựng Docker thật). Thay bằng
+    # ``CorrelationMiddleware`` (không ghi query).
     logging.getLogger("uvicorn.access").setLevel(logging.CRITICAL + 1)
     return handler
+
+
+# --- correlation id + log truy cập (OPS-06) ------------------------------------------------------
+
+#: ``X-Request-ID`` nhận từ ngoài chỉ dùng khi đúng dạng này (nginx ``$request_id`` = 32 hex).
+#: Giá trị lạ (dài, có xuống dòng, ký tự điều khiển) → tự sinh, không ghi giá trị lạ vào log.
+_RID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+#: Đường dẫn dài hơn thế bị cắt trong log (chống làm ngập log).
+MAX_LOGGED_PATH = 256
+#: Healthcheck Docker gọi 10 s/lần: không ghi để khỏi ngập log.
+_QUIET_PATHS = frozenset({"/api/health"})
+access_log = logging.getLogger("crypto_trading.access")
+
+Scope = MutableMapping[str, Any]
+Message = MutableMapping[str, Any]
+Receive = Callable[[], Awaitable[Message]]
+Send = Callable[[Message], Awaitable[None]]
+
+
+def _request_id(scope: Scope) -> str:
+    for k, v in scope.get("headers", []):
+        if k == b"x-request-id":
+            given = v.decode("latin-1")
+            return given if _RID.match(given) else uuid.uuid4().hex
+    return uuid.uuid4().hex
+
+
+class CorrelationMiddleware:
+    """ASGI: gắn correlation id cho request + ghi log truy cập không có query string.
+
+    Nguồn: gold_trading@72b7dd2 ``ops/logging.py`` (``CorrelationMiddleware``). Khác: cắt đường
+    dẫn dài; header ``X-Request-ID`` cũ từ app (nếu có) bị thay, không trùng hai header.
+    """
+
+    def __init__(self, app: Callable[[Scope, Receive, Send], Awaitable[None]]) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        rid = _request_id(scope)
+        token = correlation_id.set(rid)
+        started = time.perf_counter()
+        status = {"code": 500}  # app ném lỗi trước khi trả lời → ghi 500
+
+        async def send_wrapper(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                status["code"] = message["status"]
+                headers = [(k, v) for k, v in message.get("headers", [])
+                           if k.lower() != b"x-request-id"]
+                message["headers"] = [*headers, (b"x-request-id", rid.encode())]
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_wrapper)
+        finally:
+            path = str(scope.get("path", ""))
+            if path not in _QUIET_PATHS:
+                if len(path) > MAX_LOGGED_PATH:
+                    path = path[:MAX_LOGGED_PATH] + "…"
+                method = str(scope.get("method", ""))
+                access_log.info(
+                    "%s %s %s", method, path, status["code"],
+                    extra={"method": method, "path": path, "status": status["code"],
+                           "duration_ms": round((time.perf_counter() - started) * 1000, 1)},
+                )
+            correlation_id.reset(token)

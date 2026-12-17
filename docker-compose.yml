@@ -50,6 +50,7 @@ services:
       CT_BINANCE_API_KEY: ${CT_BINANCE_API_KEY:-}
       CT_BINANCE_API_SECRET: ${CT_BINANCE_API_SECRET:-}
       CT_LOG_LEVEL: ${CT_LOG_LEVEL:-INFO}
+      CT_MAX_SERVER_SKEW_MS: ${CT_MAX_SERVER_SKEW_MS:-}
     depends_on:
       db:
         condition: service_healthy

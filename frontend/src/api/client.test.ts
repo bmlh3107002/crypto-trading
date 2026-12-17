@@ -17,6 +17,8 @@ describe("client", () => {
     [409, "conflict"],
     [422, "validation"],
     [500, "server"],
+    [503, "unavailable"],
+    [502, "server"],
   ] as const)("status %i → %s", (status, kind) => {
     expect(kindFor(status)).toBe(kind);
   });
