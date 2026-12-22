@@ -49,8 +49,9 @@ class JobLogStore:
                                      JobState(r.state), r.attempt, ensure_utc(r.at),
                                      r.error_code, r.result) for r in conn.execute(q)}
 
-    def last_result(self, job_type: str, version: str, symbol: str) -> dict[str, Any] | None:
-        """Kết quả ghi sau cùng của một cặp, đúng phiên bản này."""
+    def last_result(self, job_type: str, version: str,
+                    symbol: str | None) -> dict[str, Any] | None:
+        """Kết quả ghi sau cùng của một cặp (``None``: loại chung mọi cặp), đúng phiên bản này."""
         c = job_log.c
         q = (select(c.result).where(
                 c.state == JobState.SUCCEEDED.value, c.job_type == job_type, c.version == version,

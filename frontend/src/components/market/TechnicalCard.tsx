@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { api, type TechnicalLevel } from "../../api/client";
 import { formatNumber, formatPrice } from "../../lib/format";
 import { Badge } from "../ui/Badge";
-import { AnalysisCard, type Cell } from "./AnalysisCard";
+import { AnalysisCard, useCandleSource, type Cell } from "./AnalysisCard";
 
 /** Chỉ báo là số tính ra, không phải giá của sàn: 2 số lẻ là đủ. */
 const price2 = (v: number) => formatNumber(v);
@@ -11,6 +11,7 @@ const price2 = (v: number) => formatNumber(v);
 /** ANA-02: kết quả phân tích kỹ thuật H1 mới nhất. */
 export function TechnicalCard({ symbol }: { symbol: string }) {
   const { t } = useTranslation();
+  const source = useCandleSource();
   const code = (key: string) => t(`analysis.code.${key}`, { defaultValue: key });
   const level = (cell: Cell, key: "support" | "resistance", v: TechnicalLevel | null, close: number) =>
     cell(
@@ -30,6 +31,7 @@ export function TechnicalCard({ symbol }: { symbol: string }) {
       title={t("technical.title", { symbol })}
       description={t("technical.desc")}
       fetcher={useCallback(() => api.technical(symbol), [symbol])}
+      source={source}
     >
       {(f, d, cell) => (
         <>

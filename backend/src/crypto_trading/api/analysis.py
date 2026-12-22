@@ -1,4 +1,4 @@
-"""API kết quả phân tích cho Dashboard (ANA-02, REG-01). Chỉ đọc, chỉ mô tả.
+"""API kết quả phân tích cho Dashboard (ANA-02, REG-01, EVT-01). Chỉ đọc, chỉ mô tả.
 
 Trả kết quả **mới nhất** của đúng phiên bản đang chạy, kèm trạng thái **tại lúc hỏi**: kết quả tốt
 nhưng đã hết hạn là ``STALE``, không bao giờ trông như còn mới.
@@ -12,9 +12,9 @@ from typing import Any, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from crypto_trading.analysts import regime, technical
+from crypto_trading.analysts import event, regime, technical
 from crypto_trading.api.market import SymbolParam
-from crypto_trading.common.enums import SourceStatus, Timeframe
+from crypto_trading.common.enums import EconomicEvent, OfficialSource, SourceStatus, Timeframe
 from crypto_trading.common.time import Clock
 from crypto_trading.contracts.analyst import AnalystOutput
 from crypto_trading.storage.job_log import JobLogStore
@@ -82,22 +82,48 @@ class RegimeFeatures(BaseModel):
     vol_ratio: float
 
 
-class AnalysisView(BaseModel):
+class EconomicEventOut(BaseModel):
+    """``phase`` tính lúc hỏi: ``AHEAD`` chưa tới khoảng chặn, ``BLOCKING`` đang trong khoảng chặn,
+    ``DONE`` đã qua khoảng chặn. ``time_known`` sai: ``event_at`` chỉ là 0:00 giờ New York."""
+    source: OfficialSource
+    key: str
+    event: EconomicEvent
+    period: str | None
+    estimate: str | None
+    importance: Literal["HIGH", "MEDIUM"]
+    event_at: datetime
+    time_known: bool
+    block_from: datetime
+    block_until: datetime
+    phase: Literal["AHEAD", "BLOCKING", "DONE"]
+
+
+class EventFeatures(BaseModel):
+    #: Từ 24 giờ trước tới 7 ngày sau lúc phân tích, cũ → mới.
+    events: list[EconomicEventOut]
+    calendar_until: datetime
+
+
+class ResultView(BaseModel):
     """``status`` khác HEALTHY → không được dùng; ``features`` nếu có chỉ là số cũ."""
-    symbol: str
-    timeframe: Timeframe
     version: str
     status: SourceStatus
-    #: Giờ đóng của nến cuối đã dùng; ``None`` = chưa có kết quả nào.
+    #: Nến: giờ đóng của nến cuối đã dùng. ``None`` = chưa có kết quả nào.
     as_of: datetime | None = None
     computed_at: datetime | None = None
     expires_at: datetime | None = None
-    bars: int = 0
     #: Chất lượng dữ liệu đầu vào, không phải xác suất.
     data_quality: float = 0
     drivers: list[str] = []
     risk_flags: list[str] = []
     quality_flags: list[str] = []
+
+
+class AnalysisView(ResultView):
+    """Kết quả từ nến của một cặp."""
+    symbol: str
+    timeframe: Timeframe
+    bars: int = 0
 
 
 class TechnicalView(AnalysisView):
@@ -108,32 +134,55 @@ class RegimeView(AnalysisView):
     features: RegimeFeatures | None = None
 
 
+class EventView(ResultView):
+    """Chung cho mọi cặp."""
+    features: EventFeatures | None = None
+
+
 def router(jobs: JobLogStore, clock: Clock) -> APIRouter:
     r = APIRouter(prefix="/api/analysis", tags=["analysis"])
 
-    def latest(analyst: str, version: str, timeframe: Timeframe, symbol: str) -> dict[str, Any]:
-        base = {"symbol": symbol, "timeframe": timeframe, "version": version}
+    def latest(analyst: str, version: str, symbol: str | None,
+               now: datetime) -> tuple[dict[str, Any], AnalystOutput | None]:
         raw = jobs.last_result(analyst, version, symbol)
         if raw is None:
-            return base | {"status": SourceStatus.MISSING}
+            return {"version": version, "status": SourceStatus.MISSING}, None
         o = AnalystOutput.model_validate(raw)
         status = o.status
-        if status is SourceStatus.HEALTHY and not o.usable_at(clock()):
+        if status is SourceStatus.HEALTHY and not o.usable_at(now):
             status = SourceStatus.STALE
-        return base | {
-            "status": status, "as_of": o.as_of, "computed_at": o.computed_at,
-            "expires_at": o.expires_at, "bars": o.input["bars"], "data_quality": o.data_quality,
+        return {
+            "version": version, "status": status, "as_of": o.as_of, "computed_at": o.computed_at,
+            "expires_at": o.expires_at, "data_quality": o.data_quality,
             "drivers": list(o.drivers), "risk_flags": list(o.risk_flags),
-            "quality_flags": list(o.quality_flags), "features": o.features or None}
+            "quality_flags": list(o.quality_flags), "features": o.features or None}, o
+
+    def of_pair(analyst: str, version: str, timeframe: Timeframe, symbol: str) -> dict[str, Any]:
+        view, o = latest(analyst, version, symbol, clock())
+        return view | {"symbol": symbol, "timeframe": timeframe,
+                       "bars": o.input["bars"] if o else 0}
 
     @r.get("/technical", response_model=TechnicalView)
     def technical_view(symbol: SymbolParam) -> TechnicalView:
         return TechnicalView.model_validate(
-            latest(technical.ANALYST, technical.VERSION, technical.TIMEFRAME, symbol))
+            of_pair(technical.ANALYST, technical.VERSION, technical.TIMEFRAME, symbol))
 
     @r.get("/regime", response_model=RegimeView)
     def regime_view(symbol: SymbolParam) -> RegimeView:
         return RegimeView.model_validate(
-            latest(regime.ANALYST, regime.VERSION, regime.TIMEFRAME, symbol))
+            of_pair(regime.ANALYST, regime.VERSION, regime.TIMEFRAME, symbol))
+
+    @r.get("/events", response_model=EventView)
+    def event_view() -> EventView:
+        now = clock()
+        view, o = latest(event.ANALYST, event.VERSION, None, now)
+        if o is not None and o.features:
+            def phase(e: dict[str, Any]) -> str:
+                if now < datetime.fromisoformat(e["block_from"]):
+                    return "AHEAD"
+                return "BLOCKING" if now < datetime.fromisoformat(e["block_until"]) else "DONE"
+            view["features"] = o.features | {
+                "events": [e | {"phase": phase(e)} for e in o.features["events"]]}
+        return EventView.model_validate(view)
 
     return r

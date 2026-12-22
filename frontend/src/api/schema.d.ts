@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/analysis/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Event View */
+        get: operations["event_view_api_analysis_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analysis/regime": {
         parameters: {
             query?: never;
@@ -536,6 +553,48 @@ export interface components {
          */
         EconomicEvent: "FOMC_STATEMENT" | "FOMC_PRESS_CONFERENCE" | "FOMC_MINUTES" | "CPI" | "NFP" | "PCE" | "GDP";
         /**
+         * EconomicEventOut
+         * @description ``phase`` tính lúc hỏi: ``AHEAD`` chưa tới khoảng chặn, ``BLOCKING`` đang trong khoảng chặn,
+         *     ``DONE`` đã qua khoảng chặn. ``time_known`` sai: ``event_at`` chỉ là 0:00 giờ New York.
+         */
+        EconomicEventOut: {
+            /**
+             * Block From
+             * Format: date-time
+             */
+            block_from: string;
+            /**
+             * Block Until
+             * Format: date-time
+             */
+            block_until: string;
+            /** Estimate */
+            estimate: string | null;
+            event: components["schemas"]["EconomicEvent"];
+            /**
+             * Event At
+             * Format: date-time
+             */
+            event_at: string;
+            /**
+             * Importance
+             * @enum {string}
+             */
+            importance: "HIGH" | "MEDIUM";
+            /** Key */
+            key: string;
+            /** Period */
+            period: string | null;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "AHEAD" | "BLOCKING" | "DONE";
+            source: components["schemas"]["OfficialSource"];
+            /** Time Known */
+            time_known: boolean;
+        };
+        /**
          * EntryBlockOut
          * @description FAST-01. ``symbol`` = ``None``: mọi cặp. ``until`` = ``None``: tới khi hết nguyên nhân.
          */
@@ -552,6 +611,16 @@ export interface components {
             /** Count */
             count: number;
             event_type: components["schemas"]["EventType"];
+        };
+        /** EventFeatures */
+        EventFeatures: {
+            /**
+             * Calendar Until
+             * Format: date-time
+             */
+            calendar_until: string;
+            /** Events */
+            events: components["schemas"]["EconomicEventOut"][];
         };
         /** EventOut */
         EventOut: {
@@ -574,6 +643,42 @@ export interface components {
          * @enum {string}
          */
         EventType: "CANDLE_CLOSED" | "METRIC_UPDATED" | "CALENDAR_UPDATED" | "NEWS_PUBLISHED" | "EXCHANGE_STATUS" | "RULES_CHANGED";
+        /**
+         * EventView
+         * @description Chung cho mọi cặp.
+         */
+        EventView: {
+            /** As Of */
+            as_of?: string | null;
+            /** Computed At */
+            computed_at?: string | null;
+            /**
+             * Data Quality
+             * @default 0
+             */
+            data_quality: number;
+            /**
+             * Drivers
+             * @default []
+             */
+            drivers: string[];
+            /** Expires At */
+            expires_at?: string | null;
+            features?: components["schemas"]["EventFeatures"] | null;
+            /**
+             * Quality Flags
+             * @default []
+             */
+            quality_flags: string[];
+            /**
+             * Risk Flags
+             * @default []
+             */
+            risk_flags: string[];
+            status: components["schemas"]["SourceStatus"];
+            /** Version */
+            version: string;
+        };
         /**
          * Group
          * @enum {string}
@@ -1252,6 +1357,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    event_view_api_analysis_events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventView"];
+                };
+            };
+        };
+    };
     regime_view_api_analysis_regime_get: {
         parameters: {
             query: {

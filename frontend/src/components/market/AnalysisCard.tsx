@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { RegimeView, TechnicalView } from "../../api/client";
+import type { EventView, RegimeView, TechnicalView } from "../../api/client";
 import { usePolling } from "../../hooks/usePolling";
 import { formatDateTime, formatPrice } from "../../lib/format";
 import { CANDLE_TONE } from "../../lib/tones";
@@ -8,8 +8,15 @@ import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { ErrorState, LoadingState } from "../ui/StateView";
 
-type View = TechnicalView | RegimeView;
+type View = TechnicalView | RegimeView | EventView;
 export type Cell = (key: string, label: string, value: ReactNode, note?: ReactNode) => ReactNode;
+
+/** Dòng nguồn của kết quả tính từ nến. */
+export function useCandleSource() {
+  const { t } = useTranslation();
+  return (f: { close: number }, d: { bars: number; as_of?: string | null }) =>
+    t("analysis.source", { n: d.bars, at: formatDateTime(d.as_of), close: formatPrice(f.close) });
+}
 
 /** Khung chung cho thẻ kết quả phân tích: tải, báo cũ / hết hạn / không dùng được, dòng nguồn dữ
  * liệu. Kết quả chỉ mô tả; thẻ con không dùng màu xanh / đỏ cho chiều giá để không bị đọc thành
@@ -19,6 +26,8 @@ export function AnalysisCard<V extends View>({
   title,
   description,
   fetcher,
+  source,
+  unusableNote,
   children,
 }: {
   /** Tiền tố `data-testid`. */
@@ -27,6 +36,10 @@ export function AnalysisCard<V extends View>({
   description: string;
   /** Phải giữ nguyên giữa các lần vẽ (`useCallback`). */
   fetcher: () => Promise<V>;
+  /** Kết quả tính từ dữ liệu nào, tới lúc nào. */
+  source: (features: NonNullable<V["features"]>, view: V) => string;
+  /** Thêm vào câu báo không phân tích được. */
+  unusableNote?: string;
   children: (features: NonNullable<V["features"]>, view: V, cell: Cell) => ReactNode;
 }) {
   const { t } = useTranslation();
@@ -72,6 +85,7 @@ export function AnalysisCard<V extends View>({
             {t(f ? "analysis.expired" : status === "MISSING" && !d.as_of ? "analysis.none" : "analysis.unusable", {
               reasons: d.drivers.map(code).join("; "),
             })}
+            {!f && unusableNote && ` ${unusableNote}`}
           </span>
         </div>
       )}
@@ -82,7 +96,7 @@ export function AnalysisCard<V extends View>({
       )}
       {f && d?.as_of && (
         <p className="card__desc" data-testid={`${id}-source`}>
-          {t("analysis.source", { n: d.bars, at: formatDateTime(d.as_of), close: formatPrice(f.close) })}{" "}
+          {source(f, d)}{" "}
           {d.quality_flags.length > 0
             ? t("analysis.qualityLow", { reasons: d.quality_flags.map(code).join("; ") })
             : t("analysis.qualityOk")}

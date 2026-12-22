@@ -1,21 +1,21 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../../api/client";
-import { formatDateTime, formatDayMonth, formatNumber } from "../../lib/format";
+import { formatNumber, formatShort as short } from "../../lib/format";
 import { Badge } from "../ui/Badge";
-import { AnalysisCard } from "./AnalysisCard";
-
-const short = (at: string) => `${formatDateTime(at).slice(0, 5)} ${formatDayMonth(at)}`;
+import { AnalysisCard, useCandleSource } from "./AnalysisCard";
 
 /** REG-01: thị trường vừa qua có xu hướng, đi ngang hay biến động cao. */
 export function RegimeCard({ symbol }: { symbol: string }) {
   const { t } = useTranslation();
+  const source = useCandleSource();
   return (
     <AnalysisCard
       id="regime"
       title={t("regime.title", { symbol })}
       description={t("regime.desc")}
       fetcher={useCallback(() => api.regime(symbol), [symbol])}
+      source={source}
     >
       {(f, _, cell) => (
         <>

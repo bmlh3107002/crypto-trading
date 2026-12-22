@@ -21,7 +21,7 @@ from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.ingestion.sources import bea, bls, fed_fomc, fed_news
 from crypto_trading.ingestion.sources.base import Fetcher, SourceError, SourceInvalid
 from crypto_trading.ingestion.sources.fed_news import NewsItem
-from crypto_trading.storage.official import CalendarStore, NewsStore
+from crypto_trading.storage.official import CalendarStore, CheckStore, NewsStore
 
 log = logging.getLogger("crypto_trading.official")
 
@@ -67,10 +67,27 @@ class SourceView:
     error: str | None
 
 
+def source_status(last_ok_at: datetime | None, invalid: bool, stale_after: timedelta,
+                  now: datetime) -> SourceStatus:
+    if invalid:
+        return SourceStatus.INVALID
+    if last_ok_at is None:
+        return SourceStatus.MISSING
+    if not timedelta(0) <= now - last_ok_at <= stale_after:
+        return SourceStatus.STALE
+    return SourceStatus.HEALTHY
+
+
 class OfficialFeed:
+    """``checks``: ghi lại mỗi lần tải lịch, để bản phân tích sự kiện (EVT-01) và ``ct-replay`` biết
+    nguồn có khỏe không tại một lúc bất kỳ. Cổng chặn lệnh **không** dùng bảng này: nó dùng trạng
+    thái trong bộ nhớ, sau khi khởi động lại phải tải được mới hết "chưa biết"."""
+
     def __init__(self, jobs: list[Job], *, clock: Clock = utcnow,
-                 close: Callable[[], None] | None = None) -> None:
+                 close: Callable[[], None] | None = None,
+                 checks: CheckStore | None = None) -> None:
         self._jobs = {j.source: j for j in jobs}
+        self._checks = checks
         self._clock, self._close = clock, close
         self._lock = threading.Lock()
         self._states = {s: JobState() for s in self._jobs}
@@ -83,14 +100,7 @@ class OfficialFeed:
         with self._lock:
             states = dict(self._states)
         for s, st in states.items():
-            if st.invalid:
-                status = SourceStatus.INVALID
-            elif st.last_ok_at is None:
-                status = SourceStatus.MISSING
-            elif not timedelta(0) <= now - st.last_ok_at <= self._jobs[s].stale_after:
-                status = SourceStatus.STALE
-            else:
-                status = SourceStatus.HEALTHY
+            status = source_status(st.last_ok_at, st.invalid, self._jobs[s].stale_after, now)
             out.append(SourceView(s, status, st.last_ok_at, st.error))
         return out
 
@@ -99,13 +109,15 @@ class OfficialFeed:
         now, job, st = self._clock(), self._jobs[source], self._states[source]
         if st.next_at is not None and now < st.next_at:
             return False
+        bad_page = False
         try:
             written = job.run(now)
         except Exception as e:  # noqa: BLE001 — luồng nền không được chết
             code = str(e) if isinstance(e, SourceError) else type(e).__name__
+            bad_page = isinstance(e, SourceInvalid)
             wait = min(BASE_RETRY * 2 ** min(st.failures, 10), job.max_retry)
             # Lỗi mạng sau khi trang hỏng: vẫn chưa có bản đọc được nào → giữ INVALID.
-            new = replace(st, error=code, invalid=st.invalid or isinstance(e, SourceInvalid),
+            new = replace(st, error=code, invalid=st.invalid or bad_page,
                           failures=st.failures + 1, next_at=now + wait)
             log.warning("nguồn chính thức lỗi", extra={"source": source.value, "error": code,
                                                         "retry_s": wait.total_seconds()})
@@ -116,6 +128,12 @@ class OfficialFeed:
                                                                  "rows": written})
         with self._lock:
             self._states[source] = new
+        if self._checks is not None and source in EVENTS_OF:
+            try:
+                self._checks.write(source, self._clock(), new.error, bad_page)
+            except Exception as e:  # noqa: BLE001 — thiếu dòng này thì EVT-01 chỉ sớm thành "cũ"
+                log.error("không ghi được lần tải lịch",
+                          extra={"source": source.value, "error_type": type(e).__name__})
         return new.error is None
 
     def _loop(self, source: OfficialSource) -> None:
@@ -155,14 +173,16 @@ def maintenance_state(feed: OfficialFeed | None, news: NewsStore,
     return (last[0].title != "NORMAL", last[0].available_at) if last else (None, None)
 
 
-def calendar_jobs(store: CalendarStore, fetcher: Fetcher) -> list[Job]:
+def calendar_jobs(store: CalendarStore, fetcher: Fetcher, clock: Clock = utcnow) -> list[Job]:
     S = OfficialSource
+    # Lúc biết = lúc tải **xong** (``clock()`` tính sau ``collect``). Ghi theo lúc bắt đầu tải thì
+    # job chạy giữa chừng sẽ ra kết quả khác khi ``ct-replay`` tính lại.
     return [
         Job(S.FED_CALENDAR,
-            lambda now: store.sync(S.FED_CALENDAR, fed_fomc.collect(fetcher.get, now), now)),
+            lambda now: store.sync(S.FED_CALENDAR, fed_fomc.collect(fetcher.get, now), clock())),
         Job(S.BEA_CALENDAR,
-            lambda now: store.sync(S.BEA_CALENDAR, bea.collect(fetcher.get, now), now)),
-        Job(S.BLS_CALENDAR, lambda now: store.sync(S.BLS_CALENDAR, bls.collect(now), now)),
+            lambda now: store.sync(S.BEA_CALENDAR, bea.collect(fetcher.get, now), clock())),
+        Job(S.BLS_CALENDAR, lambda now: store.sync(S.BLS_CALENDAR, bls.collect(now), clock())),
     ]
 
 
@@ -197,8 +217,8 @@ def news_jobs(news: NewsStore, fetcher: Fetcher, status: StatusSource) -> list[J
     ]
 
 
-def official_feed(calendar: CalendarStore, news: NewsStore, status: StatusSource,
-                  close_status: Callable[[], None]) -> OfficialFeed:
+def official_feed(calendar: CalendarStore, news: NewsStore, checks: CheckStore,
+                  status: StatusSource, close_status: Callable[[], None]) -> OfficialFeed:
     # Mỗi nguồn chạy ở luồng riêng; httpx.Client dùng chung giữa các luồng được.
     fetcher = Fetcher(frozenset({fed_fomc.HOST}) | bea.HOSTS)
 
@@ -206,4 +226,4 @@ def official_feed(calendar: CalendarStore, news: NewsStore, status: StatusSource
         fetcher.close()
         close_status()
     return OfficialFeed(calendar_jobs(calendar, fetcher) + news_jobs(news, fetcher, status),
-                        close=close)
+                        close=close, checks=checks)

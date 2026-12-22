@@ -648,6 +648,94 @@
         "title": "EconomicEvent",
         "type": "string"
       },
+      "EconomicEventOut": {
+        "description": "``phase`` tính lúc hỏi: ``AHEAD`` chưa tới khoảng chặn, ``BLOCKING`` đang trong khoảng chặn,\n``DONE`` đã qua khoảng chặn. ``time_known`` sai: ``event_at`` chỉ là 0:00 giờ New York.",
+        "properties": {
+          "block_from": {
+            "format": "date-time",
+            "title": "Block From",
+            "type": "string"
+          },
+          "block_until": {
+            "format": "date-time",
+            "title": "Block Until",
+            "type": "string"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate"
+          },
+          "event": {
+            "$ref": "#/components/schemas/EconomicEvent"
+          },
+          "event_at": {
+            "format": "date-time",
+            "title": "Event At",
+            "type": "string"
+          },
+          "importance": {
+            "enum": [
+              "HIGH",
+              "MEDIUM"
+            ],
+            "title": "Importance",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "phase": {
+            "enum": [
+              "AHEAD",
+              "BLOCKING",
+              "DONE"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OfficialSource"
+          },
+          "time_known": {
+            "title": "Time Known",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "key",
+          "event",
+          "period",
+          "estimate",
+          "importance",
+          "event_at",
+          "time_known",
+          "block_from",
+          "block_until",
+          "phase"
+        ],
+        "title": "EconomicEventOut",
+        "type": "object"
+      },
       "EntryBlockOut": {
         "description": "FAST-01. ``symbol`` = ``None``: mọi cặp. ``until`` = ``None``: tới khi hết nguyên nhân.",
         "properties": {
@@ -714,6 +802,28 @@
         "title": "EventCount",
         "type": "object"
       },
+      "EventFeatures": {
+        "properties": {
+          "calendar_until": {
+            "format": "date-time",
+            "title": "Calendar Until",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EconomicEventOut"
+            },
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events",
+          "calendar_until"
+        ],
+        "title": "EventFeatures",
+        "type": "object"
+      },
       "EventOut": {
         "properties": {
           "event_type": {
@@ -754,6 +864,99 @@
         ],
         "title": "EventType",
         "type": "string"
+      },
+      "EventView": {
+        "description": "Chung cho mọi cặp.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "data_quality": {
+            "default": 0,
+            "title": "Data Quality",
+            "type": "number"
+          },
+          "drivers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "features": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventFeatures"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quality_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Quality Flags",
+            "type": "array"
+          },
+          "risk_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "status"
+        ],
+        "title": "EventView",
+        "type": "object"
       },
       "Group": {
         "enum": [
@@ -1894,10 +2097,10 @@
           }
         },
         "required": [
-          "symbol",
-          "timeframe",
           "version",
-          "status"
+          "status",
+          "symbol",
+          "timeframe"
         ],
         "title": "RegimeView",
         "type": "object"
@@ -2698,10 +2901,10 @@
           }
         },
         "required": [
-          "symbol",
-          "timeframe",
           "version",
-          "status"
+          "status",
+          "symbol",
+          "timeframe"
         ],
         "title": "TechnicalView",
         "type": "object"
@@ -2775,6 +2978,27 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/analysis/events": {
+      "get": {
+        "operationId": "event_view_api_analysis_events_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Event View",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
     "/api/analysis/regime": {
       "get": {
         "operationId": "regime_view_api_analysis_regime_get",

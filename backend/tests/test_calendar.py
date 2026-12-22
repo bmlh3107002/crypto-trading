@@ -386,7 +386,7 @@ def test_real_jobs_wired_end_to_end(pg_repo):
         return httpx.Response(200, text=pages.get(url) or fed_get()(url))
     fetcher = Fetcher(frozenset({fed_fomc.HOST}) | bea.HOSTS, httpx.MockTransport(handler))
     store = CalendarStore(pg_repo)
-    feed = OfficialFeed(of.calendar_jobs(store, fetcher), clock=lambda: NOW)
+    feed = OfficialFeed(of.calendar_jobs(store, fetcher, lambda: NOW), clock=lambda: NOW)
     assert all(feed.run_due(s) for s in of.EVENTS_OF)
     assert unknown_events(feed.views()) == []
     events = {r.event for r in store.read(as_of=NOW, **WIDE)}

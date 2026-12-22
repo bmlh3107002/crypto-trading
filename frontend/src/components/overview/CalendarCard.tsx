@@ -1,17 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { api, type CalendarEventOut } from "../../api/client";
 import { usePolling } from "../../hooks/usePolling";
-import { formatDateTime } from "../../lib/format";
+import { formatDateTime, formatNewYorkDay } from "../../lib/format";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
-
-/** Ngày của sự kiện chưa rõ giờ, tính theo New York (đổi sang giờ máy sẽ dễ hiểu nhầm là có giờ). */
-const newYorkDay = new Intl.DateTimeFormat("vi-VN", {
-  timeZone: "America/New_York",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
 
 /** ING-10: lịch kinh tế Mỹ. Nguồn hỏng → "CHƯA BIẾT", không bao giờ hiện như không có tin. */
 export function CalendarCard() {
@@ -57,7 +49,7 @@ export function CalendarCard() {
               {d.events.map((e) => (
                 <tr key={`${e.source}-${e.event}-${e.event_at}-${e.period}`} data-testid="calendar-event">
                   <td>
-                    {e.all_day ? t("calendar.allDay", { day: newYorkDay.format(new Date(e.event_at)) }) : formatDateTime(e.event_at)}
+                    {e.all_day ? t("calendar.allDay", { day: formatNewYorkDay(e.event_at) }) : formatDateTime(e.event_at)}
                   </td>
                   <td>
                     {t(`calendar.event.${e.event}`)}{" "}

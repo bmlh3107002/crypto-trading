@@ -95,3 +95,21 @@ export function formatDayMonth(value: string | Date | null | undefined): string 
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
 }
+
+/** "HH:mm dd/MM" theo giờ máy người xem. */
+export function formatShort(value: string | Date | null | undefined): string {
+  return toDate(value) ? `${formatDateTime(value).slice(0, 5)} ${formatDayMonth(value)}` : EMPTY;
+}
+
+const newYorkDay = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: "America/New_York",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+/** Ngày theo New York, cho sự kiện chưa rõ giờ: đổi sang giờ máy sẽ dễ hiểu nhầm là có giờ. */
+export function formatNewYorkDay(value: string | Date | null | undefined): string {
+  const d = toDate(value);
+  return d ? newYorkDay.format(d) : EMPTY;
+}

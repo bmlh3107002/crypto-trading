@@ -16,7 +16,7 @@ from crypto_trading.common.time import ensure_utc
 from crypto_trading.ingestion.sources.base import CalendarEntry, SourceInvalid
 from crypto_trading.ingestion.sources.fed_news import NewsItem
 from crypto_trading.storage.repository import SqlRepository
-from crypto_trading.storage.schema import calendar_events, official_news
+from crypto_trading.storage.schema import calendar_events, official_news, source_checks
 
 _LOCK_CALENDAR, _LOCK_NEWS = 7_201_005, 7_201_006
 #: Mất nhiều hơn chừng này sự kiện sắp tới trong một lần tải → nghi trang hỏng, không ghi gì.
@@ -95,6 +95,46 @@ class CalendarStore:
             if new:
                 conn.execute(insert(calendar_events), new)
         return len(new)
+
+
+@dataclass(frozen=True)
+class LastChecks:
+    """``invalid``: từ lần tải được gần nhất tới giờ có lần trang trả nội dung lạ."""
+    last_ok_at: datetime | None
+    invalid: bool
+
+
+class CheckStore:
+    """Các lần tải lịch (EVT-01)."""
+
+    def __init__(self, repo: SqlRepository) -> None:
+        self._engine = repo.engine
+
+    def write(self, source: OfficialSource, at: datetime, error: str | None,
+              invalid: bool) -> None:
+        with self._engine.begin() as conn:
+            conn.execute(insert(source_checks).values(
+                source=source.value, at=ensure_utc(at), error=error and error[:64],
+                invalid=invalid))
+
+    def last(self, *, as_of: datetime) -> dict[OfficialSource, LastChecks]:
+        """Biết tại ``as_of``. Nguồn chưa tải lần nào → không có trong kết quả."""
+        c = source_checks.c
+        ok = c.error.is_(None).label("ok")
+        # Tối đa ba dòng một nguồn: lần cuối tải được, lần cuối lỗi mạng, lần cuối trang hỏng.
+        q = (select(c.source, c.seq, c.at, c.invalid, ok).where(c.at <= ensure_utc(as_of))
+             .ext(distinct_on(c.source, ok, c.invalid))
+             .order_by(c.source, ok, c.invalid, c.seq.desc()))
+        with self._engine.connect() as conn:
+            rows = conn.execute(q).all()
+        out = {}
+        for s in {r.source for r in rows}:
+            mine = [r for r in rows if r.source == s]
+            good = next((r for r in mine if r.ok), None)
+            out[OfficialSource(s)] = LastChecks(
+                ensure_utc(good.at) if good else None,
+                any(r.invalid and (good is None or r.seq > good.seq) for r in mine))
+        return out
 
 
 @dataclass(frozen=True)

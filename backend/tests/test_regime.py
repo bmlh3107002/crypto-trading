@@ -343,7 +343,7 @@ def test_new_h1_candle_runs_once_and_replays_identically(world):
     assert o.usable_at(NOW) and o.input["bars"] == WINDOW
     assert tick(repo, NOW + MIN) == [r]
     rep = replay(repo, build_handlers(repo), now=NOW + H)
-    assert (rep.jobs, rep.problems) == (2, [])  # TECHNICAL và REGIME
+    assert (rep.jobs, rep.problems) == (3, [])  # TECHNICAL, REGIME, EVENT
 
 
 def test_later_data_never_changes_a_past_result(world):

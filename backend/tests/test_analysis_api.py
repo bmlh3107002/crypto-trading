@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from crypto_trading.analysts import regime
+from crypto_trading.analysts import event, regime
 from crypto_trading.analysts.technical import ANALYST, VERSION
 from crypto_trading.api.analysis import router
 from crypto_trading.api.app import create_app
@@ -16,7 +16,7 @@ from crypto_trading.common.enums import BinanceEnv
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
 from crypto_trading.orchestrator.jobs import JobRow, JobState
 from crypto_trading.storage.job_log import JobLogStore
-from tests import test_regime
+from tests import test_event, test_regime
 from tests.test_auth import HASH, PASSWORD, URL
 from tests.test_technical import NOW, H, T, run, walk
 
@@ -159,7 +159,7 @@ def test_unknown_pair_is_refused(x, name):
     assert x.client.get(f"/api/analysis/{name}?symbol=DOGEUSDT").status_code == 422
 
 
-@pytest.mark.parametrize("name", ["technical", "regime"])
+@pytest.mark.parametrize("name", ["technical", "regime", "events"])
 def test_running_app_needs_login(pg_repo, name):
     cfg = load_auth_config({PASSWORD_HASH_VAR: HASH, PUBLIC_URL_VAR: URL})
     app = create_app(pg_repo, cfg, binance_env=BinanceEnv.TESTNET, disk_paths=())
@@ -168,3 +168,61 @@ def test_running_app_needs_login(pg_repo, name):
         assert c.get(path).status_code == 401
         c.post("/api/auth/login", json={"password": PASSWORD})
         assert c.get(path).json()["status"] == "MISSING"
+
+
+# --- EVT-01 --------------------------------------------------------------------------------------
+
+EV = test_event
+
+
+def save_events(x, rows=(), **over):
+    x.now = EV.NOW
+    o = EV.run(rows, **over)
+    x.save(o.model_dump(mode="json"), job_type=event.ANALYST, version=event.VERSION)
+
+
+def events(x):
+    r = x.client.get("/api/analysis/events")
+    assert r.status_code == 200
+    return r.json()
+
+
+def test_events_missing_and_exactly_as_stored(x):
+    assert (events(x)["status"], events(x)["features"]) == ("MISSING", None)
+    gdp = EV.ev(EV.E.GDP, EV.PCE_AT, period="2026Q3", estimate="THIRD")
+    save_events(x, [gdp])
+    d = events(x)
+    assert (d["status"], d["as_of"], d["expires_at"], d["version"]) == (
+        "HEALTHY", "2026-12-22T12:00:27Z", "2026-12-22T13:02:00Z", event.VERSION)
+    assert d["features"] == {"calendar_until": "2027-02-20T12:00:27Z", "events": [{
+        "source": "BEA_CALENDAR", "key": "GDP:2026-12-23", "event": "GDP", "period": "2026Q3",
+        "estimate": "THIRD", "importance": "MEDIUM", "event_at": "2026-12-23T13:30:00Z",
+        "time_known": True, "block_from": "2026-12-23T13:25:00Z",
+        "block_until": "2026-12-23T13:40:00Z", "phase": "AHEAD"}]}
+    # Kết quả của một cặp không bao giờ hiện nhầm thành kết quả chung, và ngược lại.
+    assert x.get()["status"] == "MISSING"
+
+
+def test_event_phase_is_worked_out_when_asked_not_when_stored(x):
+    at = EV.NOW + 30 * MIN  # khoảng chặn: 15 phút trước và sau
+    save_events(x, [EV.ev(EV.E.CPI, at)])
+    sec = timedelta(seconds=1)
+    seen = {}
+    for name, now in (("trước", at - 15 * MIN - sec), ("đầu", at - 15 * MIN),
+                      ("cuối", at + 15 * MIN - sec), ("sau", at + 15 * MIN)):
+        x.now = now
+        d = events(x)
+        assert d["status"] == "HEALTHY"
+        seen[name] = d["features"]["events"][0]["phase"]
+    assert seen == {"trước": "AHEAD", "đầu": "BLOCKING", "cuối": "BLOCKING", "sau": "DONE"}
+
+
+def test_events_expire_and_dead_source_carries_no_list(x):
+    save_events(x, [EV.ev(EV.E.CPI, EV.NOW + H)])
+    x.now = EV.T + H + 2 * MIN
+    d = events(x)
+    assert (d["status"], len(d["features"]["events"])) == ("STALE", 1)
+    save_events(x, BLS_CALENDAR=EV.LastChecks(None, True))
+    d = events(x)
+    assert (d["status"], d["features"], d["drivers"]) == (
+        "INVALID", None, ["BLS_CALENDAR_UNKNOWN"])

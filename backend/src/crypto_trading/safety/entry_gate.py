@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from enum import StrEnum, unique
 from typing import Protocol
@@ -94,10 +94,8 @@ def importance(event: EconomicEvent, estimate: str | None) -> BlockReason:
     return BlockReason.CALENDAR_HIGH
 
 
-def calendar_block(row: CalendarRow, now: datetime) -> EntryBlock | None:
-    """Khoảng chặn ``[đầu, cuối)`` của một sự kiện, nếu đang trong khoảng đó."""
-    if row.removed:
-        return None
+def block_window(row: CalendarRow) -> tuple[BlockReason, datetime, datetime]:
+    """Khoảng chặn ``[đầu, cuối)`` của một sự kiện, giờ UTC. Dùng chung với EVT-01."""
     if row.all_day:  # DEC-21: 0:00–24:00 giờ New York (ngày đổi giờ dài 23 / 25 giờ)
         day = row.event_at.astimezone(ET).date()
         start = datetime.combine(day, time(0), tzinfo=ET)
@@ -107,8 +105,14 @@ def calendar_block(row: CalendarRow, now: datetime) -> EntryBlock | None:
         reason = importance(row.event, row.detail.get("estimate"))
         before, after = HIGH if reason is BlockReason.CALENDAR_HIGH else MEDIUM
         start, end = row.event_at - before, row.event_at + after
-    # So theo UTC: phép so hai giờ cùng múi New York bỏ qua đổi giờ.
-    start, end = start.astimezone(now.tzinfo), end.astimezone(now.tzinfo)
+    # Ra UTC ngay: phép so hai giờ cùng múi New York bỏ qua đổi giờ.
+    return reason, start.astimezone(UTC), end.astimezone(UTC)
+
+
+def calendar_block(row: CalendarRow, now: datetime) -> EntryBlock | None:
+    if row.removed:
+        return None
+    reason, start, end = block_window(row)
     return EntryBlock(reason, event=row.event, until=end) if start <= now < end else None
 
 

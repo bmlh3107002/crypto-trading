@@ -9,8 +9,9 @@ Máy Windows **chỉ cài commit mà CI trên GitHub đã chạy xanh**. Script 
 ## 1. Chuẩn bị (một lần)
 
 1. **Docker Desktop** đã có (bot vàng đang dùng). Mở lên, đợi trạng thái "running".
-2. Tạo thư mục **riêng**, khác thư mục bot vàng, ví dụ `C:\crypto-trading`.
-3. Mở **PowerShell** trong thư mục đó, tải script:
+2. **Tắt chế độ ngủ** khi cắm điện: Settings → System → Power → *Sleep* đặt **Never** (laptop: cả khi gập nắp). Máy ngủ thì bot dừng hẳn: không nhận giá, không phân tích, không theo dõi vị thế.
+3. Tạo thư mục **riêng**, khác thư mục bot vàng, ví dụ `C:\crypto-trading`.
+4. Mở **PowerShell** trong thư mục đó, tải script:
 
 ```powershell
 curl.exe -fsSLO https://raw.githubusercontent.com/bmlh3107002/crypto-trading/develop/deploy/cap-nhat.ps1

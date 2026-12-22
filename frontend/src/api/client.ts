@@ -15,6 +15,8 @@ export type OrchestratorView = components["schemas"]["OrchestratorView"];
 export type OrchestratorJob = components["schemas"]["JobOut"];
 export type TechnicalView = components["schemas"]["TechnicalView"];
 export type RegimeView = components["schemas"]["RegimeView"];
+export type EventView = components["schemas"]["EventView"];
+export type EconomicEventOut = components["schemas"]["EconomicEventOut"];
 export type TechnicalLevel = components["schemas"]["LevelOut"];
 export type LiveView = components["schemas"]["LiveView"];
 export type Timeframe = components["schemas"]["Timeframe"];
@@ -103,6 +105,7 @@ export const api = {
     request<LiveView>(`/api/market/live?symbol=${symbol}&timeframe=${timeframe}`),
   positioning: (symbol: string) => request<PositioningOut>(`/api/market/positioning?symbol=${symbol}`),
   technical: (symbol: string) => request<TechnicalView>(`/api/analysis/technical?symbol=${symbol}`),
+  events: () => request<EventView>("/api/analysis/events"),
   regime: (symbol: string) => request<RegimeView>(`/api/analysis/regime?symbol=${symbol}`),
   rules: (symbol: string) => request<RulesOut[]>(`/api/market/rules?symbol=${symbol}`),
   spread: (symbol: string) => request<SpreadOut>(`/api/market/spread?symbol=${symbol}`),

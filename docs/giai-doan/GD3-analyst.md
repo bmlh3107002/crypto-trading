@@ -20,7 +20,7 @@
 | TEC-03 | Xu hướng, cấu trúc, đỉnh/đáy, hỗ trợ/kháng cự trên H1 | `[x]` | `analysts/technical.py::analyze`, job `TECHNICAL` |
 | TEC-04 | Bối cảnh khung lớn H4, D1 | `[x]` | `analysts/technical.py::higher_context`, `alignment`; ô "Xu hướng khung lớn" trong thẻ |
 | REG-01 | Regime: xu hướng / đi ngang / biến động cao | `[x]` | `analysts/regime.py`, job `REGIME`, `GET /api/analysis/regime`, `RegimeCard.tsx`. [`06-trang-thai-thi-truong.md`](../thiet-ke/06-trang-thai-thi-truong.md) |
-| EVT-01 | Sự kiện: tin sắp ra, mức quan trọng | `[ ]` | Dùng lại lịch và cách xếp loại của DEC-20 |
+| EVT-01 | Sự kiện: tin sắp ra, vừa ra, mức quan trọng | `[x]` | `analysts/event.py`, job `EVENT`, bảng `source_checks`, `GET /api/analysis/events`, `EventCard.tsx`. Dùng chung hàm với cổng chặn (DEC-16, 20, 21). [`07-su-kien.md`](../thiet-ke/07-su-kien.md) |
 | POS-01 | Vị thế: funding, open interest, long/short | `[ ]` | |
 | NWS-01 | Tin tức | `[ ]` | Chọn cách làm và chi phí: hỏi người dùng |
 
@@ -46,6 +46,11 @@
 | 3-C16 | ADX hoặc biến động dao động quanh ngưỡng | Có vùng đệm, nhãn không nhảy qua lại; báo sát ngưỡng | `[x]` `tests/test_regime.py` |
 | 3-C17 | Giá vừa quay đầu, nhãn vẫn là xu hướng, +DI và −DI gần bằng nhau | Ghi "chưa rõ hướng", không chọn bừa | `[x]` như trên, `RegimeCard.test.tsx` |
 | 3-C18 | Trạng thái có từ hơn 7 ngày trước | Không ghi mốc bắt đầu, không đoán | `[x]` như trên |
+| 3-C19 | Một nguồn lịch chết, trang hỏng, chưa tải lần nào, hoặc lịch không đủ 7 ngày tới | Không có danh sách nào, nêu nguồn; không bao giờ trông như "không có tin" | `[x]` `tests/test_event.py`, `EventCard.test.tsx` |
+| 3-C20 | Tin chưa rõ giờ, kể cả ngày New York dài 25 giờ | Ghi theo ngày, chặn trọn ngày, hạ `data_quality`; hết ngày mới coi là đã ra | `[x]` như trên |
+| 3-C21 | Khoảng chặn ghi trong kết quả so với cổng chặn thật | Trùng nhau từng phút | `[x]` `tests/test_event.py` |
+| 3-C22 | Lịch dời, nguồn hỏng sau khi đã phân tích; job chạy lúc đang tải dở lịch | Tính lại tại giờ cũ ra đúng kết quả cũ | `[x]` như trên |
+| 3-C23 | Tin đi qua khoảng chặn trong lúc kết quả còn hạn | Trạng thái từng tin tính lúc hỏi, không theo lúc phân tích | `[x]` `tests/test_analysis_api.py` |
 
 ## Gate GĐ3
 
@@ -54,6 +59,19 @@
 3. Gate GĐ0, GĐ1, GĐ2 đã đóng; người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-22 — Bước 5: EVT-01, sự kiện kinh tế Mỹ
+
+- **Nguồn:** ý tưởng từ `gold_trading@72b7dd2` `analysts/event.py`. Khác và lý do: [`07-su-kien.md`](../thiet-ke/07-su-kien.md).
+- **Thêm bảng `source_checks`** (migration 0010): trạng thái nguồn lịch trước đây chỉ nằm trong bộ nhớ nên không tính lại được.
+- **Lỗi có sẵn, tự tìm ra:** lịch ghi lúc biết theo lúc *bắt đầu* tải → giờ theo lúc tải xong. Không ảnh hưởng cổng chặn.
+- **Đo trên ngày công bố thật:** giờ ra quyết định FOMC biên độ gấp 2,8 lần giờ thường (17 lần), PCE không trùng GDP 1,5–1,7 lần (11 lần), biên bản họp Fed gần như giờ thường. CPI, NFP mới có 2 lần, chưa kết luận được. Không đổi DEC-16, DEC-20.
+- **Kiểm:** đột biến backend 76/77 (kiểu còn lại tương đương), giao diện 21/21. Xem trên bản chạy thử với lịch thật và 4 cảnh dựng thêm (đang trong khoảng chặn, nguồn chết, không có tin, hết hạn), khổ 375 px không tràn ngang.
+
+### 2026-12-22 — Kiểm nến H4 đầu tiên với `technical-2`
+
+- Nến 4 giờ đóng 12:00 UTC: kết quả cuối của BTC và ETH đều `HEALTHY`, H4 `as_of` 12:00 UTC, không có cờ `HIGHER_TF_UNKNOWN`.
+- **Không chạy đúng giờ:** máy Mac gập nắp, ngủ từ 11:57 tới 12:08 UTC. Mở máy xong 46 giây thì nến được nạp bù và job chạy. Máy Windows chạy thật phải tắt chế độ ngủ (đã thêm vào `deploy/README.md` mục 1).
 
 ### 2026-12-22 — Bước 4: REG-01, trạng thái thị trường
 

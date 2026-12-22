@@ -66,7 +66,7 @@ from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
-from crypto_trading.storage.official import CalendarStore, NewsStore
+from crypto_trading.storage.official import CalendarStore, CheckStore, NewsStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.startup import apply_startup
@@ -168,7 +168,8 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
     bars = binance_time_client(MARKET_ENV, market_guard, max_skew)
     return Monitors(key_monitor, ClockMonitor(binance_time_client(benv, fapi_guard, max_skew)),
                     candle_feed, live_feed, rules, spread, positioning,
-                    official_feed(CalendarStore(repo), NewsStore(repo), system, system.close),
+                    official_feed(CalendarStore(repo), NewsStore(repo), CheckStore(repo), system,
+                                  system.close),
                     VolatilityFeed(bars, SYMBOLS, close=bars.close))
 
 

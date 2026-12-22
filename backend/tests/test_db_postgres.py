@@ -21,7 +21,7 @@ from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
-from crypto_trading.storage.official import CalendarStore, NewsStore
+from crypto_trading.storage.official import CalendarStore, CheckStore, NewsStore
 from crypto_trading.storage.repository import SqlRepository, StaleStateError
 from crypto_trading.storage.schema import (
     APPEND_ONLY_TABLES,
@@ -50,6 +50,7 @@ def seed(repo: SqlRepository) -> None:
                             ingested_at=T0, backfill_lag=None)
     from tests.test_calendar import entry
     CalendarStore(repo).sync(OfficialSource.BLS_CALENDAR, [entry()], T0)
+    CheckStore(repo).write(OfficialSource.BLS_CALENDAR, T0, None, False)
     NewsStore(repo).write(OfficialSource.FED_NEWS, [NewsItem("k", "t", "", None, None)], T0)
     BlockLogStore(repo).write([LogRow("eb_1", T0, "START")])
     event = Event(EventType.CANDLE_CLOSED, "s", "v", T0, T0)
