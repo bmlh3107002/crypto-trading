@@ -121,6 +121,7 @@ class World:
         self.silent: set[tuple[str, str]] = set()  # (cặp, loại tin) đang im
         self.candles = CandleFeed(None, None, clock=clock)
         self.bad_series: dict = {}
+        self.asks: dict[str, str] = {}  # cặp → giá bán khác thường (giá mua 45795.40)
         self.funding = {BTC: "0.0001", ETH: "0.0001"}
         self.swing: dict[str, tuple[str, int]] = {}  # cặp → (giá cao, mấy nến trước)
         self.volatility = VolatilityFeed(self, (BTC, ETH), clock=clock)
@@ -165,8 +166,10 @@ class World:
         for s in (BTC, ETH):
             for msg, kind in ((DEPTH, "depth5@500ms"), (MARK, "markPrice@1s")):
                 if (s, kind[:4]) not in self.silent:
-                    self.live.handle(f"{s.lower()}@{kind}", put(
-                        msg, ["E"], to_epoch_ms(self.now)) | {"s": s, "r": self.funding[s]})
+                    m = put(msg, ["E"], to_epoch_ms(self.now)) | {"s": s, "r": self.funding[s]}
+                    if kind == "depth5@500ms" and s in self.asks:
+                        m = put(m, ["a", 0, 0], self.asks[s])
+                    self.live.handle(f"{s.lower()}@{kind}", m)
 
     def at(self, now):
         self.now = now
@@ -349,6 +352,34 @@ def test_funding_threshold_both_signs_one_pair(w, rate, blocked):
     w.funding[ETH] = rate
     assert w.at(w.now + SEC) == ({(R.FUNDING_HIGH, ETH, None)} if blocked else set())
     assert w.allowed() == ([BTC] if blocked else [BTC, ETH])
+
+
+# --- FAST-03: chênh lệch mua / bán giãn ----------------------------------------------------------
+
+def test_wide_spread_blocks_only_that_pair_then_says_until_when(w):
+    w.asks = {ETH: "45799.98"}  # 4,58 / 45797,69 × 10.000 = 1,00005 phần vạn
+    assert w.at(w.now + MIN) == {(R.SPREAD_WIDE, ETH, None)} and w.allowed() == [BTC]
+    assert [b.until for b in w.gate.blocks()] == [None]
+    wide = w.now
+    w.asks = {ETH: "45799.97"}  # 4,57 → 0,99787: dưới ngưỡng
+    for i in range(1, 6):
+        w.now = wide + 10 * i * SEC
+        w.tick()
+        assert [(b.reason, b.symbol, b.until) for b in w.gate.blocks()] \
+            == [(R.SPREAD_WIDE, ETH, wide + MIN)]
+    w.now = wide + MIN
+    w.tick()
+    assert w.gate.blocks() == [] and w.allowed() == [BTC, ETH]
+
+
+def test_wide_spread_stays_blocked_when_the_price_dies(w):
+    w.asks = {BTC: "45900"}
+    w.at(w.now + MIN)
+    w.silent = {(BTC, "dept")}
+    w.now += 11 * SEC
+    w.tick()
+    assert {(b.reason, b.symbol) for b in w.gate.blocks()} == {(R.PRICE_STALE, BTC),
+                                                               (R.SPREAD_WIDE, BTC)}
 
 
 # --- FAST-06: thông cáo chính sách của Fed ngoài lịch --------------------------------------------

@@ -21,6 +21,7 @@ from typing import Any
 from crypto_trading.common.enums import SourceStatus, Timeframe
 from crypto_trading.common.time import Clock, from_epoch_ms, utcnow
 from crypto_trading.contracts.candle import DELTAS, is_aligned
+from crypto_trading.ingestion.spread_guard import SpreadGuard, WideSpread
 
 #: Sàn gửi depth 2 lần/s, mark price 1 lần/s, kline 4 lần/s khi có giao dịch.
 MAX_LAG = timedelta(seconds=10)
@@ -85,6 +86,7 @@ class LivePrices:
         self._clock, self._on_bar_closed, self._on_quote = clock, on_bar_closed, on_quote
         self._lock = threading.Lock()
         self._last: dict[tuple[str, str], Quote | Mark | RunningBar] = {}
+        self._spreads = {s: SpreadGuard() for s in symbols}
         self.dropped = 0
 
     # --- nhận (luồng WebSocket) ---------------------------------------------------------------
@@ -97,16 +99,19 @@ class LivePrices:
             self.dropped += 1
             raise ValueError("tin không hợp lệ") from None
         key = (data["s"], kind)
+        # Chỉ giá còn mới mới được tính vào chênh lệch (cổng chặn và thống kê).
+        fresh = isinstance(value, Quote) and \
+            status_of(value.at, self._clock()) is SourceStatus.HEALTHY
         with self._lock:
             old = self._last.get(key)
             if old is not None and value.at < old.at:
                 return  # tin tới trễ, sai thứ tự
             self._last[key] = value
+            if fresh:
+                self._spreads[data["s"]].add(value.at, value.spread_bps)
         if closed and self._on_bar_closed is not None:
             self._on_bar_closed()
-        # Chỉ giá còn mới mới được tính vào thống kê chênh lệch.
-        if isinstance(value, Quote) and self._on_quote is not None \
-                and status_of(value.at, self._clock()) is SourceStatus.HEALTHY:
+        if fresh and self._on_quote is not None:
             self._on_quote(data["s"], value)
 
     def _parse(self, stream: str, d: dict[str, Any]) -> tuple[Any, str, bool]:
@@ -137,6 +142,11 @@ class LivePrices:
 
     def quote(self, symbol: str) -> tuple[Quote | None, SourceStatus]:
         return self._get(symbol, "quote")
+
+    def wide_spread(self, symbol: str) -> WideSpread | None:
+        """FAST-03. ``None`` = không giãn, **hoặc** chưa có giá: phải xem kèm ``quote``."""
+        with self._lock:
+            return self._spreads[symbol].read(self._clock())
 
     def mark(self, symbol: str) -> tuple[Mark | None, SourceStatus]:
         return self._get(symbol, "mark")

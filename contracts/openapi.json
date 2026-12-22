@@ -128,6 +128,7 @@
           "DELIST",
           "PAIR_UNUSABLE",
           "PRICE_STALE",
+          "SPREAD_WIDE",
           "CANDLES_BAD",
           "VOLATILITY",
           "VOLATILITY_UNKNOWN",

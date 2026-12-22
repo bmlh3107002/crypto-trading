@@ -1,9 +1,9 @@
-"""Cổng mở lệnh mới (FAST-01, 02, 04..06). Chính sách: ``docs/thiet-ke/01-chan-lenh-theo-tin.md``.
+"""Cổng mở lệnh mới (FAST-01..06). Chính sách: ``docs/thiet-ke/01-chan-lenh-theo-tin.md``.
 
 Lệnh mới chỉ được phép khi Safety ``ACTIVE`` **và** không có lý do chặn nào đang hiệu lực. Lý do
-chặn được **tính lại mỗi lần đọc** từ lịch, trạng thái nguồn, bộ lọc sàn, giá sống, nến, biến động
-giá và funding: tự hết khi hết nguyên nhân, không đổi công tắc Safety. Không đọc được → chặn.
-Không ảnh hưởng thao tác bảo vệ (hủy lệnh chờ, đóng vị thế).
+chặn được **tính lại mỗi lần đọc** từ lịch, trạng thái nguồn, bộ lọc sàn, giá sống, chênh lệch,
+nến, biến động giá và funding: tự hết khi hết nguyên nhân, không đổi công tắc Safety. Không đọc
+được → chặn. Không ảnh hưởng thao tác bảo vệ (hủy lệnh chờ, đóng vị thế).
 """
 
 from __future__ import annotations
@@ -60,6 +60,8 @@ class BlockReason(StrEnum):
     PAIR_UNUSABLE = "PAIR_UNUSABLE"
     #: Giá mua/bán hoặc mark price không có tin mới trong 10 giây (WebSocket đứt, đứng, tin trễ).
     PRICE_STALE = "PRICE_STALE"
+    #: DEC-27: chênh lệch mua/bán giãn mạnh, tới khi 60 giây liền không còn vượt ngưỡng.
+    SPREAD_WIDE = "SPREAD_WIDE"
     #: Có khung nến chưa có dữ liệu, trễ quá 2 phút sau giờ đóng, hoặc thiếu nến.
     CANDLES_BAD = "CANDLES_BAD"
     #: DEC-24: giá chạy mạnh trong 15 phút, tới khi 30 phút liền không còn vượt ngưỡng.
@@ -174,6 +176,9 @@ class EntryGate:
             mark, mark_status = self._live.mark(s) if self._live is not None else (None, None)
             if self._live is None or self._live.quote(s)[1] is not ok or mark_status is not ok:
                 out.append(EntryBlock(R.PRICE_STALE, s))
+            wide = self._live.wide_spread(s) if self._live is not None else None
+            if wide is not None:
+                out.append(EntryBlock(R.SPREAD_WIDE, s, until=wide.until))
             # Số cũ thì đã chặn bằng PRICE_STALE; vẫn nêu funding nếu số cuối cùng thấy là cao.
             if mark is not None and abs(mark.funding_rate) >= FUNDING_LIMIT:
                 out.append(EntryBlock(R.FUNDING_HIGH, s))

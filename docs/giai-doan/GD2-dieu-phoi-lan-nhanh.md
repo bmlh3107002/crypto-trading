@@ -15,7 +15,7 @@
 | --- | --- | --- | --- |
 | FAST-01 | Chặn mở lệnh mới theo lịch kinh tế, nguồn lịch chết, bảo trì sàn, lịch gỡ cặp | `[x]` | `safety/entry_gate.py::EntryGate` (tính lại mỗi lần đọc, theo từng cặp); `/api/status` có `entry_blocks`, `allowed_symbols`; băng "Đang chặn mở lệnh mới" ở Tổng quan. `tests/test_entry_gate.py` |
 | FAST-02 | Chặn khi giá sống mất / đóng băng, nến cũ hoặc thiếu | `[x]` | `EntryGate`: `PRICE_STALE` (mua/bán hoặc mark price quá 10 giây không có tin mới), `CANDLES_BAD` (bất kỳ khung nào không `HEALTHY`), theo từng cặp. Ngưỡng dùng lại của ING-04, ING-07 |
-| FAST-03 | Chặn khi chênh lệch mua/bán giãn mạnh | `[!]` | Ngưỡng hỏi người dùng sau khi có đủ số đo thật (ING-13) |
+| FAST-03 | Chặn khi chênh lệch mua/bán giãn mạnh | `[x]` | DEC-27. `ingestion/spread_guard.py::SpreadGuard` trong `LivePrices`; lý do `SPREAD_WIDE`. `tests/test_spread_guard.py`, `test_entry_gate.py` |
 | FAST-04 | Chặn khi giá biến động mạnh bất thường | `[x]` | DEC-24. `ingestion/volatility.py::VolatilityFeed` (10 nến 5 phút mỗi 15 giây, gồm nến đang chạy); lý do `VOLATILITY`, `VOLATILITY_UNKNOWN`. `tests/test_volatility.py` |
 | FAST-05 | Funding bất thường | `[x]` | DEC-25. Funding dự kiến lấy từ luồng mark price; lý do `FUNDING_HIGH`. `tests/test_entry_gate.py` |
 | FAST-06 | Thông cáo chính sách tiền tệ Fed ngoài lịch | `[x]` | DEC-26. `entry_gate.py::policy_block`; lý do `FED_UNSCHEDULED`, `FED_NEWS_UNKNOWN`. `tests/test_entry_gate.py` |
@@ -66,6 +66,8 @@
 | 2-C35 | Nhật ký trống, DB lỗi | Mã thoát 2, không bao giờ nói ĐẠT | `[x]` như trên |
 | 2-C36 | Bộ quét chưa chạy, đứng quá 5 phút, hoặc không tải được trang | Không bao giờ hiện màu tốt | `[x]` `tests/test_orchestrator_api.py`, `OrchestratorPage.test.tsx` |
 | 2-C37 | Loại việc bị treo; việc bị bỏ hẳn; vòng chạy lỗi | Hiện rõ, chỉ mã lỗi ngắn, không lộ thông điệp | `[x]` như trên |
+| 2-C38 | Chênh lệch giãn kéo dài; cú giãn 1–2 giây | Giãn kéo dài: chặn đúng cặp đó, mở sau 60 giây yên. Cú ngắn: không bật / tắt cổng | `[x]` `tests/test_spread_guard.py`, `test_entry_gate.py` |
+| 2-C39 | Mất giá giữa lúc đang giữ chặn vì giãn; tin giá đã cũ | Đếm lại 60 giây từ khi có giá; giá cũ không được tính | `[x]` như trên, `test_live.py` |
 
 ## Gate GĐ2
 
@@ -224,3 +226,12 @@
 - **Không giữ thêm:** ở ngưỡng 1, BTC bật / tắt 25 lần và ETH 53 lần; giữ 60 giây còn 8 và 19.
 - **Đề xuất:** trung vị 10 giây ≥ **0,01 %**, mở lại sau **60 giây** liền không vượt. Ở mức 2 phần vạn (nghiêng về lúc trước) cổng này không chặn thêm được gì so với các cổng đã có.
 - **Giới hạn:** 6 ngày chọn sẵn, cũ hơn 2 năm, chưa có số đo sống lúc ra tin. Cổng không bắt được cú giãn 1–2 giây → lúc gửi lệnh (GĐ9) cần xét thêm chênh lệch tức thời.
+
+### 2026-12-22 — FAST-03: chặn khi chênh lệch giãn (DEC-27)
+
+- **Người dùng chốt:** trung vị 10 giây ≥ 0,01 %, giữ 60 giây, cho cả BTC và ETH.
+- **Code:** `SpreadGuard` nằm trong `LivePrices`, chỉ nhận giá còn mới. Mất giá giữa lúc giữ chặn → đếm lại từ đầu.
+- **Đối chiếu:** chạy code trên 6 ngày lịch sử: BTC 8 đợt / 16,9 phút, ETH 20 đợt / 30,3 phút (lúc đo là 19 đợt / 30,5 phút; chênh do mốc hết 60 giây, giữ 60,5 giây thì ra đúng 19).
+- **Kiểm tra:** 1316 test backend, 91 frontend; đột biến 20/20 (một kiểu lọt ban đầu, đã thêm test). Docker dev đã dựng lại. Băng chặn xem trên bản chạy thử hạ ngưỡng, cả 375 px.
+- **Giới hạn:** cú giãn 1–2 giây không bị bắt (để GĐ9 xét lúc gửi lệnh). Khởi động lại thì quên đợt đang giữ, tối đa 60 giây.
+- **Phát hiện ngoài phạm vi, CHƯA sửa (GĐ1, ING-04):** nến nạp ngay lúc đóng (0,3–2,4 giây) có thể chưa phải số cuối của sàn. Trong DB có 7 nến phải sửa lại; giá đóng BTC lệch nhiều nhất 5,1 USD (07:00 UTC, 44.938,10 → 44.933,00). Bản đúng chỉ vào khi nạp lại ở lượt sau (tới hết khung kế tiếp hoặc khi khởi động lại). Cần sửa trước khi phân tích dùng nến vừa đóng (GĐ3).

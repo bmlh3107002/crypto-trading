@@ -191,6 +191,7 @@ const vi = {
       PAIR_UNUSABLE: "cặp ngừng giao dịch hoặc không đọc được bộ lọc sàn",
       PRICE_STALE: "giá sống đứng hoặc mất (quá 10 giây không có tin mới)",
       CANDLES_BAD: "nến chưa có, trễ hoặc thiếu",
+      SPREAD_WIDE: "chênh lệch mua/bán giãn từ 0,01% giá trở lên",
       VOLATILITY: "giá vừa chạy mạnh trong 15 phút (BTC từ 1,5%, ETH từ 2%)",
       VOLATILITY_UNKNOWN: "chưa biết giá có đang chạy mạnh hay không",
       FUNDING_HIGH: "funding dự kiến từ 0,03% mỗi kỳ trở lên (dương hoặc âm)",

@@ -117,6 +117,19 @@ def test_status_from_exchange_time():
     assert p.quote("BTCUSDT")[1] is STALE
 
 
+def test_only_fresh_quotes_count_as_spread():
+    seen = []
+    p, now = prices(1797911876005, on_quote=lambda s, q: seen.append(s))
+    wide = put(DEPTH, ["a", 0, 0], "45900")
+    now.t += MAX_LAG + timedelta(milliseconds=1)
+    p.handle(D, wide)
+    assert p.wide_spread("BTCUSDT") is None and p.quote("BTCUSDT")[1] is STALE and seen == []
+    now.t = from_epoch_ms(1797911876005)
+    p.handle(D, wide)
+    assert p.wide_spread("BTCUSDT").until is None and p.wide_spread("ETHUSDT") is None
+    assert seen == ["BTCUSDT"]
+
+
 def test_out_of_order_ignored():
     p, _ = prices(1797911876005)
     p.handle(D, DEPTH)
