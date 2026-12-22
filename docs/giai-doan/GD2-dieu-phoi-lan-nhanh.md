@@ -79,3 +79,29 @@
   - Sàn thiếu hẳn một cây nến trong 2 năm lịch sử thì cặp đó bị chặn tới khi xử lý tay (hiện không thiếu cây nào).
   - Giá đứng yên nhưng sàn vẫn gửi tin với giờ mới thì không coi là đóng băng.
 - Kết quả: backend 1134 passed, gateway 107, frontend 85 + build, ruff sạch.
+
+### 2026-12-22 — Đo biến động giá và funding để chọn ngưỡng (ĐỀ XUẤT, CHƯA CHỐT)
+
+**Dữ liệu:** nến 5 phút công khai MAINNET 730 ngày (210.240 nến mỗi cặp, không thiếu cây nào; tải vào thư mục tạm, không ghi DB) và 2.190 kỳ funding mỗi cặp trong `market_metrics`.
+
+**Cách đo giá:** biên độ 15 phút = giá cao nhất / thấp nhất của 3 nến 5 phút đã đóng. Một "đợt" mới tính khi đã yên hơn 1 giờ. "Chạm 1 %" = trong 1 giờ kế tiếp giá đi ít nhất 1 % theo một trong hai chiều.
+
+| Ngưỡng biên độ 15 phút | Số đợt/tháng | Thời gian bị chặn (giữ 30 phút) | Chạm 1 % trong 1 giờ kế tiếp |
+| --- | --- | --- | --- |
+| BTC, lúc bất kỳ | – | – | 10,5 % |
+| BTC ≥ 1 % | 41,1 | 6,39 % | 41 % |
+| **BTC ≥ 1,5 %** | 17,0 | 2,08 % | 62 % |
+| BTC ≥ 2 % | 6,9 | 0,78 % | 72 % |
+| BTC ≥ 5 lần trung vị 24 giờ | 20,0 | 2,30 % | 37 % |
+| ETH, lúc bất kỳ | – | – | 23,2 % |
+| ETH ≥ 1,5 % | 44,3 | 5,98 % | 63 % |
+| **ETH ≥ 2 %** | 22,7 | 2,68 % | 79 % |
+| ETH ≥ 3 % | 7,2 | 0,74 % | 92 % |
+| ETH ≥ 5 lần trung vị 24 giờ | 24,5 | 2,64 % | 57 % |
+
+- Thời gian giữ chặn: biên độ 15 phút kế tiếp (trung vị, tính từ đầu đợt) giảm từ 0,96 % xuống 0,68 % sau 30 phút và 0,63 % sau 60 phút (BTC ≥ 1,5 %); ETH ≥ 2 %: 1,24 → 0,89 → 0,77 %. Sau 30 phút vẫn chưa về mức thường (trung vị 0,24 % và 0,37 %). Giữ 60 phút thì bị chặn 3,36 % / 4,34 % thời gian.
+- **Đề xuất FAST-04:** BTC ≥ 1,5 %, ETH ≥ 2 %, giữ tới khi 30 phút liền không còn vượt ngưỡng.
+- **Funding đã chốt (trị tuyệt đối mỗi kỳ 8 giờ):** BTC trung vị 0,0047 %, lớn nhất 0,0152 %; ETH trung vị 0,0046 %, p99 0,0121 %, lớn nhất 0,0365 %. Các giá trị lớn đều âm (bên bán trả). Từ 0,03 % trở lên: BTC 0 kỳ, ETH 1 kỳ.
+- **Đề xuất funding:** chặn cặp khi funding dự kiến ≥ 0,03 % mỗi kỳ, bất kể dấu (cổng chưa biết chiều lệnh). Với x30, 0,03 % giá trị lệnh = 0,9 % ký quỹ.
+
+**Giới hạn:** ngưỡng chọn trên chính dữ liệu đã xem, chưa kiểm trên dữ liệu mới; chỉ cho thấy lúc nào giá dễ chạy mạnh, **không** chứng minh chặn thì lời hơn (kiểm ở GĐ6). Funding đo là số đã chốt, không phải số dự kiến giữa kỳ. Nến 5 phút không thấy cú giật dưới 5 phút cho tới khi nến đóng.
