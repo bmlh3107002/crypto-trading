@@ -15,6 +15,7 @@ from crypto_trading.api.main import build_monitors
 from crypto_trading.common.enums import BinanceEnv, SafetyState, SourceStatus, Timeframe
 from crypto_trading.common.time import from_epoch_ms
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
+from crypto_trading.config.binance import endpoints_for
 from crypto_trading.ingestion.live import MAX_LAG, LiveFeed, LivePrices
 from crypto_trading.safety.supervisor import SafetySupervisor
 from tests.test_auth import HASH, PASSWORD, URL
@@ -143,7 +144,12 @@ def test_closed_bar_wakes_candle_feed_only_when_closed():
 @pytest.mark.parametrize("benv", list(BinanceEnv))
 def test_wiring_mainnet_ws_kick_and_ban(benv, sqlite_file_repo):
     safety = SafetySupervisor(sqlite_file_repo, "safety-1")
-    _, _, candles, live = build_monitors({}, benv, safety, timedelta(seconds=1), store=None)
+    m = build_monitors({}, benv, safety, timedelta(seconds=1), sqlite_file_repo)
+    candles, live = m.candles, m.live
+    assert live.prices._on_quote == m.spread.add
+    # Bộ lọc: luôn có sàn đặt lệnh + sàn lấy dữ liệu, đúng địa chỉ từng sàn.
+    urls = {e: c.base_url for e, c in m.rules._sources.items()}
+    assert urls == {e: endpoints_for(e).futures_rest for e in {benv, BinanceEnv.MAINNET}}
     pub, mkt = live.streams
     assert pub.url.startswith("wss://fstream.binance.com/public/stream?streams=btcusdt@depth5")
     assert mkt.url.startswith("wss://fstream.binance.com/market/stream?streams=")

@@ -45,6 +45,18 @@ const live = (over: object = {}) => ({
   errors: [],
   ...over,
 });
+const rulesOf = (env: string, over: object = {}, r: object = {}) => ({
+  env,
+  symbol: "BTCUSDT",
+  status: "HEALTHY",
+  error: null,
+  checked_at: E,
+  known_since: E,
+  rules: { tick_size: "0.10", step_size: "0.001", min_qty: "0.001", market_max_qty: "120", min_notional: "50", percent_up: "1.0300", percent_down: "0.9700", ...r },
+  ...over,
+});
+let rulesReply: object[] = [];
+let spreadReply: object = { minutes: 0, samples: 0, avg_bps: null, max_bps: null };
 let liveReply: () => object | Promise<never> = live;
 type Reply = { status?: number; candles?: CandleOut[] } | Promise<{ candles: CandleOut[] }>;
 function stub(reply: (url: string) => Reply) {
@@ -53,6 +65,8 @@ function stub(reply: (url: string) => Reply) {
     "fetch",
     vi.fn(async (url: string) => {
       if (url.startsWith("/api/market/live")) return new Response(JSON.stringify(await liveReply()));
+      if (url.startsWith("/api/market/rules")) return new Response(JSON.stringify(rulesReply));
+      if (url.startsWith("/api/market/spread")) return new Response(JSON.stringify(spreadReply));
       calls.push(url);
       const r = await reply(url);
       return new Response(JSON.stringify(r), { status: "status" in r && r.status ? r.status : 200 });
@@ -202,5 +216,36 @@ describe("MarketPage", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("luật đặt lệnh: hai sàn hai cột đúng số; cặp bị dừng không bao giờ xanh; chênh lệch đã ghi", async () => {
+    stub(() => ({ candles: [k(1)] }));
+    rulesReply = [
+      rulesOf("TESTNET", {}, { step_size: "0.0001", percent_up: "1.0500", percent_down: "0.9500" }),
+      rulesOf("MAINNET", { status: "INVALID", error: "STATUS_TRADING_HALT" }),
+    ];
+    spreadReply = { minutes: 58, samples: 6900, avg_bps: "0.0218", max_bps: "1.5" };
+    page();
+    const cells = async (x: string) =>
+      [...(await screen.findByTestId(`rule-${x}`)).querySelectorAll("td")].map((c) => c.textContent);
+    expect(await cells("tick")).toEqual(["0,1", "0,1"]);
+    expect(await cells("step")).toEqual(["0,0001", "0,001"]);
+    expect(await cells("minNotional")).toEqual(["50 USDT", "50 USDT"]);
+    expect(await cells("band")).toEqual(["−5,0 % / +5,0 %", "−3,0 % / +3,0 %"]);
+    const [ok, bad] = screen.getByTestId("rule-state").querySelectorAll(".badge");
+    expect(ok).toHaveClass("badge--profit");
+    expect(bad).toHaveClass("badge--loss");
+    expect(screen.getByText("STATUS_TRADING_HALT")).toBeInTheDocument();
+    expect(await screen.findByTestId("spread-summary")).toHaveTextContent("trung bình 0,022 bps, cao nhất 1,500 bps (58 phút");
+  });
+
+  it("chưa đọc được luật / chưa ghi chênh lệch → nói rõ, không hiện số 0", async () => {
+    stub(() => ({ candles: [k(1)] }));
+    rulesReply = [rulesOf("MAINNET", { status: "MISSING", rules: null, known_since: null })];
+    spreadReply = { minutes: 0, samples: 0, avg_bps: null, max_bps: null };
+    page();
+    expect(await screen.findByText("Chưa đọc được")).toBeInTheDocument();
+    expect(screen.getByTestId("rule-tick").querySelector("td")).toHaveTextContent("—");
+    expect(await screen.findByText(/Chưa ghi được phút chênh lệch/)).toBeInTheDocument();
   });
 });

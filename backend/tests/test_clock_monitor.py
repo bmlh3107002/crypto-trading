@@ -362,8 +362,10 @@ def test_status_shows_clock(sqlite_file_repo):
 
 def test_monitors_share_guard_ban_blocks_key_check(safety):
     # 418 nhận ở đồng hồ → kiểm khóa (cùng host fapi) KHÔNG gửi request nào, báo IP_BANNED.
-    key_monitor, clock_monitor, feed, _ = build_monitors(
-        mainnet_env(), BinanceEnv.MAINNET, safety, timedelta(milliseconds=500), store=None)
+    m = build_monitors(mainnet_env(), BinanceEnv.MAINNET, safety, timedelta(milliseconds=500),
+                       safety._repo)
+    key_monitor, clock_monitor, feed = m.key, m.clock, m.candles
+    assert m.rules._sources[BinanceEnv.MAINNET].guard is clock_monitor._fapi.guard
     try:
         clock_monitor._fapi.guard.after_response(418, {})
         assert safety.state is SafetyState.HALTED

@@ -19,7 +19,8 @@ Trình tự khởi động (mặc định an toàn):
    đọc) → Dashboard hiện tình trạng sao lưu + dung lượng ổ chứa bản sao lưu.
 9. Nạp nến (ING-04) ở luồng nền từ dữ liệu công khai của MAINNET (DEC-12), không phụ thuộc
    ``CT_BINANCE_ENV``.
-10. Giá sống (ING-05, ING-07) qua WebSocket công khai của MAINNET.
+10. Giá sống (ING-05, ING-07) qua WebSocket công khai của MAINNET; ghi chênh lệch mỗi phút
+    (ING-13). Bộ lọc sàn (ING-06) đọc mỗi giờ cho cả môi trường đặt lệnh lẫn MAINNET.
 
 Mỗi host Binance có **một** ``RateGuard`` dùng chung cho mọi client (418 ở đâu cũng HALT, và sau đó
 không client nào gửi tiếp tới host đó).
@@ -32,7 +33,7 @@ import os
 from collections.abc import Mapping
 from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from fastapi import FastAPI
 
@@ -48,12 +49,15 @@ from crypto_trading.config.binance import (
 )
 from crypto_trading.ingestion.candle_feed import MARKET_ENV, SYMBOLS, CandleFeed
 from crypto_trading.ingestion.live import LiveFeed, LivePrices
+from crypto_trading.ingestion.rules_feed import RulesFeed
+from crypto_trading.ingestion.spread import SpreadRecorder
 from crypto_trading.ops.clock import ClockConfigError, ClockMonitor, load_max_server_skew
 from crypto_trading.ops.disk import DEFAULT_PATHS
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, binance_guard, binance_key_check
 from crypto_trading.ops.logging import configure_logging
 from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.candles import CandleStore
+from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.startup import apply_startup
@@ -104,19 +108,27 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
     result = apply_startup(repo)
     log.info("khởi động", extra={"safety": result.safety.value, "mode": result.mode.value,
                                   "binance_env": benv.value})
-    key_monitor, clock_monitor, candle_feed, live_feed = build_monitors(
-        env, benv, SafetySupervisor(repo, SAFETY_POLICY), max_skew, CandleStore(repo))
+    m = build_monitors(env, benv, SafetySupervisor(repo, SAFETY_POLICY), max_skew, repo)
     backup_dir = env.get(BACKUP_DIR_VAR) or None
     disks = DEFAULT_PATHS + ((("backup", backup_dir),) if backup_dir else ())
-    return create_app(repo, auth_cfg, binance_env=benv, key_monitor=key_monitor,
-                      clock_monitor=clock_monitor, candle_feed=candle_feed, live_feed=live_feed,
+    return create_app(repo, auth_cfg, binance_env=benv, key_monitor=m.key,
+                      clock_monitor=m.clock, candle_feed=m.candles, live_feed=m.live,
+                      rules_feed=m.rules, spread=m.spread,
                       disk_paths=disks,
                       presence=BackendPresence.from_url(url), backup_status_dir=backup_dir)
 
 
+class Monitors(NamedTuple):
+    key: KeyCheckMonitor
+    clock: ClockMonitor
+    candles: CandleFeed
+    live: LiveFeed
+    rules: RulesFeed
+    spread: SpreadRecorder
+
+
 def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySupervisor,
-                   max_skew: timedelta, store: CandleStore,
-                   ) -> tuple[KeyCheckMonitor, ClockMonitor, CandleFeed, LiveFeed]:
+                   max_skew: timedelta, repo: SqlRepository) -> Monitors:
     """Kiểm khóa + đồng hồ + nạp nến, dùng **chung** guard theo host (418 ở đâu cũng chặn mọi
     client tới host đó)."""
     fapi_guard, sapi_guard = binance_guard(safety), binance_guard(safety)
@@ -125,13 +137,19 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
     # Nến lấy từ MAINNET (DEC-12). Cùng host với đồng hồ khi CT_BINANCE_ENV=MAINNET → cùng guard.
     market_guard = fapi_guard if benv is MARKET_ENV else binance_guard(safety)
     market = binance_time_client(MARKET_ENV, market_guard, max_skew)
-    candle_feed = CandleFeed(market, store, close=market.close)
-    prices = LivePrices(SYMBOLS, on_bar_closed=candle_feed.kick)
+    candle_feed = CandleFeed(market, CandleStore(repo), close=market.close)
+    spread = SpreadRecorder(SpreadStore(repo), MARKET_ENV)
+    prices = LivePrices(SYMBOLS, on_bar_closed=candle_feed.kick, on_quote=spread.add)
     # 418 lúc bắt tay WebSocket = IP bị cấm → cấm luôn REST cùng guard + HALT.
     live_feed = LiveFeed(endpoints_for(MARKET_ENV).futures_ws, prices,
                          on_ban=lambda: market_guard.after_response(418, {}))
-    return (key_monitor, ClockMonitor(binance_time_client(benv, fapi_guard, max_skew)),
-            candle_feed, live_feed)
+    # Bộ lọc: sàn sẽ nhận lệnh (benv) + sàn lấy dữ liệu (biết khi cặp bị ngừng).
+    info = {e: binance_time_client(e, fapi_guard if e is benv else market_guard, max_skew)
+            for e in dict.fromkeys((benv, MARKET_ENV))}
+    rules = RulesFeed(info, RulesStore(repo), SYMBOLS,
+                      close=lambda: [c.close() for c in info.values()] and None)
+    return Monitors(key_monitor, ClockMonitor(binance_time_client(benv, fapi_guard, max_skew)),
+                    candle_feed, live_feed, rules, spread)
 
 
 def binance_time_client(benv: BinanceEnv, guard: RateGuard, max_skew: timedelta,

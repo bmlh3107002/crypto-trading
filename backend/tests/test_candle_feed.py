@@ -188,7 +188,8 @@ def test_418_halts_and_sends_nothing_more(store, pg_repo):  # 1-C10
 @pytest.mark.parametrize("benv", list(BinanceEnv))
 def test_market_source_is_always_mainnet_public(benv, sqlite_file_repo):  # DEC-12
     safety = SafetySupervisor(sqlite_file_repo, "safety-1")
-    _, clock, feed, _ = build_monitors({}, benv, safety, timedelta(seconds=1), store=None)
+    m = build_monitors({}, benv, safety, timedelta(seconds=1), sqlite_file_repo)
+    clock, feed = m.clock, m.candles
     assert feed._source.base_url == "https://fapi.binance.com"
     assert {s.env for s in feed._series} == {BinanceEnv.MAINNET} and len(feed._series) == 6
     # Cùng host → cùng guard; khác host → guard riêng, nhưng vẫn HALT khi 418.

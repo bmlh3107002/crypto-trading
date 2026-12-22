@@ -52,6 +52,8 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "login_events",
     "candles",
     "candle_quarantine",
+    "spread_minutes",
+    "symbol_rules",
 )
 
 
@@ -172,3 +174,41 @@ candle_quarantine = Table(
     Column("reason", String(64), nullable=False),
     Column("raw", JsonType, nullable=False),
 )
+
+# --- Chênh lệch mua / bán mỗi phút (ING-13) ------------------------------------------------------
+# Để GĐ6 tính chi phí thật. ``samples`` ~120 / phút khi đủ; ít hơn = phút bị đứt. Phút không có tin
+# thì **không có dòng** (không bù).
+spread_minutes = Table(
+    "spread_minutes",
+    metadata,
+    Column("env", String(16), nullable=False),
+    Column("symbol", String(20), nullable=False),
+    Column("minute", DateTime(timezone=True), nullable=False),
+    Column("samples", Integer, nullable=False),
+    Column("spread_bps_avg", Numeric, nullable=False),
+    Column("spread_bps_median", Numeric, nullable=False),
+    Column("spread_bps_max", Numeric, nullable=False),
+    Column("bid", Numeric, nullable=False),
+    Column("ask", Numeric, nullable=False),
+    Column("ingested_at", DateTime(timezone=True), nullable=False),
+    PrimaryKeyConstraint("env", "symbol", "minute"),
+    CheckConstraint(_in("env", BinanceEnv), name="ck_spread_env"),
+    CheckConstraint(
+        "samples > 0 AND bid > 0 AND ask > bid AND spread_bps_max >= spread_bps_median",
+        name="ck_spread_values",
+    ),
+)
+
+# --- Bộ lọc sàn có phiên bản (ING-06) ------------------------------------------------------------
+# Chỉ thêm dòng khi nội dung **đổi** so với dòng cuối của cùng (env, cặp).
+symbol_rules = Table(
+    "symbol_rules",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    Column("env", String(16), nullable=False),
+    Column("symbol", String(20), nullable=False),
+    Column("available_at", DateTime(timezone=True), nullable=False),
+    Column("rules", JsonType, nullable=False),
+    CheckConstraint(_in("env", BinanceEnv), name="ck_rules_env"),
+)
+Index("ix_symbol_rules_series", symbol_rules.c.env, symbol_rules.c.symbol, symbol_rules.c.seq)

@@ -29,8 +29,9 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
-| ING-06 | `exchangeInfo`: lưu bộ lọc có phiên bản, phát hiện đổi bộ lọc / đổi trạng thái cặp | `[ ]` | Bộ lọc luôn theo sàn đặt lệnh |
+| ING-06 | `exchangeInfo`: lưu bộ lọc có phiên bản, phát hiện đổi bộ lọc / đổi trạng thái cặp | `[x]` | `contracts/symbol_rules.py`, `ingestion/rules_feed.py`, bảng `symbol_rules` (chỉ thêm dòng khi đổi). Đọc mỗi giờ cho cả sàn đặt lệnh lẫn MAINNET; cặp ngừng / biến mất / thiếu `STOP_MARKET` / đọc hỏng → `INVALID` kèm lý do. GĐ5, GĐ9 chỉ dùng khi `HEALTHY`. `tests/test_market_facts.py` |
 | ING-07 | Bid/ask + spread sống, mark price | `[x]` | `ingestion/live.py`: mua / bán (`depth5@500ms`), mark price, index, funding dự kiến, nến đang chạy; trạng thái theo giờ sự kiện của sàn (> 10 s → `STALE`); `GET /api/market/live`; dải giá trên trang Thị trường. Chỉ trong bộ nhớ. `tests/test_live.py` |
+| ING-13 | Lưu chênh lệch mua / bán **mỗi phút** cho backtest (người dùng đồng ý 2026-12-22) | `[x]` | `ingestion/spread.py`, bảng `spread_minutes`: số mẫu, trung bình, trung vị, cao nhất, mua / bán cuối phút. DB lỗi → giữ 1 ngày rồi ghi bù; phút không có tin thì không có dòng. `tests/test_market_facts.py` |
 
 ### 1C — Vị thế và dòng tiền
 
@@ -50,7 +51,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
-| ING-12 | Trạng thái từng nguồn (HEALTHY / STALE / MISSING / INVALID) | `[~]` | Nến: xong (ING-04) — `STALE` khi trễ > 2 phút sau giờ đóng, `INVALID` khi có khoảng thiếu, `MISSING` khi chưa có. Giá sống: xong (ING-07). Còn: funding / OI, lịch, tin |
+| ING-12 | Trạng thái từng nguồn (HEALTHY / STALE / MISSING / INVALID) | `[~]` | Nến: xong (ING-04) — `STALE` khi trễ > 2 phút sau giờ đóng, `INVALID` khi có khoảng thiếu, `MISSING` khi chưa có. Giá sống: xong (ING-07). Bộ lọc sàn: xong (ING-06). Còn: funding / OI, lịch, tin |
 | DSH-02 | Trang **Thị trường**: biểu đồ nến, trạng thái nguồn | `[x]` | `GET /api/market/candles` (nến đã đóng, giá là chuỗi đúng chữ số), `pages/MarketPage.tsx`, `components/chart/` (`lightweight-charts@4.2.1`): BTC / ETH × H1 / H4 / D1, khối lượng, nhãn + banner trạng thái. `tests/test_market_api.py`, `MarketPage.test.tsx`. Funding / OI / giá sống thêm khi có nguồn |
 
 ## Case
@@ -71,7 +72,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | 1-C12 | Trộn nến testnet với mainnet | Không thể: `env` nằm trong khóa chính | `[x]` `tests/test_candles.py` |
 | 1-C13 | Hai tiến trình cùng nạp một cặp | Không nhân đôi, không lỗi | `[x]` `tests/test_candles.py` |
 | 1-C14 | WebSocket đứt / đóng băng / quá 24 giờ | Nối lại, vá bằng REST, nguồn báo STALE | `[x]` `binance_gateway/tests/test_stream.py`, `tests/test_live.py`; rút mạng thật 38 giây |
-| 1-C15 | Sàn bảo trì, cặp bị ngừng giao dịch, bộ lọc đổi | Phát hiện, báo rõ, không coi là dữ liệu tốt | `[ ]` |
+| 1-C15 | Sàn bảo trì, cặp bị ngừng giao dịch, bộ lọc đổi | Phát hiện, báo rõ, không coi là dữ liệu tốt | `[x]` `tests/test_market_facts.py` (bộ lọc, trạng thái cặp), `test_live.py` + `test_stream.py` (sàn im). Chậm nhất 1 giờ mới biết cặp đổi trạng thái; làn nhanh ở GĐ2 |
 | 1-C16 | Funding bất thường, đổi chu kỳ funding | Lưu đúng giá trị + chu kỳ thật, gắn cờ | `[ ]` |
 | 1-C17 | WebSocket nối được nhưng một luồng im lặng (sai đường dẫn, sàn đổi luồng) | Không coi là khỏe: nối lại, báo lỗi, số của luồng đó thành cũ | `[x]` `binance_gateway/tests/test_stream.py` |
 
@@ -130,3 +131,16 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 - **Đột biến:** backend 15/15 (lần đầu "nhầm mua với bán" ở API sống → thêm test), gateway 9/9, giao diện 7/7.
 - **Giới hạn:** không lưu lịch sử chênh lệch mua / bán. Backtest (GĐ6) cần số này để tính chi phí thật mà Binance không cho lấy lại quá khứ → nên quyết sớm có lưu mẫu mỗi phút không. Chưa thử kết nối sống quá 23 giờ thật (Gate 5 ngày sẽ kiểm).
 - Kết quả: backend 888 passed, gateway 97, frontend 64 + build, ruff sạch.
+
+### 2026-12-22 — ING-13 (chênh lệch mỗi phút), ING-06 (bộ lọc sàn)
+
+- **ING-13 — lý do làm sớm:** chưa thấy nguồn Binance nào cho lấy lại đầy đủ lịch sử mua / bán, mà GĐ6 cần để tính chi phí thật. Ngay phút đầu đo thật: BTCUSDT trung vị 0,022 bps nhưng có lúc 1,98 bps (~90 lần) → backtest dùng một con số cố định sẽ sai đúng lúc biến động. Mẫu lấy 2 lần / giây nên có thể bỏ lỡ đỉnh rất ngắn.
+- Luồng WebSocket chỉ thêm mẫu vào bộ nhớ, luồng riêng ghi DB: DB chậm không làm nghẽn giá sống. Chỉ tính giá còn mới (≤ 10 s).
+- **ING-06:** không đoán giá trị mặc định nào — thiếu một bộ lọc là coi như không dùng được cặp đó.
+- **Số thật cần nhớ cho GĐ5 / GĐ9 (đo 2026-12-22):**
+  - Giá lệnh lệch tối đa so với giá thị trường: **mainnet ±3 %**, testnet ±5 % (cả hai cặp) → lệnh chạy được trên testnet chưa chắc được nhận trên mainnet.
+  - Mainnet BTCUSDT: tối thiểu 0,001 BTC **và** 50 USDT → ở giá ~45.800 lệnh nhỏ nhất thực tế là 0,002 BTC (~92 USDT). Vốn nhỏ thì bước nhảy 0,001 BTC làm rủi ro thực lệch khỏi 2 %.
+  - `triggerProtect`: mainnet 3 %, testnet 5 %.
+- **Đột biến:** 22/22 (lần đầu "sàn này lỗi chặn sàn kia" sống vì sàn lỗi đứng cuối danh sách trong test → sửa test).
+- Sửa test sao lưu "cắt đuôi file": cắt theo % lấn vào mục lục khi thêm bảng → cắt cố định 24 byte. Hành vi hệ thống không đổi.
+- Kết quả: backend 929 passed, frontend 66 + build, gateway 97, ruff sạch.

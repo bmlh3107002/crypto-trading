@@ -586,6 +586,77 @@
         "title": "QuoteOut",
         "type": "object"
       },
+      "RulesOut": {
+        "description": "Bộ lọc của một sàn. Chỉ dùng được khi ``status`` = HEALTHY.",
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "env": {
+            "$ref": "#/components/schemas/BinanceEnv"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "known_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Since"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SymbolRules"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "env",
+          "symbol",
+          "status",
+          "error",
+          "checked_at",
+          "known_since",
+          "rules"
+        ],
+        "title": "RulesOut",
+        "type": "object"
+      },
       "RunningBarOut": {
         "properties": {
           "at": {
@@ -769,6 +840,59 @@
         "title": "SourceStatus",
         "type": "string"
       },
+      "SpreadOut": {
+        "description": "Chênh lệch đã ghi trong ``window_minutes`` phút qua.",
+        "properties": {
+          "avg_bps": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Bps"
+          },
+          "max_bps": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Bps"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "samples": {
+            "title": "Samples",
+            "type": "integer"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "window_minutes": {
+            "title": "Window Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symbol",
+          "window_minutes",
+          "minutes",
+          "samples",
+          "avg_bps",
+          "max_bps"
+        ],
+        "title": "SpreadOut",
+        "type": "object"
+      },
       "Status": {
         "properties": {
           "allows_new_orders": {
@@ -862,6 +986,136 @@
           "candle_sources"
         ],
         "title": "Status",
+        "type": "object"
+      },
+      "SymbolRules": {
+        "additionalProperties": false,
+        "properties": {
+          "contract_type": {
+            "pattern": "^[A-Z_ ]{2,40}$",
+            "title": "Contract Type",
+            "type": "string"
+          },
+          "delivery_at": {
+            "format": "date-time",
+            "title": "Delivery At",
+            "type": "string"
+          },
+          "liquidation_fee": {
+            "title": "Liquidation Fee",
+            "type": "string"
+          },
+          "margin_asset": {
+            "pattern": "^[A-Z_ ]{2,40}$",
+            "title": "Margin Asset",
+            "type": "string"
+          },
+          "market_max_qty": {
+            "title": "Market Max Qty",
+            "type": "string"
+          },
+          "market_min_qty": {
+            "title": "Market Min Qty",
+            "type": "string"
+          },
+          "market_step_size": {
+            "title": "Market Step Size",
+            "type": "string"
+          },
+          "market_take_bound": {
+            "title": "Market Take Bound",
+            "type": "string"
+          },
+          "max_orders": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Orders",
+            "type": "integer"
+          },
+          "max_price": {
+            "title": "Max Price",
+            "type": "string"
+          },
+          "max_qty": {
+            "title": "Max Qty",
+            "type": "string"
+          },
+          "min_notional": {
+            "title": "Min Notional",
+            "type": "string"
+          },
+          "min_price": {
+            "title": "Min Price",
+            "type": "string"
+          },
+          "min_qty": {
+            "title": "Min Qty",
+            "type": "string"
+          },
+          "order_types": {
+            "items": {
+              "pattern": "^[A-Z_ ]{2,40}$",
+              "type": "string"
+            },
+            "title": "Order Types",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "percent_down": {
+            "title": "Percent Down",
+            "type": "string"
+          },
+          "percent_up": {
+            "title": "Percent Up",
+            "type": "string"
+          },
+          "status": {
+            "pattern": "^[A-Z_ ]{2,40}$",
+            "title": "Status",
+            "type": "string"
+          },
+          "step_size": {
+            "title": "Step Size",
+            "type": "string"
+          },
+          "symbol": {
+            "pattern": "^[A-Z0-9]{2,20}$",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "tick_size": {
+            "title": "Tick Size",
+            "type": "string"
+          },
+          "trigger_protect": {
+            "title": "Trigger Protect",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "status",
+          "contract_type",
+          "margin_asset",
+          "delivery_at",
+          "tick_size",
+          "min_price",
+          "max_price",
+          "step_size",
+          "min_qty",
+          "max_qty",
+          "market_step_size",
+          "market_min_qty",
+          "market_max_qty",
+          "min_notional",
+          "percent_up",
+          "percent_down",
+          "trigger_protect",
+          "market_take_bound",
+          "liquidation_fee",
+          "max_orders",
+          "order_types"
+        ],
+        "title": "SymbolRules",
         "type": "object"
       },
       "Timeframe": {
@@ -1190,6 +1444,102 @@
           }
         },
         "summary": "Live Prices",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/rules": {
+      "get": {
+        "operationId": "rules_api_market_rules_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "enum": [
+                "BTCUSDT",
+                "ETHUSDT"
+              ],
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RulesOut"
+                  },
+                  "title": "Response Rules Api Market Rules Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rules",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/spread": {
+      "get": {
+        "operationId": "spread_api_market_spread_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "enum": [
+                "BTCUSDT",
+                "ETHUSDT"
+              ],
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpreadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Spread",
         "tags": [
           "market"
         ]

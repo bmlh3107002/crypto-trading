@@ -12,7 +12,9 @@ from sqlalchemy import create_engine, insert, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.pool import NullPool
 
+from crypto_trading.common.enums import BinanceEnv
 from crypto_trading.storage.candles import CandleStore
+from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.repository import SqlRepository, StaleStateError
 from crypto_trading.storage.schema import (
     APPEND_ONLY_TABLES,
@@ -33,6 +35,9 @@ def seed(repo: SqlRepository) -> None:
     repo.append_login(LoginEvent(at=T0, outcome="SUCCESS", client="127.0.0.1"))
     from tests.test_candles import S, T, row
     CandleStore(repo).ingest(S, [row(T0), "hỏng"], server_time=T, ingested_at=T, backfill=False)
+    from tests.test_market_facts import minute, rules
+    SpreadStore(repo).write(BinanceEnv.MAINNET, [minute(T0)], T0)
+    RulesStore(repo).save(BinanceEnv.MAINNET, rules(), T0)
 
 
 def test_timescaledb_extension_present(pg_repo):
@@ -52,7 +57,8 @@ def test_append_only_enforced_by_db(pg_repo, table, stmt):
     seed(pg_repo)
     with pytest.raises(DBAPIError, match="chỉ-thêm"):
         with pg_repo.engine.begin() as conn:
-            column = {"candles": "close", "candle_quarantine": "reason"}.get(table, "at")
+            column = {"candles": "close", "candle_quarantine": "reason",
+                      "spread_minutes": "samples", "symbol_rules": "env"}.get(table, "at")
             conn.execute(text(stmt.format(t=table, c=column)))
     with pg_repo.engine.connect() as conn:
         assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 1

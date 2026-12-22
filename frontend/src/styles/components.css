@@ -835,3 +835,28 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.rules-table th[scope="row"] {
+  font-size: var(--fs-body);
+  font-weight: 500;
+  text-align: left;
+  text-transform: none;
+}
+.rules-table td {
+  font-variant-numeric: tabular-nums;
+}
+.rules-spread {
+  margin-top: 12px;
+}
+@media (max-width: 720px) {
+  /* Hai sàn phải thấy cùng lúc, không cuộn ngang. */
+  .rules-table {
+    min-width: 0;
+  }
+  .rules-table th,
+  .rules-table td {
+    padding: 8px 6px;
+    font-size: 12px;
+    white-space: normal;
+  }
+}

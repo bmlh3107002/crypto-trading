@@ -123,6 +123,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rules */
+        get: operations["rules_api_market_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/market/spread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Spread */
+        get: operations["spread_api_market_spread_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/safety": {
         parameters: {
             query?: never;
@@ -362,6 +396,23 @@ export interface components {
             /** Spread Bps */
             spread_bps: string;
         };
+        /**
+         * RulesOut
+         * @description Bộ lọc của một sàn. Chỉ dùng được khi ``status`` = HEALTHY.
+         */
+        RulesOut: {
+            /** Checked At */
+            checked_at: string | null;
+            env: components["schemas"]["BinanceEnv"];
+            /** Error */
+            error: string | null;
+            /** Known Since */
+            known_since: string | null;
+            rules: components["schemas"]["SymbolRules"] | null;
+            status: components["schemas"]["SourceStatus"];
+            /** Symbol */
+            symbol: string;
+        };
         /** RunningBarOut */
         RunningBarOut: {
             /**
@@ -440,6 +491,24 @@ export interface components {
          * @enum {string}
          */
         SourceStatus: "HEALTHY" | "STALE" | "MISSING" | "INVALID";
+        /**
+         * SpreadOut
+         * @description Chênh lệch đã ghi trong ``window_minutes`` phút qua.
+         */
+        SpreadOut: {
+            /** Avg Bps */
+            avg_bps: string | null;
+            /** Max Bps */
+            max_bps: string | null;
+            /** Minutes */
+            minutes: number;
+            /** Samples */
+            samples: number;
+            /** Symbol */
+            symbol: string;
+            /** Window Minutes */
+            window_minutes: number;
+        };
         /** Status */
         Status: {
             /** Allows New Orders */
@@ -467,6 +536,56 @@ export interface components {
             market_data: "NONE" | "SAMPLE" | "BINANCE";
             mode: components["schemas"]["TradingMode"];
             safety: components["schemas"]["SafetyState"];
+        };
+        /** SymbolRules */
+        SymbolRules: {
+            /** Contract Type */
+            contract_type: string;
+            /**
+             * Delivery At
+             * Format: date-time
+             */
+            delivery_at: string;
+            /** Liquidation Fee */
+            liquidation_fee: string;
+            /** Margin Asset */
+            margin_asset: string;
+            /** Market Max Qty */
+            market_max_qty: string;
+            /** Market Min Qty */
+            market_min_qty: string;
+            /** Market Step Size */
+            market_step_size: string;
+            /** Market Take Bound */
+            market_take_bound: string;
+            /** Max Orders */
+            max_orders: number;
+            /** Max Price */
+            max_price: string;
+            /** Max Qty */
+            max_qty: string;
+            /** Min Notional */
+            min_notional: string;
+            /** Min Price */
+            min_price: string;
+            /** Min Qty */
+            min_qty: string;
+            /** Order Types */
+            order_types: string[];
+            /** Percent Down */
+            percent_down: string;
+            /** Percent Up */
+            percent_up: string;
+            /** Status */
+            status: string;
+            /** Step Size */
+            step_size: string;
+            /** Symbol */
+            symbol: string;
+            /** Tick Size */
+            tick_size: string;
+            /** Trigger Protect */
+            trigger_protect: string;
         };
         /**
          * Timeframe
@@ -681,6 +800,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rules_api_market_rules_get: {
+        parameters: {
+            query: {
+                symbol: "BTCUSDT" | "ETHUSDT";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    spread_api_market_spread_get: {
+        parameters: {
+            query: {
+                symbol: "BTCUSDT" | "ETHUSDT";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpreadOut"];
                 };
             };
             /** @description Validation Error */

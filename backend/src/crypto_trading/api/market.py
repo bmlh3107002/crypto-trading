@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -18,11 +18,15 @@ from pydantic import BaseModel
 from crypto_trading.common.enums import BinanceEnv, SourceStatus, Timeframe
 from crypto_trading.common.time import Clock
 from crypto_trading.contracts.candle import CandleFlag
+from crypto_trading.contracts.symbol_rules import SymbolRules
 from crypto_trading.ingestion.candle_feed import MARKET_ENV
 from crypto_trading.ingestion.candles import Series
 from crypto_trading.ingestion.live import LiveFeed
+from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.storage.candles import CandleStore
+from crypto_trading.storage.market_facts import SpreadStore, SpreadSummary
 
+SPREAD_WINDOW = timedelta(hours=1)
 SymbolParam = Literal["BTCUSDT", "ETHUSDT"]
 
 
@@ -84,7 +88,29 @@ class LiveView(BaseModel):
     errors: list[str]
 
 
-def router(store: CandleStore, clock: Clock, live: LiveFeed | None = None) -> APIRouter:
+class RulesOut(BaseModel):
+    """Bộ lọc của một sàn. Chỉ dùng được khi ``status`` = HEALTHY."""
+    env: BinanceEnv
+    symbol: str
+    status: SourceStatus
+    error: str | None
+    checked_at: datetime | None
+    known_since: datetime | None
+    rules: SymbolRules | None
+
+
+class SpreadOut(BaseModel):
+    """Chênh lệch đã ghi trong ``window_minutes`` phút qua."""
+    symbol: str
+    window_minutes: int
+    minutes: int
+    samples: int
+    avg_bps: Decimal | None
+    max_bps: Decimal | None
+
+
+def router(store: CandleStore, clock: Clock, live: LiveFeed | None = None,
+           rules_feed: RulesFeed | None = None, spreads: SpreadStore | None = None) -> APIRouter:
     r = APIRouter(prefix="/api/market", tags=["market"])
 
     @r.get("/candles", response_model=CandlesView)
@@ -114,5 +140,16 @@ def router(store: CandleStore, clock: Clock, live: LiveFeed | None = None) -> AP
             if q else None,
             mark=MarkOut(**vars(m)) if m else None, bar=RunningBarOut(**vars(b)) if b else None,
             errors=[f"{s.route}:{s.state.error}" for s in live.streams if s.state.error])
+
+    @r.get("/rules", response_model=list[RulesOut])
+    def rules(symbol: SymbolParam) -> list[RulesOut]:
+        return [RulesOut(**vars(v)) for v in rules_feed.views(symbol)] if rules_feed else []
+
+    @r.get("/spread", response_model=SpreadOut)
+    def spread(symbol: SymbolParam) -> SpreadOut:
+        s = spreads.summary(MARKET_ENV, symbol, now=clock(), window=SPREAD_WINDOW) \
+            if spreads else SpreadSummary(0, 0, None, None)
+        return SpreadOut(symbol=symbol, window_minutes=SPREAD_WINDOW // timedelta(minutes=1),
+                         **vars(s))
 
     return r

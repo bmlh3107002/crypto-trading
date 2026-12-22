@@ -79,9 +79,10 @@ def status_of(at: datetime | None, now: datetime) -> SourceStatus:
 
 class LivePrices:
     def __init__(self, symbols: tuple[str, ...], *, clock: Clock = utcnow,
-                 on_bar_closed: Callable[[], None] | None = None) -> None:
+                 on_bar_closed: Callable[[], None] | None = None,
+                 on_quote: Callable[[str, Quote], None] | None = None) -> None:
         self.symbols = symbols
-        self._clock, self._on_bar_closed = clock, on_bar_closed
+        self._clock, self._on_bar_closed, self._on_quote = clock, on_bar_closed, on_quote
         self._lock = threading.Lock()
         self._last: dict[tuple[str, str], Quote | Mark | RunningBar] = {}
         self.dropped = 0
@@ -103,6 +104,10 @@ class LivePrices:
             self._last[key] = value
         if closed and self._on_bar_closed is not None:
             self._on_bar_closed()
+        # Chỉ giá còn mới mới được tính vào thống kê chênh lệch.
+        if isinstance(value, Quote) and self._on_quote is not None \
+                and status_of(value.at, self._clock()) is SourceStatus.HEALTHY:
+            self._on_quote(data["s"], value)
 
     def _parse(self, stream: str, d: dict[str, Any]) -> tuple[Any, str, bool]:
         symbol, _, kind = stream.partition("@")

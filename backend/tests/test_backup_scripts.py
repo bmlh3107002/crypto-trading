@@ -243,7 +243,8 @@ def test_restore_refuses_damaged_input_db_untouched(image, db, tmp_path, damage)
     elif damage == "tail_cut_fixed_sha":
         # Mục lục (đầu file) còn nguyên → qua được pg_restore --list; dữ liệu ở đuôi bị cụt →
         # lỗi GIỮA lúc khôi phục vào DB tạm. DB hiện tại phải nguyên, DB tạm phải được dọn.
-        f.write_bytes(f.read_bytes()[: int(f.stat().st_size * 0.97)])
+        # Cắt vài byte cuối (không theo %): thêm bảng làm mục lục dài ra, cắt theo % sẽ lấn vào nó.
+        f.write_bytes(f.read_bytes()[:-24])
         sha.write_text(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {name}\n")
     elif damage == "bad_name":
         arg = "backup.dump"

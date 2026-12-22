@@ -8,7 +8,7 @@
 ## Trạng thái hiện tại
 
 - **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 37 case, Gate, DEC-01..11). **Xong:** CORE-01..04, DB-01..04, SAF-01..03, MOD-01, MOD-02, SEC-01..03, SEC-05, BNG-01, BNG-02, OPS-01, OPS-02, OPS-04..08, DSH-01; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). Tiếp: **Gate trên máy Windows** (checklist `deploy/README.md` mục 9) → người dùng xác nhận đóng GĐ0.
-- **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (làm song song khi Gate GĐ0 chờ máy Windows, DEC-13). **Xong:** BNG-03, ING-01..05, ING-07 (nến REST tự nạp + vá, giá sống WebSocket), DSH-02 (trang Thị trường); một phần: ING-12. Tiếp: ING-06 bộ lọc sàn → ING-08/09 funding, open interest → ING-10/11 lịch, tin.
+- **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (làm song song khi Gate GĐ0 chờ máy Windows, DEC-13). **Xong:** BNG-03, ING-01..07, ING-13 (nến, giá sống, bộ lọc sàn, chênh lệch mỗi phút), DSH-02 (trang Thị trường); một phần: ING-12. Tiếp: ING-08/09 funding, open interest, long/short → ING-10/11 lịch, tin.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -47,4 +47,4 @@ cd binance_gateway && uv sync && uv run pytest -q && uv run ruff check .
 cd frontend && npm install && npm run check && npm run build
 ```
 
-Kết quả lần cuối (2026-12-22): backend 888 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 97 passed, frontend 64 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-22): backend 929 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 97 passed, frontend 66 passed + build đạt, ruff sạch.
