@@ -50,8 +50,8 @@ READ_ONLY_PATHS: dict[str, int] = {
     "/futures/data/topLongShortPositionRatio": 0,
     "/fapi/v1/klines": 10,  # mức cao nhất; weight thật theo ``limit`` (``klines_weight``)
 }
-#: Khung nến được phép (GĐ1). Cả ba căn theo UTC trên Binance.
-KLINE_INTERVALS = ("1h", "4h", "1d")
+#: Khung nến được phép; đều căn theo UTC trên Binance. 5m chỉ để canh biến động mạnh (FAST-04).
+KLINE_INTERVALS = ("5m", "1h", "4h", "1d")
 MAX_KLINES = 1500
 #: Thống kê theo giờ → đường dẫn.
 FUTURES_STATS = {

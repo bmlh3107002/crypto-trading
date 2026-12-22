@@ -4,7 +4,7 @@ Chi tiết việc và case: [`../giai-doan/GD2-dieu-phoi-lan-nhanh.md`](../giai-
 
 - [x] Bước 1 — Cổng mở lệnh mới theo lịch, bảo trì, lịch gỡ cặp: FAST-01
 - [x] Bước 2 — Giá sống mất / đóng băng, nến cũ: FAST-02; nhật ký các lần chặn: FAST-07
-- [ ] Bước 3 — Chênh lệch giãn, biến động mạnh, funding, tin Fed ngoài lịch: FAST-03..06 (đo số thật → người dùng chốt ngưỡng → code)
+- [ ] Bước 3 — Chênh lệch giãn, biến động mạnh, funding, tin Fed ngoài lịch: FAST-03..06 (đo số thật → người dùng chốt ngưỡng → code). Xong FAST-04, FAST-05; FAST-03 chờ đủ số đo chênh lệch, FAST-06 chờ người dùng chốt
 - [ ] Bước 4 — Nhật ký sự kiện + job: ORC-01, ORC-02
 - [ ] Bước 5 — Replay + trang trạng thái: ORC-03, DSH-03
 - [ ] Bước 6 — Gate trên máy thật

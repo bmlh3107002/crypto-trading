@@ -9,7 +9,7 @@
 
 - **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 37 case, Gate, DEC-01..11). **Xong:** CORE-01..04, DB-01..04, SAF-01..03, MOD-01, MOD-02, SEC-01..03, SEC-05, BNG-01, BNG-02, OPS-01, OPS-02, OPS-04..08, DSH-01; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). Tiếp: **Gate trên máy Windows** (checklist `deploy/README.md` mục 9) → người dùng xác nhận đóng GĐ0.
 - **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (làm song song khi Gate GĐ0 chờ máy Windows, DEC-13). **Xong:** BNG-03, ING-01..10, ING-12, ING-13 (nến, giá sống, bộ lọc sàn, chênh lệch, funding, open interest, long/short, lịch kinh tế Mỹ, trạng thái nguồn), DSH-02; một phần: ING-11 (có tin Fed, sàn đang bảo trì, lịch gỡ cặp; thiếu thông báo bảo trì hẹn trước — cần khóa API, DEC-15). Tiếp: chạy ≥ 5 ngày trên máy thật (Gate).
-- **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (song song, DEC-19). **Xong:** FAST-01, FAST-02, FAST-07 (cổng chặn mở lệnh mới: lịch tin, bảo trì, lịch gỡ cặp, giá sống, nến; nhật ký chặn). Tiếp: FAST-03..06 (đo số thật → hỏi ngưỡng), rồi ORC-01.
+- **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (song song, DEC-19). **Xong:** FAST-01, 02, 04, 05, 07 (cổng chặn mở lệnh mới: lịch tin, bảo trì, gỡ cặp, giá sống, nến, giá chạy mạnh, funding; nhật ký chặn). Tiếp: FAST-06 (hỏi ngưỡng), FAST-03 (chờ đủ số đo chênh lệch), ORC-01.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -25,7 +25,7 @@
 | Người dùng | Một người; **không Keycloak**, đăng nhập **một mật khẩu** (băm trong `.env`) + Tailscale (DEC-07) |
 | Môi trường | Mặc định **TESTNET**; MAINNET + LIVE khóa mặc định (DEC-08) |
 | Dữ liệu phân tích | Nến công khai từ **sàn thật** (MAINNET), kể cả khi đặt lệnh ở TESTNET (DEC-12) |
-| Chặn lệnh theo tin (GĐ2) | Tin mạnh 15/15 phút, tin vừa 5/10 phút; chưa rõ giờ → cả ngày; cặp có lịch gỡ, nguồn lịch chết, không rõ sàn bảo trì → chặn lệnh mới; có khóa API thì thêm kênh thông báo Binance (DEC-16..23, [`01-chan-lenh-theo-tin.md`](docs/thiet-ke/01-chan-lenh-theo-tin.md)) |
+| Chặn lệnh theo tin (GĐ2) | Tin mạnh 15/15 phút, tin vừa 5/10 phút; chưa rõ giờ → cả ngày; cặp có lịch gỡ, nguồn lịch chết, không rõ sàn bảo trì → chặn lệnh mới; có khóa API thì thêm kênh thông báo Binance; giá chạy ≥ 1,5 % (BTC) / 2 % (ETH) trong 15 phút → chặn tới khi yên 30 phút; funding ≥ 0,03 %/kỳ → chặn (DEC-16..25, [`01-chan-lenh-theo-tin.md`](docs/thiet-ke/01-chan-lenh-theo-tin.md)) |
 | Khóa API | Một khóa: đọc + Futures, không quyền rút, có giới hạn IP, tự kiểm lúc khởi động (DEC-09); tắt cả quyền chuyển nội bộ (DEC-11) |
 | Ngôn ngữ / stack | Python + `uv`, FastAPI/Pydantic, SQLAlchemy 2 Core + psycopg 3, Alembic, TimescaleDB; React 18 + TS + Vite, i18next tiếng Việt, theme CutlotDesk, `lightweight-charts@4.2.1` |
 | Cấu trúc | Monorepo: `backend/`, `binance_gateway/`, `frontend/`, `contracts/`, `ops/`, `deploy/` |
@@ -49,4 +49,4 @@ cd binance_gateway && uv sync && uv run pytest -q && uv run ruff check .
 cd frontend && npm install && npm run check && npm run build
 ```
 
-Kết quả lần cuối (2026-12-22): backend 1134 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 107 passed, frontend 85 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-22): backend 1174 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 107 passed, frontend 85 passed + build đạt, ruff sạch.

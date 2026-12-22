@@ -1,9 +1,9 @@
-"""Cổng mở lệnh mới (FAST-01, FAST-02). Chính sách: ``docs/thiet-ke/01-chan-lenh-theo-tin.md``.
+"""Cổng mở lệnh mới (FAST-01, 02, 04, 05). Chính sách: ``docs/thiet-ke/01-chan-lenh-theo-tin.md``.
 
 Lệnh mới chỉ được phép khi Safety ``ACTIVE`` **và** không có lý do chặn nào đang hiệu lực. Lý do
-chặn được **tính lại mỗi lần đọc** từ lịch, trạng thái nguồn, bộ lọc sàn, giá sống và nến: tự hết
-khi hết nguyên nhân, không đổi công tắc Safety. Không đọc được → chặn. Không ảnh hưởng thao tác
-bảo vệ (hủy lệnh chờ, đóng vị thế).
+chặn được **tính lại mỗi lần đọc** từ lịch, trạng thái nguồn, bộ lọc sàn, giá sống, nến, biến động
+giá và funding: tự hết khi hết nguyên nhân, không đổi công tắc Safety. Không đọc được → chặn.
+Không ảnh hưởng thao tác bảo vệ (hủy lệnh chờ, đóng vị thế).
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 from enum import StrEnum, unique
 from typing import Protocol
 from zoneinfo import ZoneInfo
@@ -21,6 +22,7 @@ from crypto_trading.ingestion.candle_feed import CandleFeed
 from crypto_trading.ingestion.live import LivePrices
 from crypto_trading.ingestion.official_feed import OfficialFeed, maintenance_state, unknown_events
 from crypto_trading.ingestion.rules_feed import RulesFeed
+from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.storage.official import CalendarRow, CalendarStore, NewsStore
 
 log = logging.getLogger("crypto_trading.entry_gate")
@@ -28,6 +30,8 @@ ET = ZoneInfo("America/New_York")
 _MIN = timedelta(minutes=1)
 #: DEC-16: (chặn trước, chặn sau) giờ công bố.
 HIGH, MEDIUM = (15 * _MIN, 15 * _MIN), (5 * _MIN, 10 * _MIN)
+#: DEC-25: funding dự kiến của kỳ đang chạy từ mức này trở lên, bất kể dấu → chặn cặp đó.
+FUNDING_LIMIT = Decimal("0.0003")
 #: Xét lâu hơn chừng này (DB treo) → câu trả lời đã cũ, coi như không xét được.
 MAX_EVAL = timedelta(seconds=5)
 #: Ngày đổi giờ mùa đông dài 25 giờ.
@@ -49,6 +53,11 @@ class BlockReason(StrEnum):
     PRICE_STALE = "PRICE_STALE"
     #: Có khung nến chưa có dữ liệu, trễ quá 2 phút sau giờ đóng, hoặc thiếu nến.
     CANDLES_BAD = "CANDLES_BAD"
+    #: DEC-24: giá chạy mạnh trong 15 phút, tới khi 30 phút liền không còn vượt ngưỡng.
+    VOLATILITY = "VOLATILITY"
+    #: Quá 1 phút không đọc được nến 5 phút → không biết giá có đang chạy mạnh hay không.
+    VOLATILITY_UNKNOWN = "VOLATILITY_UNKNOWN"
+    FUNDING_HIGH = "FUNDING_HIGH"
     #: Không xét được các lý do trên (DB lỗi…).
     GATE_ERROR = "GATE_ERROR"
 
@@ -95,11 +104,13 @@ def calendar_block(row: CalendarRow, now: datetime) -> EntryBlock | None:
 class EntryGate:
     def __init__(self, safety: SafetySwitch, calendar: CalendarStore, news: NewsStore,
                  official: OfficialFeed | None, rules: RulesFeed | None,
-                 live: LivePrices | None, candles: CandleFeed | None, symbols: tuple[str, ...], *,
+                 live: LivePrices | None, candles: CandleFeed | None,
+                 volatility: VolatilityFeed | None, symbols: tuple[str, ...], *,
                  clock: Clock = utcnow) -> None:
         self._safety, self._calendar, self._news = safety, calendar, news
         self._official, self._rules, self._symbols = official, rules, symbols
         self._live, self._candles, self._clock = live, candles, clock
+        self._volatility = volatility
 
     def blocks(self) -> list[EntryBlock]:
         """Mọi lý do đang chặn (ngoài công tắc Safety). Không ném lỗi: không xét được → chặn, và
@@ -131,9 +142,18 @@ class EntryGate:
                 out.append(EntryBlock(R.DELIST, s))
             if not views or any(v.status is not ok for v in views):
                 out.append(EntryBlock(R.PAIR_UNUSABLE, s))
-            if self._live is None or self._live.quote(s)[1] is not ok \
-                    or self._live.mark(s)[1] is not ok:
+            mark, mark_status = self._live.mark(s) if self._live is not None else (None, None)
+            if self._live is None or self._live.quote(s)[1] is not ok or mark_status is not ok:
                 out.append(EntryBlock(R.PRICE_STALE, s))
+            # Số cũ thì đã chặn bằng PRICE_STALE; vẫn nêu funding nếu số cuối cùng thấy là cao.
+            if mark is not None and abs(mark.funding_rate) >= FUNDING_LIMIT:
+                out.append(EntryBlock(R.FUNDING_HIGH, s))
+            burst, known = self._volatility.read(s) if self._volatility is not None \
+                else (None, None)
+            if known is not ok:
+                out.append(EntryBlock(R.VOLATILITY_UNKNOWN, s))
+            elif burst is not None:
+                out.append(EntryBlock(R.VOLATILITY, s, until=burst.until))
             mine = [c.status for c in series if c.symbol == s]
             if not mine or any(c is not ok for c in mine):
                 out.append(EntryBlock(R.CANDLES_BAD, s))

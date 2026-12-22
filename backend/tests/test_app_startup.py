@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,7 @@ from crypto_trading.ingestion.live import LiveFeed
 from crypto_trading.ingestion.official_feed import OfficialFeed
 from crypto_trading.ingestion.positioning import PositioningFeed
 from crypto_trading.ingestion.rules_feed import RulesFeed
+from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.ops.clock import ClockMonitor
 from crypto_trading.ops.logging import _clear_registered_secrets_for_tests
 from crypto_trading.safety.block_recorder import BlockRecorder
@@ -39,6 +41,7 @@ def _clean(monkeypatch):
     monkeypatch.setattr(RulesFeed, "run_due", lambda self: 0)
     monkeypatch.setattr(PositioningFeed, "run_due", lambda self: 0)
     monkeypatch.setattr(OfficialFeed, "run_due", lambda self, source: False)
+    monkeypatch.setattr(VolatilityFeed, "run_due", lambda self: 0)
     monkeypatch.setattr(BlockRecorder, "run_once", lambda self: 0)
     yield
     _clear_registered_secrets_for_tests()
@@ -79,8 +82,10 @@ def test_fresh_db_migrated_and_app_works(pg_template):
             assert s["backup"]["state"] == "DISABLED"  # chưa đặt CT_BACKUP_STATUS_DIR
             # DB-04: backend chạy thật giữ kết nối "có mặt" → lệnh khôi phục sẽ thấy.
             assert client_count(url) == 1
+            assert "ct-volatility" in {t.name for t in threading.enumerate()}
             assert not BackendPresence.from_url(url).acquire()  # backend thứ hai không chạy được
         assert client_count(url) == 0
+        assert "ct-volatility" not in {t.name for t in threading.enumerate()}
         repo = SqlRepository.from_url(url)
         with repo.engine.connect() as conn:
             assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0007"

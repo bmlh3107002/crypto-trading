@@ -24,6 +24,7 @@ Trình tự khởi động (mặc định an toàn):
     Funding, open interest, long/short (ING-08, ING-09) mỗi giờ.
 11. Lịch kinh tế Mỹ (ING-10) từ Fed, BEA mỗi 6 giờ và bảng BLS chép tay. Tin Fed mỗi 10 phút, trạng
     thái hệ thống Binance mỗi phút (ING-11).
+12. Nến 5 phút của MAINNET mỗi 15 giây để canh biến động mạnh (FAST-04).
 
 Mỗi host Binance có **một** ``RateGuard`` dùng chung cho mọi client (418 ở đâu cũng HALT, và sau đó
 không client nào gửi tiếp tới host đó).
@@ -56,6 +57,7 @@ from crypto_trading.ingestion.official_feed import OfficialFeed, official_feed
 from crypto_trading.ingestion.positioning import PositioningFeed
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.spread import SpreadRecorder
+from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.ops.clock import ClockConfigError, ClockMonitor, load_max_server_skew
 from crypto_trading.ops.disk import DEFAULT_PATHS
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, binance_guard, binance_key_check
@@ -121,7 +123,7 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
     return create_app(repo, auth_cfg, binance_env=benv, key_monitor=m.key,
                       clock_monitor=m.clock, candle_feed=m.candles, live_feed=m.live,
                       rules_feed=m.rules, spread=m.spread, positioning=m.positioning,
-                      official=m.official, disk_paths=disks,
+                      official=m.official, volatility=m.volatility, disk_paths=disks,
                       presence=BackendPresence.from_url(url), backup_status_dir=backup_dir)
 
 
@@ -134,6 +136,7 @@ class Monitors(NamedTuple):
     spread: SpreadRecorder
     positioning: PositioningFeed
     official: OfficialFeed
+    volatility: VolatilityFeed
 
 
 def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySupervisor,
@@ -162,9 +165,11 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
                                   close=stats.close)
     # Trạng thái hệ thống: sàn thật (testnet không có /sapi), công khai, chung guard với kiểm khóa.
     system = public_client(endpoints_for(MARKET_ENV).sapi_rest or "", sapi_guard, max_skew)
+    bars = binance_time_client(MARKET_ENV, market_guard, max_skew)
     return Monitors(key_monitor, ClockMonitor(binance_time_client(benv, fapi_guard, max_skew)),
                     candle_feed, live_feed, rules, spread, positioning,
-                    official_feed(CalendarStore(repo), NewsStore(repo), system, system.close))
+                    official_feed(CalendarStore(repo), NewsStore(repo), system, system.close),
+                    VolatilityFeed(bars, SYMBOLS, close=bars.close))
 
 
 def binance_time_client(benv: BinanceEnv, guard: RateGuard, max_skew: timedelta,

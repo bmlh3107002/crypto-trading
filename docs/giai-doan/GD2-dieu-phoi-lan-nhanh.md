@@ -16,8 +16,8 @@
 | FAST-01 | Chặn mở lệnh mới theo lịch kinh tế, nguồn lịch chết, bảo trì sàn, lịch gỡ cặp | `[x]` | `safety/entry_gate.py::EntryGate` (tính lại mỗi lần đọc, theo từng cặp); `/api/status` có `entry_blocks`, `allowed_symbols`; băng "Đang chặn mở lệnh mới" ở Tổng quan. `tests/test_entry_gate.py` |
 | FAST-02 | Chặn khi giá sống mất / đóng băng, nến cũ hoặc thiếu | `[x]` | `EntryGate`: `PRICE_STALE` (mua/bán hoặc mark price quá 10 giây không có tin mới), `CANDLES_BAD` (bất kỳ khung nào không `HEALTHY`), theo từng cặp. Ngưỡng dùng lại của ING-04, ING-07 |
 | FAST-03 | Chặn khi chênh lệch mua/bán giãn mạnh | `[!]` | Ngưỡng hỏi người dùng sau khi có đủ số đo thật (ING-13) |
-| FAST-04 | Chặn khi giá biến động mạnh bất thường | `[!]` | Ngưỡng hỏi người dùng |
-| FAST-05 | Funding bất thường | `[!]` | Chặn hay chỉ cảnh báo, ngưỡng: hỏi người dùng |
+| FAST-04 | Chặn khi giá biến động mạnh bất thường | `[x]` | DEC-24. `ingestion/volatility.py::VolatilityFeed` (10 nến 5 phút mỗi 15 giây, gồm nến đang chạy); lý do `VOLATILITY`, `VOLATILITY_UNKNOWN`. `tests/test_volatility.py` |
+| FAST-05 | Funding bất thường | `[x]` | DEC-25. Funding dự kiến lấy từ luồng mark price; lý do `FUNDING_HIGH`. `tests/test_entry_gate.py` |
 | FAST-06 | Thông cáo chính sách tiền tệ Fed ngoài lịch | `[!]` | Chặn bao lâu: hỏi người dùng (bot vàng: 15 phút) |
 | FAST-07 | Nhật ký chỉ-thêm các lần chặn / mở lại, để giải thích và kiểm lại sau | `[x]` | `safety/block_recorder.py` (luồng nền 2 giây, chỉ ghi khi đổi), bảng `entry_block_log`, `GET /api/blocks/history`, thẻ Lịch sử chặn. `tests/test_block_log.py` |
 | ORC-01 | Nhật ký sự kiện suy ra từ dữ liệu đã lưu, theo lúc hệ thống biết; khóa chống trùng | `[ ]` | tham khảo `gold_trading@72b7dd2` `orchestrator/` |
@@ -41,6 +41,10 @@
 | 2-C10 | Backend tắt giữa lúc đang chặn | Nhật ký ghi "không rõ hết lúc nào", không bịa giờ | `[x]` `tests/test_block_log.py` |
 | 2-C11 | DB lỗi lúc ghi nhật ký | Giữ lại, ghi sau với đúng giờ đã thấy, không nhân đôi | `[x]` như trên; ngắt mạng thật 25 giây |
 | 2-C12 | Mất mạng tới DB (truy vấn treo) | Thành lỗi sau vài giây → chặn; câu trả lời mất hơn 5 giây thì bỏ | `[x]` `tests/test_entry_gate.py`, `test_db_postgres.py`; ngắt mạng thật: chặn sau 7 giây |
+| 2-C13 | Giá chạy mạnh, cả lên lẫn xuống | Chặn đúng cặp đó từ đúng ngưỡng, không chờ nến đóng; mở sau 30 phút yên; đợt mới thì tính lại | `[x]` `tests/test_volatility.py`, `test_entry_gate.py` |
+| 2-C14 | Khởi động lại ngay sau đợt giá mạnh | Vẫn chặn tới đúng giờ cũ | `[x]` `tests/test_volatility.py` |
+| 2-C15 | Nến 5 phút thiếu, hỏng, hoặc quá 60 giây không đọc được | "Chưa biết" → chặn, không coi là yên | `[x]` như trên |
+| 2-C16 | Funding dự kiến chạm ngưỡng, dương hoặc âm | Chặn đúng cặp đó | `[x]` `tests/test_entry_gate.py` |
 
 ## Gate GĐ2
 
@@ -80,7 +84,7 @@
   - Giá đứng yên nhưng sàn vẫn gửi tin với giờ mới thì không coi là đóng băng.
 - Kết quả: backend 1134 passed, gateway 107, frontend 85 + build, ruff sạch.
 
-### 2026-12-22 — Đo biến động giá và funding để chọn ngưỡng (ĐỀ XUẤT, CHƯA CHỐT)
+### 2026-12-22 — Đo biến động giá và funding để chọn ngưỡng (người dùng đã chốt cùng ngày: DEC-24, DEC-25)
 
 **Dữ liệu:** nến 5 phút công khai MAINNET 730 ngày (210.240 nến mỗi cặp, không thiếu cây nào; tải vào thư mục tạm, không ghi DB) và 2.190 kỳ funding mỗi cặp trong `market_metrics`.
 
@@ -105,3 +109,17 @@
 - **Đề xuất funding:** chặn cặp khi funding dự kiến ≥ 0,03 % mỗi kỳ, bất kể dấu (cổng chưa biết chiều lệnh). Với x30, 0,03 % giá trị lệnh = 0,9 % ký quỹ.
 
 **Giới hạn:** ngưỡng chọn trên chính dữ liệu đã xem, chưa kiểm trên dữ liệu mới; chỉ cho thấy lúc nào giá dễ chạy mạnh, **không** chứng minh chặn thì lời hơn (kiểm ở GĐ6). Funding đo là số đã chốt, không phải số dự kiến giữa kỳ. Nến 5 phút không thấy cú giật dưới 5 phút cho tới khi nến đóng.
+
+### 2026-12-22 — FAST-04, FAST-05: chặn khi giá chạy mạnh, funding cao
+
+- **Đối chiếu với phép đo:** chạy chính hàm `last_burst` trên 2 năm nến 5 phút: BTC 409 đợt, chặn 2,08 % thời gian; ETH 544 đợt, 2,68 %. Trùng số đã đo khi chọn ngưỡng.
+- **Có tính nến đang chạy** (chỉ để chặn, không lưu, không đưa vào phân tích): phát hiện trong khoảng 15 giây thay vì tới 5 phút. Biên độ của nến đang chạy chỉ tăng tới giá trị lúc đóng nên không sinh thêm đợt, chỉ chặn sớm hơn → thời gian bị chặn thật nhỉnh hơn số đo.
+- **Mặc định an toàn (thêm khi code):** quá 60 giây không đọc được nến 5 phút → `VOLATILITY_UNKNOWN`, chặn.
+- **Lỗi tìm được khi chạy Docker thật:** giờ máy có phần lẻ micro giây làm mọi lần đọc bị từ chối → chặn mãi vì "chưa biết". Test cũ chỉ dùng giờ tròn. Sửa bằng `floor_epoch_ms`, test đổi sang giờ lẻ.
+- **Đột biến:** 45/45 (lần đầu 2 sống: chưa kiểm luồng nền bật / tắt cùng app → thêm test).
+- **Đã xem:** Docker dev với ngưỡng thật: khởi động bị chặn 2 giây rồi mở. Băng chặn xem trên bản thử hạ ngưỡng thấp, dữ liệu sàn thật, cả khổ điện thoại.
+- **Giới hạn:**
+  - Cú giật ngắn hơn khoảng 15 giây có thể được thấy muộn chừng đó.
+  - Funding dao động sát 0,03 % có thể chặn / mở nhiều lần, làm dài nhật ký chặn.
+  - Ngưỡng funding tính theo **mỗi kỳ**; hai cặp hiện 8 giờ một kỳ. Sàn rút ngắn kỳ thì chi phí mỗi ngày cao hơn mà ngưỡng không tự đổi.
+- Kết quả: backend 1174 passed, gateway 107, frontend 85 + build, ruff sạch.
