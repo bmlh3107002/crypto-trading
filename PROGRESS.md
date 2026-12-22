@@ -47,4 +47,4 @@ cd binance_gateway && uv sync && uv run pytest -q && uv run ruff check .
 cd frontend && npm install && npm run check && npm run build
 ```
 
-Kết quả lần cuối (2026-12-22): backend 966 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 99 passed, frontend 68 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-22): backend 965 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 99 passed, frontend 68 passed + build đạt, ruff sạch.

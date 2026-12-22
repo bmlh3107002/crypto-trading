@@ -156,4 +156,4 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 - **Chạy thật:** 15.840 số, không thiếu giờ nào; script riêng tải lại 4.300 số so từng chữ số: lệch 0.
 - **Đột biến:** 20/20 (lần đầu 2 sống: tổng long + short, lùi khi lỗi → siết test).
 - **Giới hạn:** chu kỳ funding rút ngắn (vd. 8 → 4 giờ) mà thiếu một kỳ thì không tự nhận ra là thiếu. Nhãn "cao bất thường" (0,1 %) chỉ để hiển thị; ngưỡng dùng cho phân tích quyết ở GĐ3.
-- Kết quả: backend 966 passed, gateway 99, frontend 68 + build, ruff sạch.
+- Kết quả: backend 965 passed, gateway 99, frontend 68 + build, ruff sạch.
