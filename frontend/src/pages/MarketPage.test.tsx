@@ -6,13 +6,13 @@ import { toSlots } from "../components/chart/chartData";
 import { MarketPage } from "./MarketPage";
 
 // jsdom không có canvas: thay biểu đồ bằng stub, chỉ kiểm dữ liệu đưa vào.
-const h = vi.hoisted(() => ({ bars: vi.fn(), vol: vi.fn(), move: null as null | ((p: { time?: number }) => void) }));
+const h = vi.hoisted(() => ({ update: vi.fn(), bars: vi.fn(), vol: vi.fn(), move: null as null | ((p: { time?: number }) => void) }));
 vi.mock("lightweight-charts", () => ({
   ColorType: { Solid: "solid" },
   CrosshairMode: { Normal: 0 },
   createChart: () => ({
-    addCandlestickSeries: () => ({ setData: h.bars, applyOptions: vi.fn() }),
-    addHistogramSeries: () => ({ setData: h.vol, applyOptions: vi.fn() }),
+    addCandlestickSeries: () => ({ setData: h.bars, update: h.update, applyOptions: vi.fn() }),
+    addHistogramSeries: () => ({ setData: h.vol, update: vi.fn(), applyOptions: vi.fn() }),
     priceScale: () => ({ applyOptions: vi.fn() }),
     applyOptions: vi.fn(),
     subscribeCrosshairMove: (fn: (p: { time?: number }) => void) => (h.move = fn),
@@ -32,12 +32,27 @@ const k = (hour: number, close = "101.50"): CandleOut => ({
 const source = (over: object) =>
   ({ candle_sources: [{ symbol: "BTCUSDT", timeframe: "1h", status: "HEALTHY", last_open: null, missing: 0, synced_at: null, error: null, ...over }] }) as unknown as Status;
 
+const E = "2026-12-22T06:00:00Z";
+const live = (over: object = {}) => ({
+  env: "MAINNET",
+  symbol: "BTCUSDT",
+  quote: { at: E, bid: "45795.40", ask: "45795.50", spread_bps: "0.022" },
+  quote_status: "HEALTHY",
+  mark: { at: E, mark: "45816.40000000", index: "45841.9", funding_rate: "-0.00005894", next_funding_at: "2026-12-22T08:00:00Z" },
+  mark_status: "HEALTHY",
+  bar: { at: E, timeframe: "1h", open_time: "2026-12-22T03:00:00Z", open: "101", high: "103", low: "100", close: "102.70", volume: "5" },
+  bar_status: "HEALTHY",
+  errors: [],
+  ...over,
+});
+let liveReply: () => object | Promise<never> = live;
 type Reply = { status?: number; candles?: CandleOut[] } | Promise<{ candles: CandleOut[] }>;
 function stub(reply: (url: string) => Reply) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
+      if (url.startsWith("/api/market/live")) return new Response(JSON.stringify(await liveReply()));
       calls.push(url);
       const r = await reply(url);
       return new Response(JSON.stringify(r), { status: "status" in r && r.status ? r.status : 200 });
@@ -47,6 +62,8 @@ function stub(reply: (url: string) => Reply) {
 }
 beforeEach(() => {
   h.bars.mockClear();
+  h.update.mockClear();
+  liveReply = () => live({ bar: null, bar_status: "MISSING" });
   h.vol.mockClear();
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -129,5 +146,61 @@ describe("MarketPage", () => {
     page(source({ status: "STALE", last_open: "2026-12-22T01:00:00Z", error: "TIMEOUT" }));
     expect(await screen.findByText(/TIMEOUT/)).toHaveTextContent("CŨ");
     expect(document.querySelector(".market-title .badge")).toHaveClass("badge--loss");
+  });
+
+  it("giá sống: đủ số, funding âm giữ dấu, nến đang chạy vẽ thêm và ghi rõ", async () => {
+    stub(() => ({ candles: [k(1), k(2)] }));
+    liveReply = () => live();
+    page();
+    await waitFor(() => expect(h.update).toHaveBeenCalled());
+    const at = (x: string) => screen.getByTestId(`live-${x}`);
+    expect(at("price")).toHaveTextContent("102,70");
+    expect(at("bid")).toHaveTextContent("45.795,40");
+    expect(at("ask")).toHaveTextContent("45.795,50");
+    expect(at("spread")).toHaveTextContent("0,022 bps");
+    expect(at("mark")).toHaveTextContent("45.816,40");
+    expect(at("funding")).toHaveTextContent("-0,0059 %");
+    const bar = h.update.mock.calls.at(-1)![0];
+    expect(bar.close).toBe(102.7);
+    expect(bar.time - lastBars()[1].time).toBe(3600);
+    expect(lastBars()).toHaveLength(2); // nến đang chạy không lẫn vào nến đã đóng
+    expect(screen.getByTestId("chart-legend")).toHaveTextContent("đang chạy");
+    expect(screen.queryByText(/Thiếu/)).not.toBeInTheDocument();
+  });
+
+  it("nến đang chạy trùng giờ nến đã lưu → bản đã lưu thắng", async () => {
+    stub(() => ({ candles: [k(2), k(3)] }));
+    liveReply = () => live();
+    page();
+    await waitFor(() => expect(screen.getByTestId("live-price")).toHaveTextContent("102,70"));
+    expect(h.update).not.toHaveBeenCalled();
+    expect(screen.getByTestId("chart-legend")).not.toHaveTextContent("đang chạy");
+  });
+
+  it("giá cũ / chưa có ghi rõ tại từng số, nến cũ không vẽ", async () => {
+    stub(() => ({ candles: [k(1), k(2)] }));
+    liveReply = () => live({ quote_status: "STALE", bar_status: "STALE", mark: null, mark_status: "MISSING", errors: ["public:STREAM_SILENT"] });
+    page();
+    expect(await screen.findByText(/public:STREAM_SILENT/)).toBeInTheDocument();
+    expect(screen.getByTestId("live-bid")).toHaveTextContent("CŨ");
+    expect(screen.getByTestId("live-price")).toHaveTextContent("CŨ");
+    expect(screen.getByTestId("live-mark")).toHaveTextContent("—Chưa có");
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
+  it("mất kết nối tới backend → số đang hiện bị đánh dấu cũ", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stub(() => ({ candles: [k(1), k(2)] }));
+      liveReply = () => live();
+      page();
+      await waitFor(() => expect(screen.getByTestId("live-bid")).toHaveAttribute("data-status", "HEALTHY"));
+      liveReply = () => Promise.reject(new Error("đứt"));
+      await act(async () => void (await vi.advanceTimersByTimeAsync(8_000)));
+      expect(screen.getByTestId("live-bid")).toHaveTextContent("CŨ");
+      expect(screen.getByText("Không tải được giá sống")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

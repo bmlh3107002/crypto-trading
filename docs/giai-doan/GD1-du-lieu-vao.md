@@ -23,14 +23,14 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | ING-02 | Cửa nạp nến duy nhất: kiểm tra, khử trùng, revision, cách ly | `[x]` | `ingestion/candles.py::plan_ingest` (hàm thuần), `storage/candles.py::ingest` (một transaction, khóa theo chuỗi nến) |
 | ING-03 | Nạp lịch sử, nạp tiếp, vá nến thiếu bằng REST; đọc point-in-time | `[x]` | `ingestion/candle_sync.py`, `CandleStore.read(as_of=…)` / `missing`; lệnh `ct-market sync --env MAINNET\|TESTNET [--days N]` |
 | ING-04 | Vòng chạy trong backend: đồng bộ sau mỗi giờ đóng nến, trạng thái nguồn | `[x]` | `ingestion/candle_feed.py::CandleFeed`, nối vào `lifespan`; nguồn MAINNET cố định trong code (DEC-12). Chỉ gọi sàn khi đến hạn; lỗi → lùi 30 s nhân đôi, trần 15 phút; guard chung theo host. `/api/status` có `candle_sources`, Dashboard có thẻ Dữ liệu nến + banner. `tests/test_candle_feed.py` |
-| ING-05 | WebSocket kline (`x = true`), tự nối lại, đổi kết nối trước 24 giờ, đối chiếu REST | `[ ]` | Kiểm lại host WS (SEC-05) |
+| ING-05 | WebSocket kline (`x = true`), tự nối lại, đổi kết nối trước 24 giờ, đối chiếu REST | `[x]` | `binance_gateway/stream.py::MarketStream` (chỉ nhận): theo dõi từng luồng, im > 30 s → nối lại; thay kết nối ở 23 giờ; 418 → HALT + dừng. Nến lưu DB **vẫn chỉ qua REST**; `x = true` đánh thức vòng nạp ngay. `binance_gateway/tests/test_stream.py` |
 
 ### 1B — Giá sống và thông tin sàn
 
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
 | ING-06 | `exchangeInfo`: lưu bộ lọc có phiên bản, phát hiện đổi bộ lọc / đổi trạng thái cặp | `[ ]` | Bộ lọc luôn theo sàn đặt lệnh |
-| ING-07 | Bid/ask + spread sống, mark price | `[ ]` | |
+| ING-07 | Bid/ask + spread sống, mark price | `[x]` | `ingestion/live.py`: mua / bán (`depth5@500ms`), mark price, index, funding dự kiến, nến đang chạy; trạng thái theo giờ sự kiện của sàn (> 10 s → `STALE`); `GET /api/market/live`; dải giá trên trang Thị trường. Chỉ trong bộ nhớ. `tests/test_live.py` |
 
 ### 1C — Vị thế và dòng tiền
 
@@ -50,7 +50,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
-| ING-12 | Trạng thái từng nguồn (HEALTHY / STALE / MISSING / INVALID) | `[~]` | Nến: xong (ING-04) — `STALE` khi trễ > 2 phút sau giờ đóng, `INVALID` khi có khoảng thiếu, `MISSING` khi chưa có. Còn: các nguồn khác |
+| ING-12 | Trạng thái từng nguồn (HEALTHY / STALE / MISSING / INVALID) | `[~]` | Nến: xong (ING-04) — `STALE` khi trễ > 2 phút sau giờ đóng, `INVALID` khi có khoảng thiếu, `MISSING` khi chưa có. Giá sống: xong (ING-07). Còn: funding / OI, lịch, tin |
 | DSH-02 | Trang **Thị trường**: biểu đồ nến, trạng thái nguồn | `[x]` | `GET /api/market/candles` (nến đã đóng, giá là chuỗi đúng chữ số), `pages/MarketPage.tsx`, `components/chart/` (`lightweight-charts@4.2.1`): BTC / ETH × H1 / H4 / D1, khối lượng, nhãn + banner trạng thái. `tests/test_market_api.py`, `MarketPage.test.tsx`. Funding / OI / giá sống thêm khi có nguồn |
 
 ## Case
@@ -70,9 +70,10 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | 1-C11 | Giờ máy chạy nhanh hoặc chậm | Không nhận nhầm nến chưa đóng | `[x]` `tests/test_candles.py` |
 | 1-C12 | Trộn nến testnet với mainnet | Không thể: `env` nằm trong khóa chính | `[x]` `tests/test_candles.py` |
 | 1-C13 | Hai tiến trình cùng nạp một cặp | Không nhân đôi, không lỗi | `[x]` `tests/test_candles.py` |
-| 1-C14 | WebSocket đứt / đóng băng / quá 24 giờ | Nối lại, vá bằng REST, nguồn báo STALE | `[ ]` |
+| 1-C14 | WebSocket đứt / đóng băng / quá 24 giờ | Nối lại, vá bằng REST, nguồn báo STALE | `[x]` `binance_gateway/tests/test_stream.py`, `tests/test_live.py`; rút mạng thật 38 giây |
 | 1-C15 | Sàn bảo trì, cặp bị ngừng giao dịch, bộ lọc đổi | Phát hiện, báo rõ, không coi là dữ liệu tốt | `[ ]` |
 | 1-C16 | Funding bất thường, đổi chu kỳ funding | Lưu đúng giá trị + chu kỳ thật, gắn cờ | `[ ]` |
+| 1-C17 | WebSocket nối được nhưng một luồng im lặng (sai đường dẫn, sàn đổi luồng) | Không coi là khỏe: nối lại, báo lỗi, số của luồng đó thành cũ | `[x]` `binance_gateway/tests/test_stream.py` |
 
 ## Gate GĐ1
 
@@ -117,3 +118,15 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 - **Tìm ra khi xem thật, đã sửa:** nút chọn cặp đè chữ trên điện thoại; giá con trỏ thừa chữ số; đổi sang nền sáng thì biểu đồ vẫn đen (`useTheme` đổi nền sau effect của biểu đồ → chuyển sang layout effect, có test).
 - **Đột biến giao diện:** 9/9 bị bắt.
 - Kết quả: backend 858 passed, frontend 60 + build, gateway 78, ruff sạch.
+
+### 2026-12-22 — ING-05, ING-07: giá sống qua WebSocket
+
+- **Xác minh địa chỉ (việc còn treo từ SEC-05):** Binance tách `/public` (sổ lệnh) và `/market` (kline, mark price). Gọi thật: đường dẫn cũ `/stream` vẫn nối được nhưng **im lặng không gửi** kline / mark price; `/public` cũng vậy với hai luồng đó. Tài liệu "WebSocket Change Notice" nói đường dẫn cũ hết hạn 2026-04-23. Hệ quả thiết kế: không bao giờ coi "đã nối" là "có dữ liệu" (case mới 1-C17).
+- **Nến lưu trữ vẫn chỉ đi qua REST** (một đường kiểm tra duy nhất). WebSocket chỉ báo "nến vừa đóng" để nạp ngay thay vì đợi 5–20 giây.
+- `depth5@500ms` thay `bookTicker`: `bookTicker` đo được hơn 300 tin / giây mỗi cặp; bot H1 không cần. Cả 10 luồng tốn ~1 % CPU.
+- Giá sống **không dùng để ra quyết định theo nến**; giao diện ghi rõ "đang chạy" và chỉ vẽ nến đó khi dữ liệu còn mới.
+- **Chạy thật:** lần đóng nến 04:00 UTC (bản chỉ REST) lấy đủ H1 + H4 của hai cặp sau 7 giây. Rút mạng container 38 giây → phát hiện, lùi dần, nối lại 1 giây sau khi có mạng, không khởi động lại, Safety giữ nguyên. Giá tới API trễ ~0,1–0,3 giây.
+- **Tìm ra khi xem thật, đã sửa:** báo "đang lỗi" thêm 1 phút sau khi đã thông → hết lỗi ngay khi mọi luồng có tin; dải giá một cột trên điện thoại.
+- **Đột biến:** backend 15/15 (lần đầu "nhầm mua với bán" ở API sống → thêm test), gateway 9/9, giao diện 7/7.
+- **Giới hạn:** không lưu lịch sử chênh lệch mua / bán. Backtest (GĐ6) cần số này để tính chi phí thật mà Binance không cho lấy lại quá khứ → nên quyết sớm có lưu mẫu mỗi phút không. Chưa thử kết nối sống quá 23 giờ thật (Gate 5 ngày sẽ kiểm).
+- Kết quả: backend 888 passed, gateway 97, frontend 64 + build, ruff sạch.

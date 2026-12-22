@@ -10,12 +10,25 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Theme } from "../../hooks/useTheme";
 import { formatDateTime, formatNumber, formatPrice } from "../../lib/format";
-import type { Slot } from "./chartData";
+import type { LiveView } from "../../api/client";
+import { slotTime, type Slot } from "./chartData";
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-/** Nến + khối lượng. Nguồn: gold_trading@72b7dd2 ``PriceChart.tsx`` (bỏ EMA/RSI/S-R — GĐ3). */
-export function CandleChart({ slots, label, theme }: { slots: Slot[]; label: string; theme: Theme }) {
+type RunningBar = NonNullable<LiveView["bar"]>;
+
+/** Nến + khối lượng; ``running`` = nến chưa đóng, vẽ thêm ở cuối, luôn ghi rõ "đang chạy". Nguồn: gold_trading@72b7dd2 ``PriceChart.tsx`` (bỏ EMA/RSI/S-R — GĐ3). */
+export function CandleChart({
+  slots,
+  running,
+  label,
+  theme,
+}: {
+  slots: Slot[];
+  running: RunningBar | null;
+  label: string;
+  theme: Theme;
+}) {
   const { t } = useTranslation();
   const el = useRef<HTMLDivElement>(null);
   const ref = useRef<{ chart: IChartApi; bars: ISeriesApi<"Candlestick">; vol: ISeriesApi<"Histogram"> } | null>(null);
@@ -74,7 +87,21 @@ export function CandleChart({ slots, label, theme }: { slots: Slot[]; label: str
     );
   }, [slots, theme]);
 
-  const shown = (hover != null ? slots.find((s) => (s.time as number) === hover) : slots[slots.length - 1])?.candle;
+  // Nến đang chạy: chỉ vẽ khi nằm SAU nến đã đóng cuối (nến đó vừa đóng thì bản đã lưu được ưu tiên).
+  const runTime = running ? slotTime(running.open_time, slots) : null;
+  const live = running && runTime != null && runTime > slots[slots.length - 1].time ? running : null;
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !live || runTime == null) return;
+    const [open, high, low, close] = [live.open, live.high, live.low, live.close].map(Number);
+    c.bars.update({ time: runTime, open, high, low, close });
+    c.vol.update({ time: runTime, value: Number(live.volume), color: css(close >= open ? "--profit-bg" : "--loss-bg") });
+  }, [live, runTime, slots, theme]);
+
+  const onLive = live != null && (hover == null || hover === runTime);
+  const shown = onLive
+    ? live
+    : (hover != null ? slots.find((s) => (s.time as number) === hover) : slots[slots.length - 1])?.candle;
   const tone = shown && Number(shown.close) >= Number(shown.open) ? "tone-profit" : "tone-loss";
   return (
     <div className="price-chart">
@@ -82,7 +109,10 @@ export function CandleChart({ slots, label, theme }: { slots: Slot[]; label: str
         <dl className="chart-legend" data-testid="chart-legend">
           <div>
             <dt>{t("market.openTime")}</dt>
-            <dd>{formatDateTime(shown.open_time)}</dd>
+            <dd>
+              {formatDateTime(shown.open_time)}
+              {onLive && ` (${t("market.running")})`}
+            </dd>
           </div>
           {(["open", "high", "low", "close"] as const).map((k) => (
             <div key={k}>

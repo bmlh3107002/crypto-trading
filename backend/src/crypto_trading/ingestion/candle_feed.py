@@ -86,6 +86,8 @@ class CandleFeed:
         self._failures = 0
         self._retry_at: datetime | None = None
         self._stop = threading.Event()
+        self._wake = threading.Event()
+        self._eager = False
         self._thread: threading.Thread | None = None
 
     # --- đọc ---------------------------------------------------------------------------------
@@ -116,7 +118,7 @@ class CandleFeed:
         st = self._states[s]
         if st.synced_at is None or st.last_open is None:
             return True
-        if st.last_open < expected_open(now - SETTLE, s.timeframe):
+        if st.last_open < expected_open(now if self._eager else now - SETTLE, s.timeframe):
             return True
         return st.missing > 0 and now - st.synced_at >= GAP_RETRY
 
@@ -168,8 +170,15 @@ class CandleFeed:
 
     def _loop(self) -> None:
         while not self._stop.is_set():
+            self._eager = self._wake.is_set()
+            self._wake.clear()
             self.run_due()
-            self._stop.wait(TICK)
+            self._wake.wait(TICK)
+
+    def kick(self) -> None:
+        """WebSocket báo có nến vừa đóng → xem ngay, không đợi ``SETTLE`` / ``TICK``. REST chưa
+        kịp có nến thì lượt sau thử lại như thường. Đang lùi vì lỗi thì vẫn chờ đủ."""
+        self._wake.set()
 
     def start(self) -> None:
         if self._thread is None:
@@ -178,6 +187,7 @@ class CandleFeed:
 
     def stop(self, timeout: float = 5.0) -> None:
         self._stop.set()
+        self._wake.set()
         if self._thread is not None:
             self._thread.join(timeout)
         if self._close is not None:

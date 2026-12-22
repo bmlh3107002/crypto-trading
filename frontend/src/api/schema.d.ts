@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live Prices */
+        get: operations["live_prices_api_market_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/safety": {
         parameters: {
             query?: never;
@@ -290,10 +307,84 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * LiveView
+         * @description Nến ``bar`` **chưa đóng**: chỉ để xem, không bao giờ dùng để ra quyết định.
+         */
+        LiveView: {
+            bar: components["schemas"]["RunningBarOut"] | null;
+            bar_status: components["schemas"]["SourceStatus"];
+            env: components["schemas"]["BinanceEnv"];
+            /** Errors */
+            errors: string[];
+            mark: components["schemas"]["MarkOut"] | null;
+            mark_status: components["schemas"]["SourceStatus"];
+            quote: components["schemas"]["QuoteOut"] | null;
+            quote_status: components["schemas"]["SourceStatus"];
+            /** Symbol */
+            symbol: string;
+        };
+        /** MarkOut */
+        MarkOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Funding Rate */
+            funding_rate: string;
+            /** Index */
+            index: string;
+            /** Mark */
+            mark: string;
+            /**
+             * Next Funding At
+             * Format: date-time
+             */
+            next_funding_at: string;
+        };
         /** PasswordIn */
         PasswordIn: {
             /** Password */
             password: string;
+        };
+        /** QuoteOut */
+        QuoteOut: {
+            /** Ask */
+            ask: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Bid */
+            bid: string;
+            /** Spread Bps */
+            spread_bps: string;
+        };
+        /** RunningBarOut */
+        RunningBarOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Close */
+            close: string;
+            /** High */
+            high: string;
+            /** Low */
+            low: string;
+            /** Open */
+            open: string;
+            /**
+             * Open Time
+             * Format: date-time
+             */
+            open_time: string;
+            timeframe: components["schemas"]["Timeframe"];
+            /** Volume */
+            volume: string;
         };
         /** SafetyCommand */
         SafetyCommand: {
@@ -558,6 +649,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandlesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    live_prices_api_market_live_get: {
+        parameters: {
+            query: {
+                symbol: "BTCUSDT" | "ETHUSDT";
+                timeframe: components["schemas"]["Timeframe"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveView"];
                 };
             };
             /** @description Validation Error */

@@ -435,6 +435,112 @@
         "title": "Health",
         "type": "object"
       },
+      "LiveView": {
+        "description": "Nến ``bar`` **chưa đóng**: chỉ để xem, không bao giờ dùng để ra quyết định.",
+        "properties": {
+          "bar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunningBarOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bar_status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "env": {
+            "$ref": "#/components/schemas/BinanceEnv"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarkOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mark_status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuoteOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote_status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "env",
+          "symbol",
+          "quote",
+          "quote_status",
+          "mark",
+          "mark_status",
+          "bar",
+          "bar_status",
+          "errors"
+        ],
+        "title": "LiveView",
+        "type": "object"
+      },
+      "MarkOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "funding_rate": {
+            "title": "Funding Rate",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "string"
+          },
+          "mark": {
+            "title": "Mark",
+            "type": "string"
+          },
+          "next_funding_at": {
+            "format": "date-time",
+            "title": "Next Funding At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "mark",
+          "index",
+          "funding_rate",
+          "next_funding_at"
+        ],
+        "title": "MarkOut",
+        "type": "object"
+      },
       "PasswordIn": {
         "additionalProperties": false,
         "properties": {
@@ -449,6 +555,84 @@
           "password"
         ],
         "title": "PasswordIn",
+        "type": "object"
+      },
+      "QuoteOut": {
+        "properties": {
+          "ask": {
+            "title": "Ask",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "bid": {
+            "title": "Bid",
+            "type": "string"
+          },
+          "spread_bps": {
+            "title": "Spread Bps",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "bid",
+          "ask",
+          "spread_bps"
+        ],
+        "title": "QuoteOut",
+        "type": "object"
+      },
+      "RunningBarOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "close": {
+            "title": "Close",
+            "type": "string"
+          },
+          "high": {
+            "title": "High",
+            "type": "string"
+          },
+          "low": {
+            "title": "Low",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "string"
+          },
+          "open_time": {
+            "format": "date-time",
+            "title": "Open Time",
+            "type": "string"
+          },
+          "timeframe": {
+            "$ref": "#/components/schemas/Timeframe"
+          },
+          "volume": {
+            "title": "Volume",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "timeframe",
+          "open_time",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume"
+        ],
+        "title": "RunningBarOut",
         "type": "object"
       },
       "SafetyCommand": {
@@ -952,6 +1136,60 @@
           }
         },
         "summary": "Candles",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/live": {
+      "get": {
+        "operationId": "live_prices_api_market_live_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "enum": [
+                "BTCUSDT",
+                "ETHUSDT"
+              ],
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "timeframe",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Timeframe"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Live Prices",
         "tags": [
           "market"
         ]

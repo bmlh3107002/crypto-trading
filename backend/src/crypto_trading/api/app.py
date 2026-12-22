@@ -32,6 +32,7 @@ from crypto_trading.common.enums import (
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.config.auth import AuthConfig
 from crypto_trading.ingestion.candle_feed import CandleFeed
+from crypto_trading.ingestion.live import LiveFeed
 from crypto_trading.modes.manager import ModeManager
 from crypto_trading.ops.backup_status import BackupState, backup_info
 from crypto_trading.ops.clock import BinanceClockState, ClockMonitor, HostState
@@ -124,6 +125,7 @@ def create_app(
     key_monitor: KeyCheckMonitor | None = None,
     clock_monitor: ClockMonitor | None = None,
     candle_feed: CandleFeed | None = None,
+    live_feed: LiveFeed | None = None,
     disk_paths: tuple[tuple[str, str], ...] = DEFAULT_PATHS,
     presence: BackendPresence | None = None,
     backup_status_dir: str | None = None,
@@ -137,13 +139,13 @@ def create_app(
         # Giữ kết nối "có mặt" trước mọi thứ khác: backend thứ hai trên cùng DB → không chạy.
         if presence is not None and not presence.acquire():
             raise StartupError("Đã có backend khác đang chạy trên DB này (khóa có mặt bị giữ)")
-        for m in (key_monitor, clock_monitor, candle_feed):
+        for m in (key_monitor, clock_monitor, candle_feed, live_feed):
             if m is not None:
                 m.start()
         try:
             yield
         finally:
-            for m in (key_monitor, clock_monitor, candle_feed):
+            for m in (key_monitor, clock_monitor, candle_feed, live_feed):
                 if m is not None:
                     m.stop()
             if presence is not None:
@@ -208,5 +210,5 @@ def create_app(
 
     app.include_router(auth.router())
     app.include_router(safety_api.router(repo, safety, auth, clock))
-    app.include_router(market_api.router(CandleStore(repo), clock))
+    app.include_router(market_api.router(CandleStore(repo), clock, live_feed))
     return app

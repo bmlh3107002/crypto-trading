@@ -19,6 +19,7 @@ Trình tự khởi động (mặc định an toàn):
    đọc) → Dashboard hiện tình trạng sao lưu + dung lượng ổ chứa bản sao lưu.
 9. Nạp nến (ING-04) ở luồng nền từ dữ liệu công khai của MAINNET (DEC-12), không phụ thuộc
    ``CT_BINANCE_ENV``.
+10. Giá sống (ING-05, ING-07) qua WebSocket công khai của MAINNET.
 
 Mỗi host Binance có **một** ``RateGuard`` dùng chung cho mọi client (418 ở đâu cũng HALT, và sau đó
 không client nào gửi tiếp tới host đó).
@@ -39,8 +40,14 @@ from crypto_trading.api.app import SAFETY_POLICY, create_app
 from crypto_trading.common.enums import BinanceEnv
 from crypto_trading.common.time import utcnow
 from crypto_trading.config.auth import load_auth_config
-from crypto_trading.config.binance import ConfigError, load_binance_env, load_credentials
-from crypto_trading.ingestion.candle_feed import MARKET_ENV, CandleFeed
+from crypto_trading.config.binance import (
+    ConfigError,
+    endpoints_for,
+    load_binance_env,
+    load_credentials,
+)
+from crypto_trading.ingestion.candle_feed import MARKET_ENV, SYMBOLS, CandleFeed
+from crypto_trading.ingestion.live import LiveFeed, LivePrices
 from crypto_trading.ops.clock import ClockConfigError, ClockMonitor, load_max_server_skew
 from crypto_trading.ops.disk import DEFAULT_PATHS
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, binance_guard, binance_key_check
@@ -97,18 +104,19 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
     result = apply_startup(repo)
     log.info("khởi động", extra={"safety": result.safety.value, "mode": result.mode.value,
                                   "binance_env": benv.value})
-    key_monitor, clock_monitor, candle_feed = build_monitors(
+    key_monitor, clock_monitor, candle_feed, live_feed = build_monitors(
         env, benv, SafetySupervisor(repo, SAFETY_POLICY), max_skew, CandleStore(repo))
     backup_dir = env.get(BACKUP_DIR_VAR) or None
     disks = DEFAULT_PATHS + ((("backup", backup_dir),) if backup_dir else ())
     return create_app(repo, auth_cfg, binance_env=benv, key_monitor=key_monitor,
-                      clock_monitor=clock_monitor, candle_feed=candle_feed, disk_paths=disks,
+                      clock_monitor=clock_monitor, candle_feed=candle_feed, live_feed=live_feed,
+                      disk_paths=disks,
                       presence=BackendPresence.from_url(url), backup_status_dir=backup_dir)
 
 
 def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySupervisor,
                    max_skew: timedelta, store: CandleStore,
-                   ) -> tuple[KeyCheckMonitor, ClockMonitor, CandleFeed]:
+                   ) -> tuple[KeyCheckMonitor, ClockMonitor, CandleFeed, LiveFeed]:
     """Kiểm khóa + đồng hồ + nạp nến, dùng **chung** guard theo host (418 ở đâu cũng chặn mọi
     client tới host đó)."""
     fapi_guard, sapi_guard = binance_guard(safety), binance_guard(safety)
@@ -117,8 +125,13 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
     # Nến lấy từ MAINNET (DEC-12). Cùng host với đồng hồ khi CT_BINANCE_ENV=MAINNET → cùng guard.
     market_guard = fapi_guard if benv is MARKET_ENV else binance_guard(safety)
     market = binance_time_client(MARKET_ENV, market_guard, max_skew)
+    candle_feed = CandleFeed(market, store, close=market.close)
+    prices = LivePrices(SYMBOLS, on_bar_closed=candle_feed.kick)
+    # 418 lúc bắt tay WebSocket = IP bị cấm → cấm luôn REST cùng guard + HALT.
+    live_feed = LiveFeed(endpoints_for(MARKET_ENV).futures_ws, prices,
+                         on_ban=lambda: market_guard.after_response(418, {}))
     return (key_monitor, ClockMonitor(binance_time_client(benv, fapi_guard, max_skew)),
-            CandleFeed(market, store, close=market.close))
+            candle_feed, live_feed)
 
 
 def binance_time_client(benv: BinanceEnv, guard: RateGuard, max_skew: timedelta,
@@ -126,8 +139,6 @@ def binance_time_client(benv: BinanceEnv, guard: RateGuard, max_skew: timedelta,
     """Client fapi cho endpoint công khai (đo giờ, nến): không cần, không giữ khóa."""
     from binance_gateway.client import BinanceReadClient
     from binance_gateway.clock import ServerClock
-
-    from crypto_trading.config.binance import endpoints_for
 
     return BinanceReadClient(endpoints_for(benv).futures_rest, guard=guard,
                              server_clock=ServerClock(utcnow, max_skew=max_skew),

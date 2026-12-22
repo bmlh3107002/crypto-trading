@@ -802,3 +802,36 @@
     min-width: max-content;
   }
 }
+
+/* Giá sống (ING-07) */
+.banner + .live-strip {
+  margin-top: 12px;
+}
+.live-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 10px 16px;
+  margin: 0 0 14px;
+}
+.live-strip dt {
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+.live-strip dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.live-strip .live-old {
+  color: var(--text-muted);
+}
+@media (max-width: 720px) {
+  .live-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

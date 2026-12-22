@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, type Status, type Timeframe } from "../api/client";
+import { api, type LiveView, type Status, type Timeframe } from "../api/client";
 import { CandleChart } from "../components/chart/CandleChart";
 import { toSlots } from "../components/chart/chartData";
 import { Badge } from "../components/ui/Badge";
@@ -8,7 +8,7 @@ import { Card } from "../components/ui/Card";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/StateView";
 import { usePolling } from "../hooks/usePolling";
 import type { Theme } from "../hooks/useTheme";
-import { formatDateTime } from "../lib/format";
+import { formatDateTime, formatNumber, formatPrice } from "../lib/format";
 import { CANDLE_TONE } from "../lib/tones";
 
 const SYMBOLS = ["BTCUSDT", "ETHUSDT"] as const;
@@ -74,29 +74,98 @@ function ChartPanel({ symbol, tf, theme }: { symbol: string; tf: Timeframe; them
   const fetcher = useCallback(() => api.candles(symbol, tf), [symbol, tf]);
   const { data, loading, stale, refresh } = usePolling(fetcher, 15_000, 60_000);
   const slots = useMemo(() => (data ? toSlots(data.candles, tf) : []), [data, tf]);
+  const liveFetcher = useCallback(() => api.live(symbol, tf), [symbol, tf]);
+  const live = usePolling(liveFetcher, 1_000, 5_000);
+  const running = !live.stale && live.data?.bar_status === "HEALTHY" ? live.data.bar : null;
   const gaps = slots.filter((s) => s.candle === null).length;
 
-  if (!data) {
-    return loading ? (
-      <LoadingState label={t("common.loading")} />
-    ) : (
-      <ErrorState title={t("market.loadError")} retryLabel={t("common.retry")} onRetry={() => void refresh()} />
+  return (
+    <>
+      <LiveStrip live={live.data} stale={live.stale || (!live.data && !live.loading)} />
+      {body()}
+    </>
+  );
+
+  function body() {
+    if (!data) {
+      return loading ? (
+        <LoadingState label={t("common.loading")} />
+      ) : (
+        <ErrorState title={t("market.loadError")} retryLabel={t("common.retry")} onRetry={() => void refresh()} />
+      );
+    }
+    if (slots.length === 0) return <EmptyState title={t("market.empty")} description={t("market.emptyDesc")} />;
+    return (
+      <>
+        {stale && (
+          <div className="banner banner--warn" role="status">
+            <span className="banner__body">{t("market.stale")}</span>
+          </div>
+        )}
+        {gaps > 0 && (
+          <div className="banner banner--warn" role="status">
+            <span className="banner__body">{t("market.gaps", { count: gaps })}</span>
+          </div>
+        )}
+        <CandleChart slots={slots} running={running} theme={theme} label={t("market.chart", { symbol, tf: t(`market.tf.${tf}`) })} />
+      </>
     );
   }
-  if (slots.length === 0) return <EmptyState title={t("market.empty")} description={t("market.emptyDesc")} />;
+}
+
+/** Giá sống. Phần nào cũ / chưa có thì ghi rõ ngay tại số đó; không bao giờ hiện số cũ như số mới. */
+function LiveStrip({ live, stale }: { live: LiveView | null; stale: boolean }) {
+  const { t } = useTranslation();
+  const cell = (
+    key: "price" | "bid" | "ask" | "spread" | "mark" | "funding",
+    status: LiveView["quote_status"] | undefined, value: string | null,
+  ) => {
+    const st = stale && value ? "STALE" : (status ?? "MISSING");
+    return (
+      <div key={key} data-testid={`live-${key}`} data-status={st}>
+        <dt>{t(`market.${key}`)}</dt>
+        <dd className={st === "HEALTHY" ? "" : "live-old"}>
+          {value ?? "—"}
+          {st !== "HEALTHY" && (
+            <Badge tone={st === "MISSING" ? "gold" : "loss"}>
+              {t(st === "MISSING" ? "market.liveMissing" : "market.liveStale")}
+            </Badge>
+          )}
+        </dd>
+      </div>
+    );
+  };
+  const q = live?.quote;
+  const m = live?.mark;
   return (
     <>
       {stale && (
         <div className="banner banner--warn" role="status">
-          <span className="banner__body">{t("market.stale")}</span>
+          <span className="banner__body">{t("market.liveLoadError")}</span>
         </div>
       )}
-      {gaps > 0 && (
+      {live && live.errors.length > 0 && (
         <div className="banner banner--warn" role="status">
-          <span className="banner__body">{t("market.gaps", { count: gaps })}</span>
+          <span className="banner__body">{t("market.liveError", { codes: live.errors.join(", ") })}</span>
         </div>
       )}
-      <CandleChart slots={slots} theme={theme} label={t("market.chart", { symbol, tf: t(`market.tf.${tf}`) })} />
+      <dl className="live-strip">
+        {cell("price", live?.bar_status, live?.bar ? formatPrice(Number(live.bar.close)) : null)}
+        {cell("bid", live?.quote_status, q ? formatPrice(Number(q.bid)) : null)}
+        {cell("ask", live?.quote_status, q ? formatPrice(Number(q.ask)) : null)}
+        {cell("spread", live?.quote_status, q ? t("market.bps", { v: formatNumber(Number(q.spread_bps), 3) }) : null)}
+        {cell("mark", live?.mark_status, m ? formatPrice(Math.round(Number(m.mark) * 100) / 100) : null)}
+        {cell(
+          "funding",
+          live?.mark_status,
+          m
+            ? t("market.fundingAt", {
+                rate: formatNumber(Number(m.funding_rate) * 100, 4),
+                at: formatDateTime(m.next_funding_at).slice(0, 5),
+              })
+            : null,
+        )}
+      </dl>
     </>
   );
 }

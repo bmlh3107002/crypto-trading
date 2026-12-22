@@ -10,6 +10,14 @@ export interface Slot {
   candle: CandleOut | null;
 }
 
+/** Mốc trên trục của một nến đơn lẻ (nến đang chạy), dời giờ giống nến cuối của ``slots``. */
+export function slotTime(iso: string, slots: Slot[]): UTCTimestamp | null {
+  const last = slots[slots.length - 1];
+  if (!last?.candle) return null;
+  const shift = Date.parse(last.candle.open_time) / 1000 - (last.time as number);
+  return (Date.parse(iso) / 1000 - shift) as UTCTimestamp;
+}
+
 /**
  * Nến → các ô liền nhau theo khung. Chỗ thiếu thành ô trống: thư viện vẽ các điểm sát nhau nên nếu
  * không chèn, nến trước và sau chỗ thiếu sẽ dính liền, che mất lỗ hổng.

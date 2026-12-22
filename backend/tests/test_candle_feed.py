@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import datetime, timedelta
 
 import httpx
@@ -79,6 +80,25 @@ def test_fast_local_clock_retries_until_candle_exists(store):
     assert feed.run_due() == 1 and view(feed).last_open == T - H
     src.now = T + H + 5 * SEC
     assert feed.run_due() == 1 and view(feed).last_open == T
+
+
+def test_kick_fetches_closed_candle_without_settle(store):
+    src = FakeBinance(now=T)
+    feed = make(src, store)
+    feed.start()
+
+    def until(open_time):
+        end = time.monotonic() + 5  # nhỏ hơn TICK: chỉ có thể nhờ kick
+        while view(feed).last_open != open_time:
+            assert time.monotonic() < end
+            time.sleep(0.01)
+    until(T - H)
+    src.now = T + H + SEC  # mới đóng 1 giây, chưa hết SETTLE
+    feed.kick()
+    until(T)
+    started = time.monotonic()
+    feed.stop()
+    assert not feed._thread.is_alive() and time.monotonic() - started < 2
 
 
 def test_dead_thread_becomes_stale(store):
@@ -168,7 +188,7 @@ def test_418_halts_and_sends_nothing_more(store, pg_repo):  # 1-C10
 @pytest.mark.parametrize("benv", list(BinanceEnv))
 def test_market_source_is_always_mainnet_public(benv, sqlite_file_repo):  # DEC-12
     safety = SafetySupervisor(sqlite_file_repo, "safety-1")
-    _, clock, feed = build_monitors({}, benv, safety, timedelta(seconds=1), store=None)
+    _, clock, feed, _ = build_monitors({}, benv, safety, timedelta(seconds=1), store=None)
     assert feed._source.base_url == "https://fapi.binance.com"
     assert {s.env for s in feed._series} == {BinanceEnv.MAINNET} and len(feed._series) == 6
     # Cùng host → cùng guard; khác host → guard riêng, nhưng vẫn HALT khi 418.
