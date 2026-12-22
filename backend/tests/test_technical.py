@@ -1,4 +1,4 @@
-"""GĐ3 — ANA-01, TEC-01..03: chỉ báo, cổng chất lượng, phân tích kỹ thuật bản luật."""
+"""GĐ3 — ANA-01, TEC-01..04: chỉ báo, cổng chất lượng, phân tích kỹ thuật, khung lớn."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from crypto_trading.analysts.technical import (
     VERSION,
     WINDOW,
     Swing,
+    alignment,
     analyze,
     cluster_levels,
     find_swings,
@@ -24,7 +25,7 @@ from crypto_trading.analysts.technical import (
 )
 from crypto_trading.common.enums import SourceStatus, Timeframe
 from crypto_trading.contracts.analyst import AnalystOutput
-from crypto_trading.contracts.candle import Candle, CandleFlag
+from crypto_trading.contracts.candle import DELTAS, Candle, CandleFlag
 from crypto_trading.orchestrator.events import EventType
 from crypto_trading.orchestrator.handlers import build_handlers
 from crypto_trading.orchestrator.jobs import JobRunner, JobState
@@ -90,8 +91,23 @@ def walk() -> list[Candle]:
     return out
 
 
-def run(rows, now=NOW) -> AnalystOutput:
-    return analyze(rows, symbol="BTCUSDT", now=now)
+def big(tf: Timeframe, step: float, *, end: datetime, n: int = WINDOW) -> list[Candle]:
+    """Nến khung lớn đi đều ``step`` mỗi nến, nến cuối đóng lúc ``end``."""
+    out = []
+    for i in range(n):
+        at = end - (n - i) * DELTAS[tf]
+        out.append(candle(i, 5000 + step * i, timeframe=tf, open_time=at,
+                          ingested_at=at + DELTAS[tf], available_at=at + DELTAS[tf]))
+    return out
+
+
+H4_END, D1_END = T - H, T - 9 * H  # 08:00 và 00:00: nến gần nhất đã đóng lúc 09:00
+UP = {Timeframe.H4: big(Timeframe.H4, 1, end=H4_END),
+      Timeframe.D1: big(Timeframe.D1, 1, end=D1_END)}
+
+
+def run(rows, now=NOW, higher=UP) -> AnalystOutput:
+    return analyze(rows, higher, symbol="BTCUSDT", now=now)
 
 
 # --- kết quả -------------------------------------------------------------------------------------
@@ -115,7 +131,7 @@ def test_reference_result():
     thức hay ngưỡng → phải tăng ``VERSION``, không chỉ sửa số ở đây."""
     o = run(walk())
     f = o.features
-    assert VERSION == "technical-1"
+    assert VERSION == "technical-2"
     assert {k: f[k] for k in ("close", "ema20", "ema50", "ema50_slope_atr", "rsi14", "atr14",
                               "atr_pct", "vol_ratio", "trend", "structure")} == {
         "close": 1023.27, "ema20": 1030.1338, "ema50": 1030.0493, "ema50_slope_atr": -0.037,
@@ -179,6 +195,71 @@ def test_zero_volume_candle_lowers_quality():
     rows = wave()
     rows[100] = rows[100].model_copy(update={"flags": frozenset({CandleFlag.ZERO_VOLUME})})
     assert (run(rows).quality_flags, run(rows).data_quality) == (("ZERO_VOLUME",), 0.5)
+
+
+# --- khung lớn -----------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("h1,higher,want", [
+    ("UP", ["UP", "UP"], "ALIGNED"), ("DOWN", ["DOWN", "DOWN"], "ALIGNED"),
+    ("UP", ["UP", "FLAT"], "PARTIAL"), ("DOWN", ["FLAT", "FLAT"], "PARTIAL"),
+    ("UP", ["UP", "DOWN"], "AGAINST"), ("DOWN", ["UP", "FLAT"], "AGAINST"),
+    ("UP", [None, "DOWN"], "AGAINST"),  # đã biết một khung ngược thì khung kia không đổi được
+    ("UP", ["UP", None], "UNKNOWN"), ("DOWN", [None, None], "UNKNOWN"),
+    ("UP", ["FLAT", None], "UNKNOWN"), ("FLAT", ["UP", "UP"], "NO_TREND"),
+    ("FLAT", [None, None], "NO_TREND")])
+def test_alignment(h1, higher, want):
+    assert alignment(h1, higher) == want
+
+
+def test_higher_timeframes_use_the_same_trend_rule():
+    down = UP | {Timeframe.D1: big(Timeframe.D1, -1, end=D1_END)}
+    o = run(wave(slope=0.8), higher=down)
+    h4, d1 = o.features["higher"]
+    assert (h4["timeframe"], h4["trend"], h4["status"], h4["as_of"]) == (
+        "4h", "UP", "HEALTHY", H4_END.isoformat())
+    assert (d1["timeframe"], d1["trend"], d1["as_of"]) == ("1d", "DOWN", D1_END.isoformat())
+    # Đi đều 1 mỗi nến: EMA chạy sau giá đúng (n − 1) / 2 nến.
+    assert (h4["ema20"], h4["ema50"]) == (5499 - 9.5, 5499 - 24.5)
+    assert o.features["alignment"] == "AGAINST" and "HIGHER_TF_AGAINST" in o.drivers
+    assert run(wave(slope=0.8)).features["alignment"] == "ALIGNED"
+    assert (o.quality_flags, o.data_quality) == ((), 1.0)
+    assert o.input["higher"]["4h"]["last_open"] == (H4_END - 4 * H).isoformat()
+    assert o.input["higher"]["1d"]["hash"] != run(wave(slope=0.8)).input["higher"]["1d"]["hash"]
+
+
+def test_higher_candle_closing_after_as_of_is_not_used():
+    # Lúc 12:00 nến H4 đã về nhưng nến H1 cùng giờ chưa: kết quả vẫn là của lúc 11:00.
+    late = T + 2 * H
+    rows = [c.model_copy(update={k: getattr(c, k) + 2 * H for k in (
+        "open_time", "ingested_at", "available_at")}) for c in wave(slope=0.8)]
+    more = UP | {Timeframe.H4: big(Timeframe.H4, 1, end=T + 3 * H, n=WINDOW + 1)}
+    o = run(rows, late + H + 5 * SEC, more)
+    h4 = o.features["higher"][0]
+    assert (o.as_of, h4["as_of"], h4["status"]) == (late, H4_END.isoformat(), "HEALTHY")
+    assert o.input["higher"]["4h"]["bars"] == WINDOW
+
+
+@pytest.mark.parametrize("tf,h4,code,status", [
+    ("4h", [], "NO_CANDLES", "MISSING"),
+    # Nến H4 vừa đóng chưa về: không được dùng tạm nến trước đó, dù chỉ trong vài giây.
+    ("4h", big(Timeframe.H4, 1, end=H4_END - 4 * H), "STALE_INPUT", "STALE"),
+    ("4h", big(Timeframe.H4, 1, end=H4_END, n=WINDOW - 1), "INSUFFICIENT_HISTORY", "INVALID"),
+    ("1d", big(Timeframe.D1, 1, end=D1_END - 24 * H), "STALE_INPUT", "STALE"),
+    ("1d", big(Timeframe.D1, 1, end=D1_END, n=WINDOW + 1)[:200]
+     + big(Timeframe.D1, 1, end=D1_END, n=WINDOW + 1)[201:], "MISSING_CANDLES", "INVALID")])
+def test_unknown_higher_timeframe_is_never_called_aligned(tf, h4, code, status):
+    o = run(wave(slope=0.8), higher=UP | {Timeframe(tf): h4})
+    (x,) = [c for c in o.features["higher"] if c["timeframe"] == tf]
+    assert (x["status"], x["reasons"], x["trend"], x["ema20"]) == (status, [code], None, None)
+    assert o.features["alignment"] == "UNKNOWN" and o.features["trend"] == "UP"
+    assert (o.quality_flags, o.data_quality) == (("HIGHER_TF_UNKNOWN",), 0.5)
+    assert o.status is SourceStatus.HEALTHY  # phần H1 vẫn dùng được
+
+
+def test_no_higher_candles_at_all():
+    o = run(wave(slope=0.8), higher={})
+    assert [c["as_of"] for c in o.features["higher"]] == [None, None]
+    assert o.features["alignment"] == "UNKNOWN"
 
 
 # --- đỉnh / đáy, vùng giá ------------------------------------------------------------------------
@@ -308,6 +389,11 @@ def world(pg_repo):
         return [row(T - k * H, close=f"{100.2 + (k % 7) / 10:.1f}") for k in range(hi, lo - 1, -1)]
     store.ingest(S, rows(2, WINDOW + 5), server_time=T - H, ingested_at=T - H + 30 * SEC,
                  backfill=True)
+    for tf, end in ((Timeframe.H4, H4_END), (Timeframe.D1, D1_END)):
+        store.ingest(replace(S, timeframe=tf), [
+            row(end - k * DELTAS[tf], close=f"{100.2 + (k % 7) / 10:.1f}", tf=tf)
+            for k in range(WINDOW + 3, 0, -1)], server_time=T - H, ingested_at=T - H + 30 * SEC,
+            backfill=True)
     store.ingest(S, rows(1, 1), server_time=T, ingested_at=T + 20 * SEC, backfill=False)
     return pg_repo, store
 
@@ -327,6 +413,7 @@ def test_new_h1_candle_runs_once_and_replays_identically(world):
     assert (r.job_type, r.version, r.state) == ("TECHNICAL", VERSION, JobState.SUCCEEDED)
     o = AnalystOutput.model_validate(r.result)
     assert (o.symbol, o.timeframe, o.as_of, o.computed_at) == ("BTCUSDT", Timeframe.H1, T, NOW)
+    assert [c["status"] for c in o.features["higher"]] == ["HEALTHY"] * 2
     assert o.usable_at(NOW) and o.input["last_open"] == (T - H).isoformat()
     assert tick(repo, NOW + timedelta(minutes=1)) == [r]
     rep = replay(repo, build_handlers(repo), now=NOW + H)
@@ -346,7 +433,7 @@ def test_later_data_never_changes_a_past_result(world):
     assert later["input"]["revised"] == 1 and later["input"]["hash"] != before["input"]["hash"]
 
 
-@pytest.mark.parametrize("subject", ["MAINNET:BTCUSDT:4h", "TESTNET:BTCUSDT:1h", "MAINNET:X:1h"])
+@pytest.mark.parametrize("subject", ["MAINNET:BTCUSDT:5m", "TESTNET:BTCUSDT:1h", "MAINNET:X:1h"])
 def test_other_candles_are_ignored(world, subject):
     repo, store = world
     h = technical_handler(store)
@@ -354,6 +441,41 @@ def test_other_candles_are_ignored(world, subject):
     (e,) = EventLogStore(repo).read(as_of=NOW, since=NOW - H)
     assert h.wants(e) and not h.wants(replace(e, subject=subject))
     assert not h.wants(replace(e, event_type=EventType.METRIC_UPDATED))
+
+
+def test_late_h4_candle_triggers_another_run_with_the_full_picture(world):
+    repo, store = world
+    tick(repo, NOW)
+    noon = T + 3 * H
+    store.ingest(S, [row(T), row(T + H), row(T + 2 * H)], server_time=noon,
+                 ingested_at=noon + 20 * SEC, backfill=False)
+    jobs = JobLogStore(repo)
+    tick(repo, noon + 21 * SEC)
+    first = jobs.last_result("TECHNICAL", VERSION, "BTCUSDT")["features"]["higher"]
+    assert [c["status"] for c in first] == ["STALE", "HEALTHY"]
+    store.ingest(replace(S, timeframe=Timeframe.H4), [row(noon - 4 * H, tf=Timeframe.H4)],
+                 server_time=noon, ingested_at=noon + 25 * SEC, backfill=False)
+    tick(repo, noon + 31 * SEC)
+    last = jobs.last_result("TECHNICAL", VERSION, "BTCUSDT")
+    assert [c["status"] for c in last["features"]["higher"]] == ["HEALTHY"] * 2
+    assert last["quality_flags"] == [] and last["as_of"] == "2026-12-22T12:00:00Z"
+    rep = replay(repo, build_handlers(repo), now=noon + H)
+    assert (rep.jobs, rep.problems) == (3, [])
+
+
+def test_h4_candle_arriving_before_the_h1_one_does_not_cost_history(world):
+    repo, store = world
+    tick(repo, NOW)
+    noon = T + 3 * H
+    store.ingest(S, [row(T), row(T + H)], server_time=noon - H, ingested_at=noon - H + 20 * SEC,
+                 backfill=False)
+    store.ingest(replace(S, timeframe=Timeframe.H4), [row(noon - 4 * H, tf=Timeframe.H4)],
+                 server_time=noon, ingested_at=noon + 20 * SEC, backfill=False)
+    tick(repo, noon + 21 * SEC)
+    r = JobLogStore(repo).last_result("TECHNICAL", VERSION, "BTCUSDT")
+    assert r["as_of"] == "2026-12-22T11:00:00Z"
+    h4 = r["features"]["higher"][0]
+    assert (h4["status"], h4["as_of"]) == ("HEALTHY", H4_END.isoformat())
 
 
 def test_catching_up_after_downtime_runs_only_once(world):

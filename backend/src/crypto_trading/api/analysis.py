@@ -33,8 +33,21 @@ class SwingOut(BaseModel):
     price: float
 
 
+class HigherOut(BaseModel):
+    """``trend`` là ``None`` khi khung này chưa biết; ``reasons`` nói vì sao."""
+    timeframe: Timeframe
+    status: SourceStatus
+    reasons: list[str]
+    as_of: datetime | None
+    trend: Literal["UP", "DOWN", "FLAT"] | None
+    ema20: float | None
+    ema50: float | None
+
+
 class TechnicalFeatures(BaseModel):
     close: float
+    alignment: Literal["ALIGNED", "PARTIAL", "AGAINST", "UNKNOWN", "NO_TREND"]
+    higher: list[HigherOut]
     trend: Literal["UP", "DOWN", "FLAT"]
     structure: Literal["BULLISH", "BEARISH", "MIXED", "UNKNOWN"]
     ema20: float

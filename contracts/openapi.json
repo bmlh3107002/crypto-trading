@@ -862,6 +862,85 @@
         "title": "Health",
         "type": "object"
       },
+      "HigherOut": {
+        "description": "``trend`` là ``None`` khi khung này chưa biết; ``reasons`` nói vì sao.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "ema20": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ema20"
+          },
+          "ema50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ema50"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "timeframe": {
+            "$ref": "#/components/schemas/Timeframe"
+          },
+          "trend": {
+            "anyOf": [
+              {
+                "enum": [
+                  "UP",
+                  "DOWN",
+                  "FLAT"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trend"
+          }
+        },
+        "required": [
+          "timeframe",
+          "status",
+          "reasons",
+          "as_of",
+          "trend",
+          "ema20",
+          "ema50"
+        ],
+        "title": "HigherOut",
+        "type": "object"
+      },
       "JobOut": {
         "properties": {
           "at": {
@@ -2169,6 +2248,17 @@
       },
       "TechnicalFeatures": {
         "properties": {
+          "alignment": {
+            "enum": [
+              "ALIGNED",
+              "PARTIAL",
+              "AGAINST",
+              "UNKNOWN",
+              "NO_TREND"
+            ],
+            "title": "Alignment",
+            "type": "string"
+          },
           "atr14": {
             "title": "Atr14",
             "type": "number"
@@ -2188,6 +2278,13 @@
           "ema50": {
             "title": "Ema50",
             "type": "number"
+          },
+          "higher": {
+            "items": {
+              "$ref": "#/components/schemas/HigherOut"
+            },
+            "title": "Higher",
+            "type": "array"
           },
           "resistance": {
             "anyOf": [
@@ -2246,6 +2343,8 @@
         },
         "required": [
           "close",
+          "alignment",
+          "higher",
           "trend",
           "structure",
           "ema20",

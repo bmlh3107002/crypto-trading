@@ -1,6 +1,6 @@
-# Phân tích kỹ thuật bản luật (ANA-01, TEC-01..03)
+# Phân tích kỹ thuật bản luật (ANA-01, TEC-01..04)
 
-> Code: `backend/src/crypto_trading/analysts/`, `contracts/analyst.py`. Phiên bản `technical-1`. Nguồn ý tưởng: `gold_trading@72b7dd2` `analysts/indicators.py`, `analysts/technical.py`, `market/quality.py`, `contracts/analyst.py`.
+> Code: `backend/src/crypto_trading/analysts/`, `contracts/analyst.py`. Phiên bản `technical-2` (`technical-1` chưa có khung lớn). Nguồn ý tưởng: `gold_trading@72b7dd2` `analysts/indicators.py`, `analysts/technical.py`, `analysts/technical_ext.py`, `market/quality.py`, `contracts/analyst.py`.
 
 **Chỉ mô tả giá đang thế nào.** Không dự báo, không ra tín hiệu mua/bán, không đụng cổng chặn mở lệnh. Mọi ngưỡng là quy ước khởi đầu lấy từ bot vàng, **chưa hiệu chỉnh trên crypto**; có ích hay không thì kiểm ở GĐ6.
 
@@ -40,6 +40,29 @@ Cờ chất lượng, hạ `data_quality` xuống 0,5 nhưng vẫn có kết qu�
 
 `drivers` còn có `RSI_OVERBOUGHT` (≥ 70), `RSI_OVERSOLD` (≤ 30).
 
+## Khung lớn H4, D1 (TEC-04)
+
+- Mỗi khung lấy đúng 500 nến đã đóng **tại hoặc trước `as_of`** của H1, tính `trend` bằng đúng luật ở bảng trên và qua đúng cổng chất lượng ở trên.
+- Phải có **đúng nến khung lớn vừa đóng gần nhất**. Chưa có thì khung đó là "chưa biết", không dùng tạm nến trước. Lúc 0h, 4h, 8h… (UTC) nến H4 có thể về sau nến H1 vài giây, nên nến H4 và D1 về cũng làm bản phân tích chạy lại; kết quả cuối có đủ cả ba khung.
+- Một khung lớn chưa biết → phần H1 vẫn dùng được, thêm cờ `HIGHER_TF_UNKNOWN`, `data_quality` còn 0,5.
+
+| `alignment` | Nghĩa |
+| --- | --- |
+| `ALIGNED` | H1 cùng chiều cả H4 và D1 |
+| `AGAINST` | H1 ngược chiều ít nhất một khung (kể cả khi khung còn lại chưa biết) |
+| `PARTIAL` | Không khung nào ngược, nhưng có khung đi ngang |
+| `UNKNOWN` | Không thấy khung nào ngược, nhưng có khung chưa biết. Không bao giờ gọi là thuận |
+| `NO_TREND` | H1 không rõ hướng |
+
+Đo trên nến thật, từ lúc đủ 500 nến ngày (khoảng 230 ngày gần nhất, 790 thời điểm mỗi cặp):
+
+| | BTC | ETH |
+| --- | --- | --- |
+| `ALIGNED` / `AGAINST` | 30 % / 34 % | 33 % / 30 % |
+| `PARTIAL` / `NO_TREND` | 15 % / 21 % | 14 % / 23 % |
+
+Xu hướng H4 và D1 khớp cách tính độc lập bằng pandas ở mọi thời điểm. Giai đoạn này giá giảm nhiều hơn tăng (D1 đi xuống khoảng 49 % thời gian), nên tỉ lệ trên không đại diện cho mọi thị trường.
+
 ## Đo trên 2 năm nến thật (8.514 cửa sổ, cứ 4 giờ một lần)
 
 | | BTC | ETH |
@@ -53,7 +76,7 @@ EMA, RSI, ATR, độ dốc và `vol_ratio` khớp cách tính độc lập bằn
 
 ## Giới hạn
 
-- Mới có khung H1; H4 và D1 là TEC-04.
+- `alignment` chỉ nói các khung có cùng chiều hay không. Chưa biết thuận khung lớn có tốt hơn hay không; việc đó kiểm ở GĐ6.
 - `trend` và `structure` có thể trái nhau. Bản này không hòa giải, chỉ nêu cả hai.
 - Vùng hỗ trợ/kháng cự lấy từ 21 ngày nên khá dày: hơn 90 % thời gian có vùng ở mỗi phía. Chưa biết vùng nào thật sự có tác dụng.
 - Tính bằng số thực (float): không dùng các số này làm giá đặt lệnh.

@@ -89,6 +89,25 @@ export function TechnicalCard({ symbol }: { symbol: string }) {
             t(`technical.structureValue.${f.structure}`),
             t(`technical.structureNote.${f.structure}`),
           )}
+          {cell(
+            "higher",
+            t("technical.higher"),
+            f.higher.map((h) => (
+              <div key={h.timeframe}>
+                {t(`market.tf.${h.timeframe}`)}: {t(h.trend ? `technical.trendValue.${h.trend}` : "technical.unknown")}
+              </div>
+            )),
+            <>
+              {t(`technical.alignment.${f.alignment}`)}
+              {f.higher
+                .filter((h) => !h.trend)
+                .map((h) => (
+                  <div key={h.timeframe}>
+                    {t(`market.tf.${h.timeframe}`)}: {h.reasons.map(code).join("; ")}
+                  </div>
+                ))}
+            </>,
+          )}
           {level("support", f.support, f.close)}
           {level("resistance", f.resistance, f.close)}
           {cell(

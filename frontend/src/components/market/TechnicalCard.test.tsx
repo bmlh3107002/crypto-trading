@@ -12,7 +12,7 @@ afterEach(() => {
 const base: TechnicalView = {
   symbol: "BTCUSDT",
   timeframe: "1h",
-  version: "technical-1",
+  version: "technical-2",
   status: "HEALTHY",
   as_of: "2026-12-22T09:00:00Z",
   computed_at: "2026-12-22T09:36:20Z",
@@ -26,6 +26,11 @@ const base: TechnicalView = {
     close: 45519.9,
     trend: "DOWN",
     structure: "BULLISH",
+    alignment: "AGAINST",
+    higher: [
+      { timeframe: "4h", status: "HEALTHY", reasons: [], as_of: "2026-12-22T08:00:00Z", trend: "DOWN", ema20: 1, ema50: 2 },
+      { timeframe: "1d", status: "HEALTHY", reasons: [], as_of: "2026-12-22T00:00:00Z", trend: "UP", ema20: 2, ema50: 1 },
+    ],
     ema20: 45219.313,
     ema50: 45542.3658,
     rsi14: 53.66,
@@ -60,6 +65,26 @@ it("hiện đủ số, khoảng cách tính từ mép vùng gần giá nhất", 
   expect(screen.getByText("Mới")).toBeInTheDocument();
   expect(screen.getByText(/Không phải dự báo/)).toBeInTheDocument();
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
+it("khung lớn: nêu từng khung và H1 thuận hay ngược", async () => {
+  show();
+  expect(await screen.findByTestId("tech-higher")).toHaveTextContent("H4: Đi xuốngD1: Đi lênH1 NGƯỢC chiều ít nhất một khung lớn");
+});
+
+it("khung lớn chưa biết: nói chưa biết và vì sao, không bỏ trống", async () => {
+  show({
+    quality_flags: ["HIGHER_TF_UNKNOWN"],
+    features: {
+      ...F,
+      alignment: "UNKNOWN",
+      higher: [{ ...F.higher[0], status: "STALE", reasons: ["STALE_INPUT"], trend: null, ema20: null, ema50: null }, F.higher[1]],
+    },
+  });
+  const cell = await screen.findByTestId("tech-higher");
+  expect(cell).toHaveTextContent("H4: chưa biếtD1: Đi lên");
+  expect(cell).toHaveTextContent("chưa biết H1 thuận hay ngượcH4: thiếu nến vừa đóng");
+  expect(screen.getByTestId("tech-source")).toHaveTextContent("chưa biết xu hướng khung lớn");
 });
 
 it("chiều giá không tô xanh / đỏ", async () => {

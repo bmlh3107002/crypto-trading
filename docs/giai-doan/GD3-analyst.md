@@ -18,7 +18,7 @@
 | TEC-01 | EMA, RSI, ATR | `[x]` | `analysts/indicators.py`; tính tay + pandas |
 | TEC-02 | Cổng chất lượng nến trước khi phân tích | `[x]` | `analysts/technical.py::problems` |
 | TEC-03 | Xu hướng, cấu trúc, đỉnh/đáy, hỗ trợ/kháng cự trên H1 | `[x]` | `analysts/technical.py::analyze`, job `TECHNICAL` |
-| TEC-04 | Bối cảnh khung lớn H4, D1 | `[ ]` | |
+| TEC-04 | Bối cảnh khung lớn H4, D1 | `[x]` | `analysts/technical.py::higher_context`, `alignment`; ô "Xu hướng khung lớn" trong thẻ |
 | REG-01 | Regime: xu hướng / đi ngang / biến động cao | `[ ]` | |
 | EVT-01 | Sự kiện: tin sắp ra, mức quan trọng | `[ ]` | Dùng lại lịch và cách xếp loại của DEC-20 |
 | POS-01 | Vị thế: funding, open interest, long/short | `[ ]` | |
@@ -41,6 +41,8 @@
 | 3-C11 | Kết quả tốt nhưng đã hết hạn; trang mất kết nối | Hiện "CŨ", số mờ, không bao giờ trông như còn mới | `[x]` `tests/test_analysis_api.py`, `TechnicalCard.test.tsx` |
 | 3-C12 | Lần phân tích mới nhất không dùng được, trước đó có kết quả tốt | Nêu lý do, không quay về số cũ | `[x]` như trên |
 | 3-C13 | Chưa có kết quả; lỗi tải; kết quả của phiên bản khác | Nói rõ từng trường hợp; không dùng kết quả phiên bản khác | `[x]` như trên |
+| 3-C14 | Nến H4 / D1 vừa đóng chưa về, thiếu, hoặc chưa đủ lịch sử | Khung đó "chưa biết", không dùng nến trước, không bao giờ nói H1 thuận khung lớn; phần H1 vẫn dùng được | `[x]` `tests/test_technical.py` |
+| 3-C15 | Nến H4 về trước hoặc sau nến H1 cùng giờ | Không nhìn trước; tự chạy lại để kết quả cuối đủ cả ba khung | `[x]` như trên |
 
 ## Gate GĐ3
 
@@ -49,6 +51,13 @@
 3. Gate GĐ0, GĐ1, GĐ2 đã đóng; người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-22 — Bước 3: TEC-04, xu hướng H4 và D1
+
+- **Nguồn:** ý tưởng từ `gold_trading@72b7dd2` `analysts/technical_ext.py`. Khác: thiếu một khung lớn thì không nói "thuận" theo khung còn lại (bot vàng bỏ qua khung thiếu); phải có đúng nến vừa đóng, không cho trễ 30 phút; nến H4 / D1 về cũng làm chạy lại.
+- Đổi thành `technical-2`: kết quả cũ giữ nguyên, `ct-replay` bỏ qua vì khác phiên bản.
+- **Kiểm:** 1.580 thời điểm thật, xu hướng H4 / D1 khớp pandas 100 %, có đưa thêm nến tương lai vào để chắc nó bị bỏ. Đột biến 21/21 (lần đầu lọt 2, đã thêm test), giao diện 18/18. Xem trên bản chạy thử, cả khổ 375 px.
+- **Docker dev:** bốn job đầu của `technical-2` xong, cả ba khung đều dùng được. Chưa gặp mốc nến H4 đóng khi bot đang chạy (mốc đầu tiên: 12:00 UTC).
 
 ### 2026-12-22 — Bước 2: ANA-02, thẻ Phân tích kỹ thuật
 

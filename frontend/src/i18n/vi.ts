@@ -304,7 +304,7 @@ const vi = {
   },
   technical: {
     title: "Phân tích kỹ thuật {{symbol}} · H1",
-    desc: "Mô tả giá bằng quy tắc cố định trên nến 1 giờ đã đóng. Không phải dự báo hay lời khuyên mua/bán; các ngưỡng chưa được kiểm chứng trên crypto.",
+    desc: "Mô tả giá bằng quy tắc cố định trên nến 1 giờ đã đóng, có so với khung 4 giờ và 1 ngày. Không phải dự báo hay lời khuyên mua/bán; các ngưỡng chưa được kiểm chứng trên crypto.",
     status: { HEALTHY: "Mới", STALE: "CŨ", MISSING: "Chưa có", INVALID: "KHÔNG DÙNG ĐƯỢC" },
     loadError: "Không tải được kết quả phân tích",
     stale: "Không cập nhật được — đang hiện kết quả cũ.",
@@ -314,6 +314,15 @@ const vi = {
     trend: "Xu hướng",
     trendValue: { UP: "Đi lên", DOWN: "Đi xuống", FLAT: "Không rõ hướng" },
     trendNote: "EMA20 {{fast}} · EMA50 {{slow}}",
+    higher: "Xu hướng khung lớn",
+    unknown: "chưa biết",
+    alignment: {
+      ALIGNED: "H1 cùng chiều cả hai khung lớn",
+      PARTIAL: "không khung lớn nào ngược chiều H1, nhưng chưa cùng chiều cả hai",
+      AGAINST: "H1 NGƯỢC chiều ít nhất một khung lớn",
+      UNKNOWN: "chưa biết H1 thuận hay ngược",
+      NO_TREND: "H1 chưa rõ hướng nên không so được",
+    },
     structure: "Đỉnh và đáy gần nhất",
     structureValue: { BULLISH: "Cao dần", BEARISH: "Thấp dần", MIXED: "Lẫn lộn", UNKNOWN: "Chưa đủ" },
     structureNote: {
@@ -338,6 +347,7 @@ const vi = {
       NO_CANDLES: "chưa có nến nào",
       STALE_INPUT: "thiếu nến vừa đóng",
       INSUFFICIENT_HISTORY: "chưa đủ 500 nến",
+      HIGHER_TF_UNKNOWN: "chưa biết xu hướng khung lớn",
       MISSING_CANDLES: "thiếu nến ở giữa",
       FROZEN_PRICE: "giá đứng yên bất thường (4 nến giống hệt nhau)",
       RSI_OVERBOUGHT: "từ 70 trở lên (thường gọi là quá mua)",

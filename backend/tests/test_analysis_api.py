@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from crypto_trading.analysts.technical import ANALYST, VERSION, analyze
+from crypto_trading.analysts.technical import ANALYST, VERSION
 from crypto_trading.api.analysis import router
 from crypto_trading.api.app import create_app
 from crypto_trading.common.enums import BinanceEnv
@@ -46,7 +46,7 @@ def x(pg_repo):
 
 
 def out(rows=None, now=NOW, symbol="BTCUSDT"):
-    return analyze(walk() if rows is None else rows, symbol=symbol, now=now).model_dump(mode="json")
+    return run(walk() if rows is None else rows, now).model_dump(mode="json") | {"symbol": symbol}
 
 
 def test_nothing_yet_is_missing(x):
@@ -63,9 +63,13 @@ def test_result_is_shown_exactly_as_stored(x):
     f = d["features"]
     assert f["swings"][0].pop("open_time") == "2026-12-21T05:00:00Z"
     assert f["swings"][0] == {"kind": "LOW", "price": 1019.0}
-    assert {k: v for k, v in f.items() if k != "swings"} == {
-        k: v for k, v in o.features.items() if k not in ("swings", "ema50_slope_atr")}
-    assert d["drivers"] == ["TREND_FLAT", "STRUCTURE_MIXED"]
+    assert [h.pop("as_of") for h in f["higher"]] == ["2026-12-22T08:00:00Z", "2026-12-22T00:00:00Z"]
+    assert f["higher"] == [{k: v for k, v in h.items() if k != "as_of"}
+                           for h in o.features["higher"]]
+    skip = ("swings", "higher", "ema50_slope_atr")
+    assert {k: v for k, v in f.items() if k not in skip} == {
+        k: v for k, v in o.features.items() if k not in skip}
+    assert d["drivers"] == ["TREND_FLAT", "STRUCTURE_MIXED", "HIGHER_TF_NO_TREND"]
 
 
 def test_good_result_turns_stale_when_it_expires(x):
@@ -85,6 +89,15 @@ def test_unusable_input_gives_the_reason_and_no_numbers(x):
         "INVALID", ["INSUFFICIENT_HISTORY"], None, 0)
     x.now = T + 9 * H
     assert x.get()["status"] == "INVALID"
+
+
+def test_unknown_higher_timeframe_has_a_reason_and_no_trend(x):
+    x.save(run(walk(), higher={}).model_dump(mode="json"))
+    d = x.get()
+    assert (d["status"], d["quality_flags"]) == ("HEALTHY", ["HIGHER_TF_UNKNOWN"])
+    assert d["features"]["higher"][0] == {
+        "timeframe": "4h", "status": "MISSING", "reasons": ["NO_CANDLES"], "as_of": None,
+        "trend": None, "ema20": None, "ema50": None}
 
 
 def test_flags_are_passed_on(x):

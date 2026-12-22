@@ -595,6 +595,24 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * HigherOut
+         * @description ``trend`` là ``None`` khi khung này chưa biết; ``reasons`` nói vì sao.
+         */
+        HigherOut: {
+            /** As Of */
+            as_of: string | null;
+            /** Ema20 */
+            ema20: number | null;
+            /** Ema50 */
+            ema50: number | null;
+            /** Reasons */
+            reasons: string[];
+            status: components["schemas"]["SourceStatus"];
+            timeframe: components["schemas"]["Timeframe"];
+            /** Trend */
+            trend: ("UP" | "DOWN" | "FLAT") | null;
+        };
         /** JobOut */
         JobOut: {
             /**
@@ -1028,6 +1046,11 @@ export interface components {
         };
         /** TechnicalFeatures */
         TechnicalFeatures: {
+            /**
+             * Alignment
+             * @enum {string}
+             */
+            alignment: "ALIGNED" | "PARTIAL" | "AGAINST" | "UNKNOWN" | "NO_TREND";
             /** Atr14 */
             atr14: number;
             /** Atr Pct */
@@ -1038,6 +1061,8 @@ export interface components {
             ema20: number;
             /** Ema50 */
             ema50: number;
+            /** Higher */
+            higher: components["schemas"]["HigherOut"][];
             resistance: components["schemas"]["LevelOut"] | null;
             /** Rsi14 */
             rsi14: number;
