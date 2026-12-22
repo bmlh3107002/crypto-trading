@@ -27,6 +27,7 @@ from sqlalchemy import (
     String,
     Table,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
@@ -63,6 +64,7 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "official_news",
     "entry_block_log",
     "event_log",
+    "job_log",
 )
 
 
@@ -322,3 +324,35 @@ event_log = Table(
                     name="ck_event_log_times"),
 )
 Index("ix_event_log_known_at", event_log.c.known_at)
+
+# --- Các lần chạy job (ORC-02) -------------------------------------------------------------------
+# Ba chỉ mục duy nhất: mỗi lần thử chỉ bắt đầu một lần, chỉ kết thúc một lần; mỗi job chỉ có một kết
+# cục (``SUCCEEDED`` / ``DEAD``) → không bao giờ có hai kết quả cho một job.
+job_log = Table(
+    "job_log",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    Column("job_id", String(40), nullable=False),
+    Column("event_id", String(40), nullable=False),
+    Column("job_type", String(32), nullable=False),
+    Column("version", String(32), nullable=False),
+    Column("state", String(16), nullable=False),
+    Column("attempt", Integer, nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("error_code", String(64)),
+    Column("result", JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")),
+    CheckConstraint("state IN ('RUNNING', 'SUCCEEDED', 'FAILED', 'DEAD')",
+                    name="ck_job_log_state"),
+    CheckConstraint("attempt >= 1", name="ck_job_log_attempt"),
+    CheckConstraint("(state IN ('FAILED', 'DEAD')) = (error_code IS NOT NULL)",
+                    name="ck_job_log_error"),
+    CheckConstraint("(state = 'SUCCEEDED') = (result IS NOT NULL)", name="ck_job_log_result"),
+)
+Index("ix_job_log_event_id", job_log.c.event_id)
+Index("uq_job_log_start", job_log.c.job_id, job_log.c.attempt, unique=True,
+      postgresql_where=text("state = 'RUNNING'"), sqlite_where=text("state = 'RUNNING'"))
+Index("uq_job_log_end", job_log.c.job_id, job_log.c.attempt, unique=True,
+      postgresql_where=text("state <> 'RUNNING'"), sqlite_where=text("state <> 'RUNNING'"))
+Index("uq_job_log_final", job_log.c.job_id, unique=True,
+      postgresql_where=text("state IN ('SUCCEEDED', 'DEAD')"),
+      sqlite_where=text("state IN ('SUCCEEDED', 'DEAD')"))

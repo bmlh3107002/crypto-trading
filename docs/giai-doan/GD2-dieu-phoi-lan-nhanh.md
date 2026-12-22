@@ -21,9 +21,9 @@
 | FAST-06 | Thông cáo chính sách tiền tệ Fed ngoài lịch | `[x]` | DEC-26. `entry_gate.py::policy_block`; lý do `FED_UNSCHEDULED`, `FED_NEWS_UNKNOWN`. `tests/test_entry_gate.py` |
 | FAST-07 | Nhật ký chỉ-thêm các lần chặn / mở lại, để giải thích và kiểm lại sau | `[x]` | `safety/block_recorder.py` (luồng nền 2 giây, chỉ ghi khi đổi), bảng `entry_block_log`, `GET /api/blocks/history`, thẻ Lịch sử chặn. `tests/test_block_log.py` |
 | ORC-01 | Nhật ký sự kiện suy ra từ dữ liệu đã lưu, theo lúc hệ thống biết; khóa chống trùng | `[x]` | [`02-nhat-ky-su-kien.md`](../thiet-ke/02-nhat-ky-su-kien.md). `orchestrator/scanner.py` (luồng nền 10 giây), `storage/event_log.py`, bảng `event_log`. `tests/test_event_log.py` |
-| ORC-02 | Job bền vững: chống trùng, thử lại có giới hạn, quá hạn thì bỏ kết quả, khởi động lại không nhân đôi | `[ ]` | |
+| ORC-02 | Job bền vững: chống trùng, thử lại có giới hạn, quá hạn thì bỏ kết quả, khởi động lại không nhân đôi | `[x]` | [`03-job.md`](../thiet-ke/03-job.md). `orchestrator/jobs.py`, `storage/job_log.py`, bảng `job_log`. Chưa có bộ xử lý nào (GĐ3). `tests/test_jobs.py` |
 | ORC-03 | Chạy lại nhật ký (replay) cho kết quả giống hệt | `[ ]` | Gate |
-| DSH-03 | Trang trạng thái bộ điều phối | `[ ]` | |
+| DSH-03 | Trang trạng thái bộ điều phối | `[ ]` | Gồm cả loại job bị treo |
 
 ## Case
 
@@ -53,6 +53,13 @@
 | 2-C22 | Dòng commit chậm; giờ máy từng chạy nhanh rồi chỉnh lại | Không bỏ sót | `[x]` như trên |
 | 2-C23 | Sàn sửa nến / số đã lưu | Sự kiện mới cho phiên bản mới | `[x]` như trên |
 | 2-C24 | DB lỗi giữa lúc ghi nhật ký sự kiện | Không ghi dở, nhịp sau ghi đủ; log không lộ nội dung lỗi | `[x]` như trên |
+| 2-C25 | Khởi động lại, hoặc hai bộ chạy cùng lúc | Mỗi job chỉ có một kết quả | `[x]` `tests/test_jobs.py` |
+| 2-C26 | Bộ xử lý lỗi | Thử lại có chờ, hết lượt thì `DEAD`; không cản job khác | `[x]` như trên |
+| 2-C27 | Bộ xử lý quá hạn / treo | Bỏ kết quả trễ, không chạy chồng, loại job khác vẫn chạy | `[x]` như trên |
+| 2-C28 | Backend bị giết giữa lúc chạy; job cứ làm sập backend | Tính là một lần hỏng rồi thử lại; hết lượt thì bỏ | `[x]` như trên; `kill -9` thật |
+| 2-C29 | DB lỗi trước khi lưu kết quả | Chạy lại sau, không nhân đôi, log không lộ nội dung lỗi | `[x]` như trên |
+| 2-C30 | Kết quả không dùng được (không phải dict, NaN, quá lớn) | Tính là hỏng, không lưu | `[x]` như trên |
+| 2-C31 | Nạp bù nhiều nến; sàn sửa nến cũ | Chỉ chạy cho sự kiện biết sau cùng của mỗi chủ thể | `[x]` như trên |
 
 ## Gate GĐ2
 
@@ -153,3 +160,12 @@
 - **Docker thật:** migration 0008 chạy trên dữ liệu đang có; 137 sự kiện, khớp đúng số dòng từng bảng gốc (13 nến, 30 số, 59 lịch, 30 tin Fed, 1 trạng thái sàn, 4 bộ lọc). Khởi động lại không sinh trùng.
 - Không đổi API, không đổi giao diện.
 - Kết quả: backend 1221 passed, ruff sạch.
+
+### 2026-12-22 — ORC-02: job chạy theo sự kiện
+
+- **Nguồn:** `gold_trading@72b7dd2` `orchestrator/dispatcher.py` (thử lại, hạn giờ, chỉ chạy cái mới nhất); code viết lại. Khác: việc đang chờ được tính lại từ DB mỗi nhịp thay vì giữ trong RAM; job quá hạn không treo cả vòng; kết quả nằm cùng dòng `SUCCEEDED`; loại job chưa có bộ xử lý thì không tạo dòng nào.
+- **Đột biến:** 49/50, cái còn lại (dừng app mà vẫn nhận job mới) đã thêm test.
+- **Giết tiến trình thật** (`kill -9`) trên bản sao nhật ký thật 137 sự kiện, bộ xử lý giả gây lỗi, treo và tự giết ngẫu nhiên: 7 lần bị giết, 17 lần lỗi, 4 lần quá hạn → đủ 137 kết quả, không trùng, không lẫn sự kiện.
+- **Docker thật:** migration 0009 chạy trên dữ liệu đang có, không cảnh báo; `job_log` trống đúng như thiết kế.
+- Không đổi API, không đổi giao diện.
+- Kết quả: backend 1267 passed, ruff sạch.

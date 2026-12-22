@@ -1,4 +1,5 @@
-"""Luồng nền ghi nhật ký sự kiện (ORC-01). DB lỗi → nhịp sau quét lại từ mốc cũ, không mất gì."""
+"""Luồng nền của bộ điều phối: ghi nhật ký sự kiện (ORC-01) rồi chạy job (ORC-02). DB lỗi → nhịp sau
+quét lại từ mốc cũ, không mất gì."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ import threading
 from collections import Counter
 
 from crypto_trading.common.time import Clock, utcnow
+from crypto_trading.orchestrator.jobs import JobRunner
 from crypto_trading.storage.event_log import EventLogStore
 
 log = logging.getLogger("crypto_trading.events")
@@ -15,8 +17,9 @@ TICK = 10.0
 
 
 class EventScanner:
-    def __init__(self, store: EventLogStore, *, clock: Clock = utcnow) -> None:
-        self._store, self._clock = store, clock
+    def __init__(self, store: EventLogStore, jobs: JobRunner, *,
+                 clock: Clock = utcnow) -> None:
+        self._store, self._jobs, self._clock = store, jobs, clock
         self._error: str | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -40,6 +43,7 @@ class EventScanner:
     def _loop(self) -> None:
         while not self._stop.is_set():
             self.run_once()
+            self._jobs.run_once()
             self._stop.wait(TICK)
 
     def start(self) -> None:
@@ -49,5 +53,6 @@ class EventScanner:
 
     def stop(self, timeout: float = 5.0) -> None:
         self._stop.set()
+        self._jobs.stop()
         if self._thread is not None:
             self._thread.join(timeout)

@@ -9,7 +9,7 @@
 
 - **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 37 case, Gate, DEC-01..11). **Xong:** CORE-01..04, DB-01..04, SAF-01..03, MOD-01, MOD-02, SEC-01..03, SEC-05, BNG-01, BNG-02, OPS-01, OPS-02, OPS-04..08, DSH-01; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). Tiếp: **Gate trên máy Windows** (checklist `deploy/README.md` mục 9) → người dùng xác nhận đóng GĐ0.
 - **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (làm song song khi Gate GĐ0 chờ máy Windows, DEC-13). **Xong:** BNG-03, ING-01..10, ING-12, ING-13 (nến, giá sống, bộ lọc sàn, chênh lệch, funding, open interest, long/short, lịch kinh tế Mỹ, trạng thái nguồn), DSH-02; một phần: ING-11 (có tin Fed, sàn đang bảo trì, lịch gỡ cặp; thiếu thông báo bảo trì hẹn trước — cần khóa API, DEC-15). Tiếp: chạy ≥ 5 ngày trên máy thật (Gate).
-- **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (song song, DEC-19). **Xong:** FAST-01, 02, 04..07 (cổng chặn mở lệnh mới: lịch tin, bảo trì, gỡ cặp, giá sống, nến, giá chạy mạnh, funding, Fed ngoài lịch; nhật ký chặn), ORC-01 (nhật ký sự kiện). Tiếp: ORC-02; FAST-03 chờ đủ số đo chênh lệch.
+- **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (song song, DEC-19). **Xong:** FAST-01, 02, 04..07 (cổng chặn mở lệnh mới: lịch tin, bảo trì, gỡ cặp, giá sống, nến, giá chạy mạnh, funding, Fed ngoài lịch; nhật ký chặn), ORC-01, 02 (nhật ký sự kiện, job; chưa có bộ xử lý nào). Tiếp: ORC-03, DSH-03; FAST-03 chờ đủ số đo chênh lệch.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -49,4 +49,4 @@ cd binance_gateway && uv sync && uv run pytest -q && uv run ruff check .
 cd frontend && npm install && npm run check && npm run build
 ```
 
-Kết quả lần cuối (2026-12-22): backend 1221 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 107 passed, frontend 85 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-22): backend 1267 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 107 passed, frontend 85 passed + build đạt, ruff sạch.

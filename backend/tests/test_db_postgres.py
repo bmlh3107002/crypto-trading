@@ -15,8 +15,10 @@ from sqlalchemy.pool import NullPool
 from crypto_trading.common.enums import BinanceEnv, Metric, OfficialSource
 from crypto_trading.ingestion.sources.fed_news import NewsItem
 from crypto_trading.orchestrator.events import Event, EventType
+from crypto_trading.orchestrator.jobs import JobRow, JobState
 from crypto_trading.storage.block_log import BlockLogStore, LogRow
 from crypto_trading.storage.candles import CandleStore
+from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
 from crypto_trading.storage.official import CalendarStore, NewsStore
@@ -55,6 +57,7 @@ def seed(repo: SqlRepository) -> None:
         conn.execute(insert(event_log).values(
             event_id=event.event_id, event_type="X", subject="s", version="v", occurred_at=T0,
             known_at=T0, recorded_at=T0, payload={}))
+    JobLogStore(repo).write(JobRow("j", event.event_id, "X", "1", JobState.RUNNING, 1, T0))
 
 
 def test_lost_network_to_db_is_an_error_not_a_hang(pg_repo):

@@ -15,6 +15,7 @@ from crypto_trading.ingestion.candles import Series
 from crypto_trading.ingestion.sources.base import CalendarEntry
 from crypto_trading.ingestion.sources.fed_news import NewsItem
 from crypto_trading.orchestrator.events import Event, EventType
+from crypto_trading.orchestrator.jobs import JobRunner
 from crypto_trading.orchestrator.scanner import EventScanner
 from crypto_trading.storage import event_log as module
 from crypto_trading.storage.candles import CandleStore
@@ -252,7 +253,7 @@ def test_db_refuses_impossible_times(pg_repo, occurred, known, recorded):
 # --- luồng nền -----------------------------------------------------------------------------------
 
 def test_db_error_is_logged_once_and_the_next_tick_catches_up(x, monkeypatch, caplog):
-    scanner = EventScanner(x.log, clock=lambda: T0 + H)
+    scanner = EventScanner(x.log, JobRunner(None, None, ()), clock=lambda: T0 + H)
     real = EventLogStore.scan
 
     def boom(*_):
