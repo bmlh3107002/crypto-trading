@@ -63,7 +63,8 @@ Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_
 - Bộ lọc sàn / giới hạn weight **khác nhau giữa testnet và mainnet** (đo 2026-12-15) → luôn đọc từ `exchangeInfo` của môi trường đang dùng.
 - Route mới mặc định cần đăng nhập. Thêm route công khai = sửa `auth/web.py::PUBLIC_PATHS` **và** test `test_public_paths_are_exactly_the_allowed_ones`. Thao tác nguy hiểm gọi `app.state.auth.require_reauth(request)`.
 - Test API: `TestClient(app, base_url=CT_PUBLIC_URL, headers={"Origin": CT_PUBLIC_URL})`; băm mật khẩu test dùng `n=2**14` cho nhanh.
-- Code gửi lệnh vào (GĐ9) phải gọi `EntryGate.allows_new_orders(symbol)` (`app.state.entry_gate`, đã gồm công tắc Safety) **ngay trước** khi gửi; không cache kết quả. `SafetySupervisor.allows_new_orders()` một mình là **chưa đủ**. Lý do chặn mới → thêm vào `EntryGate._blocks`.
+- Code gửi lệnh vào (GĐ9) phải gọi `EntryGate.allows_new_orders(symbol)` (`app.state.entry_gate`, đã gồm công tắc Safety) **ngay trước** khi gửi; không cache kết quả. `SafetySupervisor.allows_new_orders()` một mình là **chưa đủ**. Lý do chặn mới → thêm vào `EntryGate._blocks` + nhãn tiếng Việt `entryBlock.reason` (không cần migration).
+- Kết nối DB dùng `PG_TIMEOUTS` (`storage/repository.py`): mất mạng thành lỗi sau vài giây, không treo.
 - Ghi chuyển Safety / Mode: luôn đặt `prev_*_id` = sự kiện cuối đã đọc; `StaleStateError` → đọc lại, không ghi đè.
 - Nến: chỉ ghi qua `CandleStore.ingest`, đọc qua `CandleStore.read(as_of=…)`; giá là `Decimal`, không đổi sang float khi tính tiền. "Đã đóng" xét theo giờ server Binance.
 - WebSocket Binance: `/public` cho sổ lệnh, `/market` cho kline / mark price; sai đường dẫn thì **nối được nhưng không có tin**. Luồng mới thêm vào `_STREAM` của `binance_gateway/stream.py`.

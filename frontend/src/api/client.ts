@@ -9,6 +9,8 @@ export type SpreadOut = components["schemas"]["SpreadOut"];
 export type CalendarOut = components["schemas"]["CalendarOut"];
 export type CalendarEventOut = components["schemas"]["CalendarEventOut"];
 export type NewsView = components["schemas"]["NewsView"];
+export type BlockHistory = components["schemas"]["BlockHistory"];
+export type BlockSpan = components["schemas"]["BlockSpanOut"];
 export type LiveView = components["schemas"]["LiveView"];
 export type Timeframe = components["schemas"]["Timeframe"];
 export type SafetyView = components["schemas"]["SafetyView"];
@@ -99,6 +101,7 @@ export const api = {
   spread: (symbol: string) => request<SpreadOut>(`/api/market/spread?symbol=${symbol}`),
   calendar: () => request<CalendarOut>("/api/official/calendar?days=30"),
   news: () => request<NewsView>("/api/official/news?limit=8"),
+  blockHistory: () => request<BlockHistory>("/api/blocks/history?limit=20"),
   safety: () => request<SafetyView>("/api/safety"),
   safetyCommand: (action: SafetyCommand["action"]) => request<SafetyView>("/api/safety", post({ action })),
 };

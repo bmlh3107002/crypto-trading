@@ -51,6 +51,11 @@ def _aware(value: Any) -> Any:
 def _row(r: Mapping[str, Any], *, drop: tuple[str, ...] = ("seq",)) -> dict[str, Any]:
     return {k: _aware(v) for k, v in r.items() if k not in drop}
 
+#: Mất mạng tới DB phải thành **lỗi** sau vài giây, không treo tới khi mạng về (đo 2026-12-22: ngắt
+#: 25 giây thì truy vấn treo gần 1 phút). Không giới hạn câu lệnh chạy lâu nhưng mạng vẫn tốt.
+PG_TIMEOUTS = {"connect_timeout": 3, "tcp_user_timeout": 5000, "keepalives": 1,
+               "keepalives_idle": 5, "keepalives_interval": 2, "keepalives_count": 2}
+
 
 class SqlRepository:
     def __init__(self, engine: Engine) -> None:
@@ -64,7 +69,8 @@ class SqlRepository:
 
     @classmethod
     def from_url(cls, url: str) -> SqlRepository:
-        return cls(create_engine(url, pool_pre_ping=True))
+        pg = url.startswith("postgresql")
+        return cls(create_engine(url, pool_pre_ping=True, connect_args=PG_TIMEOUTS if pg else {}))
 
     def create_all(self) -> None:
         """Chỉ dùng cho test SQLite. Môi trường thật dùng Alembic (có trigger chỉ-thêm)."""

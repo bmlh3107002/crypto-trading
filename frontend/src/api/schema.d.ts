@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/blocks/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_api_blocks_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -279,11 +296,45 @@ export interface components {
          * @enum {string}
          */
         BinanceEnv: "TESTNET" | "MAINNET";
+        /** BlockHistory */
+        BlockHistory: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Spans */
+            spans: components["schemas"]["BlockSpanOut"][];
+        };
         /**
          * BlockReason
          * @enum {string}
          */
-        BlockReason: "CALENDAR_HIGH" | "CALENDAR_MEDIUM" | "CALENDAR_WHOLE_DAY" | "CALENDAR_UNKNOWN" | "MAINTENANCE" | "MAINTENANCE_UNKNOWN" | "DELIST" | "PAIR_UNUSABLE" | "GATE_ERROR";
+        BlockReason: "CALENDAR_HIGH" | "CALENDAR_MEDIUM" | "CALENDAR_WHOLE_DAY" | "CALENDAR_UNKNOWN" | "MAINTENANCE" | "MAINTENANCE_UNKNOWN" | "DELIST" | "PAIR_UNUSABLE" | "PRICE_STALE" | "CANDLES_BAD" | "GATE_ERROR";
+        /**
+         * BlockSpanOut
+         * @description ``ended_at`` = ``None``: đang chặn; nếu ``interrupted`` thì backend đã dừng giữa chừng, không
+         *     biết hết lúc nào.
+         */
+        BlockSpanOut: {
+            /** Ended At */
+            ended_at: string | null;
+            /** Event */
+            event: string | null;
+            /** Interrupted */
+            interrupted: boolean;
+            /** Reason */
+            reason: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Symbol */
+            symbol: string | null;
+            /** Until */
+            until: string | null;
+        };
         /**
          * CalendarEventOut
          * @description ``all_day``: chưa chắc giờ, ``event_at`` = 0:00 giờ New York. ``removed``: đã biến mất khỏi
@@ -946,6 +997,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_api_blocks_history_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockHistory"];
                 };
             };
             /** @description Validation Error */

@@ -14,6 +14,7 @@ from sqlalchemy.pool import NullPool
 
 from crypto_trading.common.enums import BinanceEnv, Metric, OfficialSource
 from crypto_trading.ingestion.sources.fed_news import NewsItem
+from crypto_trading.storage.block_log import BlockLogStore, LogRow
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
@@ -46,6 +47,15 @@ def seed(repo: SqlRepository) -> None:
     from tests.test_calendar import entry
     CalendarStore(repo).sync(OfficialSource.BLS_CALENDAR, [entry()], T0)
     NewsStore(repo).write(OfficialSource.FED_NEWS, [NewsItem("k", "t", "", None, None)], T0)
+    BlockLogStore(repo).write([LogRow("eb_1", T0, "START")])
+
+
+def test_lost_network_to_db_is_an_error_not_a_hang(pg_repo):
+    url = pg_repo.engine.url.render_as_string(hide_password=False)
+    with SqlRepository.from_url(url).engine.connect() as conn:
+        got = conn.connection.driver_connection.info.get_parameters()
+    assert (got["connect_timeout"], got["tcp_user_timeout"], got["keepalives_idle"]) == (
+        "3", "5000", "5")
 
 
 def test_timescaledb_extension_present(pg_repo):

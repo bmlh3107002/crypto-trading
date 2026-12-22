@@ -2,6 +2,7 @@ import { OctagonX, Pause, Play } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, type SafetyCommand, type SafetyView, type Status } from "../api/client";
+import { BlockHistoryCard } from "../components/overview/BlockHistoryCard";
 import { CalendarCard } from "../components/overview/CalendarCard";
 import { EntryBlocks } from "../components/overview/EntryBlocks";
 import { NewsCard } from "../components/overview/NewsCard";
@@ -143,6 +144,7 @@ export function OverviewPage({
           <CalendarCard />
           <NewsCard />
           <ControlPanel state={s.safety} onChanged={refresh} />
+          <BlockHistoryCard />
           <SafetyHistory view={safety.data} />
         </>
       )}

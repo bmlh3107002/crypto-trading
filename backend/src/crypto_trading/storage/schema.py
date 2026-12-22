@@ -61,6 +61,7 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "market_metrics",
     "calendar_events",
     "official_news",
+    "entry_block_log",
 )
 
 
@@ -282,4 +283,22 @@ official_news = Table(
     CheckConstraint(_in("source", (OfficialSource.FED_NEWS, OfficialSource.BINANCE_STATUS)),
                     name="ck_news_source"),
     CheckConstraint("revision >= 0", name="ck_news_revision"),
+)
+
+# --- Nhật ký chặn mở lệnh mới (FAST-07) ----------------------------------------------------------
+# ``START``: backend khởi động (mọi lần chặn trước đó hết hiệu lực, không biết hết lúc nào).
+# ``reason`` không ràng buộc theo danh sách: thêm lý do chặn mới không cần migration.
+entry_block_log = Table(
+    "entry_block_log",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    Column("log_id", String(64), nullable=False, unique=True),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("kind", String(16), nullable=False),
+    Column("reason", String(32)),
+    Column("symbol", String(20)),
+    Column("event", String(32)),
+    Column("until", DateTime(timezone=True)),
+    CheckConstraint("kind IN ('START', 'BLOCKED', 'CLEARED')", name="ck_block_log_kind"),
+    CheckConstraint("(kind = 'START') = (reason IS NULL)", name="ck_block_log_reason"),
 )

@@ -1,9 +1,9 @@
-"""Cổng mở lệnh mới (FAST-01): ``docs/thiet-ke/01-chan-lenh-theo-tin.md`` (DEC-16, 17, 20..23).
+"""Cổng mở lệnh mới (FAST-01, FAST-02). Chính sách: ``docs/thiet-ke/01-chan-lenh-theo-tin.md``.
 
 Lệnh mới chỉ được phép khi Safety ``ACTIVE`` **và** không có lý do chặn nào đang hiệu lực. Lý do
-chặn được **tính lại mỗi lần đọc** từ lịch, trạng thái nguồn và bộ lọc sàn: tự hết khi hết nguyên
-nhân, không đổi công tắc Safety. Không đọc được → chặn. Không ảnh hưởng thao tác bảo vệ (hủy lệnh
-chờ, đóng vị thế).
+chặn được **tính lại mỗi lần đọc** từ lịch, trạng thái nguồn, bộ lọc sàn, giá sống và nến: tự hết
+khi hết nguyên nhân, không đổi công tắc Safety. Không đọc được → chặn. Không ảnh hưởng thao tác
+bảo vệ (hủy lệnh chờ, đóng vị thế).
 """
 
 from __future__ import annotations
@@ -17,6 +17,8 @@ from zoneinfo import ZoneInfo
 
 from crypto_trading.common.enums import EconomicEvent, SourceStatus
 from crypto_trading.common.time import Clock, utcnow
+from crypto_trading.ingestion.candle_feed import CandleFeed
+from crypto_trading.ingestion.live import LivePrices
 from crypto_trading.ingestion.official_feed import OfficialFeed, maintenance_state, unknown_events
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.storage.official import CalendarRow, CalendarStore, NewsStore
@@ -26,6 +28,8 @@ ET = ZoneInfo("America/New_York")
 _MIN = timedelta(minutes=1)
 #: DEC-16: (chặn trước, chặn sau) giờ công bố.
 HIGH, MEDIUM = (15 * _MIN, 15 * _MIN), (5 * _MIN, 10 * _MIN)
+#: Xét lâu hơn chừng này (DB treo) → câu trả lời đã cũ, coi như không xét được.
+MAX_EVAL = timedelta(seconds=5)
 #: Ngày đổi giờ mùa đông dài 25 giờ.
 _LOOKBACK = timedelta(hours=26)
 
@@ -41,6 +45,10 @@ class BlockReason(StrEnum):
     DELIST = "DELIST"
     #: Bộ lọc sàn không ``HEALTHY``: cặp ngừng giao dịch, hoặc không biết có lịch gỡ hay không.
     PAIR_UNUSABLE = "PAIR_UNUSABLE"
+    #: Giá mua/bán hoặc mark price không có tin mới trong 10 giây (WebSocket đứt, đứng, tin trễ).
+    PRICE_STALE = "PRICE_STALE"
+    #: Có khung nến chưa có dữ liệu, trễ quá 2 phút sau giờ đóng, hoặc thiếu nến.
+    CANDLES_BAD = "CANDLES_BAD"
     #: Không xét được các lý do trên (DB lỗi…).
     GATE_ERROR = "GATE_ERROR"
 
@@ -86,23 +94,28 @@ def calendar_block(row: CalendarRow, now: datetime) -> EntryBlock | None:
 
 class EntryGate:
     def __init__(self, safety: SafetySwitch, calendar: CalendarStore, news: NewsStore,
-                 official: OfficialFeed | None, rules: RulesFeed | None, symbols: tuple[str, ...],
-                 *, clock: Clock = utcnow) -> None:
+                 official: OfficialFeed | None, rules: RulesFeed | None,
+                 live: LivePrices | None, candles: CandleFeed | None, symbols: tuple[str, ...], *,
+                 clock: Clock = utcnow) -> None:
         self._safety, self._calendar, self._news = safety, calendar, news
         self._official, self._rules, self._symbols = official, rules, symbols
-        self._clock = clock
+        self._live, self._candles, self._clock = live, candles, clock
 
     def blocks(self) -> list[EntryBlock]:
         """Mọi lý do đang chặn (ngoài công tắc Safety). Không ném lỗi: không xét được → chặn, và
         Dashboard vẫn xem được trạng thái Safety."""
         try:
-            return self._blocks()
+            started = self._clock()
+            out = self._blocks(started)
+            if not timedelta(0) <= self._clock() - started <= MAX_EVAL:
+                raise TimeoutError
+            return out
         except Exception as e:  # noqa: BLE001 — mặc định an toàn
             log.error("không xét được cổng mở lệnh", extra={"error_type": type(e).__name__})
             return [EntryBlock(BlockReason.GATE_ERROR)]
 
-    def _blocks(self) -> list[EntryBlock]:
-        now, R = self._clock(), BlockReason
+    def _blocks(self, now: datetime) -> list[EntryBlock]:
+        R = BlockReason
         out = [EntryBlock(R.CALENDAR_UNKNOWN, event=e)  # DEC-22
                for e in unknown_events(self._official.views() if self._official else [])]
         rows = self._calendar.read(as_of=now, start=now - _LOOKBACK, end=now + HIGH[0] + _MIN)
@@ -110,12 +123,20 @@ class EntryGate:
         maintenance, _ = maintenance_state(self._official, self._news, now)
         if maintenance is not False:  # DEC-23: không biết cũng chặn
             out.append(EntryBlock(R.MAINTENANCE if maintenance else R.MAINTENANCE_UNKNOWN))
+        series = self._candles.views if self._candles is not None else []
+        ok = SourceStatus.HEALTHY
         for s in self._symbols:
             views = self._rules.views(s) if self._rules is not None else []
             if any(v.rules is not None and v.rules.delist_at is not None for v in views):  # DEC-17
                 out.append(EntryBlock(R.DELIST, s))
-            if not views or any(v.status is not SourceStatus.HEALTHY for v in views):
+            if not views or any(v.status is not ok for v in views):
                 out.append(EntryBlock(R.PAIR_UNUSABLE, s))
+            if self._live is None or self._live.quote(s)[1] is not ok \
+                    or self._live.mark(s)[1] is not ok:
+                out.append(EntryBlock(R.PRICE_STALE, s))
+            mine = [c.status for c in series if c.symbol == s]
+            if not mine or any(c is not ok for c in mine):
+                out.append(EntryBlock(R.CANDLES_BAD, s))
         return out
 
     def allowed_symbols(self, blocks: list[EntryBlock]) -> list[str]:

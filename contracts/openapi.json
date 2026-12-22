@@ -93,6 +93,28 @@
         "title": "BinanceEnv",
         "type": "string"
       },
+      "BlockHistory": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/BlockSpanOut"
+            },
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "spans"
+        ],
+        "title": "BlockHistory",
+        "type": "object"
+      },
       "BlockReason": {
         "enum": [
           "CALENDAR_HIGH",
@@ -103,10 +125,87 @@
           "MAINTENANCE_UNKNOWN",
           "DELIST",
           "PAIR_UNUSABLE",
+          "PRICE_STALE",
+          "CANDLES_BAD",
           "GATE_ERROR"
         ],
         "title": "BlockReason",
         "type": "string"
+      },
+      "BlockSpanOut": {
+        "description": "``ended_at`` = ``None``: đang chặn; nếu ``interrupted`` thì backend đã dừng giữa chừng, không\nbiết hết lúc nào.",
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event"
+          },
+          "interrupted": {
+            "title": "Interrupted",
+            "type": "boolean"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "reason",
+          "symbol",
+          "event",
+          "until",
+          "started_at",
+          "ended_at",
+          "interrupted"
+        ],
+        "title": "BlockSpanOut",
+        "type": "object"
       },
       "CalendarEventOut": {
         "description": "``all_day``: chưa chắc giờ, ``event_at`` = 0:00 giờ New York. ``removed``: đã biến mất khỏi\nlịch của nguồn (hoãn / hủy).",
@@ -1921,6 +2020,51 @@
         "summary": "Reauth",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/blocks/history": {
+      "get": {
+        "operationId": "history_api_blocks_history_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History",
+        "tags": [
+          "blocks"
         ]
       }
     },

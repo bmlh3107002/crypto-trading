@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from crypto_trading.api import blocks as blocks_api
 from crypto_trading.api import market as market_api
 from crypto_trading.api import official as official_api
 from crypto_trading.api import safety as safety_api
@@ -45,8 +46,10 @@ from crypto_trading.ops.clock import BinanceClockState, ClockMonitor, HostState
 from crypto_trading.ops.disk import DEFAULT_PATHS, DiskState, disk_usage
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, KeyCheckSnapshot, KeyCheckView
 from crypto_trading.ops.logging import CorrelationMiddleware
+from crypto_trading.safety.block_recorder import BlockRecorder
 from crypto_trading.safety.entry_gate import BlockReason, EntryGate
 from crypto_trading.safety.supervisor import SafetySupervisor
+from crypto_trading.storage.block_log import BlockLogStore
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import SpreadStore
 from crypto_trading.storage.metrics import MetricStore
@@ -161,8 +164,11 @@ def create_app(
     auth = AuthService(auth_config, repo, clock=clock, verify=verify)
     safety = SafetySupervisor(repo, SAFETY_POLICY, clock=clock)
     modes = ModeManager(repo, clock=clock)
-    gate = EntryGate(safety, CalendarStore(repo), NewsStore(repo), official, rules_feed, SYMBOLS,
+    gate = EntryGate(safety, CalendarStore(repo), NewsStore(repo), official, rules_feed,
+                     live_feed.prices if live_feed is not None else None, candle_feed, SYMBOLS,
                      clock=clock)
+    block_log = BlockLogStore(repo)
+    recorder = BlockRecorder(gate, block_log, clock=clock)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -170,14 +176,14 @@ def create_app(
         if presence is not None and not presence.acquire():
             raise StartupError("Đã có backend khác đang chạy trên DB này (khóa có mặt bị giữ)")
         for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread,
-                  positioning, official):
+                  positioning, official, recorder):
             if m is not None:
                 m.start()
         try:
             yield
         finally:
-            for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread,
-                  positioning, official):
+            for m in (recorder, key_monitor, clock_monitor, candle_feed, live_feed, rules_feed,
+                      spread, positioning, official):
                 if m is not None:
                     m.stop()
             if presence is not None:
@@ -248,6 +254,7 @@ def create_app(
 
     app.include_router(auth.router())
     app.include_router(safety_api.router(repo, safety, auth, clock))
+    app.include_router(blocks_api.router(block_log, clock))
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,
                                          SpreadStore(repo), positioning, MetricStore(repo)))
     app.include_router(official_api.router(CalendarStore(repo), official, clock,

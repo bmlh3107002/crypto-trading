@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CalendarEventOut, CalendarOut, NewsView } from "../../api/client";
+import { BlockHistoryCard } from "./BlockHistoryCard";
 import { CalendarCard } from "./CalendarCard";
 import { EntryBlocks } from "./EntryBlocks";
 import { NewsCard } from "./NewsCard";
@@ -183,5 +184,37 @@ describe("EntryBlocks", () => {
   it("không có lý do chặn → không hiện gì", () => {
     render(<EntryBlocks blocks={[]} />);
     expect(screen.queryByTestId("entry-blocks")).not.toBeInTheDocument();
+  });
+});
+
+describe("BlockHistoryCard", () => {
+  function history(spans: unknown[], status = 200) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ as_of: "2026-12-22T00:00:00Z", spans }), { status })),
+    );
+    render(<BlockHistoryCard />);
+  }
+  const span = { reason: "PRICE_STALE", symbol: "BTCUSDT", event: null, until: null, started_at: "2026-12-22T00:00:00Z", ended_at: null, interrupted: false };
+
+  it("đã hết, đang chặn, và không rõ hết lúc nào", async () => {
+    history([
+      span,
+      { ...span, started_at: "2026-12-21T00:00:00Z", interrupted: true },
+      { ...span, symbol: null, reason: "MA_LA", event: "CPI", ended_at: "2026-12-20T00:15:00Z" },
+    ]);
+    const rows = await screen.findAllByTestId("block-span");
+    expect(rows[0]).toHaveTextContent("đang chặn");
+    expect(rows[0]).toHaveTextContent("BTCUSDT: giá sống đứng hoặc mất");
+    expect(rows[1]).toHaveTextContent("không rõ (backend đã dừng)");
+    expect(rows[2]).toHaveTextContent("Mọi cặp: MA_LA — Lạm phát CPI");
+    expect(rows[2]).not.toHaveTextContent(/đang chặn|không rõ/);
+  });
+
+  it("rỗng và lỗi là hai chuyện khác nhau", async () => {
+    history([]);
+    expect(await screen.findByText("Chưa ghi lần chặn nào.")).toBeInTheDocument();
+    history([], 500);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Không tải được");
   });
 });

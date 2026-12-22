@@ -4,14 +4,23 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from binance_gateway.errors import GatewayError
 from fastapi.testclient import TestClient
 
 from crypto_trading.api.app import create_app
-from crypto_trading.common.enums import BinanceEnv, EconomicEvent, OfficialSource
+from crypto_trading.common.enums import BinanceEnv, EconomicEvent, OfficialSource, Timeframe
+from crypto_trading.common.time import to_epoch_ms
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
+from crypto_trading.ingestion.candle_feed import (
+    ALL_SERIES,
+    CandleFeed,
+    SeriesState,
+    expected_open,
+)
+from crypto_trading.ingestion.live import LivePrices
 from crypto_trading.ingestion.official_feed import (
     Job,
     OfficialFeed,
@@ -31,6 +40,7 @@ from crypto_trading.storage.market_facts import RulesStore
 from crypto_trading.storage.official import CalendarRow, CalendarStore, NewsStore
 from tests.test_auth import HASH, PASSWORD, URL
 from tests.test_calendar import DATES, ICS
+from tests.test_live import DEPTH, MARK, put
 from tests.test_market_facts import BTC, INFO, MAIN, TEST, change
 
 ETH = "ETHUSDT"
@@ -104,8 +114,12 @@ class World:
             clock=clock)
         self.rules = RulesFeed({e: type("X", (), {"exchange_info": lambda _, e=e: self.info[e]})()
                                 for e in self.info}, RulesStore(repo), (BTC, ETH), clock=clock)
-        self.gate = EntryGate(self, self.calendar, self.news, self.feed, self.rules, (BTC, ETH),
-                              clock=clock)
+        self.live = LivePrices((BTC, ETH), clock=clock)
+        self.silent: set[tuple[str, str]] = set()  # (cặp, loại tin) đang im
+        self.candles = CandleFeed(None, None, clock=clock)
+        self.bad_series: dict = {}
+        self.gate = EntryGate(self, self.calendar, self.news, self.feed, self.rules, self.live,
+                              self.candles, (BTC, ETH), clock=clock)
         self.refresh()
 
     def allows_new_orders(self):  # công tắc Safety
@@ -127,6 +141,17 @@ class World:
             self.feed.run_due(s)
         self.rules._next.clear()
         self.rules.run_due()
+        self.tick()
+        for s in ALL_SERIES:
+            good = SeriesState(expected_open(self.now, s.timeframe))
+            self.candles._set(s, self.bad_series.get((s.symbol, s.timeframe), good))
+
+    def tick(self):
+        for s in (BTC, ETH):
+            for msg, kind in ((DEPTH, "depth5@500ms"), (MARK, "markPrice@1s")):
+                if (s, kind[:4]) not in self.silent:
+                    self.live.handle(f"{s.lower()}@{kind}",
+                                     put(msg, ["E"], to_epoch_ms(self.now)) | {"s": s})
 
     def at(self, now):
         self.now = now
@@ -215,10 +240,63 @@ def test_rules_too_old_block_every_pair(w):
     assert w.allowed() == []
 
 
+# --- FAST-02: giá sống, nến -----------------------------------------------------------------------
+
+@pytest.mark.parametrize("kind", ["dept", "mark"])
+def test_silent_price_stream_blocks_only_that_pair(w, kind):
+    w.silent = {(BTC, kind)}
+    w.now += 10 * SEC
+    w.tick()
+    assert w.gate.blocks() == [] and w.allowed() == [BTC, ETH]
+    w.now += SEC
+    w.tick()
+    assert [(b.reason, b.symbol, b.until) for b in w.gate.blocks()] == [(R.PRICE_STALE, BTC, None)]
+    assert w.allowed() == [ETH]
+    w.silent = set()
+    w.tick()
+    assert w.gate.blocks() == []
+
+
+def test_messages_still_arriving_but_old_are_stale(w):
+    # Luồng đứng ở phía sàn: tin vẫn tới nhưng giờ sự kiện không tiến.
+    w.now += 11 * SEC
+    w.live.handle("btcusdt@depth5@500ms", put(DEPTH, ["E"], to_epoch_ms(w.now - 11 * SEC)))
+    assert {b.reason for b in w.gate.blocks()} == {R.PRICE_STALE} and w.allowed() == []
+
+
+def test_price_never_received(w):
+    w.gate._live = LivePrices((BTC, ETH), clock=lambda: w.now)
+    assert {(b.reason, b.symbol) for b in w.gate.blocks()} == {(R.PRICE_STALE, BTC),
+                                                               (R.PRICE_STALE, ETH)}
+
+
+@pytest.mark.parametrize("tf", list(Timeframe))
+@pytest.mark.parametrize("state", ["none", "late", "gap"])
+def test_any_bad_candle_series_blocks_that_pair(w, tf, state):
+    last = expected_open(w.now, tf)
+    w.bad_series = {(ETH, tf): {"none": SeriesState(), "gap": SeriesState(last, missing=1),
+                                "late": SeriesState(last - 24 * H)}[state]}
+    assert w.at(w.now) == {(R.CANDLES_BAD, ETH, None)} and w.allowed() == [BTC]
+
+
+def test_candle_two_minutes_after_close(w):
+    w.now = AT.replace(minute=0) - 10 * H
+    w.refresh()
+    w.now += H + 2 * MIN - SEC  # nến 1 giờ vừa đóng chưa về
+    w.feed.run_due(S.BINANCE_STATUS)
+    w.tick()
+    assert w.gate.blocks() == []
+    w.now += SEC
+    w.tick()
+    assert {(b.reason, b.symbol) for b in w.gate.blocks()} == {(R.CANDLES_BAD, BTC),
+                                                               (R.CANDLES_BAD, ETH)}
+
+
 def test_nothing_wired_blocks_everything(w):
-    g = EntryGate(w, w.calendar, w.news, None, None, (BTC, ETH), clock=lambda: w.now)
+    g = EntryGate(w, w.calendar, w.news, None, None, None, None, (BTC, ETH),
+                  clock=lambda: w.now)
     assert {b.reason for b in g.blocks()} == {R.CALENDAR_UNKNOWN, R.MAINTENANCE_UNKNOWN,
-                                              R.PAIR_UNUSABLE}
+                                              R.PAIR_UNUSABLE, R.PRICE_STALE, R.CANDLES_BAD}
     assert {b.event for b in g.blocks() if b.event} == set(E)
     assert not g.allows_new_orders(BTC)
 
@@ -229,6 +307,19 @@ def test_read_error_blocks_instead_of_raising(w, monkeypatch, caplog):
     monkeypatch.setattr(w.calendar, "read", boom)
     assert [b.reason for b in w.gate.blocks()] == [R.GATE_ERROR]
     assert w.allowed() == [] and "SECRET" not in str([vars(r) for r in caplog.records])
+
+
+@pytest.mark.parametrize("took,blocked", [(5 * SEC, False), (6 * SEC, True), (-SEC, True)])
+def test_slow_answer_is_not_trusted(w, monkeypatch, took, blocked):
+    # DB treo rồi mới trả lời: kết quả tính theo giờ lúc bắt đầu, không dùng được nữa.
+    real = w.calendar.read
+
+    def slow(**kw):
+        out = real(**kw)
+        w.now += took
+        return out
+    monkeypatch.setattr(w.calendar, "read", slow)
+    assert [b.reason for b in w.gate.blocks()] == ([R.GATE_ERROR] if blocked else [])
 
 
 def test_status_source_healthy_but_nothing_recorded_is_unknown(w):
@@ -242,7 +333,8 @@ def test_status_source_healthy_but_nothing_recorded_is_unknown(w):
 def test_api_status_explains_why(w):
     cfg = load_auth_config({PASSWORD_HASH_VAR: HASH, PUBLIC_URL_VAR: URL})
     app = create_app(w.repo, cfg, binance_env=BinanceEnv.TESTNET, official=w.feed,
-                     rules_feed=w.rules, clock=lambda: w.now, disk_paths=())
+                     rules_feed=w.rules, clock=lambda: w.now, disk_paths=(),
+                     live_feed=SimpleNamespace(prices=w.live), candle_feed=w.candles)
 
     def status():
         c = TestClient(app, base_url=URL, headers={"Origin": URL})

@@ -54,7 +54,7 @@ function stubFetch(responses: Record<string, number>) {
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       // Thẻ lịch tự hỏi API của nó; không phải thao tác đang kiểm.
-      if (url.startsWith("/api/official/")) return new Response("{}", { status: 503 });
+      if (url.startsWith("/api/official/") || url.startsWith("/api/blocks/")) return new Response("{}", { status: 503 });
       calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
       const st = responses[url] ?? 200;
       return new Response(JSON.stringify(st === 200 ? view : {}), { status: st });

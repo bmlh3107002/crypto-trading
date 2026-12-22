@@ -14,12 +14,12 @@
 | Mã | Việc | TT | Vị trí / ghi chú |
 | --- | --- | --- | --- |
 | FAST-01 | Chặn mở lệnh mới theo lịch kinh tế, nguồn lịch chết, bảo trì sàn, lịch gỡ cặp | `[x]` | `safety/entry_gate.py::EntryGate` (tính lại mỗi lần đọc, theo từng cặp); `/api/status` có `entry_blocks`, `allowed_symbols`; băng "Đang chặn mở lệnh mới" ở Tổng quan. `tests/test_entry_gate.py` |
-| FAST-02 | Chặn khi giá sống mất / đóng băng, nến cũ hoặc thiếu | `[ ]` | |
+| FAST-02 | Chặn khi giá sống mất / đóng băng, nến cũ hoặc thiếu | `[x]` | `EntryGate`: `PRICE_STALE` (mua/bán hoặc mark price quá 10 giây không có tin mới), `CANDLES_BAD` (bất kỳ khung nào không `HEALTHY`), theo từng cặp. Ngưỡng dùng lại của ING-04, ING-07 |
 | FAST-03 | Chặn khi chênh lệch mua/bán giãn mạnh | `[!]` | Ngưỡng hỏi người dùng sau khi có đủ số đo thật (ING-13) |
 | FAST-04 | Chặn khi giá biến động mạnh bất thường | `[!]` | Ngưỡng hỏi người dùng |
 | FAST-05 | Funding bất thường | `[!]` | Chặn hay chỉ cảnh báo, ngưỡng: hỏi người dùng |
 | FAST-06 | Thông cáo chính sách tiền tệ Fed ngoài lịch | `[!]` | Chặn bao lâu: hỏi người dùng (bot vàng: 15 phút) |
-| FAST-07 | Nhật ký chỉ-thêm các lần chặn / mở lại, để giải thích và kiểm lại sau | `[ ]` | |
+| FAST-07 | Nhật ký chỉ-thêm các lần chặn / mở lại, để giải thích và kiểm lại sau | `[x]` | `safety/block_recorder.py` (luồng nền 2 giây, chỉ ghi khi đổi), bảng `entry_block_log`, `GET /api/blocks/history`, thẻ Lịch sử chặn. `tests/test_block_log.py` |
 | ORC-01 | Nhật ký sự kiện suy ra từ dữ liệu đã lưu, theo lúc hệ thống biết; khóa chống trùng | `[ ]` | tham khảo `gold_trading@72b7dd2` `orchestrator/` |
 | ORC-02 | Job bền vững: chống trùng, thử lại có giới hạn, quá hạn thì bỏ kết quả, khởi động lại không nhân đôi | `[ ]` | |
 | ORC-03 | Chạy lại nhật ký (replay) cho kết quả giống hệt | `[ ]` | Gate |
@@ -36,6 +36,11 @@
 | 2-C05 | Sàn bảo trì, hoặc không hỏi được | Chặn mọi cặp | `[x]` như trên |
 | 2-C06 | Cặp có lịch gỡ / ngừng giao dịch / không đọc được bộ lọc | Chặn đúng cặp đó, cặp kia vẫn mở | `[x]` như trên |
 | 2-C07 | Lỗi khi đang xét (DB…) | Chặn (`GATE_ERROR`); Dashboard vẫn xem được Safety | `[x]` như trên |
+| 2-C08 | WebSocket đứt, đứng, tin vẫn tới nhưng giờ cũ | Quá 10 giây → chặn đúng cặp đó, có tin mới thì tự mở | `[x]` như trên |
+| 2-C09 | Nến chưa có, trễ, thiếu ở bất kỳ khung nào | Chặn đúng cặp đó | `[x]` như trên |
+| 2-C10 | Backend tắt giữa lúc đang chặn | Nhật ký ghi "không rõ hết lúc nào", không bịa giờ | `[x]` `tests/test_block_log.py` |
+| 2-C11 | DB lỗi lúc ghi nhật ký | Giữ lại, ghi sau với đúng giờ đã thấy, không nhân đôi | `[x]` như trên; ngắt mạng thật 25 giây |
+| 2-C12 | Mất mạng tới DB (truy vấn treo) | Thành lỗi sau vài giây → chặn; câu trả lời mất hơn 5 giây thì bỏ | `[x]` `tests/test_entry_gate.py`, `test_db_postgres.py`; ngắt mạng thật: chặn sau 7 giây |
 
 ## Gate GĐ2
 
@@ -61,3 +66,16 @@
   - Bảng BLS chép tay còn dưới 45 ngày (khoảng giữa 11/2027) → CPI, NFP thành "chưa biết" → **chặn mọi lệnh** tới khi chép bảng mới.
   - Số phút chưa hiệu chỉnh trên giá crypto (GĐ6).
 - Kết quả: backend 1101 passed, gateway 107, frontend 83 + build, ruff sạch.
+
+### 2026-12-22 — FAST-02, FAST-07: giá sống, nến, nhật ký chặn
+
+- **Lỗi tìm được khi ngắt mạng thật (25 giây):** truy vấn DB treo tới khi mạng về thay vì báo lỗi → cổng không trả lời được, và nhật ký không ghi gì. **Sửa:** `PG_TIMEOUTS` cho kết nối DB (`tcp_user_timeout` 5 giây, `connect_timeout` 3 giây, keepalive) và `MAX_EVAL` 5 giây trong cổng. Ngắt lại: chặn sau 7 giây, ghi bù đúng giờ, tự mở 4 giây sau khi nối mạng.
+- **Nhật ký chỉ để xem lại:** cổng không đọc từ đó; luồng ghi chết thì việc chặn không đổi. Mỗi lần khởi động có dòng `START`.
+- **Khởi động (Docker dev):** bị chặn 7 giây rồi tự mở khi mọi nguồn tải xong.
+- **Đột biến:** 36/36.
+- **Giới hạn:**
+  - Lần chặn ngắn hơn 2 giây có thể không được ghi.
+  - Khi DB mất, lý do hiện ra là `GATE_ERROR`, không nêu được các lý do khác cùng lúc.
+  - Sàn thiếu hẳn một cây nến trong 2 năm lịch sử thì cặp đó bị chặn tới khi xử lý tay (hiện không thiếu cây nào).
+  - Giá đứng yên nhưng sàn vẫn gửi tin với giờ mới thì không coi là đóng băng.
+- Kết quả: backend 1134 passed, gateway 107, frontend 85 + build, ruff sạch.
