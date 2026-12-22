@@ -22,6 +22,7 @@ Trình tự khởi động (mặc định an toàn):
 10. Giá sống (ING-05, ING-07) qua WebSocket công khai của MAINNET; ghi chênh lệch mỗi phút
     (ING-13). Bộ lọc sàn (ING-06) đọc mỗi giờ cho cả môi trường đặt lệnh lẫn MAINNET.
     Funding, open interest, long/short (ING-08, ING-09) mỗi giờ.
+11. Lịch kinh tế Mỹ (ING-10) từ Fed, BEA mỗi 6 giờ và bảng BLS chép tay.
 
 Mỗi host Binance có **một** ``RateGuard`` dùng chung cho mọi client (418 ở đâu cũng HALT, và sau đó
 không client nào gửi tiếp tới host đó).
@@ -50,6 +51,7 @@ from crypto_trading.config.binance import (
 )
 from crypto_trading.ingestion.candle_feed import MARKET_ENV, SYMBOLS, CandleFeed
 from crypto_trading.ingestion.live import LiveFeed, LivePrices
+from crypto_trading.ingestion.official_feed import OfficialFeed, official_feed
 from crypto_trading.ingestion.positioning import PositioningFeed
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.spread import SpreadRecorder
@@ -61,6 +63,7 @@ from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
+from crypto_trading.storage.official import CalendarStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.startup import apply_startup
@@ -117,7 +120,7 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
     return create_app(repo, auth_cfg, binance_env=benv, key_monitor=m.key,
                       clock_monitor=m.clock, candle_feed=m.candles, live_feed=m.live,
                       rules_feed=m.rules, spread=m.spread, positioning=m.positioning,
-                      disk_paths=disks,
+                      official=m.official, disk_paths=disks,
                       presence=BackendPresence.from_url(url), backup_status_dir=backup_dir)
 
 
@@ -129,6 +132,7 @@ class Monitors(NamedTuple):
     rules: RulesFeed
     spread: SpreadRecorder
     positioning: PositioningFeed
+    official: OfficialFeed
 
 
 def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySupervisor,
@@ -156,7 +160,8 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
     positioning = PositioningFeed(stats, MetricStore(repo), MARKET_ENV, SYMBOLS,
                                   close=stats.close)
     return Monitors(key_monitor, ClockMonitor(binance_time_client(benv, fapi_guard, max_skew)),
-                    candle_feed, live_feed, rules, spread, positioning)
+                    candle_feed, live_feed, rules, spread, positioning,
+                    official_feed(CalendarStore(repo)))
 
 
 def binance_time_client(benv: BinanceEnv, guard: RateGuard, max_skew: timedelta,

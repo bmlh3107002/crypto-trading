@@ -174,6 +174,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/official/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Economic Calendar */
+        get: operations["economic_calendar_api_official_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/safety": {
         parameters: {
             query?: never;
@@ -245,6 +262,46 @@ export interface components {
          * @enum {string}
          */
         BinanceEnv: "TESTNET" | "MAINNET";
+        /**
+         * CalendarEventOut
+         * @description ``all_day``: chưa chắc giờ, ``event_at`` = 0:00 giờ New York. ``removed``: đã biến mất khỏi
+         *     lịch của nguồn (hoãn / hủy).
+         */
+        CalendarEventOut: {
+            /** All Day */
+            all_day: boolean;
+            /** Estimate */
+            estimate: string | null;
+            event: components["schemas"]["EconomicEvent"];
+            /**
+             * Event At
+             * Format: date-time
+             */
+            event_at: string;
+            /** Flags */
+            flags: string[];
+            /** Period */
+            period: string | null;
+            /** Removed */
+            removed: boolean;
+            source: components["schemas"]["OfficialSource"];
+            /** Tentative */
+            tentative: boolean;
+        };
+        /** CalendarOut */
+        CalendarOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Complete */
+            complete: boolean;
+            /** Events */
+            events: components["schemas"]["CalendarEventOut"][];
+            /** Unknown Events */
+            unknown_events: components["schemas"]["EconomicEvent"][];
+        };
         /**
          * CandleFlag
          * @enum {string}
@@ -349,6 +406,12 @@ export interface components {
             used_pct: number | null;
         };
         /**
+         * EconomicEvent
+         * @description Lần công bố kinh tế Mỹ có thể làm giá biến động mạnh (ING-10).
+         * @enum {string}
+         */
+        EconomicEvent: "FOMC_STATEMENT" | "FOMC_PRESS_CONFERENCE" | "FOMC_MINUTES" | "CPI" | "NFP" | "PCE" | "GDP";
+        /**
          * Group
          * @enum {string}
          */
@@ -409,6 +472,21 @@ export interface components {
              * Format: date-time
              */
             next_funding_at: string;
+        };
+        /**
+         * OfficialSource
+         * @description Nguồn chính thức ngoài dữ liệu giá (ING-10, ING-11).
+         * @enum {string}
+         */
+        OfficialSource: "FED_CALENDAR" | "BEA_CALENDAR" | "BLS_CALENDAR";
+        /** OfficialSourceView */
+        OfficialSourceView: {
+            /** Error */
+            error: string | null;
+            /** Last Ok At */
+            last_ok_at: string | null;
+            source: components["schemas"]["OfficialSource"];
+            status: components["schemas"]["SourceStatus"];
         };
         /** PasswordIn */
         PasswordIn: {
@@ -599,6 +677,8 @@ export interface components {
              */
             market_data: "NONE" | "SAMPLE" | "BINANCE";
             mode: components["schemas"]["TradingMode"];
+            /** Official Sources */
+            official_sources: components["schemas"]["OfficialSourceView"][];
             safety: components["schemas"]["SafetyState"];
         };
         /** SymbolRules */
@@ -957,6 +1037,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpreadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    economic_calendar_api_official_calendar_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarOut"];
                 };
             };
             /** @description Validation Error */

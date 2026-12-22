@@ -44,7 +44,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
-| ING-10 | Lịch kinh tế Mỹ (FOMC, CPI, NFP, PCE, GDP) | `[ ]` | Tái dùng nguồn chính thức của bot vàng |
+| ING-10 | Lịch kinh tế Mỹ (FOMC, CPI, NFP, PCE, GDP) | `[x]` | `ingestion/sources/` (Fed, BEA gọi thật; BLS bảng chép tay), `ingestion/official_feed.py`, bảng `calendar_events` có phiên bản, `GET /api/official/calendar`, thẻ trên Tổng quan. Nguồn hỏng → `unknown_events`. **Chưa** chặn lệnh (GĐ2). `tests/test_calendar.py` |
 | ING-11 | Tin chính thức: thông báo Binance (bảo trì, delist), Fed | `[ ]` | |
 
 ### 1E — Chung
@@ -77,6 +77,10 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | 1-C17 | WebSocket nối được nhưng một luồng im lặng (sai đường dẫn, sàn đổi luồng) | Không coi là khỏe: nối lại, báo lỗi, số của luồng đó thành cũ | `[x]` `binance_gateway/tests/test_stream.py` |
 | 1-C18 | Tắt máy quá 30 ngày (sàn không cho lấy lại open interest, long/short) | Không hỏi quá giới hạn, nạp phần còn lấy được, chỗ mất để trống trong DB; không báo lỗi mãi | `[x]` `tests/test_positioning.py` |
 | 1-C19 | Sàn / tài liệu ghi lẫn trường long và short, mốc đầu giờ và cuối giờ | Kiểm chéo long + short = 1 và long / short = tỷ lệ sàn trả; lệch → không nhận | `[x]` `tests/test_positioning.py` |
+| 1-C20 | Nguồn lịch chết, trang đổi dạng, hoặc vừa khởi động chưa tải được | Báo "chưa biết" đúng loại sự kiện của nguồn đó, không bao giờ hiện như không có tin; trang đổi dạng → bỏ cả lần tải, giữ lịch cũ | `[x]` `tests/test_calendar.py`, `overview.test.tsx` |
+| 1-C21 | Chưa có giờ công bố, hoặc hai trang chính thức lệch nhau | Cả ngày + cờ, không tự gán giờ quen thuộc | `[x]` `tests/test_calendar.py` |
+| 1-C22 | Dời giờ, hoãn, biến mất khỏi lịch | Phiên bản mới / đánh dấu đã gỡ, đọc quá khứ vẫn thấy bản cũ; mất > 2 sự kiện một lần → nghi trang hỏng, không ghi gì | `[x]` `tests/test_calendar.py` |
+| 1-C23 | Bảng BLS chép tay sắp hết (< 45 ngày) | Nguồn thành `INVALID`, CPI + NFP thành "chưa biết" cho tới khi chép bảng mới | `[x]` `tests/test_calendar.py` |
 
 ## Gate GĐ1
 
@@ -157,3 +161,15 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 - **Đột biến:** 20/20 (lần đầu 2 sống: tổng long + short, lùi khi lỗi → siết test).
 - **Giới hạn:** chu kỳ funding rút ngắn (vd. 8 → 4 giờ) mà thiếu một kỳ thì không tự nhận ra là thiếu. Nhãn "cao bất thường" (0,1 %) chỉ để hiển thị; ngưỡng dùng cho phân tích quyết ở GĐ3.
 - Kết quả: backend 965 passed, gateway 99, frontend 68 + build, ruff sạch.
+
+### 2026-12-22 — ING-10: lịch kinh tế Mỹ
+
+- **Nguồn code:** `gold_trading@72b7dd2` `ingestion/sources/fed_fomc.py`, `bea.py`, `bls.py`, `calendar_sync.py`, `economic_calendar.py`; thiết kế 12, 13, 17, 24. Chỉ lấy phần lịch, bỏ số liệu công bố (cần khóa API) và PPI, trợ cấp thất nghiệp.
+- **Gọi thật 2026-12-22:** Fed và BEA trả 200, không cần khóa. BLS trả 403 cho chương trình (cả trang lịch lẫn file `.ics`) → dùng bảng chính thức người dùng đã chép ngày 2026-11-13, đủ tới 12/2027; không giả trình duyệt.
+- **FOMC 2027 chưa có giờ:** Fed đã mở trang lịch tháng của cả năm 2027 nhưng chưa điền mục FOMC → ghi "cả ngày, chưa đăng giờ", không tự gán 2 giờ chiều. Tải lại mỗi 6 giờ nên có giờ là tự cập nhật.
+- **"Chưa biết" ≠ "không có tin":** trạng thái chỉ `HEALTHY` khi đã tải được từ lúc khởi động và trong 26 giờ qua. API trả `unknown_events`; GĐ2 phải coi loại đó là đang có tin.
+- **Khác bot vàng:** một dòng họp / dòng lịch không đọc được thì bỏ cả lần tải (trước đây dòng lệch mẫu có thể bị bỏ qua âm thầm); mỗi nguồn một luồng; giới hạn tổng thời gian tải.
+- **Chạy thật (Docker máy dev):** DB `0004` tự nâng lên `0005`; ba nguồn nạp 59 sự kiện trong 5 giây; khớp kết quả bộ đọc của bot vàng.
+- **Đột biến:** 48/48 (lần đầu 1 sống: BEA chỉ còn sự kiện vừa qua → thêm test).
+- **Giới hạn:** BLS dời lịch giữa chừng (vd. chính phủ đóng cửa) thì bảng chép tay **không tự biết**. `available_at` = lúc hệ thống tải, nên backtest trước ngày này không có lịch.
+- **Chưa chốt (GĐ2):** chặn lệnh bao nhiêu phút trước / sau mỗi loại tin.

@@ -93,6 +93,111 @@
         "title": "BinanceEnv",
         "type": "string"
       },
+      "CalendarEventOut": {
+        "description": "``all_day``: chưa chắc giờ, ``event_at`` = 0:00 giờ New York. ``removed``: đã biến mất khỏi\nlịch của nguồn (hoãn / hủy).",
+        "properties": {
+          "all_day": {
+            "title": "All Day",
+            "type": "boolean"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate"
+          },
+          "event": {
+            "$ref": "#/components/schemas/EconomicEvent"
+          },
+          "event_at": {
+            "format": "date-time",
+            "title": "Event At",
+            "type": "string"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "boolean"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OfficialSource"
+          },
+          "tentative": {
+            "title": "Tentative",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "event",
+          "event_at",
+          "all_day",
+          "removed",
+          "tentative",
+          "period",
+          "estimate",
+          "flags"
+        ],
+        "title": "CalendarEventOut",
+        "type": "object"
+      },
+      "CalendarOut": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarEventOut"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "unknown_events": {
+            "items": {
+              "$ref": "#/components/schemas/EconomicEvent"
+            },
+            "title": "Unknown Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "complete",
+          "unknown_events",
+          "events"
+        ],
+        "title": "CalendarOut",
+        "type": "object"
+      },
       "CandleFlag": {
         "enum": [
           "BACKFILL",
@@ -409,6 +514,20 @@
         "title": "DiskView",
         "type": "object"
       },
+      "EconomicEvent": {
+        "description": "Lần công bố kinh tế Mỹ có thể làm giá biến động mạnh (ING-10).",
+        "enum": [
+          "FOMC_STATEMENT",
+          "FOMC_PRESS_CONFERENCE",
+          "FOMC_MINUTES",
+          "CPI",
+          "NFP",
+          "PCE",
+          "GDP"
+        ],
+        "title": "EconomicEvent",
+        "type": "string"
+      },
       "Group": {
         "enum": [
           "FUNDING",
@@ -596,6 +715,57 @@
           "next_funding_at"
         ],
         "title": "MarkOut",
+        "type": "object"
+      },
+      "OfficialSource": {
+        "description": "Nguồn chính thức ngoài dữ liệu giá (ING-10, ING-11).",
+        "enum": [
+          "FED_CALENDAR",
+          "BEA_CALENDAR",
+          "BLS_CALENDAR"
+        ],
+        "title": "OfficialSource",
+        "type": "string"
+      },
+      "OfficialSourceView": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "last_ok_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ok At"
+          },
+          "source": {
+            "$ref": "#/components/schemas/OfficialSource"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          }
+        },
+        "required": [
+          "source",
+          "status",
+          "last_ok_at",
+          "error"
+        ],
+        "title": "OfficialSourceView",
         "type": "object"
       },
       "PasswordIn": {
@@ -1160,6 +1330,13 @@
           "mode": {
             "$ref": "#/components/schemas/TradingMode"
           },
+          "official_sources": {
+            "items": {
+              "$ref": "#/components/schemas/OfficialSourceView"
+            },
+            "title": "Official Sources",
+            "type": "array"
+          },
           "safety": {
             "$ref": "#/components/schemas/SafetyState"
           }
@@ -1176,7 +1353,8 @@
           "clock",
           "disks",
           "backup",
-          "candle_sources"
+          "candle_sources",
+          "official_sources"
         ],
         "title": "Status",
         "type": "object"
@@ -1781,6 +1959,51 @@
         "summary": "Spread",
         "tags": [
           "market"
+        ]
+      }
+    },
+    "/api/official/calendar": {
+      "get": {
+        "operationId": "economic_calendar_api_official_calendar_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Economic Calendar",
+        "tags": [
+          "official"
         ]
       }
     },

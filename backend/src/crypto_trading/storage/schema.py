@@ -14,6 +14,7 @@ from __future__ import annotations
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -32,8 +33,10 @@ from sqlalchemy.dialects.postgresql import JSONB
 from crypto_trading.common.enums import (
     AuditOutcome,
     BinanceEnv,
+    EconomicEvent,
     LoginOutcome,
     Metric,
+    OfficialSource,
     SafetyState,
     Timeframe,
     TradingMode,
@@ -56,6 +59,7 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "spread_minutes",
     "symbol_rules",
     "market_metrics",
+    "calendar_events",
 )
 
 
@@ -234,4 +238,27 @@ market_metrics = Table(
     CheckConstraint(_in("env", BinanceEnv), name="ck_metrics_env"),
     CheckConstraint(_in("metric", Metric), name="ck_metrics_metric"),
     CheckConstraint("revision >= 0 AND available_at >= at", name="ck_metrics_values"),
+)
+
+# --- Lịch kinh tế Mỹ (ING-10) --------------------------------------------------------------------
+# Một dòng = một phiên bản của một sự kiện. Dời giờ / biến mất khỏi lịch → dòng mới (``removed``),
+# không sửa dòng cũ. ``all_day``: chưa chắc giờ, ``event_at`` = 0:00 giờ New York ngày đó.
+_CALENDAR_SOURCES = (OfficialSource.FED_CALENDAR, OfficialSource.BEA_CALENDAR,
+                     OfficialSource.BLS_CALENDAR)
+calendar_events = Table(
+    "calendar_events",
+    metadata,
+    Column("source", String(32), nullable=False),
+    Column("key", String(64), nullable=False),
+    Column("revision", Integer, nullable=False),
+    Column("event", String(32), nullable=False),
+    Column("event_at", DateTime(timezone=True), nullable=False),
+    Column("all_day", Boolean, nullable=False),
+    Column("removed", Boolean, nullable=False),
+    Column("detail", JsonType, nullable=False),
+    Column("available_at", DateTime(timezone=True), nullable=False),
+    PrimaryKeyConstraint("source", "key", "revision"),
+    CheckConstraint(_in("source", _CALENDAR_SOURCES), name="ck_calendar_source"),
+    CheckConstraint(_in("event", EconomicEvent), name="ck_calendar_event"),
+    CheckConstraint("revision >= 0", name="ck_calendar_revision"),
 )

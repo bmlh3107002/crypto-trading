@@ -20,6 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from crypto_trading.api import market as market_api
+from crypto_trading.api import official as official_api
 from crypto_trading.api import safety as safety_api
 from crypto_trading.auth.web import AuthService
 from crypto_trading.common.enums import (
@@ -33,6 +34,7 @@ from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.config.auth import AuthConfig
 from crypto_trading.ingestion.candle_feed import CandleFeed
 from crypto_trading.ingestion.live import LiveFeed
+from crypto_trading.ingestion.official_feed import OfficialFeed
 from crypto_trading.ingestion.positioning import PositioningFeed
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.spread import SpreadRecorder
@@ -46,6 +48,7 @@ from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import SpreadStore
 from crypto_trading.storage.metrics import MetricStore
+from crypto_trading.storage.official import CalendarStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.startup import StartupError
@@ -118,6 +121,8 @@ class Status(BaseModel):
     disks: list[DiskView]
     backup: BackupView
     candle_sources: list[CandleSourceView]
+    #: ING-12: nguồn chính thức. Rỗng = không chạy → coi như chưa biết.
+    official_sources: list[official_api.OfficialSourceView]
 
 
 def create_app(
@@ -134,6 +139,7 @@ def create_app(
     rules_feed: RulesFeed | None = None,
     spread: SpreadRecorder | None = None,
     positioning: PositioningFeed | None = None,
+    official: OfficialFeed | None = None,
     disk_paths: tuple[tuple[str, str], ...] = DEFAULT_PATHS,
     presence: BackendPresence | None = None,
     backup_status_dir: str | None = None,
@@ -148,14 +154,14 @@ def create_app(
         if presence is not None and not presence.acquire():
             raise StartupError("Đã có backend khác đang chạy trên DB này (khóa có mặt bị giữ)")
         for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread,
-                  positioning):
+                  positioning, official):
             if m is not None:
                 m.start()
         try:
             yield
         finally:
             for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread,
-                  positioning):
+                  positioning, official):
                 if m is not None:
                     m.stop()
             if presence is not None:
@@ -215,6 +221,8 @@ def create_app(
                       api_key_reasons=list(key.reasons), api_key_warnings=list(key.warnings),
                       market_data="BINANCE" if has_data else "NONE", clock=clock_view(),
                       candle_sources=[CandleSourceView(**vars(v)) for v in candles],
+                      official_sources=[official_api.OfficialSourceView(**vars(v))
+                                        for v in (official.views() if official else [])],
                       disks=[DiskView(**vars(disk_usage(n, p))) for n, p in disk_paths],
                       backup=BackupView(**vars(backup_info(backup_status_dir, clock))))
 
@@ -222,4 +230,5 @@ def create_app(
     app.include_router(safety_api.router(repo, safety, auth, clock))
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,
                                          SpreadStore(repo), positioning, MetricStore(repo)))
+    app.include_router(official_api.router(CalendarStore(repo), official, clock))
     return app

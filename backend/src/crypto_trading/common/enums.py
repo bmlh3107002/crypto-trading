@@ -96,3 +96,25 @@ class Metric(StrEnum):
     GLOBAL_LONG_ACCOUNT = "GLOBAL_LONG_ACCOUNT"  # mọi tài khoản, đếm tài khoản
     TOP_LONG_ACCOUNT = "TOP_LONG_ACCOUNT"  # tài khoản lớn, đếm tài khoản
     TOP_LONG_POSITION = "TOP_LONG_POSITION"  # tài khoản lớn, theo khối lượng vị thế
+
+
+@unique
+class OfficialSource(StrEnum):
+    """Nguồn chính thức ngoài dữ liệu giá (ING-10, ING-11)."""
+
+    FED_CALENDAR = "FED_CALENDAR"
+    BEA_CALENDAR = "BEA_CALENDAR"
+    BLS_CALENDAR = "BLS_CALENDAR"
+
+
+@unique
+class EconomicEvent(StrEnum):
+    """Lần công bố kinh tế Mỹ có thể làm giá biến động mạnh (ING-10)."""
+
+    FOMC_STATEMENT = "FOMC_STATEMENT"
+    FOMC_PRESS_CONFERENCE = "FOMC_PRESS_CONFERENCE"
+    FOMC_MINUTES = "FOMC_MINUTES"
+    CPI = "CPI"
+    NFP = "NFP"
+    PCE = "PCE"
+    GDP = "GDP"

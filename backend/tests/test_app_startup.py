@@ -14,6 +14,7 @@ from crypto_trading.api.main import create_app_from_env
 from crypto_trading.config.binance import ConfigError
 from crypto_trading.ingestion.candle_feed import CandleFeed
 from crypto_trading.ingestion.live import LiveFeed
+from crypto_trading.ingestion.official_feed import OfficialFeed
 from crypto_trading.ingestion.positioning import PositioningFeed
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ops.clock import ClockMonitor
@@ -36,6 +37,7 @@ def _clean(monkeypatch):
     monkeypatch.setattr(LiveFeed, "start", lambda self: None)
     monkeypatch.setattr(RulesFeed, "run_due", lambda self: 0)
     monkeypatch.setattr(PositioningFeed, "run_due", lambda self: 0)
+    monkeypatch.setattr(OfficialFeed, "run_due", lambda self, source: False)
     yield
     _clear_registered_secrets_for_tests()
 
@@ -79,7 +81,7 @@ def test_fresh_db_migrated_and_app_works(pg_template):
         assert client_count(url) == 0
         repo = SqlRepository.from_url(url)
         with repo.engine.connect() as conn:
-            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0004"
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0005"
         repo.engine.dispose()
     finally:
         drop_database(pg_template, url)

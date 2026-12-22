@@ -860,3 +860,9 @@
     white-space: normal;
   }
 }
+
+/* Bảng cho phép xuống dòng: vừa khổ điện thoại, không phải kéo ngang. */
+.table--wrap th,
+.table--wrap td {
+  white-space: normal;
+}

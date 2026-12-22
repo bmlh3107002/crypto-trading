@@ -6,6 +6,8 @@ export type CandleOut = components["schemas"]["CandleOut"];
 export type PositioningOut = components["schemas"]["PositioningOut"];
 export type RulesOut = components["schemas"]["RulesOut"];
 export type SpreadOut = components["schemas"]["SpreadOut"];
+export type CalendarOut = components["schemas"]["CalendarOut"];
+export type CalendarEventOut = components["schemas"]["CalendarEventOut"];
 export type LiveView = components["schemas"]["LiveView"];
 export type Timeframe = components["schemas"]["Timeframe"];
 export type SafetyView = components["schemas"]["SafetyView"];
@@ -94,6 +96,7 @@ export const api = {
   positioning: (symbol: string) => request<PositioningOut>(`/api/market/positioning?symbol=${symbol}`),
   rules: (symbol: string) => request<RulesOut[]>(`/api/market/rules?symbol=${symbol}`),
   spread: (symbol: string) => request<SpreadOut>(`/api/market/spread?symbol=${symbol}`),
+  calendar: () => request<CalendarOut>("/api/official/calendar?days=30"),
   safety: () => request<SafetyView>("/api/safety"),
   safetyCommand: (action: SafetyCommand["action"]) => request<SafetyView>("/api/safety", post({ action })),
 };

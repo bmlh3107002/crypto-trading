@@ -1,0 +1,95 @@
+"""Kho lịch kinh tế (ING-10): ghi chỉ-thêm theo phiên bản, đọc point-in-time. Chỉ PostgreSQL."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import insert, select, text
+from sqlalchemy.dialects.postgresql import distinct_on
+
+from crypto_trading.common.enums import EconomicEvent, OfficialSource
+from crypto_trading.common.time import ensure_utc
+from crypto_trading.ingestion.sources.base import CalendarEntry, SourceInvalid
+from crypto_trading.storage.repository import SqlRepository
+from crypto_trading.storage.schema import calendar_events
+
+_LOCK_CALENDAR = 7_201_005
+#: Mất nhiều hơn chừng này sự kiện sắp tới trong một lần tải → nghi trang hỏng, không ghi gì.
+MAX_REMOVALS = 2
+
+
+@dataclass(frozen=True)
+class CalendarRow:
+    source: OfficialSource
+    key: str
+    revision: int
+    event: EconomicEvent
+    event_at: datetime
+    all_day: bool
+    removed: bool
+    detail: dict[str, Any]
+    available_at: datetime
+
+
+class CalendarStore:
+    def __init__(self, repo: SqlRepository) -> None:
+        self._engine = repo.engine
+
+    @staticmethod
+    def _latest(conn, as_of: datetime | None, source: OfficialSource | None) -> list[CalendarRow]:
+        c = calendar_events.c
+        q = select(calendar_events)
+        if as_of is not None:
+            q = q.where(c.available_at <= ensure_utc(as_of))
+        if source is not None:
+            q = q.where(c.source == source.value)
+        q = q.ext(distinct_on(c.source, c.key)).order_by(c.source, c.key, c.revision.desc())
+        return [CalendarRow(OfficialSource(r.source), r.key, r.revision, EconomicEvent(r.event),
+                            ensure_utc(r.event_at), r.all_day, r.removed, r.detail,
+                            ensure_utc(r.available_at)) for r in conn.execute(q)]
+
+    def read(self, *, as_of: datetime, start: datetime, end: datetime) -> list[CalendarRow]:
+        """Bản mới nhất **đã biết tại** ``as_of`` của các sự kiện trong [start, end), gồm cả sự kiện
+        đã bị gỡ. Lọc khoảng **sau** khi chọn bản mới nhất: sự kiện bị dời ra ngoài khoảng không
+        được trả về bằng bản cũ."""
+        with self._engine.connect() as conn:
+            rows = self._latest(conn, as_of, None)
+        return sorted((r for r in rows if start <= r.event_at < end),
+                      key=lambda r: (r.event_at, r.key))
+
+    def sync(self, source: OfficialSource, entries: Sequence[CalendarEntry],
+             now: datetime) -> int:
+        """Ghi **toàn bộ** sự kiện nguồn đang công bố trong một transaction; trả số dòng mới. Sự
+        kiện sắp tới không còn trong danh sách → bản ``removed``."""
+        if len({e.key for e in entries}) != len(entries):
+            raise SourceInvalid("DUPLICATE_EVENT")
+        new: list[dict[str, Any]] = []
+
+        def add(key: str, old: CalendarRow | None, e: CalendarEntry | CalendarRow,
+                removed: bool) -> None:
+            new.append({"source": source.value, "key": key,
+                        "revision": old.revision + 1 if old else 0, "event": e.event.value,
+                        "event_at": e.event_at, "all_day": e.all_day, "removed": removed,
+                        "detail": e.detail, "available_at": now})
+        with self._engine.begin() as conn:
+            conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_CALENDAR})
+            have = {r.key: r for r in self._latest(conn, None, source)}
+            for e in entries:
+                old = have.get(e.key)
+                if old is None or old.removed or (old.event, old.event_at, old.all_day,
+                                                  old.detail) != (e.event, e.event_at, e.all_day,
+                                                                  e.detail):
+                    add(e.key, old, e, False)
+            seen = {e.key for e in entries}
+            gone = [r for r in have.values()
+                    if r.key not in seen and not r.removed and r.event_at > now]
+            if len(gone) > MAX_REMOVALS:
+                raise SourceInvalid("TOO_MANY_REMOVALS")
+            for r in gone:
+                add(r.key, r, r, True)
+            if new:
+                conn.execute(insert(calendar_events), new)
+        return len(new)

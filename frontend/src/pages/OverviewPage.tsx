@@ -2,6 +2,8 @@ import { OctagonX, Pause, Play } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, type SafetyCommand, type SafetyView, type Status } from "../api/client";
+import { CalendarCard } from "../components/overview/CalendarCard";
+import { SourcesCard } from "../components/overview/SourcesCard";
 import { Badge, type BadgeTone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -130,7 +132,9 @@ export function OverviewPage({
             <DiskCard disks={s.disks} />
             <BackupCard backup={s.backup} />
             <CandleCard sources={s.candle_sources} />
+            <SourcesCard sources={s.official_sources} />
           </div>
+          <CalendarCard />
           <ControlPanel state={s.safety} onChanged={refresh} />
           <SafetyHistory view={safety.data} />
         </>

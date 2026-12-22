@@ -12,10 +12,11 @@ from sqlalchemy import create_engine, insert, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.pool import NullPool
 
-from crypto_trading.common.enums import BinanceEnv, Metric
+from crypto_trading.common.enums import BinanceEnv, Metric, OfficialSource
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
+from crypto_trading.storage.official import CalendarStore
 from crypto_trading.storage.repository import SqlRepository, StaleStateError
 from crypto_trading.storage.schema import (
     APPEND_ONLY_TABLES,
@@ -41,6 +42,8 @@ def seed(repo: SqlRepository) -> None:
     RulesStore(repo).save(BinanceEnv.MAINNET, rules(), T0)
     MetricStore(repo).write(BinanceEnv.MAINNET, "BTCUSDT", [(T0, {Metric.OPEN_INTEREST: 1})],
                             ingested_at=T0, backfill_lag=None)
+    from tests.test_calendar import entry
+    CalendarStore(repo).sync(OfficialSource.BLS_CALENDAR, [entry()], T0)
 
 
 def test_timescaledb_extension_present(pg_repo):
@@ -62,7 +65,7 @@ def test_append_only_enforced_by_db(pg_repo, table, stmt):
         with pg_repo.engine.begin() as conn:
             column = {"candles": "close", "candle_quarantine": "reason",
                       "spread_minutes": "samples", "symbol_rules": "env",
-                      "market_metrics": "value"}.get(table, "at")
+                      "market_metrics": "value", "calendar_events": "event"}.get(table, "at")
             conn.execute(text(stmt.format(t=table, c=column)))
     with pg_repo.engine.connect() as conn:
         assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 1
