@@ -144,6 +144,17 @@ def unknown_events(views: list[SourceView]) -> list[EconomicEvent]:
     return [e for s, events in EVENTS_OF.items() if s not in ok for e in events]
 
 
+def maintenance_state(feed: OfficialFeed | None, news: NewsStore,
+                      now: datetime) -> tuple[bool | None, datetime | None]:
+    """(sàn đang bảo trì?, từ lúc nào). ``None`` = **chưa biết** (quá 5 phút không hỏi được)."""
+    source = OfficialSource.BINANCE_STATUS
+    if not any(v.source is source and v.status is SourceStatus.HEALTHY
+               for v in (feed.views() if feed is not None else [])):
+        return None, None
+    last = news.latest(source, as_of=now, limit=1)
+    return (last[0].title != "NORMAL", last[0].available_at) if last else (None, None)
+
+
 def calendar_jobs(store: CalendarStore, fetcher: Fetcher) -> list[Job]:
     S = OfficialSource
     return [

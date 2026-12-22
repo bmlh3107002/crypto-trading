@@ -158,7 +158,7 @@ def test_cli_halt_and_status(repo, capsys):
 def test_cli_halt_seen_immediately_by_running_app(client, repo):
     # 0-C23: web đang chạy ACTIVE, CLI HALT → app thấy ngay (Safety đọc DB mỗi lần).
     cmd(client, "RESUME")
-    assert client.get("/api/status").json()["allows_new_orders"] is True
+    assert client.get("/api/status").json()["safety"] == "ACTIVE"
     assert bg.main(["halt"], repo=repo) == 0
     s = client.get("/api/status").json()
     assert s["safety"] == "HALTED" and s["allows_new_orders"] is False

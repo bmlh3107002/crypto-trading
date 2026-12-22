@@ -15,7 +15,11 @@ from pydantic import BaseModel
 from crypto_trading.common.enums import BinanceEnv, EconomicEvent, OfficialSource, SourceStatus
 from crypto_trading.common.time import Clock
 from crypto_trading.ingestion.candle_feed import SYMBOLS
-from crypto_trading.ingestion.official_feed import OfficialFeed, unknown_events
+from crypto_trading.ingestion.official_feed import (
+    OfficialFeed,
+    maintenance_state,
+    unknown_events,
+)
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.storage.official import CalendarStore, NewsStore
 
@@ -104,16 +108,14 @@ def router(calendar: CalendarStore, feed: OfficialFeed | None, clock: Clock,
 
     @r.get("/news", response_model=NewsView)
     def official_news(limit: Annotated[int, Query(ge=1, le=50)] = 10) -> NewsView:
-        now, healthy = clock(), SourceStatus.HEALTHY
-        last = news.latest(OfficialSource.BINANCE_STATUS, as_of=now, limit=1)
-        known = bool(last) and source_status(OfficialSource.BINANCE_STATUS) is healthy
+        now = clock()
+        maintenance, since = maintenance_state(feed, news, now)
         return NewsView(
             as_of=now, fed_status=source_status(OfficialSource.FED_NEWS),
             fed=[NewsOut(title=x.title, summary=x.summary, url=x.url, published_at=x.published_at,
                          available_at=x.available_at, edited=x.revision > 0)
                  for x in news.latest(OfficialSource.FED_NEWS, as_of=now, limit=limit)],
-            maintenance=last[0].title == "MAINTENANCE" if known else None,
-            maintenance_since=last[0].available_at if known else None,
+            maintenance=maintenance, maintenance_since=since,
             pairs=[PairNoticeOut(env=v.env, symbol=v.symbol, status=v.status, error=v.error,
                                  delist_at=v.rules.delist_at if v.rules else None)
                    for s in SYMBOLS for v in (rules.views(s) if rules is not None else [])])

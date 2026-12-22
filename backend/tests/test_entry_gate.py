@@ -1,0 +1,265 @@
+"""FAST-01 (case 2-C01 … 2-C07): cổng mở lệnh mới theo lịch, bảo trì, lịch gỡ cặp."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from binance_gateway.errors import GatewayError
+from fastapi.testclient import TestClient
+
+from crypto_trading.api.app import create_app
+from crypto_trading.common.enums import BinanceEnv, EconomicEvent, OfficialSource
+from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
+from crypto_trading.ingestion.official_feed import (
+    Job,
+    OfficialFeed,
+    check_status,
+    maintenance_state,
+)
+from crypto_trading.ingestion.rules_feed import RulesFeed
+from crypto_trading.ingestion.sources import bea
+from crypto_trading.ingestion.sources.base import CalendarEntry, SourceError
+from crypto_trading.safety.entry_gate import (
+    BlockReason,
+    EntryGate,
+    calendar_block,
+    importance,
+)
+from crypto_trading.storage.market_facts import RulesStore
+from crypto_trading.storage.official import CalendarRow, CalendarStore, NewsStore
+from tests.test_auth import HASH, PASSWORD, URL
+from tests.test_calendar import DATES, ICS
+from tests.test_market_facts import BTC, INFO, MAIN, TEST, change
+
+ETH = "ETHUSDT"
+R, E, S = BlockReason, EconomicEvent, OfficialSource
+MIN, H, SEC = timedelta(minutes=1), timedelta(hours=1), timedelta(seconds=1)
+#: Mốc thật: BEA công bố PCE + GDP lần 3 lúc 8:30 New York ngày 2026-12-23.
+AT = datetime(2026, 12, 23, 13, 30, tzinfo=UTC)
+
+
+def row(event=E.CPI, at=AT, all_day=False, removed=False, **detail) -> CalendarRow:
+    return CalendarRow(S.BLS_CALENDAR, "k", 0, event, at, all_day, removed, detail, at - 99 * H)
+
+
+# --- khoảng chặn ---------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("event,estimate,want", [
+    (E.FOMC_STATEMENT, None, R.CALENDAR_HIGH), (E.FOMC_PRESS_CONFERENCE, None, R.CALENDAR_HIGH),
+    (E.CPI, None, R.CALENDAR_HIGH), (E.NFP, None, R.CALENDAR_HIGH), (E.PCE, None, R.CALENDAR_HIGH),
+    (E.GDP, "ADVANCE", R.CALENDAR_HIGH), (E.GDP, None, R.CALENDAR_HIGH),
+    (E.GDP, "INITIAL", R.CALENDAR_HIGH), (E.GDP, "UPDATED", R.CALENDAR_HIGH),
+    (E.PCE, "SECOND", R.CALENDAR_HIGH),
+    (E.GDP, "SECOND", R.CALENDAR_MEDIUM), (E.GDP, "THIRD", R.CALENDAR_MEDIUM),
+    (E.FOMC_MINUTES, None, R.CALENDAR_MEDIUM)])
+def test_importance_table(event, estimate, want):
+    assert importance(event, estimate) is want
+
+
+@pytest.mark.parametrize("r,before,after,reason", [
+    (row(), 15, 15, R.CALENDAR_HIGH), (row(E.FOMC_MINUTES), 5, 10, R.CALENDAR_MEDIUM),
+    (row(E.GDP, estimate="THIRD"), 5, 10, R.CALENDAR_MEDIUM)])
+def test_window_edges(r, before, after, reason):
+    start, end = AT - before * MIN, AT + after * MIN
+    assert calendar_block(r, start - SEC) is None
+    first, last = calendar_block(r, start), calendar_block(r, end - SEC)
+    assert first == last and (first.reason, first.until, first.symbol) == (reason, end, None)
+    assert calendar_block(r, end) is None
+
+
+@pytest.mark.parametrize("midnight,hours", [
+    (datetime(2027, 1, 27, 5, tzinfo=UTC), 24),
+    (datetime(2027, 3, 14, 5, tzinfo=UTC), 23),   # đổi sang giờ mùa hè
+    (datetime(2027, 11, 7, 4, tzinfo=UTC), 25)])  # đổi về giờ mùa đông
+def test_unknown_time_blocks_the_whole_new_york_day(midnight, hours):
+    r = row(E.FOMC_STATEMENT, midnight, all_day=True, flags=["TIME_NOT_POSTED"])
+    end = midnight + hours * H
+    assert calendar_block(r, midnight - SEC) is None and calendar_block(r, end) is None
+    b = calendar_block(r, end - SEC)
+    assert calendar_block(r, midnight) == b
+    assert (b.reason, b.until, b.event) == (R.CALENDAR_WHOLE_DAY, end, E.FOMC_STATEMENT)
+
+
+def test_removed_event_does_not_block():
+    assert calendar_block(replace(row(), removed=True), AT) is None
+
+
+# --- cổng: nguồn thật (kho PostgreSQL), sàn giả --------------------------------------------------
+
+class World:
+    """Mọi thứ khỏe, không có tin: không có lý do chặn nào."""
+
+    def __init__(self, repo):
+        self.repo, self.now, self.active = repo, AT - 10 * H, True
+        self.calendar, self.news = CalendarStore(repo), NewsStore(repo)
+        self.maintenance, self.dead = False, set()
+        self.info = {MAIN: INFO[MAIN], TEST: INFO[TEST]}
+        clock = lambda: self.now  # noqa: E731
+        self.feed = OfficialFeed(
+            [Job(s, lambda now, s=s: self.load(s)) for s in (S.FED_CALENDAR, S.BEA_CALENDAR,
+                                                             S.BLS_CALENDAR)]
+            + [Job(S.BINANCE_STATUS, lambda now: check_status(self, self.news, now), MIN, 5 * MIN)],
+            clock=clock)
+        self.rules = RulesFeed({e: type("X", (), {"exchange_info": lambda _, e=e: self.info[e]})()
+                                for e in self.info}, RulesStore(repo), (BTC, ETH), clock=clock)
+        self.gate = EntryGate(self, self.calendar, self.news, self.feed, self.rules, (BTC, ETH),
+                              clock=clock)
+        self.refresh()
+
+    def allows_new_orders(self):  # công tắc Safety
+        return self.active
+
+    def load(self, source):
+        if source in self.dead:
+            raise SourceError("HTTP_503")
+        return 0
+
+    def system_maintenance(self):
+        if isinstance(self.maintenance, Exception):
+            raise self.maintenance
+        return self.maintenance
+
+    def refresh(self):
+        for s in (S.FED_CALENDAR, S.BEA_CALENDAR, S.BLS_CALENDAR, S.BINANCE_STATUS):
+            self.feed._states[s] = replace(self.feed._states[s], next_at=None)
+            self.feed.run_due(s)
+        self.rules._next.clear()
+        self.rules.run_due()
+
+    def at(self, now):
+        self.now = now
+        self.refresh()
+        return {(b.reason, b.symbol, b.event) for b in self.gate.blocks()}
+
+    def allowed(self):
+        return [s for s in (BTC, ETH) if self.gate.allows_new_orders(s)]
+
+
+@pytest.fixture
+def w(pg_repo):
+    return World(pg_repo)
+
+
+def test_all_clear_and_safety_switch(w):
+    assert w.gate.blocks() == [] and w.allowed() == [BTC, ETH]
+    assert not w.gate.allows_new_orders("PNUTUSDT")  # cặp ngoài danh sách
+    w.active = False
+    assert w.allowed() == [] and w.gate.blocks() == []
+
+
+def test_real_bea_release_two_windows_at_once(w):
+    get = {bea.ICS_URL: ICS, bea.DATES_URL: DATES}.__getitem__
+    w.calendar.sync(S.BEA_CALENDAR, bea.collect(get, w.now), w.now)
+    pce, gdp = (R.CALENDAR_HIGH, None, E.PCE), (R.CALENDAR_MEDIUM, None, E.GDP)
+    assert w.at(AT - 15 * MIN - SEC) == set() and w.allowed() == [BTC, ETH]
+    assert w.at(AT - 15 * MIN) == {pce} and w.allowed() == []
+    assert w.at(AT - 5 * MIN) == {pce, gdp}
+    assert w.at(AT + 10 * MIN) == {pce} and w.allowed() == []
+    assert w.at(AT + 15 * MIN) == set() and w.allowed() == [BTC, ETH]
+
+
+def test_rescheduled_release_moves_the_block(w):
+    def sync(at):
+        w.calendar.sync(S.BLS_CALENDAR, [CalendarEntry("CPI:x", E.CPI, at)], w.now)
+    sync(AT)
+    w.now += MIN
+    sync(AT + 3 * H)
+    assert w.at(AT) == set()
+    assert w.at(AT + 3 * H) == {(R.CALENDAR_HIGH, None, E.CPI)}
+
+
+def test_whole_day_still_blocks_in_the_last_hour_of_a_25_hour_day(w):
+    midnight = datetime(2027, 11, 7, 4, tzinfo=UTC)
+    w.calendar.sync(S.FED_CALENDAR, [CalendarEntry("f", E.FOMC_STATEMENT, midnight, True)], w.now)
+    assert w.at(midnight + 25 * H - SEC) == {(R.CALENDAR_WHOLE_DAY, None, E.FOMC_STATEMENT)}
+
+
+def test_dead_calendar_blocks_until_it_loads_again(w):
+    w.dead = {S.BLS_CALENDAR}
+    assert w.at(w.now + 26 * H) == set()  # còn trong 26 giờ của lần tải tốt
+    unknown = {(R.CALENDAR_UNKNOWN, None, E.CPI), (R.CALENDAR_UNKNOWN, None, E.NFP)}
+    assert w.at(w.now + SEC) == unknown and w.allowed() == []
+    assert all(b.until is None for b in w.gate.blocks())
+    w.dead = set()
+    assert w.at(w.now + MIN) == set() and w.allowed() == [BTC, ETH]
+
+
+def test_maintenance_and_unknown_maintenance_block(w):
+    w.maintenance = True
+    assert w.at(w.now + MIN) == {(R.MAINTENANCE, None, None)} and w.allowed() == []
+    w.maintenance = False
+    assert w.at(w.now + MIN) == set()
+    w.maintenance = GatewayError("TIMEOUT")
+    assert w.at(w.now + 5 * MIN) == set()
+    assert w.at(w.now + SEC) == {(R.MAINTENANCE_UNKNOWN, None, None)} and w.allowed() == []
+
+
+@pytest.mark.parametrize("env", [MAIN, TEST])
+def test_delist_blocks_only_that_pair(w, env):
+    w.info[env] = change(INFO[env], lambda s: s.update(deliveryDate=1798620600000))
+    assert w.at(w.now + H) == {(R.DELIST, BTC, None)} and w.allowed() == [ETH]
+
+
+@pytest.mark.parametrize("env", [MAIN, TEST])
+def test_pair_not_trading_blocks_only_that_pair(w, env):
+    w.info[env] = change(INFO[env], lambda s: s.update(status="SETTLING"))
+    assert w.at(w.now + H) == {(R.PAIR_UNUSABLE, BTC, None)} and w.allowed() == [ETH]
+
+
+def test_rules_too_old_block_every_pair(w):
+    w.info = {MAIN: None, TEST: None}
+    assert w.at(w.now + 2 * H) == set()
+    assert w.at(w.now + SEC) == {(R.PAIR_UNUSABLE, BTC, None), (R.PAIR_UNUSABLE, ETH, None)}
+    assert w.allowed() == []
+
+
+def test_nothing_wired_blocks_everything(w):
+    g = EntryGate(w, w.calendar, w.news, None, None, (BTC, ETH), clock=lambda: w.now)
+    assert {b.reason for b in g.blocks()} == {R.CALENDAR_UNKNOWN, R.MAINTENANCE_UNKNOWN,
+                                              R.PAIR_UNUSABLE}
+    assert {b.event for b in g.blocks() if b.event} == set(E)
+    assert not g.allows_new_orders(BTC)
+
+
+def test_read_error_blocks_instead_of_raising(w, monkeypatch, caplog):
+    def boom(**_):
+        raise RuntimeError("postgresql://user:SECRET@db")
+    monkeypatch.setattr(w.calendar, "read", boom)
+    assert [b.reason for b in w.gate.blocks()] == [R.GATE_ERROR]
+    assert w.allowed() == [] and "SECRET" not in str([vars(r) for r in caplog.records])
+
+
+def test_status_source_healthy_but_nothing_recorded_is_unknown(w):
+    feed = OfficialFeed([Job(S.BINANCE_STATUS, lambda now: 0)], clock=lambda: w.now)
+    feed.run_due(S.BINANCE_STATUS)
+    assert maintenance_state(feed, w.news, w.now - 99 * H) == (None, None)
+
+
+# --- API -----------------------------------------------------------------------------------------
+
+def test_api_status_explains_why(w):
+    cfg = load_auth_config({PASSWORD_HASH_VAR: HASH, PUBLIC_URL_VAR: URL})
+    app = create_app(w.repo, cfg, binance_env=BinanceEnv.TESTNET, official=w.feed,
+                     rules_feed=w.rules, clock=lambda: w.now, disk_paths=())
+
+    def status():
+        c = TestClient(app, base_url=URL, headers={"Origin": URL})
+        c.post("/api/auth/login", json={"password": PASSWORD})
+        return c, c.get("/api/status").json()
+    c, s = status()
+    assert (s["safety"], s["allows_new_orders"], s["entry_blocks"]) == ("PAUSED", False, [])
+    c.post("/api/safety", json={"action": "RESUME"})
+    s = status()[1]
+    assert s["allows_new_orders"] is True and s["allowed_symbols"] == [BTC, ETH]
+    w.info[MAIN] = change(INFO[MAIN], lambda x: x.update(deliveryDate=1798620600000))
+    w.at(w.now + H)
+    s = status()[1]
+    assert s["allows_new_orders"] is True and s["allowed_symbols"] == [ETH]
+    w.calendar.sync(S.BLS_CALENDAR, [CalendarEntry("CPI:x", E.CPI, AT)], w.now)
+    w.at(AT)
+    s = status()[1]
+    assert s["safety"] == "ACTIVE" and s["allows_new_orders"] is False and not s["allowed_symbols"]
+    assert {"reason": "CALENDAR_HIGH", "symbol": None, "event": "CPI",
+            "until": "2026-12-23T13:45:00Z"} in s["entry_blocks"]

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, type SafetyCommand, type SafetyView, type Status } from "../api/client";
 import { CalendarCard } from "../components/overview/CalendarCard";
+import { EntryBlocks } from "../components/overview/EntryBlocks";
 import { NewsCard } from "../components/overview/NewsCard";
 import { SourcesCard } from "../components/overview/SourcesCard";
 import { Badge, type BadgeTone } from "../components/ui/Badge";
@@ -88,6 +89,7 @@ export function OverviewPage({
               <span className="banner__body">{t("banner.badData")}</span>
             </div>
           )}
+          <EntryBlocks blocks={s.entry_blocks} />
         </>
       )}
       {!s && status.loading && <LoadingState label={t("common.loading")} />}
@@ -107,6 +109,9 @@ export function OverviewPage({
               <Badge tone={s.allows_new_orders ? "profit" : "loss"} dot>
                 {s.allows_new_orders ? t("overview.allowed") : t("overview.blocked")}
               </Badge>
+              {s.allows_new_orders && (
+                <span className="card__desc">{t("overview.allowedSymbols", { symbols: s.allowed_symbols.join(", ") })}</span>
+              )}
             </Metric>
             <Metric label={t("overview.mode")}>
               <Badge tone={s.mode === "LIVE" ? "loss" : "neutral"}>{t(`mode.${s.mode}`)}</Badge>

@@ -11,6 +11,8 @@ function status(over: Partial<Status> = {}): Status {
     safety: "PAUSED",
     mode: "PAPER",
     allows_new_orders: false,
+    allowed_symbols: [],
+    entry_blocks: [],
     binance_env: "TESTNET",
     api_key_check: "NOT_APPLICABLE",
     api_key_reasons: [],
@@ -316,4 +318,18 @@ describe("OverviewPage", () => {
     expect(screen.queryByText(/đang cũ hoặc thiếu/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Chưa có đủ dữ liệu giá/)).not.toBeInTheDocument();
   });
+});
+
+it("băng lý do chặn lệnh nối với trạng thái; một cặp bị chặn thì nêu cặp còn mở", () => {
+  stubFetch({});
+  renderPage(
+    status({
+      safety: "ACTIVE",
+      allows_new_orders: true,
+      allowed_symbols: ["ETHUSDT"],
+      entry_blocks: [{ reason: "DELIST", symbol: "BTCUSDT", event: null, until: null }],
+    }),
+  );
+  expect(screen.getByTestId("entry-blocks")).toHaveTextContent("BTCUSDT: cặp sắp bị sàn gỡ");
+  expect(screen.getByText("Cặp được mở: ETHUSDT")).toBeInTheDocument();
 });

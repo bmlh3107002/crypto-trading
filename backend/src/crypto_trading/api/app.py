@@ -25,6 +25,7 @@ from crypto_trading.api import safety as safety_api
 from crypto_trading.auth.web import AuthService
 from crypto_trading.common.enums import (
     BinanceEnv,
+    EconomicEvent,
     SafetyState,
     SourceStatus,
     Timeframe,
@@ -32,7 +33,7 @@ from crypto_trading.common.enums import (
 )
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.config.auth import AuthConfig
-from crypto_trading.ingestion.candle_feed import CandleFeed
+from crypto_trading.ingestion.candle_feed import SYMBOLS, CandleFeed
 from crypto_trading.ingestion.live import LiveFeed
 from crypto_trading.ingestion.official_feed import OfficialFeed
 from crypto_trading.ingestion.positioning import PositioningFeed
@@ -44,6 +45,7 @@ from crypto_trading.ops.clock import BinanceClockState, ClockMonitor, HostState
 from crypto_trading.ops.disk import DEFAULT_PATHS, DiskState, disk_usage
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, KeyCheckSnapshot, KeyCheckView
 from crypto_trading.ops.logging import CorrelationMiddleware
+from crypto_trading.safety.entry_gate import BlockReason, EntryGate
 from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import SpreadStore
@@ -103,10 +105,22 @@ class CandleSourceView(BaseModel):
     error: str | None
 
 
+class EntryBlockOut(BaseModel):
+    """FAST-01. ``symbol`` = ``None``: mọi cặp. ``until`` = ``None``: tới khi hết nguyên nhân."""
+    reason: BlockReason
+    symbol: str | None
+    event: EconomicEvent | None
+    until: datetime | None
+
+
 class Status(BaseModel):
     safety: SafetyState
     mode: TradingMode
+    #: Có ít nhất một cặp được mở lệnh mới (Safety ACTIVE và không bị ``entry_blocks`` chặn).
     allows_new_orders: bool
+    allowed_symbols: list[str]
+    #: Lý do đang chặn mở lệnh mới, ngoài công tắc Safety.
+    entry_blocks: list[EntryBlockOut]
     binance_env: BinanceEnv
     #: Kết quả kiểm quyền khóa lần gần nhất (SEC-04). ``NOT_RUN`` = chưa chạy, ``RUNNING`` = đang
     #: chạy lần đầu. Mã lý do / cảnh báo (không chứa bí mật) để Dashboard giải thích.
@@ -147,6 +161,8 @@ def create_app(
     auth = AuthService(auth_config, repo, clock=clock, verify=verify)
     safety = SafetySupervisor(repo, SAFETY_POLICY, clock=clock)
     modes = ModeManager(repo, clock=clock)
+    gate = EntryGate(safety, CalendarStore(repo), NewsStore(repo), official, rules_feed, SYMBOLS,
+                     clock=clock)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -175,6 +191,7 @@ def create_app(
     app.state.auth = auth
     app.state.safety = safety
     app.state.modes = modes
+    app.state.entry_gate = gate
     app.state.binance_env = BinanceEnv(binance_env)
     app.state.key_monitor = key_monitor
     app.state.clock_monitor = clock_monitor
@@ -215,8 +232,11 @@ def create_app(
         key = key_snapshot()
         candles = candle_feed.views if candle_feed is not None else []
         has_data = bool(candles) and all(v.last_open is not None for v in candles)
+        blocks = gate.blocks()
+        allowed = gate.allowed_symbols(blocks)
         return Status(safety=safety.state, mode=modes.mode,
-                      allows_new_orders=safety.allows_new_orders(),
+                      allows_new_orders=bool(allowed), allowed_symbols=allowed,
+                      entry_blocks=[EntryBlockOut(**vars(b)) for b in blocks],
                       binance_env=app.state.binance_env, api_key_check=key.status,
                       api_key_reasons=list(key.reasons), api_key_warnings=list(key.warnings),
                       market_data="BINANCE" if has_data else "NONE", clock=clock_view(),

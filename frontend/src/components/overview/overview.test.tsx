@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CalendarEventOut, CalendarOut, NewsView } from "../../api/client";
 import { CalendarCard } from "./CalendarCard";
+import { EntryBlocks } from "./EntryBlocks";
 import { NewsCard } from "./NewsCard";
 import { SourcesCard } from "./SourcesCard";
 
@@ -159,5 +160,28 @@ describe("NewsCard", () => {
   it("API lỗi → coi như chưa biết", async () => {
     news({}, 500);
     expect(await screen.findByRole("alert")).toHaveTextContent("CHƯA BIẾT");
+  });
+});
+
+describe("EntryBlocks", () => {
+  it("nêu rõ cặp, lý do, tới khi nào", () => {
+    render(
+      <EntryBlocks
+        blocks={[
+          { reason: "CALENDAR_HIGH", symbol: null, event: "PCE", until: "2026-12-23T13:45:00Z" },
+          { reason: "CALENDAR_UNKNOWN", symbol: null, event: "CPI", until: null },
+          { reason: "DELIST", symbol: "BTCUSDT", event: null, until: null },
+        ]}
+      />,
+    );
+    const rows = screen.getAllByTestId("entry-block");
+    expect(rows[0]).toHaveTextContent(/Mọi cặp: sắp hoặc vừa ra tin mạnh — Lạm phát PCE \(tới .*2026\)/);
+    expect(rows[1]).toHaveTextContent("chưa biết lịch tin — Lạm phát CPI (tới khi hết nguyên nhân)");
+    expect(rows[2]).toHaveTextContent("BTCUSDT: cặp sắp bị sàn gỡ (tới khi hết nguyên nhân)");
+  });
+
+  it("không có lý do chặn → không hiện gì", () => {
+    render(<EntryBlocks blocks={[]} />);
+    expect(screen.queryByTestId("entry-blocks")).not.toBeInTheDocument();
   });
 });

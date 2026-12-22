@@ -93,6 +93,21 @@
         "title": "BinanceEnv",
         "type": "string"
       },
+      "BlockReason": {
+        "enum": [
+          "CALENDAR_HIGH",
+          "CALENDAR_MEDIUM",
+          "CALENDAR_WHOLE_DAY",
+          "CALENDAR_UNKNOWN",
+          "MAINTENANCE",
+          "MAINTENANCE_UNKNOWN",
+          "DELIST",
+          "PAIR_UNUSABLE",
+          "GATE_ERROR"
+        ],
+        "title": "BlockReason",
+        "type": "string"
+      },
       "CalendarEventOut": {
         "description": "``all_day``: chưa chắc giờ, ``event_at`` = 0:00 giờ New York. ``removed``: đã biến mất khỏi\nlịch của nguồn (hoãn / hủy).",
         "properties": {
@@ -527,6 +542,55 @@
         ],
         "title": "EconomicEvent",
         "type": "string"
+      },
+      "EntryBlockOut": {
+        "description": "FAST-01. ``symbol`` = ``None``: mọi cặp. ``until`` = ``None``: tới khi hết nguyên nhân.",
+        "properties": {
+          "event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EconomicEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/BlockReason"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "reason",
+          "symbol",
+          "event",
+          "until"
+        ],
+        "title": "EntryBlockOut",
+        "type": "object"
       },
       "Group": {
         "enum": [
@@ -1420,6 +1484,13 @@
       },
       "Status": {
         "properties": {
+          "allowed_symbols": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Symbols",
+            "type": "array"
+          },
           "allows_new_orders": {
             "title": "Allows New Orders",
             "type": "boolean"
@@ -1480,6 +1551,13 @@
             "title": "Disks",
             "type": "array"
           },
+          "entry_blocks": {
+            "items": {
+              "$ref": "#/components/schemas/EntryBlockOut"
+            },
+            "title": "Entry Blocks",
+            "type": "array"
+          },
           "market_data": {
             "enum": [
               "NONE",
@@ -1507,6 +1585,8 @@
           "safety",
           "mode",
           "allows_new_orders",
+          "allowed_symbols",
+          "entry_blocks",
           "binance_env",
           "api_key_check",
           "api_key_reasons",

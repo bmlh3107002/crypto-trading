@@ -280,6 +280,11 @@ export interface components {
          */
         BinanceEnv: "TESTNET" | "MAINNET";
         /**
+         * BlockReason
+         * @enum {string}
+         */
+        BlockReason: "CALENDAR_HIGH" | "CALENDAR_MEDIUM" | "CALENDAR_WHOLE_DAY" | "CALENDAR_UNKNOWN" | "MAINTENANCE" | "MAINTENANCE_UNKNOWN" | "DELIST" | "PAIR_UNUSABLE" | "GATE_ERROR";
+        /**
          * CalendarEventOut
          * @description ``all_day``: chưa chắc giờ, ``event_at`` = 0:00 giờ New York. ``removed``: đã biến mất khỏi
          *     lịch của nguồn (hoãn / hủy).
@@ -428,6 +433,18 @@ export interface components {
          * @enum {string}
          */
         EconomicEvent: "FOMC_STATEMENT" | "FOMC_PRESS_CONFERENCE" | "FOMC_MINUTES" | "CPI" | "NFP" | "PCE" | "GDP";
+        /**
+         * EntryBlockOut
+         * @description FAST-01. ``symbol`` = ``None``: mọi cặp. ``until`` = ``None``: tới khi hết nguyên nhân.
+         */
+        EntryBlockOut: {
+            event: components["schemas"]["EconomicEvent"] | null;
+            reason: components["schemas"]["BlockReason"];
+            /** Symbol */
+            symbol: string | null;
+            /** Until */
+            until: string | null;
+        };
         /**
          * Group
          * @enum {string}
@@ -719,6 +736,8 @@ export interface components {
         };
         /** Status */
         Status: {
+            /** Allowed Symbols */
+            allowed_symbols: string[];
             /** Allows New Orders */
             allows_new_orders: boolean;
             /**
@@ -737,6 +756,8 @@ export interface components {
             clock: components["schemas"]["ClockView"] | null;
             /** Disks */
             disks: components["schemas"]["DiskView"][];
+            /** Entry Blocks */
+            entry_blocks: components["schemas"]["EntryBlockOut"][];
             /**
              * Market Data
              * @enum {string}
