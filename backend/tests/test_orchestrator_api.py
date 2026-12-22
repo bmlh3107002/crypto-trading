@@ -145,4 +145,5 @@ def test_running_app_needs_login_and_reports_its_own_scan(pg_repo):
             if (d := c.get("/api/orchestrator").json())["scan_status"] == "HEALTHY":
                 break
             time.sleep(0.05)
-        assert d["scan_status"] == "HEALTHY" and d["handlers"] == []
+        assert d["scan_status"] == "HEALTHY" and d["handlers"] == [
+            {"job_type": "TECHNICAL", "version": "technical-1", "stuck": False}]

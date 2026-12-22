@@ -1,0 +1,199 @@
+"""Phân tích kỹ thuật bản luật trên nến H1 (TEC-02, TEC-03). Thiết kế:
+``docs/thiet-ke/05-phan-tich-ky-thuat.md``.
+
+Mô tả trạng thái giá bằng quy tắc cố định. **Không** dự báo, **không** ra tín hiệu mua/bán; các
+ngưỡng là quy ước khởi đầu, chưa hiệu chỉnh. Đổi bất kỳ số nào → tăng ``VERSION``.
+
+Nguồn: gold_trading@72b7dd2 ``analysts/technical.py``, ``market/quality.py``. Khác: crypto chạy
+24/7 nên thiếu một nến là chặn; cửa sổ luôn đúng ``WINDOW`` nến; nến cực đoan là giao dịch thật
+(thanh lý dây chuyền) nên chỉ gắn cờ, không bỏ khỏi vùng giá.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from statistics import median
+from typing import Any
+
+from crypto_trading.analysts.indicators import atr, ema, rsi
+from crypto_trading.common.enums import SourceStatus, Timeframe
+from crypto_trading.contracts.analyst import AnalystOutput
+from crypto_trading.contracts.candle import DELTAS, Candle, CandleFlag
+from crypto_trading.ingestion.candle_feed import GRACE, MARKET_ENV, SYMBOLS, expected_open
+from crypto_trading.ingestion.candles import Series
+from crypto_trading.orchestrator.events import Event, EventType
+from crypto_trading.orchestrator.jobs import Handler
+from crypto_trading.storage.candles import CandleStore
+
+ANALYST, VERSION = "TECHNICAL", "technical-1"
+TIMEFRAME = Timeframe.H1  # DEC-03
+#: Đúng chừng này nến, không hơn không kém: EMA / RSI / ATR phụ thuộc điểm bắt đầu.
+WINDOW = 500
+SWING_K = 3
+SLOPE_BARS, SLOPE_MIN_ATR = 10, 0.1
+LEVEL_TOL_ATR, LEVEL_MAX_WIDTH_ATR, LEVEL_MIN_TOUCHES = 0.5, 1.0, 2
+HIGH_VOL_RATIO = 2.0
+EXTREME_RANGE, EXTREME_BARS = 8.0, 24
+FROZEN_RUN = 4
+RSI_HIGH, RSI_LOW = 70, 30
+
+
+@dataclass(frozen=True)
+class Swing:
+    kind: str  # HIGH | LOW
+    open_time: datetime
+    price: float
+
+
+def find_swings(candles: Sequence[Candle], k: int = SWING_K) -> list[Swing]:
+    """Đỉnh / đáy cao / thấp hơn hẳn ``k`` nến mỗi bên. ``k`` nến cuối chưa đủ bên phải nên không
+    bao giờ là đỉnh / đáy: không đoán trước."""
+    out = []
+    for i in range(k, len(candles) - k):
+        c, near = candles[i], [*candles[i - k:i], *candles[i + 1:i + 1 + k]]
+        if all(c.high > x.high for x in near):
+            out.append(Swing("HIGH", c.open_time, float(c.high)))
+        if all(c.low < x.low for x in near):
+            out.append(Swing("LOW", c.open_time, float(c.low)))
+    return out
+
+
+def cluster_levels(prices: Sequence[float], tol: float, max_width: float) -> list[dict[str, Any]]:
+    """Gom đỉnh / đáy gần nhau thành vùng giá; giữ vùng chạm ≥ ``LEVEL_MIN_TOUCHES`` lần. Giới hạn
+    độ rộng để các giá cách đều nhau không bị nối thành một vùng dài vô nghĩa."""
+    groups: list[list[float]] = []
+    for p in sorted(prices):
+        if groups and p - groups[-1][-1] <= tol and p - groups[-1][0] <= max_width:
+            groups[-1].append(p)
+        else:
+            groups.append([p])
+    return [{"low": g[0], "high": g[-1], "touches": len(g)} for g in groups
+            if len(g) >= LEVEL_MIN_TOUCHES]
+
+
+def structure(swings: Sequence[Swing]) -> str:
+    highs = [s.price for s in swings if s.kind == "HIGH"][-2:]
+    lows = [s.price for s in swings if s.kind == "LOW"][-2:]
+    if len(highs) < 2 or len(lows) < 2:
+        return "UNKNOWN"
+    if highs[1] > highs[0] and lows[1] > lows[0]:
+        return "BULLISH"
+    if highs[1] < highs[0] and lows[1] < lows[0]:
+        return "BEARISH"
+    return "MIXED"
+
+
+def problems(rows: Sequence[Candle], now: datetime) -> list[tuple[str, SourceStatus]]:
+    """Lý do không được phân tích trên các nến này."""
+    if not rows:
+        return [("NO_CANDLES", SourceStatus.MISSING)]
+    out, step = [], DELTAS[TIMEFRAME]
+    if rows[-1].open_time < expected_open(now - GRACE, TIMEFRAME):
+        out.append(("STALE_INPUT", SourceStatus.STALE))
+    if len(rows) < WINDOW:
+        out.append(("INSUFFICIENT_HISTORY", SourceStatus.INVALID))
+    if any(b.open_time - a.open_time != step for a, b in zip(rows, rows[1:], strict=False)):
+        out.append(("MISSING_CANDLES", SourceStatus.INVALID))
+    run = 1
+    for a, b in zip(rows, rows[1:], strict=False):
+        run = run + 1 if (a.open, a.high, a.low, a.close) == (b.open, b.high, b.low, b.close) else 1
+        if run == FROZEN_RUN:
+            out.append(("FROZEN_PRICE", SourceStatus.INVALID))
+            break
+    return out
+
+
+def input_hash(rows: Sequence[Candle]) -> str:
+    h = hashlib.sha256()
+    for c in rows:
+        h.update(f"{c.open_time.isoformat()}|{c.revision}|{c.open}|{c.high}|{c.low}|{c.close};"
+                 .encode())
+    return h.hexdigest()
+
+
+def describe_input(rows: Sequence[Candle]) -> dict[str, Any]:
+    if not rows:
+        return {"bars": 0}
+    return {"bars": len(rows), "first_open": rows[0].open_time.isoformat(),
+            "last_open": rows[-1].open_time.isoformat(),
+            "revised": sum(c.revision > 0 for c in rows), "hash": input_hash(rows)}
+
+
+def analyze(rows: Sequence[Candle], *, symbol: str, now: datetime) -> AnalystOutput:
+    """``rows``: nến H1 đã đóng, đã biết tại ``now``, cũ → mới."""
+    rows = rows[-WINDOW:]
+    as_of = rows[-1].close_time if rows else now
+    base: dict[str, Any] = {
+        "analyst": ANALYST, "version": VERSION, "symbol": symbol, "timeframe": TIMEFRAME,
+        "as_of": as_of, "computed_at": now, "expires_at": as_of + DELTAS[TIMEFRAME] + GRACE,
+        "input": describe_input(rows),
+    }
+    if bad := problems(rows, now):
+        return AnalystOutput(**base, status=bad[0][1], data_quality=0,
+                             drivers=tuple(code for code, _ in bad))
+
+    highs, lows = [float(c.high) for c in rows], [float(c.low) for c in rows]
+    closes = [float(c.close) for c in rows]
+    atrs = [x for x in atr(highs, lows, closes) if x is not None]
+    a, close = atrs[-1], closes[-1]
+    e20, e50 = ema(closes, 20)[-1], ema(closes, 50)
+    now50, r = e50[-1], rsi(closes)[-1]
+    slope = (now50 - e50[-1 - SLOPE_BARS]) / a
+    trend = "FLAT"
+    if e20 > now50 and close > now50 and slope > SLOPE_MIN_ATR:
+        trend = "UP"
+    elif e20 < now50 and close < now50 and slope < -SLOPE_MIN_ATR:
+        trend = "DOWN"
+    vol_ratio = a / median(atrs)
+
+    swings = find_swings(rows)
+    levels = cluster_levels([s.price for s in swings], LEVEL_TOL_ATR * a, LEVEL_MAX_WIDTH_ATR * a)
+    below = [v for v in levels if v["high"] < close]
+    above = [v for v in levels if v["low"] > close]
+
+    def near(level: dict[str, Any] | None, edge: str) -> dict[str, Any] | None:
+        return level and level | {"distance_atr": round(abs(close - level[edge]) / a, 2)}
+
+    risk, quality = [], []
+    if vol_ratio >= HIGH_VOL_RATIO:
+        risk.append("HIGH_VOLATILITY")
+    ranges = [h - lo for h, lo in zip(highs, lows, strict=True)]
+    if max(ranges[-EXTREME_BARS:]) >= EXTREME_RANGE * median(ranges):
+        quality.append("EXTREME_BAR")
+    if any(CandleFlag.ZERO_VOLUME in c.flags for c in rows):
+        quality.append("ZERO_VOLUME")
+
+    shape = structure(swings)
+    drivers = [f"TREND_{trend}", f"STRUCTURE_{shape}"]
+    if r >= RSI_HIGH:
+        drivers.append("RSI_OVERBOUGHT")
+    elif r <= RSI_LOW:
+        drivers.append("RSI_OVERSOLD")
+    return AnalystOutput(
+        **base, status=SourceStatus.HEALTHY, data_quality=0.5 if quality else 1.0,
+        drivers=tuple(drivers), risk_flags=tuple(risk), quality_flags=tuple(quality),
+        features={
+            "close": close, "trend": trend, "structure": shape,
+            "ema20": round(e20, 4), "ema50": round(now50, 4), "ema50_slope_atr": round(slope, 3),
+            "rsi14": round(r, 2), "atr14": round(a, 4), "atr_pct": round(a / close * 100, 4),
+            "vol_ratio": round(vol_ratio, 3),
+            "support": near(below[-1] if below else None, "high"),
+            "resistance": near(above[0] if above else None, "low"),
+            "swings": [{"kind": s.kind, "open_time": s.open_time.isoformat(), "price": s.price}
+                       for s in swings[-6:]],
+        })
+
+
+def technical_handler(store: CandleStore) -> Handler:
+    subjects = {f"{MARKET_ENV.value}:{s}:{TIMEFRAME.value}": s for s in SYMBOLS}
+
+    def run(event: Event, now: datetime) -> dict[str, Any]:
+        symbol = subjects[event.subject]
+        rows = store.read(Series(MARKET_ENV, symbol, TIMEFRAME), as_of=now, limit=WINDOW)
+        return analyze(rows, symbol=symbol, now=now).model_dump(mode="json")
+
+    return Handler(ANALYST, VERSION, lambda e: e.event_type is EventType.CANDLE_CLOSED
+                   and e.subject in subjects, run, latest_only=True, deadline=timedelta(seconds=15))

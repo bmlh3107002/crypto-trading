@@ -61,5 +61,6 @@ Mã **không bao giờ đổi hoặc dùng lại**. Việc bị bỏ giữ dòng
 - [GD0-nen-mong.md](GD0-nen-mong.md)
 - [GD1-du-lieu-vao.md](GD1-du-lieu-vao.md)
 - [GD2-dieu-phoi-lan-nhanh.md](GD2-dieu-phoi-lan-nhanh.md)
+- [GD3-analyst.md](GD3-analyst.md)
 
 (File GĐ sau tạo khi bắt đầu giai đoạn đó.)

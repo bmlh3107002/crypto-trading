@@ -1,7 +1,7 @@
 # Job chạy theo sự kiện (ORC-02)
 
 > Code: `backend/src/crypto_trading/orchestrator/jobs.py`, `storage/job_log.py`. Migration 0009. Ý tưởng từ `gold_trading@72b7dd2` `orchestrator/dispatcher.py`.
-> **Chưa có bộ xử lý nào được đăng ký** (bản phân tích đầu tiên tới ở GĐ3), nên hệ thống thật chưa chạy job nào và `job_log` trống. Đăng ký ở `api/app.py`, tham số thứ ba của `JobRunner`.
+> Bộ xử lý đăng ký ở `orchestrator/handlers.py::build_handlers` (backend và `ct-replay` dùng chung). Đang có: `TECHNICAL` ([`05-phan-tich-ky-thuat.md`](05-phan-tich-ky-thuat.md)).
 
 ## Cách chạy
 
