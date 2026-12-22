@@ -259,7 +259,7 @@ def test_two_runners_never_both_start_the_same_attempt(x):
     x.news("a")
     [e] = x.events.read(as_of=T0)
     r = x.runner()
-    [due] = plan([e], {}, r._handlers, T0)
+    [due] = plan([e], {}, r.handlers, T0)
     assert x.runner()._one(due) == 1 and r._one(due) == 0
     assert x.calls == ["a"]
 

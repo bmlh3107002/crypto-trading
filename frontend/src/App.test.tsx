@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import App from "./App";
 
 vi.mock("./pages/MarketPage", () => ({ MarketPage: () => <h1>TRANG THỊ TRƯỜNG</h1> }));
+vi.mock("./pages/OrchestratorPage", () => ({ OrchestratorPage: () => <h1>TRANG ĐIỀU PHỐI</h1> }));
 vi.mock("./pages/OverviewPage", () => ({ OverviewPage: () => <h1>TRANG TỔNG QUAN</h1> }));
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -32,6 +33,9 @@ it("chuyển trang theo thanh bên; địa chỉ lạ về Tổng quan; chưa đ
   expect(screen.getByText("TRANG THỊ TRƯỜNG")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Thị trường" })).toHaveAttribute("aria-current", "page");
   expect(screen.getByRole("link", { name: "Tổng quan" })).not.toHaveAttribute("aria-current");
+  await go("#orchestrator");
+  expect(screen.getByText("TRANG ĐIỀU PHỐI")).toBeInTheDocument();
+  expect(screen.queryByText("TRANG THỊ TRƯỜNG")).not.toBeInTheDocument();
   await go("#la");
   expect(screen.getByText("TRANG TỔNG QUAN")).toBeInTheDocument();
   r.unmount();

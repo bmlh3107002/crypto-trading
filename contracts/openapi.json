@@ -696,6 +696,64 @@
         "title": "EntryBlockOut",
         "type": "object"
       },
+      "EventCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "event_type": {
+            "$ref": "#/components/schemas/EventType"
+          }
+        },
+        "required": [
+          "event_type",
+          "count"
+        ],
+        "title": "EventCount",
+        "type": "object"
+      },
+      "EventOut": {
+        "properties": {
+          "event_type": {
+            "$ref": "#/components/schemas/EventType"
+          },
+          "known_at": {
+            "format": "date-time",
+            "title": "Known At",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_type",
+          "subject",
+          "occurred_at",
+          "known_at"
+        ],
+        "title": "EventOut",
+        "type": "object"
+      },
+      "EventType": {
+        "enum": [
+          "CANDLE_CLOSED",
+          "METRIC_UPDATED",
+          "CALENDAR_UPDATED",
+          "NEWS_PUBLISHED",
+          "EXCHANGE_STATUS",
+          "RULES_CHANGED"
+        ],
+        "title": "EventType",
+        "type": "string"
+      },
       "Group": {
         "enum": [
           "FUNDING",
@@ -766,6 +824,30 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HandlerOut": {
+        "description": "``stuck``: lần chạy trước quá hạn mà vẫn chưa xong → loại job này đang đứng.",
+        "properties": {
+          "job_type": {
+            "title": "Job Type",
+            "type": "string"
+          },
+          "stuck": {
+            "title": "Stuck",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_type",
+          "version",
+          "stuck"
+        ],
+        "title": "HandlerOut",
+        "type": "object"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -778,6 +860,85 @@
         ],
         "title": "Health",
         "type": "object"
+      },
+      "JobOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "event_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Type"
+          },
+          "job_type": {
+            "title": "Job Type",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JobState"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_type",
+          "version",
+          "state",
+          "attempt",
+          "at",
+          "error_code",
+          "event_type",
+          "subject"
+        ],
+        "title": "JobOut",
+        "type": "object"
+      },
+      "JobState": {
+        "enum": [
+          "RUNNING",
+          "SUCCEEDED",
+          "FAILED",
+          "DEAD"
+        ],
+        "title": "JobState",
+        "type": "string"
       },
       "LiveView": {
         "description": "Nến ``bar`` **chưa đóng**: chỉ để xem, không bao giờ dùng để ra quyết định.",
@@ -1049,6 +1210,120 @@
           "error"
         ],
         "title": "OfficialSourceView",
+        "type": "object"
+      },
+      "OrchestratorView": {
+        "description": "``scan_status`` khác HEALTHY → các danh sách dưới có thể thiếu sự kiện mới.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "dead": {
+            "items": {
+              "$ref": "#/components/schemas/JobOut"
+            },
+            "title": "Dead",
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventOut"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "events_24h": {
+            "items": {
+              "$ref": "#/components/schemas/EventCount"
+            },
+            "title": "Events 24H",
+            "type": "array"
+          },
+          "handlers": {
+            "items": {
+              "$ref": "#/components/schemas/HandlerOut"
+            },
+            "title": "Handlers",
+            "type": "array"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobOut"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "jobs_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jobs Error"
+          },
+          "scan_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Error"
+          },
+          "scan_status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "scanned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scanned At"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "waiting_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Since"
+          }
+        },
+        "required": [
+          "as_of",
+          "scan_status",
+          "scanned_at",
+          "scan_error",
+          "jobs_error",
+          "handlers",
+          "waiting",
+          "waiting_since",
+          "events_24h",
+          "events",
+          "dead",
+          "jobs"
+        ],
+        "title": "OrchestratorView",
         "type": "object"
       },
       "PairNoticeOut": {
@@ -2440,6 +2715,27 @@
         "summary": "Official News",
         "tags": [
           "official"
+        ]
+      }
+    },
+    "/api/orchestrator": {
+      "get": {
+        "operationId": "view_api_orchestrator_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrchestratorView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "View",
+        "tags": [
+          "orchestrator"
         ]
       }
     },

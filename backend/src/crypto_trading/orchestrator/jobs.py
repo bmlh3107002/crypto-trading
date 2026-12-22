@@ -128,35 +128,45 @@ class JobRunner:
                  clock: Clock = utcnow) -> None:
         if len({h.job_type for h in handlers}) != len(handlers):
             raise ValueError("trùng job_type")
-        self._store, self._events, self._handlers = store, events, tuple(handlers)
+        self._store, self._events, self.handlers = store, events, tuple(handlers)
         self._clock = clock
         self._stuck: dict[str, threading.Thread] = {}
-        self._error: str | None = None
+        self.error: str | None = None
         self._stop = threading.Event()
 
     def stop(self) -> None:
         """Không bắt đầu job mới."""
         self._stop.set()
 
+    def waiting(self, now: datetime) -> list[Due]:
+        """Job tới lượt chạy lúc ``now``, theo thứ tự biết sự kiện (chưa tới giờ thử lại: không
+        tính)."""
+        if not self.handlers:
+            return []
+        events = self._events.read(as_of=now, since=now - LOOKBACK)
+        last = self._store.latest([e.event_id for e in events])
+        return plan(events, last, self.handlers, now)
+
+    def stuck(self) -> set[str]:
+        """Loại job có lần chạy quá hạn mà vẫn chưa xong."""
+        return {k for k, t in list(self._stuck.items()) if t.is_alive()}
+
     def run_once(self) -> int:
         """Một nhịp; trả số lần chạy. Không ném lỗi."""
-        if not self._handlers:
+        if not self.handlers:
             return 0
         error, ran = None, 0
         try:
-            now = self._clock()
-            events = self._events.read(as_of=now, since=now - LOOKBACK)
-            last = self._store.latest([e.event_id for e in events])
-            for due in plan(events, last, self._handlers, now):
+            for due in self.waiting(self._clock()):
                 if self._stop.is_set():
                     break
                 ran += self._one(due)
         except Exception as e:  # noqa: BLE001 — luồng nền không được chết; nhịp sau tính lại
             error = type(e).__name__  # thông điệp có thể chứa câu SQL
-        if error != self._error:
+        if error != self.error:
             log.log(logging.ERROR if error else logging.INFO, "vòng chạy job",
                     extra={"error_type": error})
-            self._error = error
+            self.error = error
         return ran
 
     def _one(self, due: Due) -> int:

@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections import Counter
+from datetime import datetime
 
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.orchestrator.jobs import JobRunner
@@ -20,7 +21,9 @@ class EventScanner:
     def __init__(self, store: EventLogStore, jobs: JobRunner, *,
                  clock: Clock = utcnow) -> None:
         self._store, self._jobs, self._clock = store, jobs, clock
-        self._error: str | None = None
+        self.error: str | None = None
+        #: Lần quét xong gần nhất.
+        self.scanned_at: datetime | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -28,13 +31,15 @@ class EventScanner:
         """Một nhịp quét; trả số sự kiện mới. Không ném lỗi."""
         error, new = None, []
         try:
-            new = self._store.scan(self._clock())
+            now = self._clock()
+            new = self._store.scan(now)
+            self.scanned_at = now
         except Exception as e:  # noqa: BLE001 — luồng nền không được chết
             error = type(e).__name__  # thông điệp có thể chứa câu SQL
-        if error != self._error:  # chỉ ghi khi đổi, không lặp mỗi nhịp
+        if error != self.error:  # chỉ ghi khi đổi, không lặp mỗi nhịp
             log.log(logging.ERROR if error else logging.INFO, "quét sự kiện",
                     extra={"error_type": error})
-            self._error = error
+            self.error = error
         if new:
             log.info("sự kiện mới", extra={"counts": dict(Counter(e.event_type.value
                                                                   for e in new))})

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import distinct_on, insert
@@ -10,7 +12,19 @@ from sqlalchemy.dialects.postgresql import distinct_on, insert
 from crypto_trading.common.time import ensure_utc
 from crypto_trading.orchestrator.jobs import JobRow, JobState
 from crypto_trading.storage.repository import SqlRepository
-from crypto_trading.storage.schema import job_log
+from crypto_trading.storage.schema import event_log, job_log
+
+
+@dataclass(frozen=True)
+class RecentJob:
+    job_type: str
+    version: str
+    state: JobState
+    attempt: int
+    at: datetime
+    error_code: str | None
+    event_type: str | None
+    subject: str | None
 
 
 class JobLogStore:
@@ -33,3 +47,19 @@ class JobLogStore:
             return {r.job_id: JobRow(r.job_id, r.event_id, r.job_type, r.version,
                                      JobState(r.state), r.attempt, ensure_utc(r.at),
                                      r.error_code, r.result) for r in conn.execute(q)}
+
+    def recent(self, *, since: datetime, limit: int,
+               state: JobState | None = None) -> list[RecentJob]:
+        """Trạng thái hiện tại của các job có hoạt động sau ``since``, mới → cũ."""
+        c = job_log.c
+        last = (select(job_log).where(c.at > ensure_utc(since)).ext(distinct_on(c.job_id))
+                .order_by(c.job_id, c.seq.desc())).subquery()
+        q = (select(last, event_log.c.event_type, event_log.c.subject)
+             .join(event_log, event_log.c.event_id == last.c.event_id, isouter=True)
+             .order_by(last.c.seq.desc()).limit(limit))
+        if state is not None:
+            q = q.where(last.c.state == state.value)
+        with self._engine.connect() as conn:
+            return [RecentJob(r.job_type, r.version, JobState(r.state), r.attempt,
+                              ensure_utc(r.at), r.error_code, r.event_type, r.subject)
+                    for r in conn.execute(q)]

@@ -38,5 +38,5 @@ DB bắt buộc: mỗi lần thử bắt đầu một lần, kết thúc một l
 
 - Sự kiện quá 2 ngày mà chưa chạy thì bị bỏ, không có dòng nào báo.
 - Job chạy lần lượt: một job treo làm các job khác và việc quét sự kiện chờ tối đa bằng hạn của nó. Cổng chặn mở lệnh không phụ thuộc vòng này.
-- Bộ xử lý treo vĩnh viễn thì loại job đó đứng tới khi khởi động lại backend. DSH-03 cần hiện việc này.
+- Bộ xử lý treo vĩnh viễn thì loại job đó đứng tới khi khởi động lại backend. Trang "Bộ điều phối" hiện "BỊ TREO".
 - An toàn khi chỉ có một backend (khóa có mặt DB-04).

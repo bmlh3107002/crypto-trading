@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 
-export type Page = "overview" | "market";
+const PAGES = ["overview", "market", "orchestrator"] as const;
+export type Page = (typeof PAGES)[number];
 
-const read = (): Page => (window.location.hash === "#market" ? "market" : "overview");
+const read = (): Page => PAGES.find((p) => window.location.hash === `#${p}`) ?? "overview";
 
 /** Trang hiện tại theo ``#…`` trên địa chỉ (không cần router); giá trị lạ → Tổng quan. */
 export function usePage(): Page {

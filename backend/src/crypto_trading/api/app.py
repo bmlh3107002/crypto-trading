@@ -22,6 +22,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from crypto_trading.api import blocks as blocks_api
 from crypto_trading.api import market as market_api
 from crypto_trading.api import official as official_api
+from crypto_trading.api import orchestrator as orchestrator_api
 from crypto_trading.api import safety as safety_api
 from crypto_trading.auth.web import AuthService
 from crypto_trading.common.enums import (
@@ -177,7 +178,8 @@ def create_app(
     block_log = BlockLogStore(repo)
     recorder = BlockRecorder(gate, block_log, clock=clock)
     event_log = EventLogStore(repo)
-    jobs = JobRunner(JobLogStore(repo), event_log, build_handlers(repo), clock=clock)
+    job_log = JobLogStore(repo)
+    jobs = JobRunner(job_log, event_log, build_handlers(repo), clock=clock)
     events = EventScanner(event_log, jobs, clock=clock)
 
     @asynccontextmanager
@@ -265,6 +267,7 @@ def create_app(
     app.include_router(auth.router())
     app.include_router(safety_api.router(repo, safety, auth, clock))
     app.include_router(blocks_api.router(block_log, clock))
+    app.include_router(orchestrator_api.router(events, jobs, event_log, job_log, clock))
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,
                                          SpreadStore(repo), positioning, MetricStore(repo)))
     app.include_router(official_api.router(CalendarStore(repo), official, clock,

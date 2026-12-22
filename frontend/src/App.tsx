@@ -10,6 +10,7 @@ import { usePage } from "./hooks/usePage";
 import { useTheme } from "./hooks/useTheme";
 import { LoginPage } from "./pages/LoginPage";
 import { MarketPage } from "./pages/MarketPage";
+import { OrchestratorPage } from "./pages/OrchestratorPage";
 import { OverviewPage } from "./pages/OverviewPage";
 
 export default function App() {
@@ -65,11 +66,9 @@ function AuthedApp({ onLogout }: { onLogout: () => void }) {
           onLogout={onLogout}
         />
         <main>
-          {page === "market" ? (
-            <MarketPage status={status.data} theme={theme} />
-          ) : (
-            <OverviewPage status={status} safety={safety} refresh={refresh} />
-          )}
+          {page === "market" && <MarketPage status={status.data} theme={theme} />}
+          {page === "orchestrator" && <OrchestratorPage />}
+          {page === "overview" && <OverviewPage status={status} safety={safety} refresh={refresh} />}
         </main>
       </div>
     </div>

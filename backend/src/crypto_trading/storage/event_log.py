@@ -130,3 +130,24 @@ class EventLogStore:
              limit: int | None = None) -> list[Event]:
         with self._engine.connect() as conn:
             return read_log(conn, as_of=as_of, since=since, limit=limit)
+
+    def newest(self, *, as_of: datetime, limit: int) -> list[Event]:
+        """``limit`` sự kiện biết sau cùng, mới → cũ."""
+        c = event_log.c
+        q = (select(c.known_at).where(c.known_at <= ensure_utc(as_of))
+             .order_by(c.known_at.desc()).limit(limit))
+        with self._engine.connect() as conn:
+            times = list(conn.scalars(q))
+            if not times:
+                return []
+            # Nhiều sự kiện có thể cùng một lúc biết: đọc đủ rồi mới cắt, theo đúng thứ tự nhân quả.
+            got = read_log(conn, as_of=as_of, since=times[-1] - timedelta(microseconds=1))
+        return got[::-1][:limit]
+
+    def counts(self, *, as_of: datetime, since: datetime) -> dict[EventType, int]:
+        c = event_log.c
+        q = (select(c.event_type, func.count()).where(
+            c.known_at <= ensure_utc(as_of), c.known_at > ensure_utc(since))
+            .group_by(c.event_type).order_by(c.event_type))
+        with self._engine.connect() as conn:
+            return {EventType(t): n for t, n in conn.execute(q)}

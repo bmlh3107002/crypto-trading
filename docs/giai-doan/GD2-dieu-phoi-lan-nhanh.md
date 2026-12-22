@@ -23,7 +23,7 @@
 | ORC-01 | Nhật ký sự kiện suy ra từ dữ liệu đã lưu, theo lúc hệ thống biết; khóa chống trùng | `[x]` | [`02-nhat-ky-su-kien.md`](../thiet-ke/02-nhat-ky-su-kien.md). `orchestrator/scanner.py` (luồng nền 10 giây), `storage/event_log.py`, bảng `event_log`. `tests/test_event_log.py` |
 | ORC-02 | Job bền vững: chống trùng, thử lại có giới hạn, quá hạn thì bỏ kết quả, khởi động lại không nhân đôi | `[x]` | [`03-job.md`](../thiet-ke/03-job.md). `orchestrator/jobs.py`, `storage/job_log.py`, bảng `job_log`. Chưa có bộ xử lý nào (GĐ3). `tests/test_jobs.py` |
 | ORC-03 | Chạy lại nhật ký (replay) cho kết quả giống hệt | `[x]` | [`04-chay-lai-nhat-ky.md`](../thiet-ke/04-chay-lai-nhat-ky.md). Lệnh `ct-replay`. Gate còn phải chạy trên máy thật. `tests/test_replay.py` |
-| DSH-03 | Trang trạng thái bộ điều phối | `[ ]` | Gồm cả loại job bị treo |
+| DSH-03 | Trang trạng thái bộ điều phối | `[x]` | Trang "Bộ điều phối" (`#orchestrator`), `GET /api/orchestrator` (`api/orchestrator.py`). `tests/test_orchestrator_api.py`, `OrchestratorPage.test.tsx` |
 
 ## Case
 
@@ -64,6 +64,8 @@
 | 2-C33 | Nhật ký hoặc kết quả job bị sửa, thiếu, thừa, trùng | Báo `KHÔNG ĐẠT` và nêu chỗ sai | `[x]` như trên |
 | 2-C34 | Bộ xử lý cho kết quả không lặp lại được | Báo `KHÔNG ĐẠT` | `[x]` như trên |
 | 2-C35 | Nhật ký trống, DB lỗi | Mã thoát 2, không bao giờ nói ĐẠT | `[x]` như trên |
+| 2-C36 | Bộ quét chưa chạy, đứng quá 5 phút, hoặc không tải được trang | Không bao giờ hiện màu tốt | `[x]` `tests/test_orchestrator_api.py`, `OrchestratorPage.test.tsx` |
+| 2-C37 | Loại việc bị treo; việc bị bỏ hẳn; vòng chạy lỗi | Hiện rõ, chỉ mã lỗi ngắn, không lộ thông điệp | `[x]` như trên |
 
 ## Gate GĐ2
 
@@ -181,3 +183,11 @@
 - **Docker thật:** `ct-replay` báo ĐẠT, 137 sự kiện, 0 job, 0,4 giây. Các sự kiện này đều do một lần quét đầu tiên ghi, nên chưa chứng minh cho nhiều ngày chạy; Gate phải chạy lại lệnh trên máy thật.
 - Không đổi API, không đổi giao diện, không đổi schema.
 - Kết quả: backend 1294 passed, ruff sạch.
+
+### 2026-12-22 — DSH-03: trang trạng thái bộ điều phối
+
+- **Hiện:** bộ quét còn chạy không, loại việc nào bị treo, việc đang chờ (và chờ từ lúc nào), việc bị bỏ hẳn trong 7 ngày, 20 việc và 20 sự kiện gần nhất, số sự kiện 24 giờ. Chỉ xem, không có nút điều khiển. Không đưa kết quả job ra API.
+- **Đột biến (API):** 23/23 (lần đầu 3 sống → thêm test).
+- **Đã xem:** bản thử với bộ xử lý giả (xong, hỏng, treo) trên bản sao nhật ký thật, cả khổ điện thoại, không tràn ngang.
+- **Giới hạn:** việc hỏng đang chờ giờ thử lại không tính vào "đang chờ" mà hiện ở "Việc gần đây". Việc quá 2 ngày bị bỏ thì biến khỏi "đang chờ", không có dòng nào ghi lại.
+- Kết quả: backend 1303 passed, frontend 91 + build, ruff sạch.

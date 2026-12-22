@@ -225,6 +225,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orchestrator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** View */
+        get: operations["view_api_orchestrator_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/safety": {
         parameters: {
             query?: never;
@@ -496,6 +513,33 @@ export interface components {
             /** Until */
             until: string | null;
         };
+        /** EventCount */
+        EventCount: {
+            /** Count */
+            count: number;
+            event_type: components["schemas"]["EventType"];
+        };
+        /** EventOut */
+        EventOut: {
+            event_type: components["schemas"]["EventType"];
+            /**
+             * Known At
+             * Format: date-time
+             */
+            known_at: string;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Subject */
+            subject: string;
+        };
+        /**
+         * EventType
+         * @enum {string}
+         */
+        EventType: "CANDLE_CLOSED" | "METRIC_UPDATED" | "CALENDAR_UPDATED" | "NEWS_PUBLISHED" | "EXCHANGE_STATUS" | "RULES_CHANGED";
         /**
          * Group
          * @enum {string}
@@ -517,11 +561,49 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HandlerOut
+         * @description ``stuck``: lần chạy trước quá hạn mà vẫn chưa xong → loại job này đang đứng.
+         */
+        HandlerOut: {
+            /** Job Type */
+            job_type: string;
+            /** Stuck */
+            stuck: boolean;
+            /** Version */
+            version: string;
+        };
         /** Health */
         Health: {
             /** Status */
             status: string;
         };
+        /** JobOut */
+        JobOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Attempt */
+            attempt: number;
+            /** Error Code */
+            error_code: string | null;
+            /** Event Type */
+            event_type: string | null;
+            /** Job Type */
+            job_type: string;
+            state: components["schemas"]["JobState"];
+            /** Subject */
+            subject: string | null;
+            /** Version */
+            version: string;
+        };
+        /**
+         * JobState
+         * @enum {string}
+         */
+        JobState: "RUNNING" | "SUCCEEDED" | "FAILED" | "DEAD";
         /**
          * LiveView
          * @description Nến ``bar`` **chưa đóng**: chỉ để xem, không bao giờ dùng để ra quyết định.
@@ -607,6 +689,38 @@ export interface components {
             last_ok_at: string | null;
             source: components["schemas"]["OfficialSource"];
             status: components["schemas"]["SourceStatus"];
+        };
+        /**
+         * OrchestratorView
+         * @description ``scan_status`` khác HEALTHY → các danh sách dưới có thể thiếu sự kiện mới.
+         */
+        OrchestratorView: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Dead */
+            dead: components["schemas"]["JobOut"][];
+            /** Events */
+            events: components["schemas"]["EventOut"][];
+            /** Events 24H */
+            events_24h: components["schemas"]["EventCount"][];
+            /** Handlers */
+            handlers: components["schemas"]["HandlerOut"][];
+            /** Jobs */
+            jobs: components["schemas"]["JobOut"][];
+            /** Jobs Error */
+            jobs_error: string | null;
+            /** Scan Error */
+            scan_error: string | null;
+            scan_status: components["schemas"]["SourceStatus"];
+            /** Scanned At */
+            scanned_at: string | null;
+            /** Waiting */
+            waiting: number;
+            /** Waiting Since */
+            waiting_since: string | null;
         };
         /**
          * PairNoticeOut
@@ -1277,6 +1391,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_api_orchestrator_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrchestratorView"];
                 };
             };
         };

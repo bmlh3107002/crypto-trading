@@ -866,3 +866,17 @@
 .table--wrap td {
   white-space: normal;
 }
+
+/* Bộ điều phối: khóa bản tin có thể dài, không có chỗ ngắt */
+.orchestrator-subject {
+  overflow-wrap: anywhere;
+}
+.orchestrator-state {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+.orchestrator-state dd {
+  margin: 6px 0 0;
+}
