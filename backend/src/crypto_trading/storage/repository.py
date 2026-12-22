@@ -68,9 +68,12 @@ class SqlRepository:
                 dbapi_conn.execute("PRAGMA foreign_keys=ON")
 
     @classmethod
-    def from_url(cls, url: str) -> SqlRepository:
-        pg = url.startswith("postgresql")
-        return cls(create_engine(url, pool_pre_ping=True, connect_args=PG_TIMEOUTS if pg else {}))
+    def from_url(cls, url: str, *, read_only: bool = False) -> SqlRepository:
+        """``read_only``: DB từ chối mọi lệnh ghi trên các kết nối này (chỉ PostgreSQL)."""
+        args = dict(PG_TIMEOUTS) if url.startswith("postgresql") else {}
+        if read_only:
+            args["options"] = "-c default_transaction_read_only=on"
+        return cls(create_engine(url, pool_pre_ping=True, connect_args=args))
 
     def create_all(self) -> None:
         """Chỉ dùng cho test SQLite. Môi trường thật dùng Alembic (có trigger chỉ-thêm)."""

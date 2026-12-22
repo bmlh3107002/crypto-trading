@@ -22,7 +22,7 @@
 | FAST-07 | Nhật ký chỉ-thêm các lần chặn / mở lại, để giải thích và kiểm lại sau | `[x]` | `safety/block_recorder.py` (luồng nền 2 giây, chỉ ghi khi đổi), bảng `entry_block_log`, `GET /api/blocks/history`, thẻ Lịch sử chặn. `tests/test_block_log.py` |
 | ORC-01 | Nhật ký sự kiện suy ra từ dữ liệu đã lưu, theo lúc hệ thống biết; khóa chống trùng | `[x]` | [`02-nhat-ky-su-kien.md`](../thiet-ke/02-nhat-ky-su-kien.md). `orchestrator/scanner.py` (luồng nền 10 giây), `storage/event_log.py`, bảng `event_log`. `tests/test_event_log.py` |
 | ORC-02 | Job bền vững: chống trùng, thử lại có giới hạn, quá hạn thì bỏ kết quả, khởi động lại không nhân đôi | `[x]` | [`03-job.md`](../thiet-ke/03-job.md). `orchestrator/jobs.py`, `storage/job_log.py`, bảng `job_log`. Chưa có bộ xử lý nào (GĐ3). `tests/test_jobs.py` |
-| ORC-03 | Chạy lại nhật ký (replay) cho kết quả giống hệt | `[ ]` | Gate |
+| ORC-03 | Chạy lại nhật ký (replay) cho kết quả giống hệt | `[x]` | [`04-chay-lai-nhat-ky.md`](../thiet-ke/04-chay-lai-nhat-ky.md). Lệnh `ct-replay`. Gate còn phải chạy trên máy thật. `tests/test_replay.py` |
 | DSH-03 | Trang trạng thái bộ điều phối | `[ ]` | Gồm cả loại job bị treo |
 
 ## Case
@@ -60,6 +60,10 @@
 | 2-C29 | DB lỗi trước khi lưu kết quả | Chạy lại sau, không nhân đôi, log không lộ nội dung lỗi | `[x]` như trên |
 | 2-C30 | Kết quả không dùng được (không phải dict, NaN, quá lớn) | Tính là hỏng, không lưu | `[x]` như trên |
 | 2-C31 | Nạp bù nhiều nến; sàn sửa nến cũ | Chỉ chạy cho sự kiện biết sau cùng của mỗi chủ thể | `[x]` như trên |
+| 2-C32 | Chạy lại nhật ký không bị đụng tới | Giống hệt, kể cả khi backend đang ghi thêm | `[x]` `tests/test_replay.py` |
+| 2-C33 | Nhật ký hoặc kết quả job bị sửa, thiếu, thừa, trùng | Báo `KHÔNG ĐẠT` và nêu chỗ sai | `[x]` như trên |
+| 2-C34 | Bộ xử lý cho kết quả không lặp lại được | Báo `KHÔNG ĐẠT` | `[x]` như trên |
+| 2-C35 | Nhật ký trống, DB lỗi | Mã thoát 2, không bao giờ nói ĐẠT | `[x]` như trên |
 
 ## Gate GĐ2
 
@@ -169,3 +173,11 @@
 - **Docker thật:** migration 0009 chạy trên dữ liệu đang có, không cảnh báo; `job_log` trống đúng như thiết kế.
 - Không đổi API, không đổi giao diện.
 - Kết quả: backend 1267 passed, ruff sạch.
+
+### 2026-12-22 — ORC-03: chạy lại nhật ký
+
+- **Nguồn:** ý tưởng từ `gold_trading@72b7dd2` `orchestrator/replay.py`; code viết lại. Khác: suy ra từ đầu một lần thay vì giả lập từng nhịp quét; job bất kỳ được tính lại qua danh sách bộ xử lý chung; kết nối bị DB cấm ghi.
+- **Đột biến:** 30/30 (lần đầu 5 sống, đều do test hổng → thêm test).
+- **Docker thật:** `ct-replay` báo ĐẠT, 137 sự kiện, 0 job, 0,4 giây. Các sự kiện này đều do một lần quét đầu tiên ghi, nên chưa chứng minh cho nhiều ngày chạy; Gate phải chạy lại lệnh trên máy thật.
+- Không đổi API, không đổi giao diện, không đổi schema.
+- Kết quả: backend 1294 passed, ruff sạch.

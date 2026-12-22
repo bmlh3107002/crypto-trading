@@ -88,6 +88,19 @@ def derive(conn: Connection, lo: datetime | None, hi: datetime) -> list[Event]:
     return sorted(out, key=lambda e: e.order_key)
 
 
+def read_log(conn: Connection, *, as_of: datetime, since: datetime | None = None,
+             limit: int | None = None) -> list[Event]:
+    """Sự kiện **đã biết tại** ``as_of`` (sau ``since`` nếu có), theo thứ tự nhân quả."""
+    c = event_log.c
+    # Xếp theo byte như Python, không theo ngôn ngữ của DB.
+    q = select(event_log).where(c.known_at <= ensure_utc(as_of)).order_by(
+        c.known_at, *(x.collate("C") for x in (c.event_type, c.subject, c.version)))
+    if since is not None:
+        q = q.where(c.known_at > ensure_utc(since))
+    return [Event(EventType(r.event_type), r.subject, r.version, r.occurred_at, r.known_at,
+                  r.payload) for r in conn.execute(q.limit(limit))]
+
+
 class EventLogStore:
     def __init__(self, repo: SqlRepository) -> None:
         self._engine = repo.engine
@@ -115,13 +128,5 @@ class EventLogStore:
 
     def read(self, *, as_of: datetime, since: datetime | None = None,
              limit: int | None = None) -> list[Event]:
-        """Sự kiện **đã biết tại** ``as_of`` (sau ``since`` nếu có), theo thứ tự nhân quả."""
-        c = event_log.c
-        # Xếp theo byte như Python, không theo ngôn ngữ của DB.
-        q = select(event_log).where(c.known_at <= ensure_utc(as_of)).order_by(
-            c.known_at, *(x.collate("C") for x in (c.event_type, c.subject, c.version)))
-        if since is not None:
-            q = q.where(c.known_at > ensure_utc(since))
         with self._engine.connect() as conn:
-            return [Event(EventType(r.event_type), r.subject, r.version, r.occurred_at, r.known_at,
-                          r.payload) for r in conn.execute(q.limit(limit))]
+            return read_log(conn, as_of=as_of, since=since, limit=limit)

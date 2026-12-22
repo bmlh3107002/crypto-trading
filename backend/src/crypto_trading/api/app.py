@@ -47,6 +47,7 @@ from crypto_trading.ops.clock import BinanceClockState, ClockMonitor, HostState
 from crypto_trading.ops.disk import DEFAULT_PATHS, DiskState, disk_usage
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, KeyCheckSnapshot, KeyCheckView
 from crypto_trading.ops.logging import CorrelationMiddleware
+from crypto_trading.orchestrator.handlers import build_handlers
 from crypto_trading.orchestrator.jobs import JobRunner
 from crypto_trading.orchestrator.scanner import EventScanner
 from crypto_trading.safety.block_recorder import BlockRecorder
@@ -176,9 +177,8 @@ def create_app(
     block_log = BlockLogStore(repo)
     recorder = BlockRecorder(gate, block_log, clock=clock)
     event_log = EventLogStore(repo)
-    # Chưa có bộ xử lý nào: bản phân tích đầu tiên tới ở GĐ3.
-    events = EventScanner(event_log, JobRunner(JobLogStore(repo), event_log, (), clock=clock),
-                          clock=clock)
+    jobs = JobRunner(JobLogStore(repo), event_log, build_handlers(repo), clock=clock)
+    events = EventScanner(event_log, jobs, clock=clock)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
