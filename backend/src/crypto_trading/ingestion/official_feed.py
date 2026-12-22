@@ -1,5 +1,5 @@
-"""Luồng nền cho các nguồn chính thức (ING-10, ING-12). Mỗi nguồn một luồng: nguồn treo không làm
-chậm nguồn khác.
+"""Luồng nền cho các nguồn chính thức (ING-10, ING-11, ING-12). Mỗi nguồn một luồng: nguồn treo
+không làm chậm nguồn khác.
 
 **Nguồn không khỏe = "chưa biết"**, không phải "không có tin": chưa tải được lần nào từ lúc
 khởi động, quá ``stale_after`` không tải được, hoặc nội dung lạ → khác ``HEALTHY`` và mọi loại sự
@@ -14,18 +14,22 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from typing import Protocol
 
 from crypto_trading.common.enums import EconomicEvent, OfficialSource, SourceStatus
 from crypto_trading.common.time import Clock, utcnow
-from crypto_trading.ingestion.sources import bea, bls, fed_fomc
+from crypto_trading.ingestion.sources import bea, bls, fed_fomc, fed_news
 from crypto_trading.ingestion.sources.base import Fetcher, SourceError, SourceInvalid
-from crypto_trading.storage.official import CalendarStore
+from crypto_trading.ingestion.sources.fed_news import NewsItem
+from crypto_trading.storage.official import CalendarStore, NewsStore
 
 log = logging.getLogger("crypto_trading.official")
 
 BASE_RETRY, MAX_RETRY = timedelta(minutes=1), timedelta(hours=1)
 TICK = 15.0
 CALENDAR_EVERY, CALENDAR_STALE = timedelta(hours=6), timedelta(hours=26)
+NEWS_EVERY, NEWS_STALE = timedelta(minutes=10), timedelta(hours=1)
+STATUS_EVERY, STATUS_STALE = timedelta(minutes=1), timedelta(minutes=5)
 
 E_ = EconomicEvent
 #: Nguồn nào cho biết loại sự kiện nào.
@@ -43,6 +47,7 @@ class Job:
     run: Callable[[datetime], int]
     every: timedelta = CALENDAR_EVERY
     stale_after: timedelta = CALENDAR_STALE
+    max_retry: timedelta = MAX_RETRY
 
 
 @dataclass(frozen=True)
@@ -98,7 +103,7 @@ class OfficialFeed:
             written = job.run(now)
         except Exception as e:  # noqa: BLE001 — luồng nền không được chết
             code = str(e) if isinstance(e, SourceError) else type(e).__name__
-            wait = min(BASE_RETRY * 2 ** min(st.failures, 10), MAX_RETRY)
+            wait = min(BASE_RETRY * 2 ** min(st.failures, 10), job.max_retry)
             # Lỗi mạng sau khi trang hỏng: vẫn chưa có bản đọc được nào → giữ INVALID.
             new = replace(st, error=code, invalid=st.invalid or isinstance(e, SourceInvalid),
                           failures=st.failures + 1, next_at=now + wait)
@@ -150,6 +155,44 @@ def calendar_jobs(store: CalendarStore, fetcher: Fetcher) -> list[Job]:
     ]
 
 
-def official_feed(calendar: CalendarStore) -> OfficialFeed:
+class StatusSource(Protocol):
+    def system_maintenance(self) -> bool: ...
+
+
+def check_status(source: StatusSource, news: NewsStore, now: datetime) -> int:
+    """Hỏi sàn có đang bảo trì không; chỉ ghi khi **đổi** so với dòng cuối."""
+    from binance_gateway.errors import GatewayError
+
+    try:
+        title = "MAINTENANCE" if source.system_maintenance() else "NORMAL"
+    except GatewayError as e:
+        raise SourceError(str(e)) from None
+    last = news.latest(OfficialSource.BINANCE_STATUS, as_of=now, limit=1)
+    if last and last[0].title == title:
+        return 0
+    log.log(logging.WARNING if title == "MAINTENANCE" else logging.INFO, "trạng thái sàn",
+            extra={"state": title})
+    return news.write(OfficialSource.BINANCE_STATUS,
+                      [NewsItem(now.isoformat(), title, "", None, now)], now)
+
+
+def news_jobs(news: NewsStore, fetcher: Fetcher, status: StatusSource) -> list[Job]:
+    S = OfficialSource
+    return [
+        Job(S.FED_NEWS, lambda now: news.write(S.FED_NEWS, fed_news.collect(fetcher.get, now), now),
+            NEWS_EVERY, NEWS_STALE, timedelta(minutes=15)),
+        Job(S.BINANCE_STATUS, lambda now: check_status(status, news, now),
+            STATUS_EVERY, STATUS_STALE, timedelta(minutes=5)),
+    ]
+
+
+def official_feed(calendar: CalendarStore, news: NewsStore, status: StatusSource,
+                  close_status: Callable[[], None]) -> OfficialFeed:
+    # Mỗi nguồn chạy ở luồng riêng; httpx.Client dùng chung giữa các luồng được.
     fetcher = Fetcher(frozenset({fed_fomc.HOST}) | bea.HOSTS)
-    return OfficialFeed(calendar_jobs(calendar, fetcher), close=fetcher.close)
+
+    def close() -> None:
+        fetcher.close()
+        close_status()
+    return OfficialFeed(calendar_jobs(calendar, fetcher) + news_jobs(news, fetcher, status),
+                        close=close)

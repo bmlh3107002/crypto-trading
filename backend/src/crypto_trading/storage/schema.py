@@ -60,6 +60,7 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "symbol_rules",
     "market_metrics",
     "calendar_events",
+    "official_news",
 )
 
 
@@ -261,4 +262,24 @@ calendar_events = Table(
     CheckConstraint(_in("source", _CALENDAR_SOURCES), name="ck_calendar_source"),
     CheckConstraint(_in("event", EconomicEvent), name="ck_calendar_event"),
     CheckConstraint("revision >= 0", name="ck_calendar_revision"),
+)
+
+# --- Tin chính thức (ING-11) ---------------------------------------------------------------------
+# ``FED_NEWS``: một dòng = một phiên bản của một bài. ``BINANCE_STATUS``: một dòng = một lần **đổi**
+# trạng thái hệ thống, ``title`` = MAINTENANCE / NORMAL. ``published_at`` trống = nguồn không ghi.
+official_news = Table(
+    "official_news",
+    metadata,
+    Column("source", String(32), nullable=False),
+    Column("key", String(64), nullable=False),
+    Column("revision", Integer, nullable=False),
+    Column("title", String(500), nullable=False),
+    Column("summary", String(2000), nullable=False),
+    Column("url", String(1000)),
+    Column("published_at", DateTime(timezone=True)),
+    Column("available_at", DateTime(timezone=True), nullable=False),
+    PrimaryKeyConstraint("source", "key", "revision"),
+    CheckConstraint(_in("source", (OfficialSource.FED_NEWS, OfficialSource.BINANCE_STATUS)),
+                    name="ck_news_source"),
+    CheckConstraint("revision >= 0", name="ck_news_revision"),
 )

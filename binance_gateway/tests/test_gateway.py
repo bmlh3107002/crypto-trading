@@ -420,6 +420,7 @@ def test_source_uses_only_get():
 def test_allowed_paths_are_exactly_read_only():
     assert set(READ_ONLY_PATHS) == {"/fapi/v1/time", "/fapi/v1/exchangeInfo",
                                     "/sapi/v1/account/apiRestrictions", "/fapi/v1/klines",
+                                    "/sapi/v1/system/status",
                                     "/fapi/v1/fundingRate", "/fapi/v1/fundingInfo",
                                     "/futures/data/openInterestHist",
                                     "/futures/data/globalLongShortAccountRatio",
@@ -522,3 +523,25 @@ def test_funding_and_stats_bad_input_and_body():
         c.funding_rates("BTCUSDT", start_ms=1, end_ms=2)
     with pytest.raises(GatewayError, match="BAD_STATS"):
         c.futures_stats("TOP_ACCOUNT", "BTCUSDT", start_ms=1, end_ms=2)
+
+
+# --- trạng thái hệ thống (ING-11) ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("status,maintenance", [(0, False), (1, True)])
+def test_system_status(status, maintenance):
+    seen = []
+
+    def h(req):
+        seen.append(req)
+        return httpx.Response(200, json={"status": status, "msg": "x"})
+    assert kline_client(h).system_maintenance() is maintenance
+    assert seen[0].url.path == "/sapi/v1/system/status" and not seen[0].url.query
+    assert "x-mbx-apikey" not in seen[0].headers
+
+
+@pytest.mark.parametrize("body", [{}, [], {"status": 2}, {"status": "0"}, {"status": False},
+                                  {"status": None}])
+def test_system_status_unknown_value_is_an_error_not_normal(body):
+    with pytest.raises(GatewayError, match="BAD_SYSTEM_STATUS"):
+        kline_client(lambda r: httpx.Response(200, json=body)).system_maintenance()

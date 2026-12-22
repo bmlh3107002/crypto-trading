@@ -717,12 +717,127 @@
         "title": "MarkOut",
         "type": "object"
       },
+      "NewsOut": {
+        "properties": {
+          "available_at": {
+            "format": "date-time",
+            "title": "Available At",
+            "type": "string"
+          },
+          "edited": {
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "url",
+          "published_at",
+          "available_at",
+          "edited"
+        ],
+        "title": "NewsOut",
+        "type": "object"
+      },
+      "NewsView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "fed": {
+            "items": {
+              "$ref": "#/components/schemas/NewsOut"
+            },
+            "title": "Fed",
+            "type": "array"
+          },
+          "fed_status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "maintenance": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenance"
+          },
+          "maintenance_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenance Since"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/PairNoticeOut"
+            },
+            "title": "Pairs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "fed_status",
+          "fed",
+          "maintenance",
+          "maintenance_since",
+          "pairs"
+        ],
+        "title": "NewsView",
+        "type": "object"
+      },
       "OfficialSource": {
         "description": "Nguồn chính thức ngoài dữ liệu giá (ING-10, ING-11).",
         "enum": [
           "FED_CALENDAR",
           "BEA_CALENDAR",
-          "BLS_CALENDAR"
+          "BLS_CALENDAR",
+          "FED_NEWS",
+          "BINANCE_STATUS"
         ],
         "title": "OfficialSource",
         "type": "string"
@@ -766,6 +881,53 @@
           "error"
         ],
         "title": "OfficialSourceView",
+        "type": "object"
+      },
+      "PairNoticeOut": {
+        "description": "``delist_at`` chỉ tin được khi ``status`` = HEALTHY; ``None`` lúc khác = chưa biết.",
+        "properties": {
+          "delist_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delist At"
+          },
+          "env": {
+            "$ref": "#/components/schemas/BinanceEnv"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "env",
+          "symbol",
+          "status",
+          "error",
+          "delist_at"
+        ],
+        "title": "PairNoticeOut",
         "type": "object"
       },
       "PasswordIn": {
@@ -2002,6 +2164,51 @@
           }
         },
         "summary": "Economic Calendar",
+        "tags": [
+          "official"
+        ]
+      }
+    },
+    "/api/official/news": {
+      "get": {
+        "operationId": "official_news_api_official_news_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Official News",
         "tags": [
           "official"
         ]

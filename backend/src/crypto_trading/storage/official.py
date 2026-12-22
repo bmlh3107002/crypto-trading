@@ -1,4 +1,5 @@
-"""Kho lịch kinh tế (ING-10): ghi chỉ-thêm theo phiên bản, đọc point-in-time. Chỉ PostgreSQL."""
+"""Kho lịch kinh tế (ING-10) và tin chính thức (ING-11): ghi chỉ-thêm theo phiên
+bản, đọc point-in-time. Chỉ PostgreSQL."""
 
 from __future__ import annotations
 
@@ -7,16 +8,17 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import insert, select, text
+from sqlalchemy import func, insert, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 
 from crypto_trading.common.enums import EconomicEvent, OfficialSource
 from crypto_trading.common.time import ensure_utc
 from crypto_trading.ingestion.sources.base import CalendarEntry, SourceInvalid
+from crypto_trading.ingestion.sources.fed_news import NewsItem
 from crypto_trading.storage.repository import SqlRepository
-from crypto_trading.storage.schema import calendar_events
+from crypto_trading.storage.schema import calendar_events, official_news
 
-_LOCK_CALENDAR = 7_201_005
+_LOCK_CALENDAR, _LOCK_NEWS = 7_201_005, 7_201_006
 #: Mất nhiều hơn chừng này sự kiện sắp tới trong một lần tải → nghi trang hỏng, không ghi gì.
 MAX_REMOVALS = 2
 
@@ -93,3 +95,53 @@ class CalendarStore:
             if new:
                 conn.execute(insert(calendar_events), new)
         return len(new)
+
+
+@dataclass(frozen=True)
+class NewsRow:
+    source: OfficialSource
+    key: str
+    revision: int
+    title: str
+    summary: str
+    url: str | None
+    published_at: datetime | None
+    available_at: datetime
+
+
+class NewsStore:
+    def __init__(self, repo: SqlRepository) -> None:
+        self._engine = repo.engine
+
+    def write(self, source: OfficialSource, items: Sequence[NewsItem], now: datetime) -> int:
+        """Bài mới, hoặc bài đã có mà đổi tiêu đề / tóm tắt / liên kết → dòng mới; trả số dòng."""
+        c, new = official_news.c, []
+        with self._engine.begin() as conn:
+            conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_NEWS})
+            q = (select(official_news)
+                 .where(c.source == source.value, c.key.in_([i.key for i in items]))
+                 .ext(distinct_on(c.key)).order_by(c.key, c.revision.desc()))
+            have = {r.key: r for r in conn.execute(q)}
+            for i in items:
+                old = have.get(i.key)
+                if old is None or (old.title, old.summary, old.url) != (i.title, i.summary, i.url):
+                    new.append(vars(i) | {"source": source.value, "available_at": now,
+                                          "revision": old.revision + 1 if old else 0})
+            if new:
+                conn.execute(insert(official_news), new)
+        return len(new)
+
+    def latest(self, source: OfficialSource, *, as_of: datetime, limit: int) -> list[NewsRow]:
+        """Bài **đã biết tại** ``as_of``, bản mới nhất của mỗi bài, mới → cũ theo giờ đăng (bài
+        không có giờ đăng: theo lúc nhận)."""
+        c = official_news.c
+        inner = (select(official_news)
+                 .where(c.source == source.value, c.available_at <= ensure_utc(as_of))
+                 .ext(distinct_on(c.key)).order_by(c.key, c.revision.desc())).subquery()
+        q = select(inner).order_by(
+            func.coalesce(inner.c.published_at, inner.c.available_at).desc(), inner.c.key)
+        with self._engine.connect() as conn:
+            rows = conn.execute(q.limit(limit)).all()
+        return [NewsRow(OfficialSource(r.source), r.key, r.revision, r.title, r.summary, r.url,
+                        ensure_utc(r.published_at) if r.published_at else None,
+                        ensure_utc(r.available_at)) for r in rows]

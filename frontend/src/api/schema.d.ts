@@ -191,6 +191,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/official/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Official News */
+        get: operations["official_news_api_official_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/safety": {
         parameters: {
             query?: never;
@@ -473,12 +490,47 @@ export interface components {
              */
             next_funding_at: string;
         };
+        /** NewsOut */
+        NewsOut: {
+            /**
+             * Available At
+             * Format: date-time
+             */
+            available_at: string;
+            /** Edited */
+            edited: boolean;
+            /** Published At */
+            published_at: string | null;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string | null;
+        };
+        /** NewsView */
+        NewsView: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Fed */
+            fed: components["schemas"]["NewsOut"][];
+            fed_status: components["schemas"]["SourceStatus"];
+            /** Maintenance */
+            maintenance: boolean | null;
+            /** Maintenance Since */
+            maintenance_since: string | null;
+            /** Pairs */
+            pairs: components["schemas"]["PairNoticeOut"][];
+        };
         /**
          * OfficialSource
          * @description Nguồn chính thức ngoài dữ liệu giá (ING-10, ING-11).
          * @enum {string}
          */
-        OfficialSource: "FED_CALENDAR" | "BEA_CALENDAR" | "BLS_CALENDAR";
+        OfficialSource: "FED_CALENDAR" | "BEA_CALENDAR" | "BLS_CALENDAR" | "FED_NEWS" | "BINANCE_STATUS";
         /** OfficialSourceView */
         OfficialSourceView: {
             /** Error */
@@ -487,6 +539,20 @@ export interface components {
             last_ok_at: string | null;
             source: components["schemas"]["OfficialSource"];
             status: components["schemas"]["SourceStatus"];
+        };
+        /**
+         * PairNoticeOut
+         * @description ``delist_at`` chỉ tin được khi ``status`` = HEALTHY; ``None`` lúc khác = chưa biết.
+         */
+        PairNoticeOut: {
+            /** Delist At */
+            delist_at: string | null;
+            env: components["schemas"]["BinanceEnv"];
+            /** Error */
+            error: string | null;
+            status: components["schemas"]["SourceStatus"];
+            /** Symbol */
+            symbol: string;
         };
         /** PasswordIn */
         PasswordIn: {
@@ -1068,6 +1134,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalendarOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    official_news_api_official_news_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsView"];
                 };
             };
             /** @description Validation Error */

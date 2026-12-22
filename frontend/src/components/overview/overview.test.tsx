@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CalendarEventOut, CalendarOut } from "../../api/client";
+import type { CalendarEventOut, CalendarOut, NewsView } from "../../api/client";
 import { CalendarCard } from "./CalendarCard";
+import { NewsCard } from "./NewsCard";
 import { SourcesCard } from "./SourcesCard";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -88,5 +89,75 @@ describe("SourcesCard", () => {
   it("không có nguồn nào → coi như chưa biết", () => {
     render(<SourcesCard sources={[]} />);
     expect(screen.getByText(/coi như chưa biết/)).toBeInTheDocument();
+  });
+});
+
+describe("NewsCard", () => {
+  function news(over: Partial<NewsView>, status = 200) {
+    const body: NewsView = {
+      as_of: "2026-12-22T00:00:00Z",
+      fed_status: "HEALTHY",
+      fed: [],
+      maintenance: false,
+      maintenance_since: null,
+      pairs: [],
+      ...over,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(body), { status })),
+    );
+    render(<NewsCard />);
+  }
+
+  it.each([
+    [false, "Bình thường", "badge--profit"],
+    [true, "ĐANG BẢO TRÌ", "badge--loss"],
+    [null, "CHƯA BIẾT", "badge--gold"],
+  ])("bảo trì = %s → %s", async (maintenance, text, cls) => {
+    news({ maintenance });
+    const cell = await screen.findByTestId("maintenance");
+    expect(cell).toHaveTextContent(text);
+    expect(cell.querySelector(".badge")).toHaveClass(cls);
+  });
+
+  it("cặp sắp bị gỡ, cặp bình thường, cặp chưa đọc được", async () => {
+    const pair = { env: "MAINNET" as const, symbol: "BTCUSDT", status: "HEALTHY" as const, error: null, delist_at: null };
+    news({
+      pairs: [
+        { ...pair, delist_at: "2026-12-30T09:00:00Z" },
+        { ...pair, symbol: "ETHUSDT" },
+        { ...pair, symbol: "XUSDT", status: "MISSING" },
+      ],
+    });
+    const rows = await screen.findAllByTestId("pair-notice");
+    expect(rows[0]).toHaveTextContent("SẼ BỊ GỠ lúc");
+    expect(rows[0].querySelector(".badge")).toHaveClass("badge--loss");
+    expect(rows[1]).toHaveTextContent("Chưa có lịch gỡ");
+    expect(rows[2]).toHaveTextContent("CHƯA BIẾT");
+    expect(rows[2].querySelector(".badge")).not.toHaveClass("badge--profit");
+  });
+
+  it("tin hiện như văn bản thuần; nguồn hỏng → cảnh báo", async () => {
+    const n = { summary: "", published_at: null, available_at: "2026-12-22T00:00:00Z", edited: false };
+    news({
+      fed_status: "STALE",
+      fed: [
+        { ...n, title: "<img src=x onerror=alert(1)>", url: null },
+        { ...n, title: "FOMC", url: "https://www.federalreserve.gov/a.htm", edited: true },
+      ],
+    });
+    const rows = await screen.findAllByTestId("fed-news");
+    expect(rows[0]).toHaveTextContent("<img src=x onerror=alert(1)>");
+    expect(rows[0].querySelector("img, a")).toBeNull();
+    expect(rows[0]).toHaveTextContent("không ghi giờ");
+    expect(rows[1].querySelector("a")).toHaveAttribute("rel", "noopener noreferrer");
+    expect(rows[1]).toHaveTextContent("đã sửa");
+    expect(screen.getByText(/có thể thiếu tin/)).toBeInTheDocument();
+  });
+
+  it("API lỗi → coi như chưa biết", async () => {
+    news({}, 500);
+    expect(await screen.findByRole("alert")).toHaveTextContent("CHƯA BIẾT");
   });
 });

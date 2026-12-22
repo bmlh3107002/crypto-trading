@@ -6,7 +6,7 @@ lệch tối đa ±5 % / ±3 %) → luôn dùng bộ lọc của sàn sẽ nhậ
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any
 
@@ -20,6 +20,8 @@ Pos = Annotated[Decimal, Field(gt=0)]
 Code = Annotated[str, StringConstraints(pattern=r"^[A-Z_ ]{2,40}$")]
 #: Loại lệnh bot bắt buộc phải có: vào / đóng (MARKET) và SL đặt trên sàn (STOP_MARKET).
 REQUIRED_ORDER_TYPES = frozenset({"MARKET", "STOP_MARKET"})
+#: Hợp đồng vĩnh cửu bình thường mang ``deliveryDate`` = 2100-12-25.
+PERPETUAL_END = datetime(2100, 1, 1, tzinfo=UTC)
 
 
 class RulesError(ValueError):
@@ -67,6 +69,13 @@ class SymbolRules(Contract):
         if not REQUIRED_ORDER_TYPES <= self.order_types:
             return "ORDER_TYPE_MISSING"
         return None
+
+    @property
+    def delist_at(self) -> datetime | None:
+        """Giờ sàn sẽ gỡ cặp; ``None`` = chưa có lịch gỡ. Tài liệu Binance (Exchange Information,
+        đọc 2026-12-22): khi có thông báo delist, ``deliveryDate`` của hợp đồng vĩnh cửu đổi từ
+        mốc 2100 thành giờ gỡ (thấy thật ở PNUTUSDT, gỡ 2026-12-16)."""
+        return self.delivery_at if self.delivery_at < PERPETUAL_END else None
 
     def changed_from(self, old: SymbolRules) -> list[str]:
         return [k for k in type(self).model_fields if getattr(self, k) != getattr(old, k)]

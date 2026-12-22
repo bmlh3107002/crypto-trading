@@ -9,6 +9,7 @@
 | DEC-12 | **Nguồn dữ liệu thị trường.** Dữ liệu phân tích lấy từ endpoint công khai của **MAINNET** (không cần khóa, không liên quan lệnh), kể cả khi `CT_BINANCE_ENV=TESTNET`. Lý do: khối lượng testnet không thật (đo 2026-12-22, cùng một giờ BTCUSDT: testnet 155.884 BTC, mainnet 7.945 BTC). Mỗi bản ghi mang `env`, không bao giờ trộn. Giá testnet chỉ dùng cho khớp lệnh thử ở GĐ9 | Đã chốt (người dùng chọn 2026-12-22) |
 | DEC-13 | Bắt đầu GĐ1 khi GĐ0 chỉ còn Gate trên máy Windows (người dùng 2026-12-22: *"t chưa có máy win ở đây, hãy code tiếp đi tối về t sẽ dựng"*). Gate GĐ0 **vẫn mở**, không coi là đã đạt | Đã chốt |
 | DEC-14 | Giữ khung chính **H1** (người dùng xác nhận lại 2026-12-22). Nạp thêm H4, D1 làm bối cảnh; cả ba căn theo UTC | Đã chốt |
+| DEC-15 | **Không dùng `/bapi/composite/…/cms/article`** (danh sách thông báo trên web Binance): API nội bộ, không có tài liệu, `robots.txt` chặn `/bapi/` với các bot tìm kiếm. Thay bằng endpoint có tài liệu: bảo trì từ `GET /sapi/v1/system/status`, lịch gỡ cặp từ `deliveryDate` trong `exchangeInfo`. Kênh thông báo chính thức (WebSocket `com_announcement_en`) cần khóa API → xem lại khi có khóa | Lựa chọn kỹ thuật, người dùng có thể đổi |
 
 ## Việc
 
@@ -45,13 +46,13 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
 | ING-10 | Lịch kinh tế Mỹ (FOMC, CPI, NFP, PCE, GDP) | `[x]` | `ingestion/sources/` (Fed, BEA gọi thật; BLS bảng chép tay), `ingestion/official_feed.py`, bảng `calendar_events` có phiên bản, `GET /api/official/calendar`, thẻ trên Tổng quan. Nguồn hỏng → `unknown_events`. **Chưa** chặn lệnh (GĐ2). `tests/test_calendar.py` |
-| ING-11 | Tin chính thức: thông báo Binance (bảo trì, delist), Fed | `[ ]` | |
+| ING-11 | Tin chính thức: thông báo Binance (bảo trì, delist), Fed | `[~]` | Xong: tin Fed (2 RSS), sàn **đang** bảo trì hay không (hỏi mỗi phút), lịch gỡ cặp (`SymbolRules.delist_at`); bảng `official_news`, `GET /api/official/news`, thẻ Tin chính thức. **Còn:** thông báo bảo trì hẹn trước và nội dung thông báo gỡ cặp (cần khóa API, DEC-15). Chưa chặn lệnh. `tests/test_official_news.py` |
 
 ### 1E — Chung
 
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
-| ING-12 | Trạng thái từng nguồn (HEALTHY / STALE / MISSING / INVALID) | `[~]` | Nến: xong (ING-04) — `STALE` khi trễ > 2 phút sau giờ đóng, `INVALID` khi có khoảng thiếu, `MISSING` khi chưa có. Giá sống: xong (ING-07). Bộ lọc sàn: xong (ING-06). Funding / OI / long-short: xong. Còn: lịch, tin |
+| ING-12 | Trạng thái từng nguồn (HEALTHY / STALE / MISSING / INVALID) | `[x]` | Nến: xong (ING-04) — `STALE` khi trễ > 2 phút sau giờ đóng, `INVALID` khi có khoảng thiếu, `MISSING` khi chưa có. Giá sống: xong (ING-07). Bộ lọc sàn: xong (ING-06). Funding / OI / long-short: xong. Lịch, tin: xong (`official_sources`, thẻ Nguồn chính thức) |
 | DSH-02 | Trang **Thị trường**: biểu đồ nến, trạng thái nguồn | `[x]` | `GET /api/market/candles` (nến đã đóng, giá là chuỗi đúng chữ số), `pages/MarketPage.tsx`, `components/chart/` (`lightweight-charts@4.2.1`): BTC / ETH × H1 / H4 / D1, khối lượng, nhãn + banner trạng thái. `tests/test_market_api.py`, `MarketPage.test.tsx`. Funding / OI / giá sống thêm khi có nguồn |
 
 ## Case
@@ -81,6 +82,9 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | 1-C21 | Chưa có giờ công bố, hoặc hai trang chính thức lệch nhau | Cả ngày + cờ, không tự gán giờ quen thuộc | `[x]` `tests/test_calendar.py` |
 | 1-C22 | Dời giờ, hoãn, biến mất khỏi lịch | Phiên bản mới / đánh dấu đã gỡ, đọc quá khứ vẫn thấy bản cũ; mất > 2 sự kiện một lần → nghi trang hỏng, không ghi gì | `[x]` `tests/test_calendar.py` |
 | 1-C23 | Bảng BLS chép tay sắp hết (< 45 ngày) | Nguồn thành `INVALID`, CPI + NFP thành "chưa biết" cho tới khi chép bảng mới | `[x]` `tests/test_calendar.py` |
+| 1-C24 | Không hỏi được trạng thái hệ thống Binance, hoặc giá trị trả về lạ | Quá 5 phút → "CHƯA BIẾT", không hiện "bình thường"; vừa khởi động cũng là chưa biết | `[x]` `tests/test_official_news.py`, `test_gateway.py`, `overview.test.tsx` |
+| 1-C25 | Cặp có lịch gỡ (`deliveryDate` khác mốc năm 2100) | Hiện "SẼ BỊ GỠ lúc …" | `[x]` `tests/test_official_news.py` |
+| 1-C26 | RSS Fed hỏng, chứa DTD / HTML / link lạ, bài bị sửa | Hỏng → bỏ cả lần tải, giữ tin cũ kèm cảnh báo; nội dung thành văn bản thuần, chỉ giữ link của Fed; bài sửa → phiên bản mới | `[x]` `tests/test_official_news.py`, `overview.test.tsx` |
 
 ## Gate GĐ1
 
@@ -173,3 +177,13 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 - **Đột biến:** 48/48 (lần đầu 1 sống: BEA chỉ còn sự kiện vừa qua → thêm test).
 - **Giới hạn:** BLS dời lịch giữa chừng (vd. chính phủ đóng cửa) thì bảng chép tay **không tự biết**. `available_at` = lúc hệ thống tải, nên backtest trước ngày này không có lịch.
 - **Chưa chốt (GĐ2):** chặn lệnh bao nhiêu phút trước / sau mỗi loại tin.
+
+### 2026-12-22 — ING-11 (một phần), ING-12: tin chính thức, trạng thái nguồn
+
+- **Nguồn code:** tham khảo `gold_trading@72b7dd2` `ingestion/news.py`, thiết kế 10, 21.
+- **Gọi thật 2026-12-22:** hai RSS của Fed (chính sách tiền tệ; phát biểu, điều trần) trả 30 bài; `system/status` trả bình thường. Tài liệu Binance: `deliveryDate` đổi thành giờ gỡ khi có thông báo delist; đã thấy thật ở PNUTUSDT (2026-12-16 11:30 UTC).
+- **Trạng thái sàn** chỉ ghi DB khi đổi (`NORMAL` ↔ `MAINTENANCE`). Bộ hỏi dùng chung guard với mọi client `api.binance.com`.
+- **Chạy thật (Docker máy dev):** DB tự nâng lên `0006`, nạp 30 bài Fed; xem trên trình duyệt cả khổ điện thoại, không tràn ngang.
+- **Đột biến:** 29/29 (lần đầu 2 sống: thứ tự bài không ghi giờ, cờ "đã sửa" → thêm test).
+- **Giới hạn:** không biết trước giờ bảo trì; `system/status` là trạng thái chung, có thể không phản ánh khi chỉ Futures bảo trì. Lịch gỡ cặp mới hiển thị, chưa chặn lệnh (người dùng quyết, GĐ2).
+- Kết quả: backend 1066 passed, gateway 107, frontend 80 + build, ruff sạch.

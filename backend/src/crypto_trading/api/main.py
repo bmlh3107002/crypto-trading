@@ -22,7 +22,8 @@ Trình tự khởi động (mặc định an toàn):
 10. Giá sống (ING-05, ING-07) qua WebSocket công khai của MAINNET; ghi chênh lệch mỗi phút
     (ING-13). Bộ lọc sàn (ING-06) đọc mỗi giờ cho cả môi trường đặt lệnh lẫn MAINNET.
     Funding, open interest, long/short (ING-08, ING-09) mỗi giờ.
-11. Lịch kinh tế Mỹ (ING-10) từ Fed, BEA mỗi 6 giờ và bảng BLS chép tay.
+11. Lịch kinh tế Mỹ (ING-10) từ Fed, BEA mỗi 6 giờ và bảng BLS chép tay. Tin Fed mỗi 10 phút, trạng
+    thái hệ thống Binance mỗi phút (ING-11).
 
 Mỗi host Binance có **một** ``RateGuard`` dùng chung cho mọi client (418 ở đâu cũng HALT, và sau đó
 không client nào gửi tiếp tới host đó).
@@ -63,7 +64,7 @@ from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
-from crypto_trading.storage.official import CalendarStore
+from crypto_trading.storage.official import CalendarStore, NewsStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.startup import apply_startup
@@ -159,17 +160,24 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
     stats = binance_time_client(MARKET_ENV, market_guard, max_skew)
     positioning = PositioningFeed(stats, MetricStore(repo), MARKET_ENV, SYMBOLS,
                                   close=stats.close)
+    # Trạng thái hệ thống: sàn thật (testnet không có /sapi), công khai, chung guard với kiểm khóa.
+    system = public_client(endpoints_for(MARKET_ENV).sapi_rest or "", sapi_guard, max_skew)
     return Monitors(key_monitor, ClockMonitor(binance_time_client(benv, fapi_guard, max_skew)),
                     candle_feed, live_feed, rules, spread, positioning,
-                    official_feed(CalendarStore(repo)))
+                    official_feed(CalendarStore(repo), NewsStore(repo), system, system.close))
 
 
 def binance_time_client(benv: BinanceEnv, guard: RateGuard, max_skew: timedelta,
                         transport: object | None = None) -> BinanceReadClient:
     """Client fapi cho endpoint công khai (đo giờ, nến): không cần, không giữ khóa."""
+    return public_client(endpoints_for(benv).futures_rest, guard, max_skew, transport)
+
+
+def public_client(url: str, guard: RateGuard, max_skew: timedelta,
+                  transport: object | None = None) -> BinanceReadClient:
     from binance_gateway.client import BinanceReadClient
     from binance_gateway.clock import ServerClock
 
-    return BinanceReadClient(endpoints_for(benv).futures_rest, guard=guard,
+    return BinanceReadClient(url, guard=guard,
                              server_clock=ServerClock(utcnow, max_skew=max_skew),
                              transport=transport)

@@ -68,6 +68,8 @@ Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_
 - Nến: chỉ ghi qua `CandleStore.ingest`, đọc qua `CandleStore.read(as_of=…)`; giá là `Decimal`, không đổi sang float khi tính tiền. "Đã đóng" xét theo giờ server Binance.
 - WebSocket Binance: `/public` cho sổ lệnh, `/market` cho kline / mark price; sai đường dẫn thì **nối được nhưng không có tin**. Luồng mới thêm vào `_STREAM` của `binance_gateway/stream.py`.
 - Client Binance mới trong backend dùng **guard chung theo host** (`build_monitors` trong `api/main.py`), không tự tạo `RateGuard` (418 ở một client phải chặn mọi client cùng host).
+- Nguồn chính thức mới (web): module trong `ingestion/sources/`, tải qua `base.Fetcher` (danh sách host cho phép), đọc hỏng một mục thì bỏ cả lần tải; thêm `Job` vào `ingestion/official_feed.py`. Nguồn không `HEALTHY` → API trả "chưa biết", không trả "không có tin".
+- Bảng lịch BLS chép tay (`sources/bls.py`) đủ tới 12/2027; BLS dời lịch thì phải sửa tay.
 - Luồng nền mới (monitor) nối vào `lifespan` của `create_app`; test khởi động không được gọi mạng thật (patch `check`).
 - Lỗi DB ở route → để `SQLAlchemyError` nổi lên: handler chung trả 503 "CHƯA có hiệu lực", log chỉ loại lỗi.
 

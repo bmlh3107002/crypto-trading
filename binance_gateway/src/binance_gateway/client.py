@@ -39,6 +39,7 @@ READ_ONLY_PATHS: dict[str, int] = {
     "/fapi/v1/time": 1,
     "/fapi/v1/exchangeInfo": 1,
     "/sapi/v1/account/apiRestrictions": 1,
+    "/sapi/v1/system/status": 1,  # công khai, không cần khóa (gọi thật 2026-12-22)
     # Không tính vào weight phút; sàn giới hạn riêng theo IP (tài liệu đọc 2026-12-22):
     # fundingRate + fundingInfo 500 lần / 5 phút (limit > 200: 100 lần), /futures/data 1.000 lần.
     "/fapi/v1/fundingRate": 0,
@@ -221,6 +222,15 @@ class BinanceReadClient:
         return self._rows(FUTURES_STATS[kind],
                           f"symbol={symbol}&period=1h&startTime={start_ms}&endTime={end_ms}"
                           f"&limit={limit}", "BAD_STATS")
+
+    def system_maintenance(self) -> bool:
+        """``GET /sapi/v1/system/status`` (công khai). ``True`` = sàn đang bảo trì hệ thống. Giá
+        trị khác 0 / 1 → lỗi, không coi là bình thường."""
+        data = self._get("/sapi/v1/system/status")
+        status = data.get("status") if isinstance(data, dict) else None
+        if isinstance(status, bool) or status not in (0, 1):
+            raise GatewayError("BAD_SYSTEM_STATUS")
+        return status == 1
 
     def api_restrictions(self, api_key: Revealable, api_secret: Revealable) -> dict[str, Any]:
         """``GET /sapi/v1/account/apiRestrictions`` (SIGNED). Chỉ gọi trên host có ``/sapi``."""

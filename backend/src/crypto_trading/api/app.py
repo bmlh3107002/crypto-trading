@@ -48,7 +48,7 @@ from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import SpreadStore
 from crypto_trading.storage.metrics import MetricStore
-from crypto_trading.storage.official import CalendarStore
+from crypto_trading.storage.official import CalendarStore, NewsStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.startup import StartupError
@@ -230,5 +230,6 @@ def create_app(
     app.include_router(safety_api.router(repo, safety, auth, clock))
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,
                                          SpreadStore(repo), positioning, MetricStore(repo)))
-    app.include_router(official_api.router(CalendarStore(repo), official, clock))
+    app.include_router(official_api.router(CalendarStore(repo), official, clock,
+                                           NewsStore(repo), rules_feed))
     return app
