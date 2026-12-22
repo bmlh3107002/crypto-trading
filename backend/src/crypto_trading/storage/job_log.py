@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select, tuple_
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 
 from crypto_trading.common.time import ensure_utc
 from crypto_trading.orchestrator.jobs import JobRow, JobState
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.schema import event_log, job_log
+
+#: Mọi kết quả phân tích hết hạn trong vài giờ; cũ hơn chừng này thì coi như không có.
+RESULTS_LOOKBACK = timedelta(days=1)
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,22 @@ class JobLogStore:
              .order_by(c.seq.desc()).limit(1))
         with self._engine.connect() as conn:
             return conn.execute(q).scalar_one_or_none()
+
+    def results(self, versions: Mapping[str, str], symbol: str, *,
+                as_of: datetime) -> dict[str, JobRow]:
+        """Kết quả ghi sau cùng tính tới ``as_of`` của từng loại job (đúng phiên bản), của
+        ``symbol`` hoặc chung mọi cặp. Dùng được hay không là việc của bên gọi."""
+        c, sym = job_log.c, job_log.c.result["symbol"].as_string()
+        q = (select(job_log).where(
+                c.state == JobState.SUCCEEDED.value, c.at <= ensure_utc(as_of),
+                c.at > ensure_utc(as_of) - RESULTS_LOOKBACK,
+                tuple_(c.job_type, c.version).in_(list(versions.items())),
+                or_(sym == symbol, sym.is_(None)))
+             .ext(distinct_on(c.job_type)).order_by(c.job_type, c.seq.desc()))
+        with self._engine.connect() as conn:
+            return {r.job_type: JobRow(r.job_id, r.event_id, r.job_type, r.version,
+                                       JobState(r.state), r.attempt, ensure_utc(r.at),
+                                       r.error_code, r.result) for r in conn.execute(q)}
 
     def recent(self, *, since: datetime, limit: int,
                state: JobState | None = None) -> list[RecentJob]:

@@ -10,7 +10,8 @@
 - **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): code xong; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). Tiếp: **Gate trên máy Windows** (checklist `deploy/README.md` mục 9) → người dùng xác nhận đóng GĐ0.
 - **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (song song, DEC-13): code xong; một phần: ING-11 (thiếu thông báo bảo trì hẹn trước — cần khóa API, DEC-15). Tiếp: chạy ≥ 5 ngày trên máy thật (Gate).
 - **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (song song, DEC-19): code xong (cổng chặn mở lệnh mới, nhật ký sự kiện, job, `ct-replay`). Còn: Gate trên máy thật.
-- **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (song song, DEC-28; chỉ mô tả, không đụng cổng chặn hay lệnh). **Xong:** ANA-01, ANA-02, TEC-01..04 (kỹ thuật H1 có so H4 / D1), REG-01 (trạng thái thị trường), EVT-01 (tin kinh tế Mỹ), POS-01 (vị thế: open interest, long/short, funding so với 28 ngày), NWS-01 (loại tin Fed, thông cáo ngoài lịch; luật cố định, DEC-29). Job chạy mỗi giờ, lưu trong `job_log`, có thẻ ở trang Thị trường. Nhãn của REG-01 và POS-01 **không báo trước hướng giá** (đã đo 2 năm) → GĐ4 không dùng làm lý do chọn chiều lệnh. Còn: Gate trên máy thật (chạy ≥ 3 ngày).
+- **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (song song, DEC-28): code xong. Năm bản phân tích chỉ mô tả: kỹ thuật, trạng thái thị trường, tin kinh tế Mỹ, vị thế, tin Fed (luật cố định, DEC-29); chạy mỗi giờ, lưu trong `job_log`, có thẻ ở trang Thị trường. Còn: Gate trên máy thật (≥ 3 ngày).
+- **GĐ4** — [`GD4-nhan-dinh.md`](docs/giai-doan/GD4-nhan-dinh.md) (song song, DEC-30): gộp năm bản thành một nhận định mỗi cặp. **Không nêu hướng mua/bán** (DEC-31: đã đo, chưa có bằng chứng báo trước được hướng giá). Thiếu kỹ thuật, trạng thái hoặc sự kiện → không có nhận định → không có lệnh mới (DEC-32). **Xong bước 1** (phần gộp). Tiếp: API + thẻ (MKV-02), lệnh kiểm Gate (MKV-03).
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -50,4 +51,4 @@ cd binance_gateway && uv sync && uv run pytest -q && uv run ruff check .
 cd frontend && npm install && npm run check && npm run build
 ```
 
-Kết quả lần cuối (2026-12-23): backend 1643 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 107 passed, frontend 141 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-23): backend 1717 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 107 passed, frontend 141 passed + build đạt, ruff sạch.

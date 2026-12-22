@@ -80,6 +80,7 @@
 - **DB:** migration 0011, bảng `source_checks` nhận thêm tin Fed.
 - **Lỗi tìm thấy khi dựng Docker thật:** job chạy trước lần tải tin đầu tiên 0,3 giây, ra "chưa biết" và sẽ nằm như thế tới giờ sau. Thêm sự kiện `SOURCE_RECOVERED`; dựng lại thì tự thành `HEALTHY`.
 - **Kiểm:** 1.315 bài thật từ 2016 khớp hoàn toàn cách tính độc lập. Đột biến backend 83/84 (cái còn lại không thể làm khác kết quả; lần đầu lọt 3, đã thêm test), giao diện 25/25. Xem trên bản chạy thử với tin thật và 5 bài dựng thêm: thẻ khớp cổng chặn đang chạy, khổ 375 px không tràn ngang.
+- **Soát lại số đột biến:** DB test từng sập khi chạy 6–8 tiến trình cùng lúc, và lỗi kết nối bị tính nhầm là "bắt được". Chạy lại NWS-01, POS-01, EVT-01 với ít tiến trình hơn và tách riêng lỗi kết nối: 83/84, 76/76, 76/77, đúng như số đã ghi.
 
 ### 2026-12-23 — Bước 6: POS-01, vị thế thị trường
 

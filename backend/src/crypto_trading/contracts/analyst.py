@@ -54,3 +54,9 @@ class AnalystOutput(Contract):
 
     def usable_at(self, now: UtcDatetime) -> bool:
         return self.status is SourceStatus.HEALTHY and self.computed_at <= now < self.expires_at
+
+    def status_at(self, now: UtcDatetime) -> SourceStatus:
+        """Kết quả tốt nhưng ngoài hạn là ``STALE``."""
+        if self.status is SourceStatus.HEALTHY and not self.usable_at(now):
+            return SourceStatus.STALE
+        return self.status

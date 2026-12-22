@@ -208,12 +208,10 @@ def router(jobs: JobLogStore, news_store: NewsStore, clock: Clock) -> APIRouter:
         if raw is None:
             return {"version": version, "status": SourceStatus.MISSING}, None
         o = AnalystOutput.model_validate(raw)
-        status = o.status
-        if status is SourceStatus.HEALTHY and not o.usable_at(now):
-            status = SourceStatus.STALE
         return {
-            "version": version, "status": status, "as_of": o.as_of, "computed_at": o.computed_at,
-            "expires_at": o.expires_at, "data_quality": o.data_quality,
+            "version": version, "status": o.status_at(now), "as_of": o.as_of,
+            "computed_at": o.computed_at, "expires_at": o.expires_at,
+            "data_quality": o.data_quality,
             "drivers": list(o.drivers), "risk_flags": list(o.risk_flags),
             "quality_flags": list(o.quality_flags), "features": o.features or None}, o
 
