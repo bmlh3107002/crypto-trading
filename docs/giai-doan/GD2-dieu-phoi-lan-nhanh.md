@@ -206,3 +206,21 @@
 - **Nhận xét:** bình thường chênh lệch bằng đúng một bước giá. Các lần giãn chỉ kéo dài cỡ 1–2 mẫu (khoảng 1 giây), chưa có phút nào giãn kéo dài. Chặn theo từng mẫu sẽ bật / tắt liên tục → nên xét trung vị của vài giây.
 - **Chưa đề xuất chốt:** ngưỡng cần số đo lúc thị trường xấu, mà mẫu này không có.
 - **Nguồn lịch sử tìm được** (sửa nhận định ở GĐ1 rằng chưa thấy nguồn nào): `data.binance.vision`, `futures/um/daily/bookTicker`, 320 file mỗi cặp, 16/05/2023 → 30/03/2024, khoảng 50–390 MB mỗi file. Mới xem danh mục, chưa tải. Dữ liệu cũ hơn 2 năm, chỉ dùng để tham khảo mức giãn lúc có tin.
+
+### 2026-12-22 — FAST-03: đo trên lịch sử giá mua / bán, đề xuất ngưỡng (CHƯA chốt, chưa code)
+
+- **Dữ liệu:** `data.binance.vision` `bookTicker`, 6 ngày × 2 cặp: 17/08/2023 và 05/03/2024 (sập), 11/01 và 13/02/2024 (CPI), 20/03/2024 (Fed), 30/03/2024 (cuối tuần). 12 file đúng checksum, đã xóa sau khi rút gọn thành báo giá cuối mỗi 0,5 giây. Mọi mẫu khớp nến 1 phút của sàn (lệch nhiều nhất 0,2 phần vạn), đủ 24 giờ.
+- **Lỗi đã sửa khi đo:** hai file 13/02/2024 không xếp theo giờ, bản đọc đầu bỏ mất phần lớn mẫu; đã xếp lại theo `update_id` và đo lại từ đầu.
+- **Cách đo:** trung vị 10 giây của chênh lệch. "Cổng khác" là mô phỏng gần đúng FAST-04 (biên độ 15 phút, giữ 30 phút) và khoảng ra tin CPI / Fed.
+
+| Cộng 6 ngày, giữ 60 giây | BTC: đợt / phút chặn / phút chặn thêm ngoài cổng khác | ETH |
+| --- | --- | --- |
+| ≥ 0,5 phần vạn | 20 / 37,7 / 2,5 | 33 / 56,3 / 14,5 |
+| **≥ 1 phần vạn (0,01 %)** | 8 / 16,9 / 0,2 | 19 / 30,5 / 8,3 |
+| ≥ 1,5 phần vạn | 6 / 12,1 / 0,0 | 7 / 13,4 / 1,0 |
+| ≥ 2 phần vạn | 5 / 7,9 / 0,0 | 4 / 8,6 / 0,0 |
+
+- **Trung vị 10 giây cao nhất:** 7,9 (BTC) và 8,3 (ETH) phần vạn, ngày 17/08/2023; ngày cuối tuần 0,01 và 0,06. Mẫu đơn lẻ có lúc tới 58 và 73.
+- **Không giữ thêm:** ở ngưỡng 1, BTC bật / tắt 25 lần và ETH 53 lần; giữ 60 giây còn 8 và 19.
+- **Đề xuất:** trung vị 10 giây ≥ **0,01 %**, mở lại sau **60 giây** liền không vượt. Ở mức 2 phần vạn (nghiêng về lúc trước) cổng này không chặn thêm được gì so với các cổng đã có.
+- **Giới hạn:** 6 ngày chọn sẵn, cũ hơn 2 năm, chưa có số đo sống lúc ra tin. Cổng không bắt được cú giãn 1–2 giây → lúc gửi lệnh (GĐ9) cần xét thêm chênh lệch tức thời.
