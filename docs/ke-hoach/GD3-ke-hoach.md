@@ -7,6 +7,6 @@ Chi tiết việc và case: [`../giai-doan/GD3-analyst.md`](../giai-doan/GD3-ana
 - [x] Bước 3 — Khung lớn H4, D1: TEC-04
 - [x] Bước 4 — Regime: REG-01
 - [x] Bước 5 — Sự kiện: EVT-01
-- [ ] Bước 6 — Vị thế (funding, open interest, long/short): POS-01
+- [x] Bước 6 — Vị thế (funding, open interest, long/short): POS-01
 - [ ] Bước 7 — Tin tức: NWS-01 (có dùng mô hình ngôn ngữ hay không, chi phí: hỏi người dùng)
 - [ ] Bước 8 — Gate trên máy thật

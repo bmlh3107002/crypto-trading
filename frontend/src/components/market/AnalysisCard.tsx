@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { EventView, RegimeView, TechnicalView } from "../../api/client";
+import type { EventView, PositioningView, RegimeView, TechnicalView } from "../../api/client";
 import { usePolling } from "../../hooks/usePolling";
 import { formatDateTime, formatPrice } from "../../lib/format";
 import { CANDLE_TONE } from "../../lib/tones";
@@ -8,7 +8,7 @@ import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 import { ErrorState, LoadingState } from "../ui/StateView";
 
-type View = TechnicalView | RegimeView | EventView;
+type View = TechnicalView | RegimeView | EventView | PositioningView;
 export type Cell = (key: string, label: string, value: ReactNode, note?: ReactNode) => ReactNode;
 
 /** Dòng nguồn của kết quả tính từ nến. */

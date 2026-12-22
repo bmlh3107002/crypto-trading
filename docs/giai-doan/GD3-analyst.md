@@ -21,7 +21,7 @@
 | TEC-04 | Bối cảnh khung lớn H4, D1 | `[x]` | `analysts/technical.py::higher_context`, `alignment`; ô "Xu hướng khung lớn" trong thẻ |
 | REG-01 | Regime: xu hướng / đi ngang / biến động cao | `[x]` | `analysts/regime.py`, job `REGIME`, `GET /api/analysis/regime`, `RegimeCard.tsx`. [`06-trang-thai-thi-truong.md`](../thiet-ke/06-trang-thai-thi-truong.md) |
 | EVT-01 | Sự kiện: tin sắp ra, vừa ra, mức quan trọng | `[x]` | `analysts/event.py`, job `EVENT`, bảng `source_checks`, `GET /api/analysis/events`, `EventCard.tsx`. Dùng chung hàm với cổng chặn (DEC-16, 20, 21). [`07-su-kien.md`](../thiet-ke/07-su-kien.md) |
-| POS-01 | Vị thế: funding, open interest, long/short | `[ ]` | |
+| POS-01 | Vị thế: funding, open interest, long/short | `[x]` | `analysts/positioning.py`, job `POSITIONING`, `GET /api/analysis/positioning`, `PositionsCard.tsx`. Đo trên 2 năm. [`08-vi-the.md`](../thiet-ke/08-vi-the.md) |
 | NWS-01 | Tin tức | `[ ]` | Chọn cách làm và chi phí: hỏi người dùng |
 
 ## Case
@@ -51,6 +51,11 @@
 | 3-C21 | Khoảng chặn ghi trong kết quả so với cổng chặn thật | Trùng nhau từng phút | `[x]` `tests/test_event.py` |
 | 3-C22 | Lịch dời, nguồn hỏng sau khi đã phân tích; job chạy lúc đang tải dở lịch | Tính lại tại giờ cũ ra đúng kết quả cũ | `[x]` như trên |
 | 3-C23 | Tin đi qua khoảng chặn trong lúc kết quả còn hạn | Trạng thái từng tin tính lúc hỏi, không theo lúc phân tích | `[x]` `tests/test_analysis_api.py` |
+| 3-C24 | OI, long/short, funding về lệch nhau (đo thật: 3 giây và 64 giây) | Tính ở giờ mới nhất mọi nhóm đều có; nhóm cuối về thì chạy lại; mỗi cặp không chạy thừa | `[x]` `tests/test_positioning_analyst.py`, `tests/test_jobs.py` |
+| 3-C25 | Thiếu OI 24 giờ trước, sót kỳ funding, chưa đủ 28 ngày, số quá 30 phút chưa về | Không có số nào, nêu lý do | `[x]` như trên, `PositionsCard.test.tsx` |
+| 3-C26 | Thiếu vài giờ trong 28 ngày | Vẫn dùng được, gắn cờ, hạ `data_quality`; dưới 95 % thì không dùng | `[x]` như trên |
+| 3-C27 | Job chạy đúng lúc số của nhóm khác đang ghi dở; sàn sửa số về sau | Tính lại tại giờ cũ ra đúng kết quả cũ | `[x]` như trên |
+| 3-C28 | Đa số tài khoản luôn nghiêng một phía | So với 28 ngày của chính nó, không gọi là khác thường | `[x]` như trên |
 
 ## Gate GĐ3
 
@@ -59,6 +64,19 @@
 3. Gate GĐ0, GĐ1, GĐ2 đã đóng; người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-23 — Bước 6: POS-01, vị thế thị trường
+
+- **Nguồn:** ý tưởng từ `gold_trading@72b7dd2` `analysts/positioning.py`. Khác và lý do: [`08-vi-the.md`](../thiet-ke/08-vi-the.md).
+- **Tải số liệu công khai của Binance để đo** (người dùng cho phép): 1.460 file ngày, chỉ ở thư mục tạm, không vào repo hay DB. Trùng số trong DB.
+- **Đo:** không số nào báo trước được hướng giá ở cả hai cặp. Riêng "OI tăng trong khi giá giảm" thì 24 giờ sau dao động mạnh hơn mức đoán khoảng 20 % → cờ rủi ro `OI_UP_PRICE_DOWN`, chỉ hiển thị.
+- **Bộ điều phối:** thêm `Handler.group` để nhiều loại số liệu nuôi một kết quả chỉ chạy một lần. Các bộ xử lý cũ không đổi hành vi.
+- **Kiểm:** 6.728 thời điểm thật khớp hoàn toàn cách tính độc lập. Đột biến backend 76/76 (lần đầu lọt 8, đã thêm test), giao diện 26/26 (lần đầu lọt 2). Xem trên bản chạy thử với số thật và 3 cảnh dựng thêm (cảnh báo, thiếu số liệu, hết hạn), khổ 375 px không tràn ngang.
+- **Docker dev:** hai job đầu (BTC, ETH, giờ 17:00 UTC) `HEALTHY`, đủ 672 giờ.
+
+### 2026-12-23 — Kiểm EVT-01 trên Docker dev
+
+- Nến 17:00 UTC: job `EVENT` tự chạy lúc 17:00:26, `HEALTHY`, có PCE và GDP lần 3 lúc 13:30 UTC 23/12. `ct-replay`: 42 job tính lại, ĐẠT. CI của `9675b73` xanh cả 4 job.
 
 ### 2026-12-22 — Bước 5: EVT-01, sự kiện kinh tế Mỹ
 

@@ -3,14 +3,14 @@
 > File này **ngắn** và được nạp tự động mỗi lượt (qua `CLAUDE.md`). Chỉ giữ trạng thái hiện tại. Chi tiết theo giai đoạn ở `docs/giai-doan/` — mỗi phiên chỉ mở **file của giai đoạn đang làm**.
 > Kiến trúc tham khảo: bot vàng `../gold_trading` (commit `72b7dd2`, chỉ đọc). Ghi chú kỹ thuật: `docs/ghi-chu-ky-thuat.md` — chỉ đọc mục liên quan.
 
-**Cập nhật lần cuối:** 2026-12-22 · **Nhánh làm việc:** `develop`
+**Cập nhật lần cuối:** 2026-12-23 · **Nhánh làm việc:** `develop`
 
 ## Trạng thái hiện tại
 
-- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 37 case, Gate, DEC-01..11). **Xong:** CORE-01..04, DB-01..04, SAF-01..03, MOD-01, MOD-02, SEC-01..03, SEC-05, BNG-01, BNG-02, OPS-01, OPS-02, OPS-04..08, DSH-01; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). Tiếp: **Gate trên máy Windows** (checklist `deploy/README.md` mục 9) → người dùng xác nhận đóng GĐ0.
-- **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (làm song song khi Gate GĐ0 chờ máy Windows, DEC-13). **Xong:** BNG-03, ING-01..10, ING-12, ING-13 (nến, giá sống, bộ lọc sàn, chênh lệch, funding, open interest, long/short, lịch kinh tế Mỹ, trạng thái nguồn), DSH-02; một phần: ING-11 (có tin Fed, sàn đang bảo trì, lịch gỡ cặp; thiếu thông báo bảo trì hẹn trước — cần khóa API, DEC-15). Tiếp: chạy ≥ 5 ngày trên máy thật (Gate).
-- **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (song song, DEC-19). **Xong:** FAST-01..07 (cổng chặn mở lệnh mới: lịch tin, bảo trì, gỡ cặp, giá sống, chênh lệch, nến, giá chạy mạnh, funding, Fed ngoài lịch; nhật ký chặn), ORC-01..03 (nhật ký sự kiện, job, `ct-replay`), DSH-03. Còn: Gate trên máy thật.
-- **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (song song, DEC-28; chỉ mô tả, không đụng cổng chặn hay lệnh). **Xong:** ANA-01, TEC-01..04 (phân tích kỹ thuật H1, có so với H4 / D1, chạy tự động mỗi khi nến 1 giờ đóng, lưu trong `job_log`), ANA-02 (thẻ ở trang Thị trường), REG-01 (có xu hướng / đi ngang / biến động cao; chỉ tả quá khứ, không dùng làm lý do vào lệnh), EVT-01 (tin kinh tế Mỹ sắp ra, vừa ra). Tiếp: POS-01 (vị thế), NWS-01 (tin tức, hỏi người dùng về mô hình ngôn ngữ và chi phí).
+- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): code xong; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). Tiếp: **Gate trên máy Windows** (checklist `deploy/README.md` mục 9) → người dùng xác nhận đóng GĐ0.
+- **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (song song, DEC-13): code xong; một phần: ING-11 (thiếu thông báo bảo trì hẹn trước — cần khóa API, DEC-15). Tiếp: chạy ≥ 5 ngày trên máy thật (Gate).
+- **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (song song, DEC-19): code xong (cổng chặn mở lệnh mới, nhật ký sự kiện, job, `ct-replay`). Còn: Gate trên máy thật.
+- **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (song song, DEC-28; chỉ mô tả, không đụng cổng chặn hay lệnh). **Xong:** ANA-01, ANA-02, TEC-01..04 (kỹ thuật H1 có so H4 / D1), REG-01 (trạng thái thị trường), EVT-01 (tin kinh tế Mỹ), POS-01 (vị thế: open interest, long/short, funding so với 28 ngày). Job chạy mỗi giờ, lưu trong `job_log`, có thẻ ở trang Thị trường. Nhãn của REG-01 và POS-01 **không báo trước hướng giá** (đã đo 2 năm) → GĐ4 không dùng làm lý do chọn chiều lệnh. Tiếp: NWS-01 (tin tức; **hỏi người dùng** về mô hình ngôn ngữ và chi phí), rồi Gate.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -50,4 +50,4 @@ cd binance_gateway && uv sync && uv run pytest -q && uv run ruff check .
 cd frontend && npm install && npm run check && npm run build
 ```
 
-Kết quả lần cuối (2026-12-22): backend 1523 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 107 passed, frontend 118 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-23): backend 1581 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 107 passed, frontend 133 passed + build đạt, ruff sạch.

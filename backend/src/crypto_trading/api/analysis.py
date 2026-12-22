@@ -1,4 +1,4 @@
-"""API kết quả phân tích cho Dashboard (ANA-02, REG-01, EVT-01). Chỉ đọc, chỉ mô tả.
+"""API kết quả phân tích cho Dashboard (ANA-02, REG-01, EVT-01, POS-01). Chỉ đọc, chỉ mô tả.
 
 Trả kết quả **mới nhất** của đúng phiên bản đang chạy, kèm trạng thái **tại lúc hỏi**: kết quả tốt
 nhưng đã hết hạn là ``STALE``, không bao giờ trông như còn mới.
@@ -12,7 +12,7 @@ from typing import Any, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from crypto_trading.analysts import event, regime, technical
+from crypto_trading.analysts import event, positioning, regime, technical
 from crypto_trading.api.market import SymbolParam
 from crypto_trading.common.enums import EconomicEvent, OfficialSource, SourceStatus, Timeframe
 from crypto_trading.common.time import Clock
@@ -104,6 +104,33 @@ class EventFeatures(BaseModel):
     calendar_until: datetime
 
 
+Move = Literal["UP", "DOWN", "FLAT"]
+Level = Literal["HIGH", "NORMAL", "LOW"]
+
+
+class PositioningFeatures(BaseModel):
+    """Thay đổi tính bằng % trong 24 giờ. ``*_long`` là phần trong tổng (0–1); ``*_rank`` là phần
+    số giờ trong 28 ngày qua có số thấp hơn lúc này."""
+    price: float
+    price_change_24h: float
+    price_move: Move
+    open_interest: float
+    oi_change_24h: float
+    oi_move: Move
+    global_long: float
+    global_long_rank: float
+    global_long_level: Level
+    top_long: float
+    top_long_rank: float
+    top_long_level: Level
+    #: Phần thu ở kỳ gần nhất (0,0001 = 0,01 %); ``funding_8h`` là quy về 8 giờ.
+    funding_rate: float
+    funding_at: datetime
+    funding_interval_hours: int
+    funding_8h: float
+    funding_level: Literal["NEGATIVE", "NORMAL", "HIGH"]
+
+
 class ResultView(BaseModel):
     """``status`` khác HEALTHY → không được dùng; ``features`` nếu có chỉ là số cũ."""
     version: str
@@ -139,6 +166,14 @@ class EventView(ResultView):
     features: EventFeatures | None = None
 
 
+class PositioningView(ResultView):
+    """Kết quả từ số liệu vị thế mỗi giờ của một cặp."""
+    symbol: str
+    #: Số giờ đã so trong 28 ngày.
+    hours: int = 0
+    features: PositioningFeatures | None = None
+
+
 def router(jobs: JobLogStore, clock: Clock) -> APIRouter:
     r = APIRouter(prefix="/api/analysis", tags=["analysis"])
 
@@ -171,6 +206,12 @@ def router(jobs: JobLogStore, clock: Clock) -> APIRouter:
     def regime_view(symbol: SymbolParam) -> RegimeView:
         return RegimeView.model_validate(
             of_pair(regime.ANALYST, regime.VERSION, regime.TIMEFRAME, symbol))
+
+    @r.get("/positioning", response_model=PositioningView)
+    def positioning_view(symbol: SymbolParam) -> PositioningView:
+        view, o = latest(positioning.ANALYST, positioning.VERSION, symbol, clock())
+        return PositioningView.model_validate(
+            view | {"symbol": symbol, "hours": o.input["hours"] if o else 0})
 
     @r.get("/events", response_model=EventView)
     def event_view() -> EventView:

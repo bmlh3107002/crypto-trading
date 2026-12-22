@@ -298,6 +298,17 @@ def test_latest_only_runs_the_last_known_event_of_each_subject():
     assert [d.event for d in plan([fixed, new, old], {}, [h], T0)] == [fixed]
 
 
+def test_latest_only_can_group_subjects_that_feed_one_result():
+    a, b, other = ev("BTC:OI", "1"), ev("BTC:LS", "1", T0 + SEC), ev("ETH:OI", "1")
+    h = Handler("A", "1", lambda e: True, lambda e, n: {}, latest_only=True,
+                group=lambda e: e.subject.split(":")[0])
+    assert [d.event for d in plan([b, a, other], {}, [h], T0 + SEC)] == [other, b]
+    # Số về sau cùng nhóm là lý do chạy lại; số cũ hơn thì không.
+    done = {job_id(a, h): JobRow(job_id(a, h), a.event_id, "A", "1", OK, 1, T0)}
+    assert [d.event for d in plan([a], done, [h], T0)] == []
+    assert [d.event for d in plan([a, b], done, [h], T0 + SEC)] == [b]
+
+
 def test_latest_only_does_not_go_back_when_the_newest_is_done_or_dead():
     old, new = ev("BTC", "1"), ev("BTC", "2")
     h = Handler("A", "1", lambda e: True, lambda e, n: {}, latest_only=True)

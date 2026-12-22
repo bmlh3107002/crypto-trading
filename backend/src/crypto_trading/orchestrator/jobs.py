@@ -45,13 +45,15 @@ class Handler:
     """``run(event, now)`` chỉ **tính và trả kết quả** (dict JSON), không tự ghi đâu cả: kết quả quá
     hạn bị bỏ, và một job có thể chạy lại sau khi backend tắt giữa chừng.
 
-    ``latest_only``: mỗi chủ thể chỉ chạy cho sự kiện biết sau cùng. Bộ xử lý loại này phải đọc dữ
-    liệu tại ``now``, sự kiện chỉ là cái cớ để chạy."""
+    ``latest_only``: mỗi nhóm chỉ chạy cho sự kiện biết sau cùng (``group``; mặc định mỗi chủ thể
+    một nhóm). Bộ xử lý loại này phải đọc dữ liệu tại ``now`` hoặc tại lúc biết sự kiện, sự kiện chỉ
+    là cái cớ để chạy."""
     job_type: str
     version: str
     wants: Callable[[Event], bool]
     run: Callable[[Event, datetime], dict[str, Any]]
     latest_only: bool = False
+    group: Callable[[Event], str] = lambda e: e.subject
     deadline: timedelta = timedelta(seconds=30)
     max_attempts: int = 3
     retry_base: timedelta = timedelta(seconds=10)
@@ -106,7 +108,7 @@ def plan(events: Iterable[Event], last: Mapping[str, JobRow], handlers: Sequence
     for h in handlers:
         wanted = [e for e in events if h.wants(e)]
         if h.latest_only:
-            wanted = list({e.subject: e for e in wanted}.values())
+            wanted = list({h.group(e): e for e in wanted}.values())
         for e in wanted:
             row = last.get(job_id(e, h))
             if row is None:

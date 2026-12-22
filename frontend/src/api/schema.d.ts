@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analysis/positioning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Positioning View */
+        get: operations["positioning_view_api_analysis_positioning_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analysis/regime": {
         parameters: {
             query?: never;
@@ -910,6 +927,65 @@ export interface components {
             password: string;
         };
         /**
+         * PositioningFeatures
+         * @description Thay đổi tính bằng % trong 24 giờ. ``*_long`` là phần trong tổng (0–1); ``*_rank`` là phần
+         *     số giờ trong 28 ngày qua có số thấp hơn lúc này.
+         */
+        PositioningFeatures: {
+            /** Funding 8H */
+            funding_8h: number;
+            /**
+             * Funding At
+             * Format: date-time
+             */
+            funding_at: string;
+            /** Funding Interval Hours */
+            funding_interval_hours: number;
+            /**
+             * Funding Level
+             * @enum {string}
+             */
+            funding_level: "NEGATIVE" | "NORMAL" | "HIGH";
+            /** Funding Rate */
+            funding_rate: number;
+            /** Global Long */
+            global_long: number;
+            /**
+             * Global Long Level
+             * @enum {string}
+             */
+            global_long_level: "HIGH" | "NORMAL" | "LOW";
+            /** Global Long Rank */
+            global_long_rank: number;
+            /** Oi Change 24H */
+            oi_change_24h: number;
+            /**
+             * Oi Move
+             * @enum {string}
+             */
+            oi_move: "UP" | "DOWN" | "FLAT";
+            /** Open Interest */
+            open_interest: number;
+            /** Price */
+            price: number;
+            /** Price Change 24H */
+            price_change_24h: number;
+            /**
+             * Price Move
+             * @enum {string}
+             */
+            price_move: "UP" | "DOWN" | "FLAT";
+            /** Top Long */
+            top_long: number;
+            /**
+             * Top Long Level
+             * @enum {string}
+             */
+            top_long_level: "HIGH" | "NORMAL" | "LOW";
+            /** Top Long Rank */
+            top_long_rank: number;
+        };
+        /**
          * PositioningOut
          * @description Số mới nhất **đã biết** của từng loại; ``None`` = chưa có. Tỷ lệ long là phần trong tổng
          *     (0–1). ``oi_change_24h``: thay đổi open interest (theo coin) so với đúng 24 giờ trước.
@@ -939,6 +1015,49 @@ export interface components {
             top_account_long: string | null;
             /** Top Position Long */
             top_position_long: string | null;
+        };
+        /**
+         * PositioningView
+         * @description Kết quả từ số liệu vị thế mỗi giờ của một cặp.
+         */
+        PositioningView: {
+            /** As Of */
+            as_of?: string | null;
+            /** Computed At */
+            computed_at?: string | null;
+            /**
+             * Data Quality
+             * @default 0
+             */
+            data_quality: number;
+            /**
+             * Drivers
+             * @default []
+             */
+            drivers: string[];
+            /** Expires At */
+            expires_at?: string | null;
+            features?: components["schemas"]["PositioningFeatures"] | null;
+            /**
+             * Hours
+             * @default 0
+             */
+            hours: number;
+            /**
+             * Quality Flags
+             * @default []
+             */
+            quality_flags: string[];
+            /**
+             * Risk Flags
+             * @default []
+             */
+            risk_flags: string[];
+            status: components["schemas"]["SourceStatus"];
+            /** Symbol */
+            symbol: string;
+            /** Version */
+            version: string;
         };
         /** QuoteOut */
         QuoteOut: {
@@ -1373,6 +1492,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventView"];
+                };
+            };
+        };
+    };
+    positioning_view_api_analysis_positioning_get: {
+        parameters: {
+            query: {
+                symbol: "BTCUSDT" | "ETHUSDT";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositioningView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

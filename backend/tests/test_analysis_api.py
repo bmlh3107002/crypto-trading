@@ -1,4 +1,5 @@
-"""ANA-02, REG-01 (case 3-C11..C13): kết quả phân tích mới nhất, kèm trạng thái tại lúc hỏi."""
+"""ANA-02, REG-01, EVT-01, POS-01 (case 3-C11..C13): kết quả phân tích mới nhất, kèm trạng thái tại
+lúc hỏi."""
 
 from __future__ import annotations
 
@@ -8,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from crypto_trading.analysts import event, regime
+from crypto_trading.analysts import event, positioning, regime
 from crypto_trading.analysts.technical import ANALYST, VERSION
 from crypto_trading.api.analysis import router
 from crypto_trading.api.app import create_app
@@ -16,7 +17,7 @@ from crypto_trading.common.enums import BinanceEnv
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
 from crypto_trading.orchestrator.jobs import JobRow, JobState
 from crypto_trading.storage.job_log import JobLogStore
-from tests import test_event, test_regime
+from tests import test_event, test_positioning_analyst, test_regime
 from tests.test_auth import HASH, PASSWORD, URL
 from tests.test_technical import NOW, H, T, run, walk
 
@@ -154,12 +155,12 @@ def test_regime_expires_and_never_falls_back(x):
         "INVALID", None, ["INSUFFICIENT_HISTORY"])
 
 
-@pytest.mark.parametrize("name", ["technical", "regime"])
+@pytest.mark.parametrize("name", ["technical", "regime", "positioning"])
 def test_unknown_pair_is_refused(x, name):
     assert x.client.get(f"/api/analysis/{name}?symbol=DOGEUSDT").status_code == 422
 
 
-@pytest.mark.parametrize("name", ["technical", "regime", "events"])
+@pytest.mark.parametrize("name", ["technical", "regime", "events", "positioning"])
 def test_running_app_needs_login(pg_repo, name):
     cfg = load_auth_config({PASSWORD_HASH_VAR: HASH, PUBLIC_URL_VAR: URL})
     app = create_app(pg_repo, cfg, binance_env=BinanceEnv.TESTNET, disk_paths=())
@@ -226,3 +227,39 @@ def test_events_expire_and_dead_source_carries_no_list(x):
     d = events(x)
     assert (d["status"], d["features"], d["drivers"]) == (
         "INVALID", None, ["BLS_CALENDAR_UNKNOWN"])
+
+
+# --- POS-01 --------------------------------------------------------------------------------------
+
+PO = test_positioning_analyst
+
+
+def save_positions(x, data=None, **over):
+    o = PO.run(data)
+    x.now = PO.NOW
+    x.save(o.model_dump(mode="json") | over, job_type=positioning.ANALYST,
+           version=positioning.VERSION)
+    return o
+
+
+def test_positions_exactly_as_stored_and_only_of_this_pair(x):
+    d = x.get(name="positioning")
+    assert (d["status"], d["features"], d["hours"]) == ("MISSING", None, 0)
+    o = save_positions(x, PO.world(oi=(100, 104), price=(50_000, 49_000), glob=0.75))
+    d = x.get(name="positioning")
+    assert (d["status"], d["symbol"], d["hours"], d["version"], d["as_of"], d["expires_at"]) == (
+        "HEALTHY", "BTCUSDT", 672, "positioning-1", PO.z(PO.T), PO.z(PO.T + 90 * MIN))
+    assert d["features"] == o.features | {"funding_at": PO.z(PO.F_AT)}
+    assert d["risk_flags"] == ["OI_UP_PRICE_DOWN"]
+    assert x.get("ETHUSDT", "positioning")["status"] == "MISSING"
+    assert x.get()["status"] == "MISSING"
+
+
+def test_positions_expire_and_never_fall_back(x):
+    save_positions(x)
+    x.now = PO.T + 90 * MIN
+    d = x.get(name="positioning")
+    assert (d["status"], d["features"]["oi_move"]) == ("STALE", "FLAT")
+    save_positions(x, PO.bad("sót kỳ funding"))
+    d = x.get(name="positioning")
+    assert (d["status"], d["features"], d["drivers"]) == ("INVALID", None, ["FUNDING_GAP"])

@@ -1700,6 +1700,126 @@
         "title": "PasswordIn",
         "type": "object"
       },
+      "PositioningFeatures": {
+        "description": "Thay đổi tính bằng % trong 24 giờ. ``*_long`` là phần trong tổng (0–1); ``*_rank`` là phần\nsố giờ trong 28 ngày qua có số thấp hơn lúc này.",
+        "properties": {
+          "funding_8h": {
+            "title": "Funding 8H",
+            "type": "number"
+          },
+          "funding_at": {
+            "format": "date-time",
+            "title": "Funding At",
+            "type": "string"
+          },
+          "funding_interval_hours": {
+            "title": "Funding Interval Hours",
+            "type": "integer"
+          },
+          "funding_level": {
+            "enum": [
+              "NEGATIVE",
+              "NORMAL",
+              "HIGH"
+            ],
+            "title": "Funding Level",
+            "type": "string"
+          },
+          "funding_rate": {
+            "title": "Funding Rate",
+            "type": "number"
+          },
+          "global_long": {
+            "title": "Global Long",
+            "type": "number"
+          },
+          "global_long_level": {
+            "enum": [
+              "HIGH",
+              "NORMAL",
+              "LOW"
+            ],
+            "title": "Global Long Level",
+            "type": "string"
+          },
+          "global_long_rank": {
+            "title": "Global Long Rank",
+            "type": "number"
+          },
+          "oi_change_24h": {
+            "title": "Oi Change 24H",
+            "type": "number"
+          },
+          "oi_move": {
+            "enum": [
+              "UP",
+              "DOWN",
+              "FLAT"
+            ],
+            "title": "Oi Move",
+            "type": "string"
+          },
+          "open_interest": {
+            "title": "Open Interest",
+            "type": "number"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          },
+          "price_change_24h": {
+            "title": "Price Change 24H",
+            "type": "number"
+          },
+          "price_move": {
+            "enum": [
+              "UP",
+              "DOWN",
+              "FLAT"
+            ],
+            "title": "Price Move",
+            "type": "string"
+          },
+          "top_long": {
+            "title": "Top Long",
+            "type": "number"
+          },
+          "top_long_level": {
+            "enum": [
+              "HIGH",
+              "NORMAL",
+              "LOW"
+            ],
+            "title": "Top Long Level",
+            "type": "string"
+          },
+          "top_long_rank": {
+            "title": "Top Long Rank",
+            "type": "number"
+          }
+        },
+        "required": [
+          "price",
+          "price_change_24h",
+          "price_move",
+          "open_interest",
+          "oi_change_24h",
+          "oi_move",
+          "global_long",
+          "global_long_rank",
+          "global_long_level",
+          "top_long",
+          "top_long_rank",
+          "top_long_level",
+          "funding_rate",
+          "funding_at",
+          "funding_interval_hours",
+          "funding_8h",
+          "funding_level"
+        ],
+        "title": "PositioningFeatures",
+        "type": "object"
+      },
       "PositioningOut": {
         "description": "Số mới nhất **đã biết** của từng loại; ``None`` = chưa có. Tỷ lệ long là phần trong tổng\n(0–1). ``oi_change_24h``: thay đổi open interest (theo coin) so với đúng 24 giờ trước.",
         "properties": {
@@ -1834,6 +1954,109 @@
           "top_position_long"
         ],
         "title": "PositioningOut",
+        "type": "object"
+      },
+      "PositioningView": {
+        "description": "Kết quả từ số liệu vị thế mỗi giờ của một cặp.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "data_quality": {
+            "default": 0,
+            "title": "Data Quality",
+            "type": "number"
+          },
+          "drivers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "features": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PositioningFeatures"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hours": {
+            "default": 0,
+            "title": "Hours",
+            "type": "integer"
+          },
+          "quality_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Quality Flags",
+            "type": "array"
+          },
+          "risk_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "status",
+          "symbol"
+        ],
+        "title": "PositioningView",
         "type": "object"
       },
       "QuoteOut": {
@@ -2994,6 +3217,52 @@
           }
         },
         "summary": "Event View",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/analysis/positioning": {
+      "get": {
+        "operationId": "positioning_view_api_analysis_positioning_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "enum": [
+                "BTCUSDT",
+                "ETHUSDT"
+              ],
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositioningView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Positioning View",
         "tags": [
           "analysis"
         ]
