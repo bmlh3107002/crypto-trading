@@ -118,6 +118,8 @@ const vi = {
       CALENDAR_MEDIUM: "sắp hoặc vừa ra tin vừa",
       CALENDAR_WHOLE_DAY: "có tin hôm nay nhưng chưa rõ giờ, chặn cả ngày New York",
       CALENDAR_UNKNOWN: "chưa biết lịch tin",
+      FED_UNSCHEDULED: "Fed vừa ra thông cáo chính sách ngoài lịch",
+      FED_NEWS_UNKNOWN: "không đọc được tin Fed quá 1 giờ, chưa biết có thông cáo ngoài lịch hay không",
       MAINTENANCE: "Binance đang bảo trì",
       MAINTENANCE_UNKNOWN: "chưa biết Binance có đang bảo trì hay không",
       DELIST: "cặp sắp bị sàn gỡ",
@@ -132,7 +134,7 @@ const vi = {
   },
   news: {
     title: "Tin chính thức",
-    desc: "Trạng thái Binance và thông cáo của Fed. Sàn bảo trì, không rõ có bảo trì hay cặp có lịch gỡ thì bot chặn mở lệnh mới; tin Fed chỉ để xem.",
+    desc: "Trạng thái Binance và thông cáo của Fed. Sàn bảo trì, không rõ có bảo trì hay cặp có lịch gỡ thì bot chặn mở lệnh mới. Thông cáo chính sách của Fed ngoài lịch: chặn 60 phút kể từ giờ đăng; phát biểu của Fed chỉ để xem.",
     loadError: "Không tải được tin — coi như CHƯA BIẾT sàn có bảo trì hay không.",
     system: "Hệ thống Binance",
     normal: "Bình thường",

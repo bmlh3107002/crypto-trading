@@ -86,6 +86,8 @@ docker run -d --name ct-test-db -e POSTGRES_USER=ct -e POSTGRES_PASSWORD=ct_test
 cd backend && CT_TEST_DATABASE_URL=postgresql+psycopg://ct:ct_test_only@127.0.0.1:55432/ct CT_REQUIRE_PG_TESTS=1 uv run pytest -q
 ```
 
+Test bị ngắt giữa chừng để lại DB `ct_t_*`, `ct_test_template_*` trong `ct-test-db`; nhiều quá thì hết worker TimescaleDB (16) → test khôi phục sao lưu báo "worker nền không chạy". Cách phân biệt với lỗi code: chạy trên một container DB tạm sạch.
+
 Mỗi test một DB mới tạo từ DB mẫu `ct_test_template_<pid>` (đã migrate, `ALLOW_CONNECTIONS false`). Mật khẩu `ct_test_only` chỉ dùng cho container test cục bộ.
 
 ## Chạy dev (máy Mac)

@@ -121,6 +121,8 @@
           "CALENDAR_MEDIUM",
           "CALENDAR_WHOLE_DAY",
           "CALENDAR_UNKNOWN",
+          "FED_UNSCHEDULED",
+          "FED_NEWS_UNKNOWN",
           "MAINTENANCE",
           "MAINTENANCE_UNKNOWN",
           "DELIST",

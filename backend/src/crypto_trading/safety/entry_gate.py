@@ -1,4 +1,4 @@
-"""Cổng mở lệnh mới (FAST-01, 02, 04, 05). Chính sách: ``docs/thiet-ke/01-chan-lenh-theo-tin.md``.
+"""Cổng mở lệnh mới (FAST-01, 02, 04..06). Chính sách: ``docs/thiet-ke/01-chan-lenh-theo-tin.md``.
 
 Lệnh mới chỉ được phép khi Safety ``ACTIVE`` **và** không có lý do chặn nào đang hiệu lực. Lý do
 chặn được **tính lại mỗi lần đọc** từ lịch, trạng thái nguồn, bộ lọc sàn, giá sống, nến, biến động
@@ -16,14 +16,15 @@ from enum import StrEnum, unique
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from crypto_trading.common.enums import EconomicEvent, SourceStatus
+from crypto_trading.common.enums import EconomicEvent, OfficialSource, SourceStatus
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.ingestion.candle_feed import CandleFeed
 from crypto_trading.ingestion.live import LivePrices
 from crypto_trading.ingestion.official_feed import OfficialFeed, maintenance_state, unknown_events
 from crypto_trading.ingestion.rules_feed import RulesFeed
+from crypto_trading.ingestion.sources.fed_news import is_policy
 from crypto_trading.ingestion.volatility import VolatilityFeed
-from crypto_trading.storage.official import CalendarRow, CalendarStore, NewsStore
+from crypto_trading.storage.official import CalendarRow, CalendarStore, NewsRow, NewsStore
 
 log = logging.getLogger("crypto_trading.entry_gate")
 ET = ZoneInfo("America/New_York")
@@ -32,6 +33,10 @@ _MIN = timedelta(minutes=1)
 HIGH, MEDIUM = (15 * _MIN, 15 * _MIN), (5 * _MIN, 10 * _MIN)
 #: DEC-25: funding dự kiến của kỳ đang chạy từ mức này trở lên, bất kể dấu → chặn cặp đó.
 FUNDING_LIMIT = Decimal("0.0003")
+#: DEC-26: chặn chừng này kể từ giờ Fed đăng thông cáo chính sách ngoài lịch.
+POLICY_HOLD = timedelta(minutes=60)
+#: Giờ đăng lệch giờ trên lịch không quá chừng này → đúng lịch, đã có DEC-16 lo.
+POLICY_MATCH = timedelta(minutes=5)
 #: Xét lâu hơn chừng này (DB treo) → câu trả lời đã cũ, coi như không xét được.
 MAX_EVAL = timedelta(seconds=5)
 #: Ngày đổi giờ mùa đông dài 25 giờ.
@@ -44,6 +49,10 @@ class BlockReason(StrEnum):
     CALENDAR_MEDIUM = "CALENDAR_MEDIUM"
     CALENDAR_WHOLE_DAY = "CALENDAR_WHOLE_DAY"
     CALENDAR_UNKNOWN = "CALENDAR_UNKNOWN"
+    #: DEC-26: Fed vừa ra thông cáo chính sách tiền tệ không có trên lịch.
+    FED_UNSCHEDULED = "FED_UNSCHEDULED"
+    #: Quá 1 giờ không đọc được tin Fed → không biết có thông cáo ngoài lịch hay không.
+    FED_NEWS_UNKNOWN = "FED_NEWS_UNKNOWN"
     MAINTENANCE = "MAINTENANCE"
     MAINTENANCE_UNKNOWN = "MAINTENANCE_UNKNOWN"
     DELIST = "DELIST"
@@ -101,6 +110,19 @@ def calendar_block(row: CalendarRow, now: datetime) -> EntryBlock | None:
     return EntryBlock(reason, event=row.event, until=end) if start <= now < end else None
 
 
+def policy_block(news: list[NewsRow], calendar: list[CalendarRow],
+                 now: datetime) -> EntryBlock | None:
+    """Thông cáo chính sách ngoài lịch còn trong khoảng giữ chặn; nhiều bài → tới bài muộn nhất.
+    Bài không ghi giờ đăng: tính từ lúc nhận, và không có cách nào khớp với lịch."""
+    scheduled = [r.event_at for r in calendar if r.source is OfficialSource.FED_CALENDAR
+                 and not r.removed and not r.all_day]
+    ends = [(n.published_at or n.available_at) + POLICY_HOLD for n in news if is_policy(n.url)
+            and not (n.published_at is not None
+                     and any(abs(n.published_at - at) <= POLICY_MATCH for at in scheduled))]
+    end = max(ends, default=now)
+    return EntryBlock(BlockReason.FED_UNSCHEDULED, until=end) if now < end else None
+
+
 class EntryGate:
     def __init__(self, safety: SafetySwitch, calendar: CalendarStore, news: NewsStore,
                  official: OfficialFeed | None, rules: RulesFeed | None,
@@ -127,10 +149,17 @@ class EntryGate:
 
     def _blocks(self, now: datetime) -> list[EntryBlock]:
         R = BlockReason
-        out = [EntryBlock(R.CALENDAR_UNKNOWN, event=e)  # DEC-22
-               for e in unknown_events(self._official.views() if self._official else [])]
+        sources = self._official.views() if self._official is not None else []
+        out = [EntryBlock(R.CALENDAR_UNKNOWN, event=e) for e in unknown_events(sources)]  # DEC-22
         rows = self._calendar.read(as_of=now, start=now - _LOOKBACK, end=now + HIGH[0] + _MIN)
         out += [b for r in rows if (b := calendar_block(r, now)) is not None]
+        fed = OfficialSource.FED_NEWS
+        if not any(v.source is fed and v.status is SourceStatus.HEALTHY for v in sources):
+            out.append(EntryBlock(R.FED_NEWS_UNKNOWN))
+        # Tin đã biết vẫn chặn đủ thời gian kể cả khi nguồn vừa chết.
+        policy = policy_block(self._news.latest(fed, as_of=now, limit=50), rows, now)
+        if policy is not None:
+            out.append(policy)
         maintenance, _ = maintenance_state(self._official, self._news, now)
         if maintenance is not False:  # DEC-23: không biết cũng chặn
             out.append(EntryBlock(R.MAINTENANCE if maintenance else R.MAINTENANCE_UNKNOWN))

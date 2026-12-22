@@ -1,6 +1,6 @@
 # Chặn lệnh theo tin và thông báo sàn (cho GĐ2)
 
-> **Trạng thái (2026-12-22):** DEC-16, 17, 20..25 đã có trong code (`safety/entry_gate.py`, FAST-01, 04, 05). DEC-18 chờ khóa API.
+> **Trạng thái (2026-12-22):** DEC-16, 17, 20..26 đã có trong code (`safety/entry_gate.py`, FAST-01, 04..06). DEC-18 chờ khóa API.
 
 ## Đã chốt (người dùng, 2026-12-22)
 
@@ -15,6 +15,7 @@
 | DEC-23 | **Quá 5 phút không hỏi được** sàn có bảo trì không → chặn mọi lệnh mới | Tránh gửi lệnh lúc sàn trục trặc |
 | DEC-24 | **Giá chạy mạnh:** biên độ 15 phút (cao nhất / thấp nhất) từ **1,5 % (BTC)**, **2 % (ETH)** → chặn cặp đó tới khi **30 phút** liền không còn vượt | Đo 2 năm: sau mốc này, khả năng giá chạy thêm ≥ 1 % trong 1 giờ là 62 % / 79 % (bình thường 10,5 % / 23,2 %); chỉ chặn khoảng 2–3 % thời gian. Chọn trên chính dữ liệu đã đo, **chưa chứng minh có lời hơn**; xem lại ở GĐ6 |
 | DEC-25 | **Funding dự kiến từ 0,03 % mỗi kỳ**, dương hoặc âm → chặn cặp đó | Với x30 là 0,9 % ký quỹ mỗi kỳ. 2 năm qua: BTC 0 kỳ, ETH 1 kỳ. Cổng chưa biết chiều lệnh nên chặn cả hai dấu |
+| DEC-26 | **Fed ra thông cáo chính sách tiền tệ ngoài lịch** → chặn mọi lệnh mới **60 phút** kể từ giờ đăng | Hiếm, khó đoán, và bot có thể biết muộn 10 phút. Là phán đoán, chưa có số đo; xem lại ở GĐ6 |
 
 Tất cả chỉ nói về **mở lệnh mới**, không tự đóng hay sửa vị thế đang có.
 

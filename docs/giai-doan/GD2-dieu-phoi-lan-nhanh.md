@@ -18,7 +18,7 @@
 | FAST-03 | Chặn khi chênh lệch mua/bán giãn mạnh | `[!]` | Ngưỡng hỏi người dùng sau khi có đủ số đo thật (ING-13) |
 | FAST-04 | Chặn khi giá biến động mạnh bất thường | `[x]` | DEC-24. `ingestion/volatility.py::VolatilityFeed` (10 nến 5 phút mỗi 15 giây, gồm nến đang chạy); lý do `VOLATILITY`, `VOLATILITY_UNKNOWN`. `tests/test_volatility.py` |
 | FAST-05 | Funding bất thường | `[x]` | DEC-25. Funding dự kiến lấy từ luồng mark price; lý do `FUNDING_HIGH`. `tests/test_entry_gate.py` |
-| FAST-06 | Thông cáo chính sách tiền tệ Fed ngoài lịch | `[!]` | Chặn bao lâu: hỏi người dùng (bot vàng: 15 phút) |
+| FAST-06 | Thông cáo chính sách tiền tệ Fed ngoài lịch | `[x]` | DEC-26. `entry_gate.py::policy_block`; lý do `FED_UNSCHEDULED`, `FED_NEWS_UNKNOWN`. `tests/test_entry_gate.py` |
 | FAST-07 | Nhật ký chỉ-thêm các lần chặn / mở lại, để giải thích và kiểm lại sau | `[x]` | `safety/block_recorder.py` (luồng nền 2 giây, chỉ ghi khi đổi), bảng `entry_block_log`, `GET /api/blocks/history`, thẻ Lịch sử chặn. `tests/test_block_log.py` |
 | ORC-01 | Nhật ký sự kiện suy ra từ dữ liệu đã lưu, theo lúc hệ thống biết; khóa chống trùng | `[ ]` | tham khảo `gold_trading@72b7dd2` `orchestrator/` |
 | ORC-02 | Job bền vững: chống trùng, thử lại có giới hạn, quá hạn thì bỏ kết quả, khởi động lại không nhân đôi | `[ ]` | |
@@ -45,6 +45,8 @@
 | 2-C14 | Khởi động lại ngay sau đợt giá mạnh | Vẫn chặn tới đúng giờ cũ | `[x]` `tests/test_volatility.py` |
 | 2-C15 | Nến 5 phút thiếu, hỏng, hoặc quá 60 giây không đọc được | "Chưa biết" → chặn, không coi là yên | `[x]` như trên |
 | 2-C16 | Funding dự kiến chạm ngưỡng, dương hoặc âm | Chặn đúng cặp đó | `[x]` `tests/test_entry_gate.py` |
+| 2-C17 | Fed ra thông cáo chính sách ngoài lịch, kể cả nhiều bài hoặc bài không ghi giờ | Chặn mọi cặp 60 phút từ giờ đăng (không ghi giờ: từ lúc nhận); đúng lịch hoặc phát biểu thì không | `[x]` như trên |
+| 2-C18 | Không đọc được tin Fed quá 1 giờ | "Chưa biết" → chặn mọi cặp; thông cáo đã biết vẫn chặn đủ giờ | `[x]` như trên |
 
 ## Gate GĐ2
 
@@ -123,3 +125,17 @@
   - Funding dao động sát 0,03 % có thể chặn / mở nhiều lần, làm dài nhật ký chặn.
   - Ngưỡng funding tính theo **mỗi kỳ**; hai cặp hiện 8 giờ một kỳ. Sàn rút ngắn kỳ thì chi phí mỗi ngày cao hơn mà ngưỡng không tự đổi.
 - Kết quả: backend 1174 passed, gateway 107, frontend 85 + build, ruff sạch.
+
+### 2026-12-22 — FAST-06: thông cáo chính sách của Fed ngoài lịch
+
+- **Nguồn:** ý tưởng từ `gold_trading@72b7dd2` `risk/fast_lane.py::decide_news`; code viết lại. Khác: giữ 60 phút từ **giờ đăng** (người dùng chốt, DEC-26), bot vàng 15 phút từ lúc nhận; khớp lịch trong 5 phút, bot vàng 60 phút.
+- **"Ngoài lịch"** = bài trong mục thông cáo, giờ đăng lệch quá 5 phút so với mọi sự kiện Fed có giờ trên lịch. **Không lọc theo tiêu đề** (đoán sai có thể sót tin khẩn) → cả biên bản họp lãi suất chiết khấu, thông báo lịch họp cũng chặn. Tin thật 7/2026–12/2026: 6 bài như vậy, khoảng 1 lần mỗi tháng.
+- **Mặc định an toàn (thêm khi code):** không đọc được tin Fed quá 1 giờ (`NEWS_STALE` của ING-11) → `FED_NEWS_UNKNOWN`, chặn mọi cặp.
+- **Đột biến:** 24/24.
+- **Đã xem:** Docker dev đọc tin Fed thật, bị chặn 2 giây lúc khởi động rồi mở, không chặn nhầm bài cũ. Băng chặn xem trên bản thử với một bài giả lập, cả khổ điện thoại.
+- **Giới hạn:**
+  - Tin Fed đọc mỗi 10 phút → biết muộn tối đa chừng đó; khi nguồn trục trặc có thể tới 1 giờ, lúc đó phần chặn còn lại rất ngắn.
+  - Fed ghi giờ đăng sớm hơn giờ ra thật thì khoảng chặn ngắn đi tương ứng.
+  - 60 phút là phán đoán, chưa có số đo (GĐ6).
+- **Môi trường test:** `ct-test-db` còn 33 DB sót từ các lần test bị ngắt, chiếm hết 16 worker TimescaleDB → test khôi phục sao lưu hỏng ở đó; chạy trên DB tạm sạch thì đạt 21/21.
+- Kết quả: backend 1190 passed (nhóm sao lưu chạy trên DB tạm sạch), frontend 85 + build, ruff sạch.

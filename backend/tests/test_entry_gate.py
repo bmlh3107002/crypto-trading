@@ -30,6 +30,7 @@ from crypto_trading.ingestion.official_feed import (
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.sources import bea
 from crypto_trading.ingestion.sources.base import CalendarEntry, SourceError
+from crypto_trading.ingestion.sources.fed_news import SITE, NewsItem, is_policy
 from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.safety.entry_gate import (
     BlockReason,
@@ -111,6 +112,7 @@ class World:
         self.feed = OfficialFeed(
             [Job(s, lambda now, s=s: self.load(s)) for s in (S.FED_CALENDAR, S.BEA_CALENDAR,
                                                              S.BLS_CALENDAR)]
+            + [Job(S.FED_NEWS, lambda now: self.load(S.FED_NEWS), 10 * MIN, H)]
             + [Job(S.BINANCE_STATUS, lambda now: check_status(self, self.news, now), MIN, 5 * MIN)],
             clock=clock)
         self.rules = RulesFeed({e: type("X", (), {"exchange_info": lambda _, e=e: self.info[e]})()
@@ -147,7 +149,8 @@ class World:
                  "1", t + 299_999] for i in range(n + 1)]
 
     def refresh(self):
-        for s in (S.FED_CALENDAR, S.BEA_CALENDAR, S.BLS_CALENDAR, S.BINANCE_STATUS):
+        for s in (S.FED_CALENDAR, S.BEA_CALENDAR, S.BLS_CALENDAR, S.FED_NEWS,
+                  S.BINANCE_STATUS):
             self.feed._states[s] = replace(self.feed._states[s], next_at=None)
             self.feed.run_due(s)
         self.rules._next.clear()
@@ -296,6 +299,7 @@ def test_candle_two_minutes_after_close(w):
     w.refresh()
     w.now += H + 2 * MIN - SEC  # nến 1 giờ vừa đóng chưa về
     w.feed.run_due(S.BINANCE_STATUS)
+    w.feed.run_due(S.FED_NEWS)
     w.volatility.run_due()
     w.tick()
     assert w.gate.blocks() == []
@@ -347,12 +351,90 @@ def test_funding_threshold_both_signs_one_pair(w, rate, blocked):
     assert w.allowed() == ([BTC] if blocked else [BTC, ETH])
 
 
+# --- FAST-06: thông cáo chính sách của Fed ngoài lịch --------------------------------------------
+
+PRESS = f"{SITE}newsevents/pressreleases/monetary20261223a.htm"
+POST = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+
+
+def fed(w, at=POST, url=PRESS, key="a", seen=None):
+    w.news.write(S.FED_NEWS, [NewsItem(key, "Federal Reserve issues FOMC statement", "", url, at)],
+                 seen or at or w.now)
+
+
+def test_unscheduled_release_blocks_everything_for_60_minutes_from_posting(w):
+    fed(w, seen=POST + 9 * MIN)
+    assert w.at(POST + 8 * MIN) == set()  # hệ thống chưa thấy: không nhìn trước
+    assert w.at(POST + 9 * MIN) == {(R.FED_UNSCHEDULED, None, None)} and w.allowed() == []
+    assert [b.until for b in w.gate.blocks()] == [POST + 60 * MIN]
+    assert w.at(POST + 60 * MIN - SEC) == {(R.FED_UNSCHEDULED, None, None)}
+    assert w.at(POST + 60 * MIN) == set() and w.allowed() == [BTC, ETH]
+
+
+@pytest.mark.parametrize("event", [E.FOMC_STATEMENT, E.FOMC_MINUTES])
+@pytest.mark.parametrize("off,matched", [(0, True), (5, True), (-5, True), (6, False), (-6, False)])
+def test_release_on_the_calendar_is_not_unscheduled(w, event, off, matched):
+    w.calendar.sync(S.FED_CALENDAR, [CalendarEntry("f", event, POST + off * MIN)], w.now)
+    fed(w)
+    assert w.at(POST + 30 * MIN) == (set() if matched else {(R.FED_UNSCHEDULED, None, None)})
+
+
+def test_only_a_live_timed_fed_event_can_match(w):
+    # CPI cùng giờ, sự kiện Fed đã bị gỡ, sự kiện chưa rõ giờ: không cái nào là lịch của bài này.
+    w.calendar.sync(S.BLS_CALENDAR, [CalendarEntry("c", E.CPI, POST)], w.now)
+    w.calendar.sync(S.FED_CALENDAR, [CalendarEntry("f", E.FOMC_STATEMENT, POST),
+                                     CalendarEntry("g", E.FOMC_STATEMENT, POST + 99 * H)], w.now)
+    w.now += SEC
+    w.calendar.sync(S.FED_CALENDAR, [CalendarEntry("g", E.FOMC_STATEMENT, POST + 99 * H)], w.now)
+    fed(w)
+    assert w.at(POST + 30 * MIN) == {(R.FED_UNSCHEDULED, None, None)}
+    midnight = datetime(2026, 12, 24, 5, tzinfo=UTC)
+    w.calendar.sync(S.FED_CALENDAR, [CalendarEntry("h", E.FOMC_STATEMENT, midnight, True),
+                                     CalendarEntry("g", E.FOMC_STATEMENT, POST + 99 * H)], w.now)
+    fed(w, at=midnight, key="b")
+    assert w.at(midnight + MIN) == {(R.FED_UNSCHEDULED, None, None),
+                                    (R.CALENDAR_WHOLE_DAY, None, E.FOMC_STATEMENT)}
+
+
+def test_two_releases_hold_until_the_later_one(w):
+    fed(w)
+    fed(w, at=POST + 20 * MIN, key="b")
+    w.at(POST + 21 * MIN)
+    assert [b.until for b in w.gate.blocks()] == [POST + 80 * MIN]
+
+
+def test_release_without_a_time_counts_from_when_we_saw_it(w):
+    w.calendar.sync(S.FED_CALENDAR, [CalendarEntry("f", E.FOMC_MINUTES, POST)], w.now)
+    fed(w, at=None, seen=POST)
+    assert w.at(POST + 59 * MIN) == {(R.FED_UNSCHEDULED, None, None)}
+    assert w.at(POST + 60 * MIN) == set()
+
+
+def test_speeches_do_not_block_but_unknown_addresses_do(w):
+    fed(w, url=f"{SITE}newsevents/speech/bowman20261223a.htm")
+    fed(w, url=f"{SITE}newsevents/testimony/bowman20261223a.htm", key="b")
+    assert w.at(POST + MIN) == set()
+    assert is_policy(PRESS) and is_policy(None) and is_policy(f"{SITE}monetarypolicy/x.htm")
+
+
+def test_fed_news_unreadable_for_an_hour_is_unknown_and_known_release_still_blocks(w):
+    w.at(POST)
+    w.dead = {S.FED_NEWS}
+    assert w.at(POST + H) == set()
+    fed(w, at=POST + 50 * MIN)
+    assert w.at(POST + H + SEC) == {(R.FED_NEWS_UNKNOWN, None, None),
+                                    (R.FED_UNSCHEDULED, None, None)}
+    assert w.allowed() == []
+    w.dead = set()
+    assert w.at(POST + 2 * H) == set()
+
+
 def test_nothing_wired_blocks_everything(w):
     g = EntryGate(w, w.calendar, w.news, None, None, None, None, None, (BTC, ETH),
                   clock=lambda: w.now)
     assert {b.reason for b in g.blocks()} == {R.CALENDAR_UNKNOWN, R.MAINTENANCE_UNKNOWN,
                                               R.PAIR_UNUSABLE, R.PRICE_STALE, R.CANDLES_BAD,
-                                              R.VOLATILITY_UNKNOWN}
+                                              R.VOLATILITY_UNKNOWN, R.FED_NEWS_UNKNOWN}
     assert {b.event for b in g.blocks() if b.event} == set(E)
     assert not g.allows_new_orders(BTC)
 

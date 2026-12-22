@@ -22,6 +22,9 @@ FEEDS = (f"{SITE}feeds/press_monetary.xml", f"{SITE}feeds/speeches_and_testimony
 MAX_ITEMS, MAX_TITLE, MAX_SUMMARY, MAX_URL = 300, 500, 2000, 1000
 _HIDDEN = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
 
+#: Phát biểu, điều trần: không phải thông cáo chính sách.
+_TALKS = (f"{SITE}newsevents/speech/", f"{SITE}newsevents/testimony/")
+
 
 @dataclass(frozen=True)
 class NewsItem:
@@ -30,6 +33,11 @@ class NewsItem:
     summary: str
     url: str | None
     published_at: datetime | None  # ``None`` = nguồn không ghi / ghi sai giờ; không đoán
+
+
+def is_policy(url: str | None) -> bool:
+    """Thông cáo chính sách tiền tệ. Địa chỉ lạ hoặc thiếu → coi là có: chặn thừa còn hơn sót."""
+    return url is None or not url.startswith(_TALKS)
 
 
 def clean(raw: str | None, limit: int) -> str:
