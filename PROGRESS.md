@@ -8,7 +8,7 @@
 ## Trạng thái hiện tại
 
 - **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 37 case, Gate, DEC-01..11). **Xong:** CORE-01..04, DB-01..04, SAF-01..03, MOD-01, MOD-02, SEC-01..03, SEC-05, BNG-01, BNG-02, OPS-01, OPS-02, OPS-04..08, DSH-01; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). Tiếp: **Gate trên máy Windows** (checklist `deploy/README.md` mục 9) → người dùng xác nhận đóng GĐ0.
-- **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (làm song song khi Gate GĐ0 chờ máy Windows, DEC-13). **Xong:** BNG-03, ING-01..03 (nến REST H1/H4/D1, lệnh `ct-market sync`). **Chờ người dùng:** DEC-12 (dữ liệu phân tích lấy từ mainnet công khai). Tiếp: ING-04 vòng chạy trong backend → ING-12 trạng thái nguồn → DSH-02 trang Thị trường.
+- **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (làm song song khi Gate GĐ0 chờ máy Windows, DEC-13). **Xong:** BNG-03, ING-01..04 (nến REST H1/H4/D1, backend tự nạp + vá, trạng thái trên Tổng quan); một phần: ING-12. Tiếp: DSH-02 trang Thị trường → ING-05 WebSocket, ING-07 giá sống → ING-06 bộ lọc sàn.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -23,6 +23,7 @@
 | Nơi chạy | Docker trên máy Windows, song song bot vàng: project `crypto-trading`, container `ct-*`, cổng `127.0.0.1:8090` (DEC-06) |
 | Người dùng | Một người; **không Keycloak**, đăng nhập **một mật khẩu** (băm trong `.env`) + Tailscale (DEC-07) |
 | Môi trường | Mặc định **TESTNET**; MAINNET + LIVE khóa mặc định (DEC-08) |
+| Dữ liệu phân tích | Nến công khai từ **sàn thật** (MAINNET), kể cả khi đặt lệnh ở TESTNET (DEC-12) |
 | Khóa API | Một khóa: đọc + Futures, không quyền rút, có giới hạn IP, tự kiểm lúc khởi động (DEC-09); tắt cả quyền chuyển nội bộ (DEC-11) |
 | Ngôn ngữ / stack | Python + `uv`, FastAPI/Pydantic, SQLAlchemy 2 Core + psycopg 3, Alembic, TimescaleDB; React 18 + TS + Vite, i18next tiếng Việt, theme CutlotDesk, `lightweight-charts@4.2.1` |
 | Cấu trúc | Monorepo: `backend/`, `binance_gateway/`, `frontend/`, `contracts/`, `ops/`, `deploy/` |
@@ -46,4 +47,4 @@ cd binance_gateway && uv sync && uv run pytest -q && uv run ruff check .
 cd frontend && npm install && npm run check && npm run build
 ```
 
-Kết quả lần cuối (2026-12-22): backend 831 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 78 passed, frontend 48 passed + build đạt (2026-12-17), ruff sạch.
+Kết quả lần cuối (2026-12-22): backend 851 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 78 passed, frontend 49 passed + build đạt, ruff sạch.

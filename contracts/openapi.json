@@ -93,6 +93,71 @@
         "title": "BinanceEnv",
         "type": "string"
       },
+      "CandleSourceView": {
+        "description": "ING-04. ``missing`` = số khoảng thiếu nến; ``error`` = mã lỗi lần nạp gần nhất.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "last_open": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Open"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
+          },
+          "timeframe": {
+            "$ref": "#/components/schemas/Timeframe"
+          }
+        },
+        "required": [
+          "symbol",
+          "timeframe",
+          "status",
+          "last_open",
+          "missing",
+          "synced_at",
+          "error"
+        ],
+        "title": "CandleSourceView",
+        "type": "object"
+      },
       "ClockView": {
         "description": "OPS-07. ``binance_signing_allowed`` = được ký request (GĐ9 dùng); ``False`` khi chưa đo.",
         "properties": {
@@ -418,6 +483,17 @@
         "title": "SafetyView",
         "type": "object"
       },
+      "SourceStatus": {
+        "description": "Trạng thái một nguồn dữ liệu tại thời điểm đánh giá.",
+        "enum": [
+          "HEALTHY",
+          "STALE",
+          "MISSING",
+          "INVALID"
+        ],
+        "title": "SourceStatus",
+        "type": "string"
+      },
       "Status": {
         "properties": {
           "allows_new_orders": {
@@ -455,6 +531,13 @@
           },
           "binance_env": {
             "$ref": "#/components/schemas/BinanceEnv"
+          },
+          "candle_sources": {
+            "items": {
+              "$ref": "#/components/schemas/CandleSourceView"
+            },
+            "title": "Candle Sources",
+            "type": "array"
           },
           "clock": {
             "anyOf": [
@@ -500,10 +583,21 @@
           "market_data",
           "clock",
           "disks",
-          "backup"
+          "backup",
+          "candle_sources"
         ],
         "title": "Status",
         "type": "object"
+      },
+      "Timeframe": {
+        "description": "Khung nến (DEC-14): H1 là khung chính, H4 / D1 làm bối cảnh. Giá trị = ``interval`` của\nBinance; cả ba căn theo UTC.",
+        "enum": [
+          "1h",
+          "4h",
+          "1d"
+        ],
+        "title": "Timeframe",
+        "type": "string"
       },
       "TradingMode": {
         "description": "Chế độ chạy. ``LIVE`` khóa mặc định; ``SHADOW`` / ``LIVE`` bị chặn khi dữ liệu là SAMPLE.",

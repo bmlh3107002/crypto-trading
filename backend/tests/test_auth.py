@@ -252,7 +252,8 @@ def test_login_flow_cookie_flags_and_status(client, app_repo):
     assert s.pop("backup")["state"] == "DISABLED"
     assert s == {"safety": "PAUSED", "mode": "PAPER", "allows_new_orders": False,
                  "binance_env": "TESTNET", "api_key_check": "NOT_RUN", "api_key_reasons": [],
-                 "api_key_warnings": [], "market_data": "NONE", "clock": None}
+                 "api_key_warnings": [], "market_data": "NONE", "clock": None,
+                 "candle_sources": []}
     assert [d["name"] for d in disks] == ["docker"]
     assert client.get("/api/auth/me").json() == {"authenticated": True}
     ev = app_repo.login_events()[0]

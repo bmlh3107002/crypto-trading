@@ -46,6 +46,7 @@ Mở **http://localhost:8090** và đăng nhập bằng mật khẩu vừa đặ
 - Safety **Tạm dừng** (hoặc HALT);
 - Chế độ **Paper**;
 - Kiểm quyền khóa **Không áp dụng (Testnet)**;
+- thẻ Dữ liệu nến: 6 dòng "Đủ, mới" sau khoảng 1 phút (lần đầu nạp 2 năm nến BTC/ETH từ sàn thật; chỉ đọc, không cần khóa);
 - thẻ Đồng hồ, Ổ đĩa, Sao lưu. Thẻ Sao lưu báo "Chưa có thông tin" trong 5 phút đầu, sau đó chuyển "Đã sao lưu".
 
 **Nên làm ngay:** đặt nơi chứa bản sao lưu ra **ổ khác** hoặc thư mục **OneDrive**. Nếu để cùng ổ với DB, hỏng ổ là mất cả hai. Mở `.env` bằng Notepad và sửa dòng:

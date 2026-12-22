@@ -14,9 +14,9 @@ from datetime import timedelta
 
 from crypto_trading.common.enums import BinanceEnv, Timeframe
 from crypto_trading.common.time import utcnow
+from crypto_trading.ingestion.candle_feed import HISTORY, SYMBOLS
 
-SYMBOLS = ("BTCUSDT", "ETHUSDT")
-DEFAULT_DAYS = 730
+DEFAULT_DAYS = HISTORY.days
 
 
 def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None) -> int:

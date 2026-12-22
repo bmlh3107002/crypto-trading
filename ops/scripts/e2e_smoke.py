@@ -103,8 +103,10 @@ def main() -> int:
     check(s["api_key_check"] in ("NOT_APPLICABLE", "RUNNING", "NOT_RUN"), "kiểm khóa TESTNET")
     check(isinstance(s.get("clock"), dict) and isinstance(s.get("disks"), list),
           "có đồng hồ + ổ đĩa")
+    check(len(s["candle_sources"]) == 6, "có trạng thái 6 chuỗi nến")
     print(f"thông tin: đồng hồ Binance = {s['clock']['binance_state']}, "
-          f"sao lưu = {s['backup']['state']}")
+          f"sao lưu = {s['backup']['state']}, "
+          f"nến = {sorted({c['status'] for c in s['candle_sources']})}")
 
     if args.kill_switch:
         st, v, _ = c.call("POST", "/api/safety", {"action": "HALT"})

@@ -6,7 +6,7 @@
 
 | Mã | Nội dung | Trạng thái |
 | --- | --- | --- |
-| DEC-12 | **Nguồn dữ liệu thị trường.** Đề xuất: dữ liệu phân tích lấy từ endpoint công khai của **MAINNET** (không cần khóa, không liên quan lệnh), kể cả khi `CT_BINANCE_ENV=TESTNET`. Lý do: khối lượng testnet không thật (đo 2026-12-22, cùng một giờ BTCUSDT: testnet 155.884 BTC, mainnet 7.945 BTC). Mỗi bản ghi mang `env`, không bao giờ trộn. Giá testnet chỉ dùng cho khớp lệnh thử ở GĐ9 | **Chờ người dùng xác nhận** |
+| DEC-12 | **Nguồn dữ liệu thị trường.** Dữ liệu phân tích lấy từ endpoint công khai của **MAINNET** (không cần khóa, không liên quan lệnh), kể cả khi `CT_BINANCE_ENV=TESTNET`. Lý do: khối lượng testnet không thật (đo 2026-12-22, cùng một giờ BTCUSDT: testnet 155.884 BTC, mainnet 7.945 BTC). Mỗi bản ghi mang `env`, không bao giờ trộn. Giá testnet chỉ dùng cho khớp lệnh thử ở GĐ9 | Đã chốt (người dùng chọn 2026-12-22) |
 | DEC-13 | Bắt đầu GĐ1 khi GĐ0 chỉ còn Gate trên máy Windows (người dùng 2026-12-22: *"t chưa có máy win ở đây, hãy code tiếp đi tối về t sẽ dựng"*). Gate GĐ0 **vẫn mở**, không coi là đã đạt | Đã chốt |
 | DEC-14 | Giữ khung chính **H1** (người dùng xác nhận lại 2026-12-22). Nạp thêm H4, D1 làm bối cảnh; cả ba căn theo UTC | Đã chốt |
 
@@ -22,7 +22,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | ING-01 | Contract `Candle`, bảng `candles` + `candle_quarantine` chỉ-thêm, giá `NUMERIC` (không float) | `[x]` | `contracts/candle.py`, `storage/schema.py`, migration `0002`. `env` trong khóa chính; CHECK OHLC ở DB; bảng thường (~23.000 dòng / năm, không cần hypertable) |
 | ING-02 | Cửa nạp nến duy nhất: kiểm tra, khử trùng, revision, cách ly | `[x]` | `ingestion/candles.py::plan_ingest` (hàm thuần), `storage/candles.py::ingest` (một transaction, khóa theo chuỗi nến) |
 | ING-03 | Nạp lịch sử, nạp tiếp, vá nến thiếu bằng REST; đọc point-in-time | `[x]` | `ingestion/candle_sync.py`, `CandleStore.read(as_of=…)` / `missing`; lệnh `ct-market sync --env MAINNET\|TESTNET [--days N]` |
-| ING-04 | Vòng chạy trong backend: đồng bộ sau mỗi giờ đóng nến, trạng thái nguồn | `[ ]` | |
+| ING-04 | Vòng chạy trong backend: đồng bộ sau mỗi giờ đóng nến, trạng thái nguồn | `[x]` | `ingestion/candle_feed.py::CandleFeed`, nối vào `lifespan`; nguồn MAINNET cố định trong code (DEC-12). Chỉ gọi sàn khi đến hạn; lỗi → lùi 30 s nhân đôi, trần 15 phút; guard chung theo host. `/api/status` có `candle_sources`, Dashboard có thẻ Dữ liệu nến + banner. `tests/test_candle_feed.py` |
 | ING-05 | WebSocket kline (`x = true`), tự nối lại, đổi kết nối trước 24 giờ, đối chiếu REST | `[ ]` | Kiểm lại host WS (SEC-05) |
 
 ### 1B — Giá sống và thông tin sàn
@@ -50,7 +50,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
-| ING-12 | Trạng thái từng nguồn (HEALTHY / STALE / MISSING / INVALID) | `[ ]` | |
+| ING-12 | Trạng thái từng nguồn (HEALTHY / STALE / MISSING / INVALID) | `[~]` | Nến: xong (ING-04) — `STALE` khi trễ > 2 phút sau giờ đóng, `INVALID` khi có khoảng thiếu, `MISSING` khi chưa có. Còn: các nguồn khác |
 | DSH-02 | Trang **Thị trường**: biểu đồ nến, trạng thái nguồn | `[ ]` | |
 
 ## Case
@@ -66,7 +66,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | 1-C07 | Hệ thống tắt nhiều giờ rồi chạy lại | Nạp bù; `available_at` = lúc nhận thật, không giả là đã biết từ trước | `[x]` `tests/test_candles.py` |
 | 1-C08 | Đứt giữa lúc nạp lịch sử lần đầu | Không ghi gì (một transaction), lần sau nạp lại từ đầu | `[x]` `tests/test_candles.py` |
 | 1-C09 | Nến khối lượng 0 (bảo trì, không có giao dịch) | Lưu + cờ `ZERO_VOLUME` | `[x]` `tests/test_candles.py` |
-| 1-C10 | 429 / 418 / timeout / JSON hỏng khi nạp nến | Dừng lần nạp, không ghi dữ liệu dở; 418 → HALT | `[x]` `tests/test_candles.py` |
+| 1-C10 | 429 / 418 / timeout / JSON hỏng khi nạp nến | Dừng lần nạp, không ghi dữ liệu dở; 418 → HALT | `[x]` `tests/test_candles.py`, `tests/test_candle_feed.py` |
 | 1-C11 | Giờ máy chạy nhanh hoặc chậm | Không nhận nhầm nến chưa đóng | `[x]` `tests/test_candles.py` |
 | 1-C12 | Trộn nến testnet với mainnet | Không thể: `env` nằm trong khóa chính | `[x]` `tests/test_candles.py` |
 | 1-C13 | Hai tiến trình cùng nạp một cặp | Không nhân đôi, không lỗi | `[x]` `tests/test_candles.py` |
@@ -95,3 +95,15 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 - **Đột biến:** 22/22 bị bắt.
 - **Giới hạn:** chưa có vòng chạy tự động trong backend (ING-04), nên hiện phải gọi `ct-market sync` bằng tay; chưa hiện trên Dashboard (DSH-02).
 - Kết quả: backend 831 passed (TimescaleDB thật + Docker), gateway 78, ruff sạch.
+
+### 2026-12-22 — ING-04: backend tự nạp nến; DEC-12 chốt
+
+- **Đến hạn mới gọi:** mỗi 15 giây xem chuỗi nào có nến vừa đóng (+5 s cho sàn chốt số); không có thì không gửi request nào. Khoảng thiếu thử vá lại mỗi giờ. Giờ máy nhanh hơn sàn → lần đầu chưa có nến thì lượt sau thử tiếp, không đợi cả giờ.
+- **Trạng thái tính lúc đọc** theo giờ hiện tại, nên luồng nền chết thì chuỗi tự thành `STALE`, không đứng mãi ở "tốt".
+- `market_data = BINANCE` chỉ khi **cả 6 chuỗi** đã có dữ liệu.
+- Guard: `CT_BINANCE_ENV=MAINNET` → dùng chung guard với đồng hồ (cùng host); TESTNET → guard riêng cho host mainnet, 418 vẫn HALT.
+- Lỗi hiện ra chỉ là mã ngắn (không câu SQL, không URL).
+- **Chạy thật (Docker máy dev):** DB cũ `0001` tự nâng lên `0002`, lịch sử Safety còn nguyên; nạp 45.260 nến trong ~10 giây (11 MB); khởi động lại → đọc từ DB, không nạp lại. Dashboard hiện 6 chuỗi "Đủ, mới".
+- **Đột biến:** 17/17 bị bắt (lần đầu "không thử vá lại" sống: với H1, sau 1 giờ luôn có nến mới nên test không phân biệt được → đổi test sang H4).
+- **Giới hạn:** nến chỉ có sau khi đóng ~5–20 giây; chưa có giá sống (ING-05, ING-07). Runner CI ở Mỹ có thể bị Binance chặn theo vùng → e2e chỉ kiểm có đủ 6 chuỗi, không kiểm trạng thái.
+- Kết quả: backend 851 passed, frontend 49 + build, gateway 78, ruff sạch.

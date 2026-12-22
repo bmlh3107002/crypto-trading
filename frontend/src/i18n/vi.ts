@@ -49,7 +49,8 @@ const vi = {
   banner: {
     testnet: "TESTNET — tiền giả trên Binance Testnet. Không có lệnh thật.",
     mainnet: "MAINNET — tài khoản Binance thật.",
-    noData: "Chưa có dữ liệu giá (làm ở giai đoạn 1). Hệ thống chưa thể tạo tín hiệu hay đặt lệnh.",
+    noData: "Chưa có đủ dữ liệu giá. Hệ thống chưa thể tạo tín hiệu hay đặt lệnh.",
+    badData: "Dữ liệu nến đang cũ hoặc thiếu — xem thẻ Dữ liệu nến.",
     stale: "Dữ liệu trên trang đã cũ — đang thử kết nối lại.",
   },
   overview: {
@@ -68,6 +69,14 @@ const vi = {
     clock: "Đồng hồ",
     disk: "Ổ đĩa",
     backup: "Sao lưu",
+    candles: "Dữ liệu nến (Binance sàn thật)",
+  },
+  candle: {
+    status: { HEALTHY: "Đủ, mới", STALE: "CŨ", MISSING: "Chưa có", INVALID: "THIẾU NẾN" },
+    lastOpen: "Nến cuối mở lúc {{at}}",
+    gaps: "{{count}} khoảng thiếu",
+    error: "Lỗi lần nạp gần nhất: {{code}}",
+    none: "Chưa bật nạp nến",
   },
   backupState: {
     OK: "Đã sao lưu",

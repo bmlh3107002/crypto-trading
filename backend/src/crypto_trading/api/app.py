@@ -21,9 +21,16 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from crypto_trading.api import safety as safety_api
 from crypto_trading.auth.web import AuthService
-from crypto_trading.common.enums import BinanceEnv, SafetyState, TradingMode
+from crypto_trading.common.enums import (
+    BinanceEnv,
+    SafetyState,
+    SourceStatus,
+    Timeframe,
+    TradingMode,
+)
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.config.auth import AuthConfig
+from crypto_trading.ingestion.candle_feed import CandleFeed
 from crypto_trading.modes.manager import ModeManager
 from crypto_trading.ops.backup_status import BackupState, backup_info
 from crypto_trading.ops.clock import BinanceClockState, ClockMonitor, HostState
@@ -74,6 +81,17 @@ class BackupView(BaseModel):
     interval_hours: int | None
 
 
+class CandleSourceView(BaseModel):
+    """ING-04. ``missing`` = số khoảng thiếu nến; ``error`` = mã lỗi lần nạp gần nhất."""
+    symbol: str
+    timeframe: Timeframe
+    status: SourceStatus
+    last_open: datetime | None
+    missing: int
+    synced_at: datetime | None
+    error: str | None
+
+
 class Status(BaseModel):
     safety: SafetyState
     mode: TradingMode
@@ -84,12 +102,14 @@ class Status(BaseModel):
     api_key_check: KeyCheckView
     api_key_reasons: list[str]
     api_key_warnings: list[str]
-    #: Nguồn dữ liệu giá. GĐ0 chưa nạp giá → ``NONE`` (không bao giờ giả là có).
+    #: ``BINANCE`` chỉ khi **mọi** chuỗi nến đã có dữ liệu; không thì ``NONE``. Còn mới / đủ hay
+    #: không xem ``candle_sources``.
     market_data: Literal["NONE", "SAMPLE", "BINANCE"]
     #: ``None`` = chưa có bộ theo dõi đồng hồ (test / chưa nối).
     clock: ClockView | None
     disks: list[DiskView]
     backup: BackupView
+    candle_sources: list[CandleSourceView]
 
 
 def create_app(
@@ -101,6 +121,7 @@ def create_app(
     verify: Callable[[object], bool] | None = None,
     key_monitor: KeyCheckMonitor | None = None,
     clock_monitor: ClockMonitor | None = None,
+    candle_feed: CandleFeed | None = None,
     disk_paths: tuple[tuple[str, str], ...] = DEFAULT_PATHS,
     presence: BackendPresence | None = None,
     backup_status_dir: str | None = None,
@@ -114,13 +135,13 @@ def create_app(
         # Giữ kết nối "có mặt" trước mọi thứ khác: backend thứ hai trên cùng DB → không chạy.
         if presence is not None and not presence.acquire():
             raise StartupError("Đã có backend khác đang chạy trên DB này (khóa có mặt bị giữ)")
-        for m in (key_monitor, clock_monitor):
+        for m in (key_monitor, clock_monitor, candle_feed):
             if m is not None:
                 m.start()
         try:
             yield
         finally:
-            for m in (key_monitor, clock_monitor):
+            for m in (key_monitor, clock_monitor, candle_feed):
                 if m is not None:
                     m.stop()
             if presence is not None:
@@ -172,11 +193,14 @@ def create_app(
     @app.get("/api/status", response_model=Status)
     def status() -> Status:
         key = key_snapshot()
+        candles = candle_feed.views if candle_feed is not None else []
+        has_data = bool(candles) and all(v.last_open is not None for v in candles)
         return Status(safety=safety.state, mode=modes.mode,
                       allows_new_orders=safety.allows_new_orders(),
                       binance_env=app.state.binance_env, api_key_check=key.status,
                       api_key_reasons=list(key.reasons), api_key_warnings=list(key.warnings),
-                      market_data="NONE", clock=clock_view(),
+                      market_data="BINANCE" if has_data else "NONE", clock=clock_view(),
+                      candle_sources=[CandleSourceView(**vars(v)) for v in candles],
                       disks=[DiskView(**vars(disk_usage(n, p))) for n, p in disk_paths],
                       backup=BackupView(**vars(backup_info(backup_status_dir, clock))))
 

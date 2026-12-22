@@ -18,6 +18,7 @@ function status(over: Partial<Status> = {}): Status {
     market_data: "NONE",
     clock: null,
     disks: [],
+    candle_sources: [],
     backup: { state: "DISABLED", finished_at: null, file: null, count: null, interval_hours: null },
     ...over,
   };
@@ -61,7 +62,7 @@ describe("OverviewPage", () => {
   it("hiện trạng thái thật, banner TESTNET + chưa có dữ liệu giá", () => {
     renderPage(status());
     expect(screen.getByText(/TESTNET — tiền giả/)).toBeInTheDocument();
-    expect(screen.getByText(/Chưa có dữ liệu giá/)).toBeInTheDocument();
+    expect(screen.getByText(/Chưa có đủ dữ liệu giá/)).toBeInTheDocument();
     expect(screen.getByText("Tạm dừng", { selector: ".badge" })).toBeInTheDocument();
     expect(screen.getByText("Đang chặn", { selector: ".badge" })).toBeInTheDocument();
     expect(screen.getByText("Paper (giả lập)")).toBeInTheDocument();
@@ -273,5 +274,43 @@ describe("OverviewPage", () => {
       expect(screen.queryByText("Đã sao lưu")).not.toBeInTheDocument();
       r.unmount();
     }
+  });
+
+  it("nến: cũ / thiếu / chưa có không bao giờ tô xanh; có banner cảnh báo", () => {
+    const c = (over: Partial<Status["candle_sources"][number]>): Status["candle_sources"][number] => ({
+      symbol: "BTCUSDT",
+      timeframe: "1h",
+      status: "HEALTHY",
+      last_open: "2026-12-22T04:00:00Z",
+      missing: 0,
+      synced_at: "2026-12-22T05:00:05Z",
+      error: null,
+      ...over,
+    });
+    const bad = [
+      c({ timeframe: "4h", status: "STALE", error: "TIMEOUT" }),
+      c({ timeframe: "1d", status: "INVALID", missing: 2 }),
+      c({ symbol: "ETHUSDT", status: "MISSING", last_open: null }),
+    ];
+    const { unmount } = render(
+      <OverviewPage
+        status={polled(status({ market_data: "BINANCE", candle_sources: [c({}), ...bad] }))}
+        safety={polled(view)}
+        refresh={vi.fn()}
+      />,
+    );
+    const cards = screen.getAllByTestId("candle-source");
+    const tone = (i: number) => cards[i].querySelector(".badge")!;
+    expect(tone(0)).toHaveClass("badge--profit");
+    expect(tone(1)).toHaveClass("badge--loss");
+    expect(cards[1]).toHaveTextContent("TIMEOUT");
+    expect(tone(2)).toHaveClass("badge--loss");
+    expect(cards[2]).toHaveTextContent("2 khoảng thiếu");
+    expect(tone(3)).toHaveClass("badge--gold");
+    expect(screen.getByText(/đang cũ hoặc thiếu/)).toBeInTheDocument();
+    unmount();
+    renderPage(status({ market_data: "BINANCE", candle_sources: [c({})] }));
+    expect(screen.queryByText(/đang cũ hoặc thiếu/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Chưa có đủ dữ liệu giá/)).not.toBeInTheDocument();
   });
 });

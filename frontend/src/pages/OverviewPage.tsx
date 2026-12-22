@@ -23,6 +23,7 @@ type ControlError =
 type Clock = NonNullable<Status["clock"]>;
 type Disk = Status["disks"][number];
 type Backup = Status["backup"];
+type CandleSource = Status["candle_sources"][number];
 
 const SAFETY_TONE: Record<Status["safety"], BadgeTone> = { ACTIVE: "profit", PAUSED: "gold", HALTED: "loss" };
 const KEY_TONE: Record<Status["api_key_check"], BadgeTone> = {
@@ -40,6 +41,12 @@ const BACKUP_TONE: Record<Backup["state"], BadgeTone> = {
   FAILED: "loss",
   MISSING: "gold",
   DISABLED: "neutral",
+};
+const CANDLE_TONE: Record<CandleSource["status"], BadgeTone> = {
+  HEALTHY: "profit",
+  STALE: "loss",
+  INVALID: "loss",
+  MISSING: "gold",
 };
 const DISK_TONE: Record<Disk["state"], BadgeTone> = { OK: "profit", WARN: "loss", UNKNOWN: "gold" };
 
@@ -77,6 +84,11 @@ export function OverviewPage({
           {s.market_data === "NONE" && (
             <div className="banner banner--warn" role="note">
               <span className="banner__body">{t("banner.noData")}</span>
+            </div>
+          )}
+          {s.market_data === "BINANCE" && s.candle_sources.some((c) => c.status !== "HEALTHY") && (
+            <div className="banner banner--warn" role="status">
+              <span className="banner__body">{t("banner.badData")}</span>
             </div>
           )}
         </>
@@ -123,6 +135,7 @@ export function OverviewPage({
             <ClockCard clock={s.clock} />
             <DiskCard disks={s.disks} />
             <BackupCard backup={s.backup} />
+            <CandleCard sources={s.candle_sources} />
           </div>
           <ControlPanel state={s.safety} onChanged={refresh} />
           <SafetyHistory view={safety.data} />
@@ -210,6 +223,31 @@ function DiskCard({ disks }: { disks: Status["disks"] }) {
               : t("disk.usage", { pct: formatNumber(d.used_pct, 1), free: formatNumber(d.free_gb, 1) })}
           </span>
           {d.state === "WARN" && <span className="card__desc">{t("disk.warnHint")}</span>}
+        </div>
+      ))}
+    </Metric>
+  );
+}
+
+/** ING-04: trạng thái từng chuỗi nến. Cũ / thiếu tô đỏ, chưa có tô vàng — không bao giờ xanh. */
+function CandleCard({ sources }: { sources: Status["candle_sources"] }) {
+  const { t } = useTranslation();
+  return (
+    <Metric label={t("overview.candles")}>
+      {sources.length === 0 && <span className="card__desc">{t("candle.none")}</span>}
+      {sources.map((c) => (
+        <div key={`${c.symbol}-${c.timeframe}`} className="metric__value" data-testid="candle-source">
+          <span className="card__desc">
+            {c.symbol} · {c.timeframe}
+          </span>
+          <Badge tone={CANDLE_TONE[c.status]} dot>
+            {t(`candle.status.${c.status}`)}
+          </Badge>
+          {c.status !== "HEALTHY" && c.last_open && (
+            <span className="card__desc">{t("candle.lastOpen", { at: formatDateTime(c.last_open) })}</span>
+          )}
+          {c.missing > 0 && <span className="card__desc">{t("candle.gaps", { count: c.missing })}</span>}
+          {c.error && <span className="card__desc">{t("candle.error", { code: c.error })}</span>}
         </div>
       ))}
     </Metric>

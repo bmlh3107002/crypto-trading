@@ -161,6 +161,24 @@ export interface components {
          */
         BinanceEnv: "TESTNET" | "MAINNET";
         /**
+         * CandleSourceView
+         * @description ING-04. ``missing`` = số khoảng thiếu nến; ``error`` = mã lỗi lần nạp gần nhất.
+         */
+        CandleSourceView: {
+            /** Error */
+            error: string | null;
+            /** Last Open */
+            last_open: string | null;
+            /** Missing */
+            missing: number;
+            status: components["schemas"]["SourceStatus"];
+            /** Symbol */
+            symbol: string;
+            /** Synced At */
+            synced_at: string | null;
+            timeframe: components["schemas"]["Timeframe"];
+        };
+        /**
          * ClockView
          * @description OPS-07. ``binance_signing_allowed`` = được ký request (GĐ9 dùng); ``False`` khi chưa đo.
          */
@@ -269,6 +287,12 @@ export interface components {
             history: components["schemas"]["SafetyTransition"][];
             state: components["schemas"]["SafetyState"];
         };
+        /**
+         * SourceStatus
+         * @description Trạng thái một nguồn dữ liệu tại thời điểm đánh giá.
+         * @enum {string}
+         */
+        SourceStatus: "HEALTHY" | "STALE" | "MISSING" | "INVALID";
         /** Status */
         Status: {
             /** Allows New Orders */
@@ -284,6 +308,8 @@ export interface components {
             api_key_warnings: string[];
             backup: components["schemas"]["BackupView"];
             binance_env: components["schemas"]["BinanceEnv"];
+            /** Candle Sources */
+            candle_sources: components["schemas"]["CandleSourceView"][];
             clock: components["schemas"]["ClockView"] | null;
             /** Disks */
             disks: components["schemas"]["DiskView"][];
@@ -295,6 +321,13 @@ export interface components {
             mode: components["schemas"]["TradingMode"];
             safety: components["schemas"]["SafetyState"];
         };
+        /**
+         * Timeframe
+         * @description Khung nến (DEC-14): H1 là khung chính, H4 / D1 làm bối cảnh. Giá trị = ``interval`` của
+         *     Binance; cả ba căn theo UTC.
+         * @enum {string}
+         */
+        Timeframe: "1h" | "4h" | "1d";
         /**
          * TradingMode
          * @description Chế độ chạy. ``LIVE`` khóa mặc định; ``SHADOW`` / ``LIVE`` bị chặn khi dữ liệu là SAMPLE.

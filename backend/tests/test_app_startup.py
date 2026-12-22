@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from crypto_trading.api.main import create_app_from_env
 from crypto_trading.config.binance import ConfigError
+from crypto_trading.ingestion.candle_feed import CandleFeed
 from crypto_trading.ops.clock import ClockMonitor
 from crypto_trading.ops.logging import _clear_registered_secrets_for_tests
 from crypto_trading.storage.presence import BackendPresence
@@ -28,6 +29,7 @@ def _clean(monkeypatch):
     _clear_registered_secrets_for_tests()
     # Test khởi động không gọi mạng thật (đồng hồ: Google... + Binance) — đo đồng hồ có test riêng.
     monkeypatch.setattr(ClockMonitor, "check", lambda self: self.snapshot)
+    monkeypatch.setattr(CandleFeed, "run_due", lambda self: 0)
     yield
     _clear_registered_secrets_for_tests()
 
