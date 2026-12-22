@@ -72,6 +72,10 @@
 
 ## Nhật ký
 
+### 2026-12-23 — Kiểm POS-01 và NWS-01 tự chạy theo giờ
+
+- Lượt 01:00 giờ VN (18:00 UTC) trên Docker dev: 6 job kỹ thuật, trạng thái, sự kiện, tin Fed xong sau 23 giây; 2 job vị thế xong sau 83 giây (chờ Binance chốt số). Cả 8 đều `HEALTHY`. `ct-replay` ĐẠT: 288 sự kiện, tính lại 54 job.
+
 ### 2026-12-23 — Bước 7: NWS-01, tin Fed
 
 - **Cách làm:** luật cố định (DEC-29). Ý tưởng từ `gold_trading@72b7dd2` `analysts/news.py`, `ingestion/news_tags.py`; không chép code. Khác và lý do: [`09-tin-tuc.md`](../thiet-ke/09-tin-tuc.md).

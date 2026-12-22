@@ -22,6 +22,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from crypto_trading.api import analysis as analysis_api
 from crypto_trading.api import blocks as blocks_api
 from crypto_trading.api import market as market_api
+from crypto_trading.api import market_view as market_view_api
 from crypto_trading.api import official as official_api
 from crypto_trading.api import orchestrator as orchestrator_api
 from crypto_trading.api import safety as safety_api
@@ -270,6 +271,7 @@ def create_app(
     app.include_router(blocks_api.router(block_log, clock))
     app.include_router(orchestrator_api.router(events, jobs, event_log, job_log, clock))
     app.include_router(analysis_api.router(job_log, NewsStore(repo), clock))
+    app.include_router(market_view_api.router(job_log, clock))
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,
                                          SpreadStore(repo), positioning, MetricStore(repo)))
     app.include_router(official_api.router(CalendarStore(repo), official, clock,

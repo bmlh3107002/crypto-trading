@@ -1540,6 +1540,174 @@
         "title": "MarkOut",
         "type": "object"
       },
+      "MarketState": {
+        "additionalProperties": false,
+        "description": "Giá **vừa qua** thế nào. Đo 2 năm: không số nào ở đây báo trước được hướng giá.",
+        "properties": {
+          "bar_close": {
+            "format": "date-time",
+            "title": "Bar Close",
+            "type": "string"
+          },
+          "h1_trend": {
+            "enum": [
+              "UP",
+              "DOWN",
+              "FLAT"
+            ],
+            "title": "H1 Trend",
+            "type": "string"
+          },
+          "higher_timeframes": {
+            "enum": [
+              "ALIGNED",
+              "PARTIAL",
+              "AGAINST",
+              "UNKNOWN",
+              "NO_TREND"
+            ],
+            "title": "Higher Timeframes",
+            "type": "string"
+          },
+          "near_threshold": {
+            "title": "Near Threshold",
+            "type": "boolean"
+          },
+          "recent_direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "UP",
+                  "DOWN"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recent Direction"
+          },
+          "regime": {
+            "enum": [
+              "TREND",
+              "RANGE",
+              "HIGH_VOL"
+            ],
+            "title": "Regime",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bar_close",
+          "regime",
+          "recent_direction",
+          "near_threshold",
+          "h1_trend",
+          "higher_timeframes"
+        ],
+        "title": "MarketState",
+        "type": "object"
+      },
+      "MarketView": {
+        "additionalProperties": false,
+        "properties": {
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "data_quality": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Data Quality",
+            "type": "number"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/ViewInput"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "quality_flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Quality Flags",
+            "type": "array"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "risk_flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "symbol": {
+            "pattern": "^[A-Z0-9]{2,20}$",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "usable": {
+            "title": "Usable",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "view_id": {
+            "title": "View Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "view_id",
+          "version",
+          "symbol",
+          "computed_at",
+          "expires_at",
+          "usable",
+          "reasons",
+          "data_quality",
+          "state",
+          "risk_flags",
+          "quality_flags",
+          "inputs"
+        ],
+        "title": "MarketView",
+        "type": "object"
+      },
       "NewsFeatures": {
         "properties": {
           "items": {
@@ -3404,6 +3572,65 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "ViewInput": {
+        "additionalProperties": false,
+        "description": "Một bản phân tích đã xét, đủ để tìm lại trong ``job_log``.",
+        "properties": {
+          "analyst": {
+            "title": "Analyst",
+            "type": "string"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analyst",
+          "version",
+          "status"
+        ],
+        "title": "ViewInput",
+        "type": "object"
       }
     }
   },
@@ -3778,6 +4005,32 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/market-views": {
+      "get": {
+        "description": "Mỗi cặp một nhận định, cùng một lúc.",
+        "operationId": "market_views_api_market_views_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MarketView"
+                  },
+                  "title": "Response Market Views Api Market Views Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Market Views",
+        "tags": [
+          "market-view"
+        ]
       }
     },
     "/api/market/candles": {

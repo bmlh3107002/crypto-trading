@@ -31,6 +31,11 @@ class RecentJob:
     subject: str | None
 
 
+def _row(r) -> JobRow:
+    return JobRow(r.job_id, r.event_id, r.job_type, r.version, JobState(r.state), r.attempt,
+                  ensure_utc(r.at), r.error_code, r.result)
+
+
 class JobLogStore:
     def __init__(self, repo: SqlRepository) -> None:
         self._engine = repo.engine
@@ -48,9 +53,7 @@ class JobLogStore:
         q = (select(job_log).where(c.event_id.in_(event_ids)).ext(distinct_on(c.job_id))
              .order_by(c.job_id, c.seq.desc()))
         with self._engine.connect() as conn:
-            return {r.job_id: JobRow(r.job_id, r.event_id, r.job_type, r.version,
-                                     JobState(r.state), r.attempt, ensure_utc(r.at),
-                                     r.error_code, r.result) for r in conn.execute(q)}
+            return {r.job_id: _row(r) for r in conn.execute(q)}
 
     def last_result(self, job_type: str, version: str,
                     symbol: str | None) -> dict[str, Any] | None:
@@ -75,9 +78,19 @@ class JobLogStore:
                 or_(sym == symbol, sym.is_(None)))
              .ext(distinct_on(c.job_type)).order_by(c.job_type, c.seq.desc()))
         with self._engine.connect() as conn:
-            return {r.job_type: JobRow(r.job_id, r.event_id, r.job_type, r.version,
-                                       JobState(r.state), r.attempt, ensure_utc(r.at),
-                                       r.error_code, r.result) for r in conn.execute(q)}
+            return {r.job_type: _row(r) for r in conn.execute(q)}
+
+    def results_between(self, versions: Mapping[str, str], *, since: datetime,
+                        until: datetime) -> list[JobRow]:
+        """Mọi kết quả của các loại job này (đúng phiên bản) ghi trong ``since < at <= until``, theo
+        thứ tự ghi."""
+        c = job_log.c
+        q = (select(job_log).where(
+                c.state == JobState.SUCCEEDED.value, c.at > ensure_utc(since),
+                c.at <= ensure_utc(until),
+                tuple_(c.job_type, c.version).in_(list(versions.items()))).order_by(c.seq))
+        with self._engine.connect() as conn:
+            return [_row(r) for r in conn.execute(q)]
 
     def recent(self, *, since: datetime, limit: int,
                state: JobState | None = None) -> list[RecentJob]:

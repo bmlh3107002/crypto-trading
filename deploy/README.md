@@ -182,6 +182,7 @@ Không chạy `docker compose down -v` ở thư mục bot crypto khi chưa chắ
 | Xem log | `docker compose logs -f backend` |
 | Kiểm kết nối Binance (giờ server, cặp BTC/ETH) | `docker exec ct-backend ct-gateway check` |
 | Chạy lại nhật ký, so với dữ liệu gốc (chỉ đọc) | `docker exec ct-backend ct-replay` |
+| Lúc nào có / không có nhận định thị trường, 72 giờ qua (chỉ đọc) | `docker exec ct-backend ct-views` |
 | Dừng (giữ dữ liệu) | `docker compose down` |
 | Chạy lại đúng bản đang cài | `docker compose up -d` |
 | Dọn image cũ sau nhiều lần cập nhật | `docker image prune -f` |

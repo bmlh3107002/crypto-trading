@@ -19,8 +19,8 @@
 | DQG-01 | Bắt buộc / tùy chọn, hết hạn, trạng thái nguồn, hai bản khác nến | `[x]` | `fusion/market_view.py::build` (DEC-32) |
 | FUS-01 | Gộp mô tả, cờ rủi ro, chất lượng dữ liệu | `[x]` | như trên (DEC-31) |
 | MKV-01 | Contract `MarketView` | `[x]` | `contracts/market_view.py` |
-| MKV-02 | API + thẻ ở Tổng quan | `[ ]` | |
-| MKV-03 | Lệnh kiểm Gate: độ phủ, khoảng trống, tính lại | `[ ]` | |
+| MKV-02 | API + thẻ ở Tổng quan | `[x]` | `api/market_view.py` (`GET /api/market-views`), `components/overview/MarketViewCard.tsx` |
+| MKV-03 | Lệnh kiểm Gate: độ phủ, khoảng trống, tính lại | `[x]` | `fusion/coverage.py` (`ct-views`) |
 
 ## Case
 
@@ -35,15 +35,27 @@
 | 4-C07 | Hỏi lại một lúc trong quá khứ sau khi đã có kết quả mới | Ra đúng nhận định cũ | `[x]` như trên |
 | 4-C08 | Kết quả mới nhất hỏng, kết quả trước còn hạn | Không quay về kết quả trước | `[x]` như trên |
 | 4-C09 | Ai đó thêm trường mua / bán, xác suất vào nhận định | Test đỏ | `[x]` như trên |
+| 4-C10 | Máy ngủ, job chạy trễ: có lúc không có nhận định | `ct-views` nêu từng khoảng, giờ đầu, giờ cuối và mọi lý do; từ 5 phút trở lên là KHÔNG ĐẠT | `[x]` `tests/test_coverage.py` |
+| 4-C11 | Chưa chạy đủ số giờ cần kiểm | Không bao giờ báo ĐẠT | `[x]` như trên |
+| 4-C12 | Mất kết nối, API lỗi, một cặp hỏng | Thẻ bỏ nhận định cũ, báo chưa có; cặp kia vẫn hiện | `[x]` `MarketViewCard.test.tsx` |
 
 ## Gate GĐ4
 
 1. Mọi việc `[x]` (trừ việc người dùng hoãn), mọi case có test, CI xanh.
-2. Trên máy chạy thật ≥ 3 ngày: lệnh kiểm Gate báo ĐẠT, mọi khoảng không có nhận định đều giải thích được.
+2. Trên máy chạy thật ≥ 3 ngày: `docker exec ct-backend ct-views` báo ĐẠT; nếu KHÔNG ĐẠT, mọi khoảng không có nhận định đều giải thích được.
 3. Thẻ hiện đúng trên Tổng quan.
 4. Gate GĐ0–GĐ3 đã đóng; người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-23 — Bước 2 và 3: API, thẻ ở Tổng quan, lệnh kiểm Gate
+
+- **Thẻ:** hai cặp, mỗi cặp có giá vừa qua, xu hướng H1, rủi ro, dữ liệu đầu vào. Không dùng màu xanh ở đâu: nhãn ban đầu "Dùng được" màu xanh dễ bị đọc thành "vào lệnh được", nay là "Có nhận định".
+- **`ct-views`:** chỉ đọc; tính lại đúng tại từng mốc nhận định có thể đổi (có kết quả mới, hết hạn, quá một ngày), không lấy mẫu. So với `view_at` tại hơn 1.000 lúc trên nhật ký ngẫu nhiên: khớp.
+- **Trên nhật ký thật (Docker dev):** một giờ gần nhất có nhận định 100 % thời gian. Tính từ lúc bản sự kiện chạy lần đầu có một khoảng trống 16 phút (23:44–00:00 giờ VN), lý do `EVENT:MISSING`: lần chạy đầu tiên diễn ra trước khi tải xong lịch.
+- **Lỗi tìm thấy khi xem trên khổ điện thoại:** nhãn rủi ro dài đè lên ô bên cạnh; đã sửa.
+- **Kiểm:** 24 test backend, 11 test giao diện. Đột biến backend 46/46 (lần đầu lọt 8: thêm test cho 7, viết gọn code để bỏ 1), giao diện 36/36 (lần đầu lọt 4: thêm test cho 3, một chỉ là dấu chấm trang trí).
+- **Lỗi của khâu thử, không phải của code:** lượt đột biến đầu để lại 46 DB trong `ct-test-db`, chiếm hết worker TimescaleDB, làm test khôi phục sao lưu đỏ. Đã xóa đúng nhóm đó, chạy lại xanh.
 
 ### 2026-12-23 — Bước 1: gộp năm bản phân tích
 

@@ -5,6 +5,7 @@ import { ApiError, api, type SafetyCommand, type SafetyView, type Status } from 
 import { BlockHistoryCard } from "../components/overview/BlockHistoryCard";
 import { CalendarCard } from "../components/overview/CalendarCard";
 import { EntryBlocks } from "../components/overview/EntryBlocks";
+import { MarketViewCard } from "../components/overview/MarketViewCard";
 import { NewsCard } from "../components/overview/NewsCard";
 import { SourcesCard } from "../components/overview/SourcesCard";
 import { Badge, type BadgeTone } from "../components/ui/Badge";
@@ -141,6 +142,7 @@ export function OverviewPage({
             <CandleCard sources={s.candle_sources} />
             <SourcesCard sources={s.official_sources} />
           </div>
+          <MarketViewCard />
           <CalendarCard />
           <NewsCard />
           <ControlPanel state={s.safety} onChanged={refresh} />

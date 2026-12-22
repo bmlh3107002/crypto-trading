@@ -191,6 +191,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Market Views
+         * @description Mỗi cặp một nhận định, cùng một lúc.
+         */
+        get: operations["market_views_api_market_views_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/candles": {
         parameters: {
             query?: never;
@@ -908,6 +928,65 @@ export interface components {
              */
             next_funding_at: string;
         };
+        /**
+         * MarketState
+         * @description Giá **vừa qua** thế nào. Đo 2 năm: không số nào ở đây báo trước được hướng giá.
+         */
+        MarketState: {
+            /**
+             * Bar Close
+             * Format: date-time
+             */
+            bar_close: string;
+            /**
+             * H1 Trend
+             * @enum {string}
+             */
+            h1_trend: "UP" | "DOWN" | "FLAT";
+            /**
+             * Higher Timeframes
+             * @enum {string}
+             */
+            higher_timeframes: "ALIGNED" | "PARTIAL" | "AGAINST" | "UNKNOWN" | "NO_TREND";
+            /** Near Threshold */
+            near_threshold: boolean;
+            /** Recent Direction */
+            recent_direction: ("UP" | "DOWN") | null;
+            /**
+             * Regime
+             * @enum {string}
+             */
+            regime: "TREND" | "RANGE" | "HIGH_VOL";
+        };
+        /** MarketView */
+        MarketView: {
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /** Data Quality */
+            data_quality: number;
+            /** Expires At */
+            expires_at: string | null;
+            /** Inputs */
+            inputs: components["schemas"]["ViewInput"][];
+            /** Quality Flags */
+            quality_flags: string[];
+            /** Reasons */
+            reasons: string[];
+            /** Risk Flags */
+            risk_flags: string[];
+            state: components["schemas"]["MarketState"] | null;
+            /** Symbol */
+            symbol: string;
+            /** Usable */
+            usable: boolean;
+            /** Version */
+            version: string;
+            /** View Id */
+            view_id: string;
+        };
         /** NewsFeatures */
         NewsFeatures: {
             /** Items */
@@ -1560,6 +1639,23 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * ViewInput
+         * @description Một bản phân tích đã xét, đủ để tìm lại trong ``job_log``.
+         */
+        ViewInput: {
+            /** Analyst */
+            analyst: string;
+            /** As Of */
+            as_of?: string | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Job Id */
+            job_id?: string | null;
+            status: components["schemas"]["SourceStatus"];
+            /** Version */
+            version: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -1855,6 +1951,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    market_views_api_market_views_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketView"][];
                 };
             };
         };

@@ -807,6 +807,25 @@
 .banner + .live-strip {
   margin-top: 12px;
 }
+.pair-block {
+  display: grid;
+  gap: 10px;
+}
+.pair-block .live-strip {
+  margin: 0;
+}
+.pair-block .live-strip .badge {
+  height: auto;
+  min-height: 24px;
+  padding-block: 3px;
+  line-height: 1.35;
+  white-space: normal;
+}
+.pair-block + .pair-block {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
 .live-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));

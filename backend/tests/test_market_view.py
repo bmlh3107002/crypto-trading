@@ -7,10 +7,15 @@ import random
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from crypto_trading.analysts import event, news, positioning, regime, technical
-from crypto_trading.common.enums import SourceStatus
+from crypto_trading.api.app import create_app
+from crypto_trading.api.market_view import router
+from crypto_trading.common.enums import BinanceEnv, SourceStatus
+from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
 from crypto_trading.contracts.market_view import MarketState, MarketView
 from crypto_trading.fusion.market_view import OPTIONAL, REQUIRED, VERSION, VERSIONS, build, view_at
 from crypto_trading.orchestrator.jobs import JobRow, JobState
@@ -22,6 +27,7 @@ from tests import (
     test_regime,
     test_technical,
 )
+from tests.test_auth import HASH, PASSWORD, URL
 
 BTC, ETH = "BTCUSDT", "ETHUSDT"
 SEC, MIN, H = timedelta(seconds=1), timedelta(minutes=1), timedelta(hours=1)
@@ -353,6 +359,30 @@ def test_results_older_than_a_day_count_as_none(x):
     edge = T + 31 * SEC + 24 * H
     assert view_at(x.jobs, BTC, edge - SEC).usable
     assert view_at(x.jobs, BTC, edge).reasons[0] == "TECHNICAL:MISSING"
+
+
+def test_api_gives_every_pair_at_one_moment(x):
+    app = FastAPI()
+    app.include_router(router(x.jobs, lambda: NOW))
+    ids = x.all()
+    x.save(TEC, symbol=ETH)
+    r = TestClient(app).get("/api/market-views")
+    assert r.status_code == 200
+    btc, eth = r.json()
+    assert btc == view_at(x.jobs, BTC, NOW).model_dump(mode="json")
+    assert (btc["symbol"], btc["usable"], btc["inputs"][0]["job_id"]) == (BTC, True, ids[TEC])
+    assert (eth["symbol"], eth["usable"], eth["reasons"]) == (ETH, False, ["REGIME:MISSING"])
+    assert btc["computed_at"] == eth["computed_at"]
+
+
+def test_running_app_needs_login(pg_repo):
+    cfg = load_auth_config({PASSWORD_HASH_VAR: HASH, PUBLIC_URL_VAR: URL})
+    app = create_app(pg_repo, cfg, binance_env=BinanceEnv.TESTNET, disk_paths=())
+    with TestClient(app, base_url=URL, headers={"Origin": URL}) as c:
+        assert c.get("/api/market-views").status_code == 401
+        c.post("/api/auth/login", json={"password": PASSWORD})
+        assert [(v["symbol"], v["usable"]) for v in c.get("/api/market-views").json()] == [
+            (BTC, False), (ETH, False)]
 
 
 def test_random_histories_match_a_second_way_of_working_it_out(x):

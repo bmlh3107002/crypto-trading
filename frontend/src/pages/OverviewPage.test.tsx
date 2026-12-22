@@ -47,6 +47,12 @@ function renderPage(s: Status | null, opts: Partial<{ loading: boolean; stale: b
   return refresh;
 }
 
+it("có thẻ nhận định thị trường", () => {
+  stubFetch({});
+  renderPage(status());
+  expect(screen.getByRole("heading", { name: "Nhận định thị trường" })).toBeInTheDocument();
+});
+
 /** fetch giả: ghi lại các lời gọi, trả theo đường dẫn. */
 function stubFetch(responses: Record<string, number>) {
   const calls: { url: string; body: unknown }[] = [];
@@ -54,7 +60,7 @@ function stubFetch(responses: Record<string, number>) {
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       // Thẻ lịch tự hỏi API của nó; không phải thao tác đang kiểm.
-      if (url.startsWith("/api/official/") || url.startsWith("/api/blocks/")) return new Response("{}", { status: 503 });
+      if (["/api/official/", "/api/blocks/", "/api/market-views"].some((p) => url.startsWith(p))) return new Response("{}", { status: 503 });
       calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null });
       const st = responses[url] ?? 200;
       return new Response(JSON.stringify(st === 200 ? view : {}), { status: st });

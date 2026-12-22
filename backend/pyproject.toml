@@ -20,6 +20,7 @@ ct-hash-password = "crypto_trading.security.password:main"
 ct-break-glass = "crypto_trading.safety.break_glass:main"
 ct-market = "crypto_trading.ingestion.cli:main"
 ct-replay = "crypto_trading.orchestrator.replay:main"
+ct-views = "crypto_trading.fusion.coverage:main"
 
 [dependency-groups]
 dev = [

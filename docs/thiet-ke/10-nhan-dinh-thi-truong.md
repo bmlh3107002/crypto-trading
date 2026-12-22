@@ -1,6 +1,6 @@
 # Nhận định thị trường (GĐ4)
 
-> Code: `backend/src/crypto_trading/fusion/market_view.py`, `contracts/market_view.py`, `storage/job_log.py::results`. Phiên bản `market-view-1`. Không có migration. Ý tưởng: `gold_trading@72b7dd2` `docs/thiet-ke/33-snapshot-fusion-marketview.md`, `intelligence/`; không chép code.
+> Code: `backend/src/crypto_trading/fusion/market_view.py`, `contracts/market_view.py`, `storage/job_log.py::results`, `fusion/coverage.py`, `api/market_view.py`. Phiên bản `market-view-1`. Không có migration. Ý tưởng: `gold_trading@72b7dd2` `docs/thiet-ke/33-snapshot-fusion-marketview.md`, `intelligence/`; không chép code.
 
 Gộp năm bản phân tích của GĐ3 thành **một** câu trả lời cho mỗi cặp: giá vừa qua thế nào, có rủi ro gì, dữ liệu có đủ để dùng không. Không có nhận định dùng được → **không có tín hiệu, không có lệnh mới** (bất biến của dự án; chỗ thực thi là GĐ5).
 
@@ -48,7 +48,13 @@ Bot vàng ghi nghiêng mua / nghiêng bán theo luật: xu hướng H1 cùng chi
 
 Nhận định **không** chép lệnh cấm của cổng chặn và không thay cổng chặn. Bản sự kiện chạy mỗi giờ một lần, nên lịch đổi giữa giờ thì cờ `EVENT_WINDOW` tới giờ sau mới đúng; cổng chặn đọc lịch trực tiếp nên đúng ngay. GĐ5 phải hỏi cả hai.
 
+## Lệnh kiểm `ct-views`
+
+`docker exec ct-backend ct-views [--hours N]`, mặc định 72 giờ. Chỉ đọc. Nêu tỉ lệ thời gian có nhận định, và từng khoảng không có nhận định từ **5 phút** trở lên kèm lý do. Chạy bình thường thì không có khoảng nào: job đầu giờ xong trong khoảng nửa phút, còn kết quả giờ trước vẫn còn hạn 2 phút.
+
+Mã thoát: 0 = ĐẠT · 1 = có khoảng trống · 2 = chưa đủ giờ hoặc không kiểm được. Chỉ xét kết quả của phiên bản đang chạy, nên sau khi tăng `VERSION` của một bản bắt buộc thì phải tính giờ lại từ đầu.
+
 ## Giới hạn
 
-- Nguồn lịch chết rồi sống lại giữa giờ: nhận định chờ tới giờ sau mới dùng được lại. Hướng an toàn, giữ nguyên.
+- Nguồn lịch chết rồi sống lại giữa giờ: nhận định chờ tới giờ sau mới dùng được lại. Cũng gặp khi cài lần đầu hoặc máy tắt quá 26 giờ (lịch quá hạn). Hướng an toàn, giữ nguyên.
 - Mức 0,5 khi thiếu bản tùy chọn là quy ước, chưa đo.

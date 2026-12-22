@@ -18,6 +18,7 @@ export type RegimeView = components["schemas"]["RegimeView"];
 export type PositioningView = components["schemas"]["PositioningView"];
 export type FedNewsView = components["schemas"]["FedNewsView"];
 export type FedNewsOut = components["schemas"]["FedNewsOut"];
+export type MarketView = components["schemas"]["MarketView"];
 export type EventView = components["schemas"]["EventView"];
 export type EconomicEventOut = components["schemas"]["EconomicEventOut"];
 export type TechnicalLevel = components["schemas"]["LevelOut"];
@@ -108,6 +109,7 @@ export const api = {
     request<LiveView>(`/api/market/live?symbol=${symbol}&timeframe=${timeframe}`),
   positioning: (symbol: string) => request<PositioningOut>(`/api/market/positioning?symbol=${symbol}`),
   technical: (symbol: string) => request<TechnicalView>(`/api/analysis/technical?symbol=${symbol}`),
+  marketViews: () => request<MarketView[]>("/api/market-views"),
   events: () => request<EventView>("/api/analysis/events"),
   fedNews: () => request<FedNewsView>("/api/analysis/news"),
   positions: (symbol: string) => request<PositioningView>(`/api/analysis/positioning?symbol=${symbol}`),
