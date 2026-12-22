@@ -20,7 +20,7 @@
 | FAST-05 | Funding bất thường | `[x]` | DEC-25. Funding dự kiến lấy từ luồng mark price; lý do `FUNDING_HIGH`. `tests/test_entry_gate.py` |
 | FAST-06 | Thông cáo chính sách tiền tệ Fed ngoài lịch | `[x]` | DEC-26. `entry_gate.py::policy_block`; lý do `FED_UNSCHEDULED`, `FED_NEWS_UNKNOWN`. `tests/test_entry_gate.py` |
 | FAST-07 | Nhật ký chỉ-thêm các lần chặn / mở lại, để giải thích và kiểm lại sau | `[x]` | `safety/block_recorder.py` (luồng nền 2 giây, chỉ ghi khi đổi), bảng `entry_block_log`, `GET /api/blocks/history`, thẻ Lịch sử chặn. `tests/test_block_log.py` |
-| ORC-01 | Nhật ký sự kiện suy ra từ dữ liệu đã lưu, theo lúc hệ thống biết; khóa chống trùng | `[ ]` | tham khảo `gold_trading@72b7dd2` `orchestrator/` |
+| ORC-01 | Nhật ký sự kiện suy ra từ dữ liệu đã lưu, theo lúc hệ thống biết; khóa chống trùng | `[x]` | [`02-nhat-ky-su-kien.md`](../thiet-ke/02-nhat-ky-su-kien.md). `orchestrator/scanner.py` (luồng nền 10 giây), `storage/event_log.py`, bảng `event_log`. `tests/test_event_log.py` |
 | ORC-02 | Job bền vững: chống trùng, thử lại có giới hạn, quá hạn thì bỏ kết quả, khởi động lại không nhân đôi | `[ ]` | |
 | ORC-03 | Chạy lại nhật ký (replay) cho kết quả giống hệt | `[ ]` | Gate |
 | DSH-03 | Trang trạng thái bộ điều phối | `[ ]` | |
@@ -47,6 +47,12 @@
 | 2-C16 | Funding dự kiến chạm ngưỡng, dương hoặc âm | Chặn đúng cặp đó | `[x]` `tests/test_entry_gate.py` |
 | 2-C17 | Fed ra thông cáo chính sách ngoài lịch, kể cả nhiều bài hoặc bài không ghi giờ | Chặn mọi cặp 60 phút từ giờ đăng (không ghi giờ: từ lúc nhận); đúng lịch hoặc phát biểu thì không | `[x]` như trên |
 | 2-C18 | Không đọc được tin Fed quá 1 giờ | "Chưa biết" → chặn mọi cặp; thông cáo đã biết vẫn chặn đủ giờ | `[x]` như trên |
+| 2-C19 | Quét lại, khởi động lại, quét dày hay thưa | Nhật ký giống hệt, không sự kiện trùng | `[x]` `tests/test_event_log.py` |
+| 2-C20 | Dữ liệu có lúc biết ở tương lai | Chỉ thành sự kiện khi tới giờ | `[x]` như trên |
+| 2-C21 | Nạp lịch sử lần đầu / nạp bù sau khi backend tắt | Lịch sử không thành sự kiện; phần nạp bù thì có, theo lúc nhận thật | `[x]` như trên |
+| 2-C22 | Dòng commit chậm; giờ máy từng chạy nhanh rồi chỉnh lại | Không bỏ sót | `[x]` như trên |
+| 2-C23 | Sàn sửa nến / số đã lưu | Sự kiện mới cho phiên bản mới | `[x]` như trên |
+| 2-C24 | DB lỗi giữa lúc ghi nhật ký sự kiện | Không ghi dở, nhịp sau ghi đủ; log không lộ nội dung lỗi | `[x]` như trên |
 
 ## Gate GĐ2
 
@@ -139,3 +145,11 @@
   - 60 phút là phán đoán, chưa có số đo (GĐ6).
 - **Môi trường test:** `ct-test-db` còn 33 DB sót từ các lần test bị ngắt, chiếm hết 16 worker TimescaleDB → test khôi phục sao lưu hỏng ở đó; chạy trên DB tạm sạch thì đạt 21/21.
 - Kết quả: backend 1190 passed (nhóm sao lưu chạy trên DB tạm sạch), frontend 85 + build, ruff sạch.
+
+### 2026-12-22 — ORC-01: nhật ký sự kiện
+
+- **Nguồn:** `gold_trading@72b7dd2` `orchestrator/model.py`, `scanner.py` (khóa băm, thứ tự nhân quả, chồng lấn khi quét); code viết lại. Khác: lịch sử nạp lần đầu không thành sự kiện; chồng lấn 1 ngày thay vì 15 phút; mốc không vượt giờ hiện tại.
+- **Đột biến:** 36/37. Lần đầu 7 sống, 6 do test hổng (đã thêm test, đáng kể nhất: sự kiện cũ bị trả về như mới). Còn 1: bỏ xếp theo byte khi đọc. DB test hiện tại cho cùng thứ tự nên không phân biệt được; giữ vì DB khác ngôn ngữ có thể xếp khác.
+- **Docker thật:** migration 0008 chạy trên dữ liệu đang có; 137 sự kiện, khớp đúng số dòng từng bảng gốc (13 nến, 30 số, 59 lịch, 30 tin Fed, 1 trạng thái sàn, 4 bộ lọc). Khởi động lại không sinh trùng.
+- Không đổi API, không đổi giao diện.
+- Kết quả: backend 1221 passed, ruff sạch.

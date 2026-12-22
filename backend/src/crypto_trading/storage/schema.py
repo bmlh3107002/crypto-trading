@@ -62,6 +62,7 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "calendar_events",
     "official_news",
     "entry_block_log",
+    "event_log",
 )
 
 
@@ -302,3 +303,22 @@ entry_block_log = Table(
     CheckConstraint("kind IN ('START', 'BLOCKED', 'CLEARED')", name="ck_block_log_kind"),
     CheckConstraint("(kind = 'START') = (reason IS NULL)", name="ck_block_log_reason"),
 )
+
+# --- Nhật ký sự kiện (ORC-01) --------------------------------------------------------------------
+# Suy ra từ các bảng dữ liệu ở trên; ``event_id`` băm từ (loại, chủ thể, phiên bản) nên quét lại
+# không sinh thêm. ``event_type`` không ràng buộc theo danh sách: thêm loại mới không cần migration.
+event_log = Table(
+    "event_log",
+    metadata,
+    Column("event_id", String(40), primary_key=True),
+    Column("event_type", String(32), nullable=False),
+    Column("subject", String(128), nullable=False),
+    Column("version", String(64), nullable=False),
+    Column("occurred_at", DateTime(timezone=True), nullable=False),
+    Column("known_at", DateTime(timezone=True), nullable=False),
+    Column("recorded_at", DateTime(timezone=True), nullable=False),
+    Column("payload", JsonType, nullable=False),
+    CheckConstraint("occurred_at <= known_at AND known_at <= recorded_at",
+                    name="ck_event_log_times"),
+)
+Index("ix_event_log_known_at", event_log.c.known_at)

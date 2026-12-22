@@ -14,6 +14,7 @@ from sqlalchemy.pool import NullPool
 
 from crypto_trading.common.enums import BinanceEnv, Metric, OfficialSource
 from crypto_trading.ingestion.sources.fed_news import NewsItem
+from crypto_trading.orchestrator.events import Event, EventType
 from crypto_trading.storage.block_log import BlockLogStore, LogRow
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
@@ -22,6 +23,7 @@ from crypto_trading.storage.official import CalendarStore, NewsStore
 from crypto_trading.storage.repository import SqlRepository, StaleStateError
 from crypto_trading.storage.schema import (
     APPEND_ONLY_TABLES,
+    event_log,
     metadata,
     mode_changes,
     safety_transitions,
@@ -48,6 +50,11 @@ def seed(repo: SqlRepository) -> None:
     CalendarStore(repo).sync(OfficialSource.BLS_CALENDAR, [entry()], T0)
     NewsStore(repo).write(OfficialSource.FED_NEWS, [NewsItem("k", "t", "", None, None)], T0)
     BlockLogStore(repo).write([LogRow("eb_1", T0, "START")])
+    event = Event(EventType.CANDLE_CLOSED, "s", "v", T0, T0)
+    with repo.engine.begin() as conn:
+        conn.execute(insert(event_log).values(
+            event_id=event.event_id, event_type="X", subject="s", version="v", occurred_at=T0,
+            known_at=T0, recorded_at=T0, payload={}))
 
 
 def test_lost_network_to_db_is_an_error_not_a_hang(pg_repo):
@@ -78,7 +85,7 @@ def test_append_only_enforced_by_db(pg_repo, table, stmt):
             column = {"candles": "close", "candle_quarantine": "reason",
                       "spread_minutes": "samples", "symbol_rules": "env",
                       "market_metrics": "value", "calendar_events": "event",
-                      "official_news": "title"}.get(table, "at")
+                      "official_news": "title", "event_log": "version"}.get(table, "at")
             conn.execute(text(stmt.format(t=table, c=column)))
     with pg_repo.engine.connect() as conn:
         assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 1

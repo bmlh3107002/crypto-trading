@@ -47,11 +47,13 @@ from crypto_trading.ops.clock import BinanceClockState, ClockMonitor, HostState
 from crypto_trading.ops.disk import DEFAULT_PATHS, DiskState, disk_usage
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, KeyCheckSnapshot, KeyCheckView
 from crypto_trading.ops.logging import CorrelationMiddleware
+from crypto_trading.orchestrator.scanner import EventScanner
 from crypto_trading.safety.block_recorder import BlockRecorder
 from crypto_trading.safety.entry_gate import BlockReason, EntryGate
 from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.block_log import BlockLogStore
 from crypto_trading.storage.candles import CandleStore
+from crypto_trading.storage.event_log import EventLogStore
 from crypto_trading.storage.market_facts import SpreadStore
 from crypto_trading.storage.metrics import MetricStore
 from crypto_trading.storage.official import CalendarStore, NewsStore
@@ -171,6 +173,7 @@ def create_app(
                      SYMBOLS, clock=clock)
     block_log = BlockLogStore(repo)
     recorder = BlockRecorder(gate, block_log, clock=clock)
+    events = EventScanner(EventLogStore(repo), clock=clock)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -178,14 +181,14 @@ def create_app(
         if presence is not None and not presence.acquire():
             raise StartupError("Đã có backend khác đang chạy trên DB này (khóa có mặt bị giữ)")
         for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread,
-                  positioning, official, volatility, recorder):
+                  positioning, official, volatility, recorder, events):
             if m is not None:
                 m.start()
         try:
             yield
         finally:
-            for m in (recorder, key_monitor, clock_monitor, candle_feed, live_feed, rules_feed,
-                      spread, positioning, official, volatility):
+            for m in (events, recorder, key_monitor, clock_monitor, candle_feed, live_feed,
+                      rules_feed, spread, positioning, official, volatility):
                 if m is not None:
                     m.stop()
             if presence is not None:

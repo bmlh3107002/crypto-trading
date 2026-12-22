@@ -82,13 +82,13 @@ def test_fresh_db_migrated_and_app_works(pg_template):
             assert s["backup"]["state"] == "DISABLED"  # chưa đặt CT_BACKUP_STATUS_DIR
             # DB-04: backend chạy thật giữ kết nối "có mặt" → lệnh khôi phục sẽ thấy.
             assert client_count(url) == 1
-            assert "ct-volatility" in {t.name for t in threading.enumerate()}
+            assert {"ct-volatility", "ct-events"} <= {t.name for t in threading.enumerate()}
             assert not BackendPresence.from_url(url).acquire()  # backend thứ hai không chạy được
         assert client_count(url) == 0
-        assert "ct-volatility" not in {t.name for t in threading.enumerate()}
+        assert not {"ct-volatility", "ct-events"} & {t.name for t in threading.enumerate()}
         repo = SqlRepository.from_url(url)
         with repo.engine.connect() as conn:
-            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0007"
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0008"
         repo.engine.dispose()
     finally:
         drop_database(pg_template, url)

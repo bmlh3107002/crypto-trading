@@ -1,0 +1,53 @@
+"""Luồng nền ghi nhật ký sự kiện (ORC-01). DB lỗi → nhịp sau quét lại từ mốc cũ, không mất gì."""
+
+from __future__ import annotations
+
+import logging
+import threading
+from collections import Counter
+
+from crypto_trading.common.time import Clock, utcnow
+from crypto_trading.storage.event_log import EventLogStore
+
+log = logging.getLogger("crypto_trading.events")
+
+TICK = 10.0
+
+
+class EventScanner:
+    def __init__(self, store: EventLogStore, *, clock: Clock = utcnow) -> None:
+        self._store, self._clock = store, clock
+        self._error: str | None = None
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def run_once(self) -> int:
+        """Một nhịp quét; trả số sự kiện mới. Không ném lỗi."""
+        error, new = None, []
+        try:
+            new = self._store.scan(self._clock())
+        except Exception as e:  # noqa: BLE001 — luồng nền không được chết
+            error = type(e).__name__  # thông điệp có thể chứa câu SQL
+        if error != self._error:  # chỉ ghi khi đổi, không lặp mỗi nhịp
+            log.log(logging.ERROR if error else logging.INFO, "quét sự kiện",
+                    extra={"error_type": error})
+            self._error = error
+        if new:
+            log.info("sự kiện mới", extra={"counts": dict(Counter(e.event_type.value
+                                                                  for e in new))})
+        return len(new)
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            self.run_once()
+            self._stop.wait(TICK)
+
+    def start(self) -> None:
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._loop, name="ct-events", daemon=True)
+            self._thread.start()
+
+    def stop(self, timeout: float = 5.0) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout)
