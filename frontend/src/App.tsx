@@ -6,8 +6,10 @@ import { Sidebar } from "./components/layout/Sidebar";
 import { ErrorState, LoadingState } from "./components/ui/StateView";
 import { useAuth } from "./hooks/useAuth";
 import { usePolling } from "./hooks/usePolling";
+import { usePage } from "./hooks/usePage";
 import { useTheme } from "./hooks/useTheme";
 import { LoginPage } from "./pages/LoginPage";
+import { MarketPage } from "./pages/MarketPage";
 import { OverviewPage } from "./pages/OverviewPage";
 
 export default function App() {
@@ -42,6 +44,7 @@ function AuthedApp({ onLogout }: { onLogout: () => void }) {
   const status = usePolling(api.status, 5_000, 20_000);
   const safety = usePolling(api.safety, 10_000, 40_000);
   const { theme, toggle } = useTheme();
+  const page = usePage();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const refresh = useCallback(() => {
@@ -51,7 +54,7 @@ function AuthedApp({ onLogout }: { onLogout: () => void }) {
 
   return (
     <div className="app">
-      <Sidebar open={menuOpen} onClose={closeMenu} connection={status.connection} />
+      <Sidebar page={page} open={menuOpen} onClose={closeMenu} connection={status.connection} />
       <div className="main">
         <Header
           connection={status.connection}
@@ -62,7 +65,11 @@ function AuthedApp({ onLogout }: { onLogout: () => void }) {
           onLogout={onLogout}
         />
         <main>
-          <OverviewPage status={status} safety={safety} refresh={refresh} />
+          {page === "market" ? (
+            <MarketPage status={status.data} theme={theme} />
+          ) : (
+            <OverviewPage status={status} safety={safety} refresh={refresh} />
+          )}
         </main>
       </div>
     </div>

@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from crypto_trading.api import market as market_api
 from crypto_trading.api import safety as safety_api
 from crypto_trading.auth.web import AuthService
 from crypto_trading.common.enums import (
@@ -38,6 +39,7 @@ from crypto_trading.ops.disk import DEFAULT_PATHS, DiskState, disk_usage
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, KeyCheckSnapshot, KeyCheckView
 from crypto_trading.ops.logging import CorrelationMiddleware
 from crypto_trading.safety.supervisor import SafetySupervisor
+from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.startup import StartupError
@@ -206,4 +208,5 @@ def create_app(
 
     app.include_router(auth.router())
     app.include_router(safety_api.router(repo, safety, auth, clock))
+    app.include_router(market_api.router(CandleStore(repo), clock))
     return app

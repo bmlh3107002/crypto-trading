@@ -1,6 +1,9 @@
 import type { components } from "./schema";
 
 export type Status = components["schemas"]["Status"];
+export type CandlesView = components["schemas"]["CandlesView"];
+export type CandleOut = components["schemas"]["CandleOut"];
+export type Timeframe = components["schemas"]["Timeframe"];
 export type SafetyView = components["schemas"]["SafetyView"];
 export type SafetyTransition = components["schemas"]["SafetyTransition"];
 export type SafetyCommand = components["schemas"]["SafetyCommand"];
@@ -80,6 +83,8 @@ export const api = {
   logout: () => request<AuthStatus>("/api/auth/logout", post({})),
   reauth: (password: string) => request<AuthStatus>("/api/auth/reauth", post({ password }), { authCall: true }),
   status: () => request<Status>("/api/status"),
+  candles: (symbol: string, timeframe: Timeframe) =>
+    request<CandlesView>(`/api/market/candles?symbol=${symbol}&timeframe=${timeframe}&limit=500`),
   safety: () => request<SafetyView>("/api/safety"),
   safetyCommand: (action: SafetyCommand["action"]) => request<SafetyView>("/api/safety", post({ action })),
 };

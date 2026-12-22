@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/candles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Candles */
+        get: operations["candles_api_market_candles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/safety": {
         parameters: {
             query?: never;
@@ -161,6 +178,31 @@ export interface components {
          */
         BinanceEnv: "TESTNET" | "MAINNET";
         /**
+         * CandleFlag
+         * @enum {string}
+         */
+        CandleFlag: "BACKFILL" | "REVISED" | "ZERO_VOLUME";
+        /** CandleOut */
+        CandleOut: {
+            /** Close */
+            close: string;
+            /** Flags */
+            flags: components["schemas"]["CandleFlag"][];
+            /** High */
+            high: string;
+            /** Low */
+            low: string;
+            /** Open */
+            open: string;
+            /**
+             * Open Time
+             * Format: date-time
+             */
+            open_time: string;
+            /** Volume */
+            volume: string;
+        };
+        /**
          * CandleSourceView
          * @description ING-04. ``missing`` = số khoảng thiếu nến; ``error`` = mã lỗi lần nạp gần nhất.
          */
@@ -176,6 +218,20 @@ export interface components {
             symbol: string;
             /** Synced At */
             synced_at: string | null;
+            timeframe: components["schemas"]["Timeframe"];
+        };
+        /** CandlesView */
+        CandlesView: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Candles */
+            candles: components["schemas"]["CandleOut"][];
+            env: components["schemas"]["BinanceEnv"];
+            /** Symbol */
+            symbol: string;
             timeframe: components["schemas"]["Timeframe"];
         };
         /**
@@ -478,6 +534,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    candles_api_market_candles_get: {
+        parameters: {
+            query: {
+                symbol: "BTCUSDT" | "ETHUSDT";
+                timeframe: components["schemas"]["Timeframe"];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandlesView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

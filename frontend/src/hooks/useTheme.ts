@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
 
 export type Theme = "dark" | "light";
 const KEY = "cutlotdesk.theme";
@@ -14,7 +14,8 @@ function readStored(): Theme {
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>(readStored);
 
-  useEffect(() => {
+  // Layout effect: chạy TRƯỚC effect của thành phần con — biểu đồ đọc màu từ CSS trong effect của nó.
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
       localStorage.setItem(KEY, theme);

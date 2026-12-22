@@ -746,3 +746,59 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* ---------- Biểu đồ giá (DSH-02) ---------- */
+.market-title,
+.market-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.price-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.price-chart__main {
+  height: 460px;
+  min-width: 0;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 4px;
+  min-height: 18px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.chart-legend div {
+  display: flex;
+  gap: 5px;
+}
+.chart-legend dt {
+  color: var(--text-muted);
+}
+.chart-legend dd {
+  margin: 0;
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .price-chart__main {
+    height: 320px;
+  }
+  .card__head:has(.market-actions) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .market-actions .segmented {
+    display: flex;
+    width: 100%;
+  }
+  .market-actions .segmented__item {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: max-content;
+  }
+}

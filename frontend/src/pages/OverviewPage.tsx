@@ -10,6 +10,7 @@ import { Field } from "../components/ui/Field";
 import { ErrorState, LoadingState } from "../components/ui/StateView";
 import { usePolling } from "../hooks/usePolling";
 import { formatDateTime, formatNumber } from "../lib/format";
+import { CANDLE_TONE } from "../lib/tones";
 
 type ControlError =
   | "forbidden"
@@ -23,7 +24,6 @@ type ControlError =
 type Clock = NonNullable<Status["clock"]>;
 type Disk = Status["disks"][number];
 type Backup = Status["backup"];
-type CandleSource = Status["candle_sources"][number];
 
 const SAFETY_TONE: Record<Status["safety"], BadgeTone> = { ACTIVE: "profit", PAUSED: "gold", HALTED: "loss" };
 const KEY_TONE: Record<Status["api_key_check"], BadgeTone> = {
@@ -41,12 +41,6 @@ const BACKUP_TONE: Record<Backup["state"], BadgeTone> = {
   FAILED: "loss",
   MISSING: "gold",
   DISABLED: "neutral",
-};
-const CANDLE_TONE: Record<CandleSource["status"], BadgeTone> = {
-  HEALTHY: "profit",
-  STALE: "loss",
-  INVALID: "loss",
-  MISSING: "gold",
 };
 const DISK_TONE: Record<Disk["state"], BadgeTone> = { OK: "profit", WARN: "loss", UNKNOWN: "gold" };
 

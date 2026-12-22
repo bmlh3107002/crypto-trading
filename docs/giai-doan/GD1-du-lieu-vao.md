@@ -51,7 +51,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
 | ING-12 | Trạng thái từng nguồn (HEALTHY / STALE / MISSING / INVALID) | `[~]` | Nến: xong (ING-04) — `STALE` khi trễ > 2 phút sau giờ đóng, `INVALID` khi có khoảng thiếu, `MISSING` khi chưa có. Còn: các nguồn khác |
-| DSH-02 | Trang **Thị trường**: biểu đồ nến, trạng thái nguồn | `[ ]` | |
+| DSH-02 | Trang **Thị trường**: biểu đồ nến, trạng thái nguồn | `[x]` | `GET /api/market/candles` (nến đã đóng, giá là chuỗi đúng chữ số), `pages/MarketPage.tsx`, `components/chart/` (`lightweight-charts@4.2.1`): BTC / ETH × H1 / H4 / D1, khối lượng, nhãn + banner trạng thái. `tests/test_market_api.py`, `MarketPage.test.tsx`. Funding / OI / giá sống thêm khi có nguồn |
 
 ## Case
 
@@ -107,3 +107,13 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 - **Đột biến:** 17/17 bị bắt (lần đầu "không thử vá lại" sống: với H1, sau 1 giờ luôn có nến mới nên test không phân biệt được → đổi test sang H4).
 - **Giới hạn:** nến chỉ có sau khi đóng ~5–20 giây; chưa có giá sống (ING-05, ING-07). Runner CI ở Mỹ có thể bị Binance chặn theo vùng → e2e chỉ kiểm có đủ 6 chuỗi, không kiểm trạng thái.
 - Kết quả: backend 851 passed, frontend 49 + build, gateway 78, ruff sạch.
+
+### 2026-12-22 — DSH-02: trang Thị trường
+
+- **Nguồn:** `gold_trading@72b7dd2` `PriceChart.tsx`, `chartTime.ts`. Bỏ EMA / RSI / hỗ trợ–kháng cự (là kết quả phân tích → GĐ3).
+- **Không che chỗ thiếu:** thư viện vẽ các nến sát nhau → chèn ô trống đúng số nến thiếu và báo số lượng. Không bù giá.
+- **Đổi cặp / khung dựng lại cả khung biểu đồ**, nên phản hồi BTC về trễ không thể hiện dưới tên ETH (có test).
+- API trả giá dạng chuỗi; giao diện chỉ đổi sang số để vẽ.
+- **Tìm ra khi xem thật, đã sửa:** nút chọn cặp đè chữ trên điện thoại; giá con trỏ thừa chữ số; đổi sang nền sáng thì biểu đồ vẫn đen (`useTheme` đổi nền sau effect của biểu đồ → chuyển sang layout effect, có test).
+- **Đột biến giao diện:** 9/9 bị bắt.
+- Kết quả: backend 858 passed, frontend 60 + build, gateway 78, ruff sạch.

@@ -1,12 +1,16 @@
 import { BookOpenText, CandlestickChart, LayoutDashboard, ListOrdered, ShieldAlert, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { Page } from "../../hooks/usePage";
 import type { ConnectionState } from "../../lib/connection";
 import { IconButton } from "../ui/Button";
 import { Logo } from "./Logo";
 
-const SOON = [
+const PAGES = [
+  { key: "overview", icon: LayoutDashboard },
   { key: "market", icon: CandlestickChart },
+] as const;
+const SOON = [
   { key: "orders", icon: ListOrdered },
   { key: "risk", icon: ShieldAlert },
   { key: "journal", icon: BookOpenText },
@@ -20,10 +24,12 @@ export const connectionTone: Record<ConnectionState, string> = {
 };
 
 export function Sidebar({
+  page,
   open,
   onClose,
   connection,
 }: {
+  page: Page;
   open: boolean;
   onClose: () => void;
   connection: ConnectionState;
@@ -53,10 +59,18 @@ export function Sidebar({
         </div>
         <nav className="nav" aria-label={t("nav.sectionMain")}>
           <div className="nav__section">{t("nav.sectionMain")}</div>
-          <a className="nav__item" href="#overview" aria-current="page" onClick={onClose}>
-            <LayoutDashboard size={17} aria-hidden="true" />
-            {t("nav.overview")}
-          </a>
+          {PAGES.map(({ key, icon: Icon }) => (
+            <a
+              key={key}
+              className="nav__item"
+              href={`#${key}`}
+              aria-current={page === key ? "page" : undefined}
+              onClick={onClose}
+            >
+              <Icon size={17} aria-hidden="true" />
+              {t(`nav.${key}`)}
+            </a>
+          ))}
           <div className="nav__section">{t("nav.sectionSoon")}</div>
           {SOON.map(({ key, icon: Icon }) => (
             <span key={key} className="nav__item" aria-disabled="true" title={t("nav.soonHint")}>
