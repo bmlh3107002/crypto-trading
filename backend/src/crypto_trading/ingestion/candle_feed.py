@@ -3,8 +3,8 @@
 - Nguồn cố định: dữ liệu **công khai của MAINNET** (DEC-12), kể cả khi ``CT_BINANCE_ENV=TESTNET``.
   Không có biến môi trường nào đổi được. Không cần khóa, không liên quan đường gửi lệnh.
 - Mỗi ``TICK`` giây xem chuỗi nào **đến hạn**; không đến hạn thì không gửi request nào:
-  có nến mới vừa đóng (chờ thêm ``SETTLE``), chưa có nến, hoặc đến lượt thử vá khoảng thiếu
-  (``GAP_RETRY``).
+  có nến mới vừa đóng (chờ thêm ``SETTLE`` cho sàn chốt số, rồi hỏi lần hai sau ``CONFIRM``),
+  chưa có nến, hoặc đến lượt thử vá khoảng thiếu (``GAP_RETRY``).
 - Lỗi (mạng, 429, 418, DB) → dừng lượt đó, lùi 30 s nhân đôi, trần 15 phút. 418 → HALT do
   ``RateGuard``; sau đó guard chặn hết request nên vòng chạy không gửi gì nữa.
 - Trạng thái tính **lúc đọc** theo giờ hiện tại: luồng nền chết → chuỗi tự thành ``STALE``.
@@ -17,11 +17,18 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from typing import Any
 
 from crypto_trading.common.enums import BinanceEnv, SourceStatus, Timeframe
 from crypto_trading.common.time import EPOCH, Clock, utcnow
 from crypto_trading.contracts.candle import DELTAS
-from crypto_trading.ingestion.candle_sync import KlineSource, SyncError, SyncResult, sync_series
+from crypto_trading.ingestion.candle_sync import (
+    SETTLE,
+    KlineSource,
+    SyncError,
+    SyncResult,
+    sync_series,
+)
 from crypto_trading.ingestion.candles import Series
 from crypto_trading.storage.candles import CandleStore
 
@@ -31,7 +38,8 @@ MARKET_ENV = BinanceEnv.MAINNET  # DEC-12
 SYMBOLS = ("BTCUSDT", "ETHUSDT")  # DEC-02
 HISTORY = timedelta(days=730)
 TICK = 15.0
-SETTLE = timedelta(seconds=5)
+#: Đang có nến chờ hỏi lần hai → hỏi lại sau chừng này (``candle_sync.TRUST`` là hạn chót).
+CONFIRM = 5.0
 #: Nến đóng quá chừng này mà chưa có → STALE.
 GRACE = timedelta(minutes=2)
 GAP_RETRY = timedelta(hours=1)
@@ -87,7 +95,7 @@ class CandleFeed:
         self._retry_at: datetime | None = None
         self._stop = threading.Event()
         self._wake = threading.Event()
-        self._eager = False
+        self._seen: dict[Series, Any] = {}  # nến vừa đóng, mới thấy một lần
         self._thread: threading.Thread | None = None
 
     # --- đọc ---------------------------------------------------------------------------------
@@ -118,7 +126,7 @@ class CandleFeed:
         st = self._states[s]
         if st.synced_at is None or st.last_open is None:
             return True
-        if st.last_open < expected_open(now if self._eager else now - SETTLE, s.timeframe):
+        if st.last_open < expected_open(now - SETTLE, s.timeframe):
             return True
         return st.missing > 0 and now - st.synced_at >= GAP_RETRY
 
@@ -138,7 +146,7 @@ class CandleFeed:
                     continue
                 current = s
                 r = sync_series(self._source, self._store, s, history=self._history,
-                                clock=self._clock)
+                                clock=self._clock, seen=self._seen)
                 self._done(s, r)
                 done += 1
         except Exception as e:  # noqa: BLE001 — luồng nền không được chết vì một lần nạp
@@ -170,14 +178,15 @@ class CandleFeed:
 
     def _loop(self) -> None:
         while not self._stop.is_set():
-            self._eager = self._wake.is_set()
-            self._wake.clear()
             self.run_due()
-            self._wake.wait(TICK)
+            if self._wake.wait(CONFIRM if self._seen else TICK):
+                # Vài chuỗi cùng đóng → nhiều lần báo trong lúc chờ, gộp thành một.
+                self._stop.wait(SETTLE.total_seconds() + 0.5)
+                self._wake.clear()
 
     def kick(self) -> None:
-        """WebSocket báo có nến vừa đóng → xem ngay, không đợi ``SETTLE`` / ``TICK``. REST chưa
-        kịp có nến thì lượt sau thử lại như thường. Đang lùi vì lỗi thì vẫn chờ đủ."""
+        """WebSocket báo có nến vừa đóng → xem ngay khi đủ ``SETTLE``, không đợi tới ``TICK``.
+        REST chưa kịp có nến thì lượt sau thử lại như thường. Đang lùi vì lỗi thì vẫn chờ đủ."""
         self._wake.set()
 
     def start(self) -> None:

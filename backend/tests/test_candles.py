@@ -259,6 +259,108 @@ def test_exchange_revision_point_in_time(store):  # 1-C03
     assert len(opens(store)) == 20  # mỗi giờ chỉ một nến
 
 
+# --- nến vừa đóng: sàn chưa chốt số -------------------------------------------------------------
+
+SEC = timedelta(seconds=1)
+
+
+def ask(src, store, seen, sec, close):
+    """Hỏi lúc ``sec`` giây sau khi nến ``T`` đóng; sàn đang trả giá đóng ``close``."""
+    src.now = T + timedelta(hours=1) + sec * SEC
+    src.override[T] = row(T, close=close)
+    return sync_series(src, store, S, history=20 * H, clock=lambda: src.now, seen=seen)
+
+
+@pytest.fixture
+def loaded(store):
+    src = FakeBinance()
+    sync(src, store)
+    return src
+
+
+def newest(store):
+    c = store.read(S, as_of=T + 99 * H, limit=1)[0]
+    return c.open_time, str(c.close), c.revision
+
+
+def test_just_closed_candle_is_not_even_considered_before_settle(loaded, store):
+    seen = {}
+    for _ in range(2):
+        r = ask(loaded, store, seen, 14.999, "100.4")
+        assert r.last_open == T - H and r.complete and not seen
+    assert loaded.calls[-1][1] == T - H  # không xin nến đó
+
+
+def test_needs_two_identical_reads_in_a_row(loaded, store):
+    # Như đo thật: máy chủ sàn trả xen kẽ số đúng (100.6) và số thiếu.
+    seen = {}
+    for sec, close in ((15, "100.4"), (20, "100.6"), (25, "100.5"), (30, "100.6")):
+        r = ask(loaded, store, seen, sec, close)
+        assert (r.last_open, r.complete, r.accepted, S in seen) == (T - H, True, 0, True)
+    r = ask(loaded, store, seen, 35, "100.6")
+    assert r.accepted == 1 and r.last_open == T and not seen
+    assert newest(store) == (T, "100.6", 0)
+    (c,) = store.read(S, as_of=T + 99 * H, limit=1)
+    assert c.available_at == loaded.now  # biết từ lần hỏi thứ hai, không phải lần đầu
+
+
+def test_after_trust_one_read_is_enough(loaded, store):
+    seen = {}
+    assert ask(loaded, store, seen, 59.999, "100.4").accepted == 0
+    assert ask(loaded, store, seen, 60, "100.6").accepted == 1 and not seen
+    assert newest(store) == (T, "100.6", 0)
+
+
+def test_volume_only_difference_is_still_not_settled(loaded, store):
+    seen = {}
+    ask(loaded, store, seen, 15, "100.6")
+    loaded.now += 5 * SEC
+    loaded.override[T] = row(T, close="100.6", _8=99)
+    assert sync(loaded, store).accepted == 0
+    assert sync_series(loaded, store, S, history=20 * H, clock=lambda: loaded.now,
+                       seen=seen).accepted == 0
+
+
+def test_previous_candle_never_confirms_the_next(loaded, store):
+    seen = {}
+    ask(loaded, store, seen, 15, "100.6")
+    loaded.now += H
+    r = sync_series(loaded, store, S, history=20 * H, clock=lambda: loaded.now, seen=seen)
+    assert r.last_open == T and seen[S][0] == to_epoch_ms(T + H)
+
+
+def test_first_load_leaves_the_unsettled_candle_for_later(store):
+    src, seen = FakeBinance(now=T + 20 * SEC), {}
+    r = sync_series(src, store, S, history=20 * H, clock=lambda: src.now, seen=seen)
+    assert r.last_open == T - 2 * H and r.complete
+    src.now += 5 * SEC
+    r = sync_series(src, store, S, history=20 * H, clock=lambda: src.now, seen=seen)
+    assert r.last_open == T - H
+    (c,) = store.read(S, as_of=T + H, limit=1)
+    assert CandleFlag.BACKFILL not in c.flags and c.available_at == src.now
+
+
+def test_restart_right_after_accepting_changes_nothing(loaded, store):
+    seen = {}
+    ask(loaded, store, seen, 15, "100.6")
+    ask(loaded, store, seen, 20, "100.6")
+    r = ask(loaded, store, {}, 25, "100.4")  # khởi động lại, gặp máy chủ còn số thiếu
+    assert (r.revised, r.last_open, r.complete) == (0, T, True)
+    assert newest(store) == (T, "100.6", 0)
+
+
+def test_exchange_has_no_candle_yet_is_reported_missing(loaded, store):
+    loaded.absent = {T}
+    r = ask(loaded, store, seen := {}, 30, "100.6")
+    assert r.missing == ((T, T),) and not seen
+
+
+def test_empty_answer_while_waiting_is_missing_not_a_crash(loaded, store, monkeypatch):
+    monkeypatch.setattr(loaded, "klines", lambda *a, **k: [])
+    r = ask(loaded, store, {}, 30, "100.6")
+    assert (r.accepted, r.last_open, r.missing) == (0, T - H, ((T, T),))
+
+
 def test_quarantine_stored_once_and_reported_missing(store):
     src = FakeBinance()
     src.override[T - 5 * H] = row(T - 5 * H, _2="1", _11="\x00")

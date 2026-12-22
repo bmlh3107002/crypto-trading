@@ -85,6 +85,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | 1-C24 | Không hỏi được trạng thái hệ thống Binance, hoặc giá trị trả về lạ | Quá 5 phút → "CHƯA BIẾT", không hiện "bình thường"; vừa khởi động cũng là chưa biết | `[x]` `tests/test_official_news.py`, `test_gateway.py`, `overview.test.tsx` |
 | 1-C25 | Cặp có lịch gỡ (`deliveryDate` khác mốc năm 2100) | Hiện "SẼ BỊ GỠ lúc …" | `[x]` `tests/test_official_news.py` |
 | 1-C26 | RSS Fed hỏng, chứa DTD / HTML / link lạ, bài bị sửa | Hỏng → bỏ cả lần tải, giữ tin cũ kèm cảnh báo; nội dung thành văn bản thuần, chỉ giữ link của Fed; bài sửa → phiên bản mới | `[x]` `tests/test_official_news.py`, `overview.test.tsx` |
+| 1-C27 | Hỏi nến ngay sau giờ đóng, sàn còn trả số thiếu (có khi đúng rồi lại thiếu) | Chờ 15 giây, chỉ lưu khi hai lần hỏi liền nhau giống hệt; đang chờ thì không lưu và không báo thiếu | `[x]` `tests/test_candles.py`, `test_candle_feed.py` |
 
 ## Gate GĐ1
 
@@ -205,3 +206,11 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 ### 2026-12-22 — Người dùng chốt DEC-16..18 (cho GĐ2)
 
 Khoảng chặn quanh giờ ra tin, chặn cặp có lịch gỡ, thêm kênh thông báo Binance khi có khóa API: xem [`01-chan-lenh-theo-tin.md`](../thiet-ke/01-chan-lenh-theo-tin.md). Chưa có trong code. Thay cho các mục "Chưa chốt (GĐ2)" / "người dùng quyết, GĐ2" ở nhật ký ING-10, ING-11.
+
+### 2026-12-22 — ING-04 sửa lỗi: nến vừa đóng bị lưu khi sàn chưa chốt số
+
+- **Lỗi:** từ ING-05, WebSocket báo nến đóng thì bot hỏi REST ngay (0,3–2,4 giây) và lưu luôn. 7 nến hôm nay phải sửa lại (`REVISED`); giá đóng BTC lệch nhiều nhất 5,1 USD. Bản đúng chỉ vào ở lần nạp sau, với H1 là gần một giờ.
+- **Đo thật:** nến 1 phút, 9 lần đóng × 2 cặp, hỏi ở 0,1 đến 45 giây sau giờ đóng. Số còn thiếu muộn nhất ở **7 giây**; từ 10 giây trở đi 18/18 lần đều đúng. Kết quả xen kẽ: có lúc 5 giây đúng, 7 giây lại thiếu (có vẻ nhiều máy chủ, cái nhanh cái chậm).
+- **Sửa (`candle_sync.py`, `candle_feed.py`):** nến đóng chưa đủ 15 giây (theo giờ sàn) thì không hỏi; từ 15 đến 60 giây chỉ lưu khi hai lần hỏi liền nhau, cách khoảng 5 giây, giống hệt mọi cột; sau 60 giây thì một lần là đủ. Áp dụng cả cho lần nạp đầu và `ct-market sync`. Vẫn tải lại 3 nến cuối ở mỗi lần nạp để phát hiện sàn sửa số.
+- **Kiểm tra:** 1326 test backend, đột biến 18/18 (một kiểu lọt ban đầu, đã thêm test).
+- **Giới hạn:** nến có trong DB khoảng 20 giây sau giờ đóng (trước là 1–2 giây). Mới đo trong 9 phút, trên nến 1 phút, chưa có lúc sàn quá tải; nếu còn dòng `REVISED` sau khi chạy 5 ngày (Gate) thì tăng thời gian chờ.

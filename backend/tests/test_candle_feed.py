@@ -67,7 +67,11 @@ def test_first_run_then_only_when_candle_closes(store):
     src.now = T + H + cf.SETTLE - SEC
     assert feed.run_due() == 0 and len(src.calls) == n
     src.now = T + H + cf.SETTLE
-    assert feed.run_due() == 1 and view(feed).last_open == T
+    assert feed.run_due() == 1 and view(feed).last_open == T - H and feed._seen
+    assert view(feed).status is OK and view(feed).missing == 0  # đang chờ ≠ thiếu
+    src.now += 5 * SEC
+    assert feed.run_due() == 1 and view(feed).last_open == T and not feed._seen
+    assert feed.run_due() == 0
 
 
 def test_fast_local_clock_retries_until_candle_exists(store):
@@ -78,12 +82,17 @@ def test_fast_local_clock_retries_until_candle_exists(store):
     feed.run_due()
     skew, src.now = 30 * SEC, T + H - 10 * SEC
     assert feed.run_due() == 1 and view(feed).last_open == T - H
-    src.now = T + H + 5 * SEC
+    src.now = T + H + cf.SETTLE - SEC  # giờ sàn chưa đủ, dù giờ máy đã đủ
+    assert feed.run_due() == 1 and view(feed).last_open == T - H and not feed._seen
+    src.now += SEC
+    assert feed.run_due() == 1 and view(feed).last_open == T - H
     assert feed.run_due() == 1 and view(feed).last_open == T
 
 
-def test_kick_fetches_closed_candle_without_settle(store):
-    src = FakeBinance(now=T)
+def test_kick_fetches_closed_candle_before_the_next_tick(store, monkeypatch):
+    monkeypatch.setattr(cf, "SETTLE", timedelta(0))  # chờ thật 0,5 giây thay vì 15,5
+    monkeypatch.setattr(cf, "CONFIRM", 0.01)
+    src = FakeBinance(now=T + 20 * SEC)
     feed = make(src, store)
     feed.start()
 
@@ -93,12 +102,41 @@ def test_kick_fetches_closed_candle_without_settle(store):
             assert time.monotonic() < end
             time.sleep(0.01)
     until(T - H)
-    src.now = T + H + SEC  # mới đóng 1 giây, chưa hết SETTLE
+    src.now = T + H + 16 * SEC
     feed.kick()
     until(T)
     started = time.monotonic()
     feed.stop()
     assert not feed._thread.is_alive() and time.monotonic() - started < 2
+
+
+def test_loop_waits_for_the_exchange_to_settle_after_a_kick(store, monkeypatch):
+    src, waits = FakeBinance(now=T + 60 * SEC), []
+    feed = make(src, store)
+    monkeypatch.setattr(feed, "run_due", lambda: waits.append("run") or 0)
+
+    class Wake:
+        kicked = [False, True, True]
+
+        def wait(self, s):
+            waits.append(("wake", s))
+            feed._seen = {S: ["x"]}
+            return self.kicked.pop(0)
+
+        def clear(self):
+            waits.append("clear")
+
+    class Stop:
+        def is_set(self):
+            return len(feed._wake.kicked) == 0
+
+        def wait(self, s):
+            waits.append(("settle", s))
+    feed._wake, feed._stop = Wake(), Stop()
+    feed._loop()
+    # Báo thêm trong lúc chờ được gộp: xóa cờ SAU khi chờ, trước khi nạp.
+    assert waits == ["run", ("wake", 15.0), "run", ("wake", 5.0), ("settle", 15.5), "clear",
+                     "run", ("wake", 5.0), ("settle", 15.5), "clear"]
 
 
 def test_dead_thread_becomes_stale(store):
@@ -110,9 +148,9 @@ def test_dead_thread_becomes_stale(store):
 
 
 def test_restart_reads_db_before_network(store):
-    src = FakeBinance(now=T)
+    src = FakeBinance(now=T + 60 * SEC)
     make(src, store).run_due()
-    down = FakeBinance(now=T)
+    down = FakeBinance(now=T + 60 * SEC)
     down.fail_on_call = 1
     feed = make(down, store)
     assert feed.run_due() == 0

@@ -3,7 +3,7 @@ chạy.
 
 - Chỉ giữ **giá trị mới nhất trong bộ nhớ**; không ghi DB, không dùng để ra quyết định theo nến —
   nến lưu trữ chỉ đi qua REST (``candle_feed``). Tin ``kline`` có ``x = true`` chỉ **đánh thức**
-  vòng nạp REST để có nến đóng sớm hơn.
+  vòng nạp REST; nến đóng vẫn phải chờ sàn chốt số (``candle_sync``).
 - Trạng thái theo **giờ sự kiện của sàn** so với giờ hiện tại: luồng đứng, tin trễ, luồng nền chết
   hay giờ máy sai nhiều đều thành ``STALE``. Giá cũ vẫn trả kèm trạng thái, không giả là mới.
 - Tin sai (thiếu trường, số lạ, bid ≥ ask, cặp không khớp, giờ lùi) bị bỏ, giữ giá trị trước.
