@@ -9,7 +9,7 @@
 | DEC-12 | **Nguồn dữ liệu thị trường.** Dữ liệu phân tích lấy từ endpoint công khai của **MAINNET** (không cần khóa, không liên quan lệnh), kể cả khi `CT_BINANCE_ENV=TESTNET`. Lý do: khối lượng testnet không thật (đo 2026-12-22, cùng một giờ BTCUSDT: testnet 155.884 BTC, mainnet 7.945 BTC). Mỗi bản ghi mang `env`, không bao giờ trộn. Giá testnet chỉ dùng cho khớp lệnh thử ở GĐ9 | Đã chốt (người dùng chọn 2026-12-22) |
 | DEC-13 | Bắt đầu GĐ1 khi GĐ0 chỉ còn Gate trên máy Windows (người dùng 2026-12-22: *"t chưa có máy win ở đây, hãy code tiếp đi tối về t sẽ dựng"*). Gate GĐ0 **vẫn mở**, không coi là đã đạt | Đã chốt |
 | DEC-14 | Giữ khung chính **H1** (người dùng xác nhận lại 2026-12-22). Nạp thêm H4, D1 làm bối cảnh; cả ba căn theo UTC | Đã chốt |
-| DEC-15 | **Không dùng `/bapi/composite/…/cms/article`** (danh sách thông báo trên web Binance): API nội bộ, không có tài liệu, `robots.txt` chặn `/bapi/` với các bot tìm kiếm. Thay bằng endpoint có tài liệu: bảo trì từ `GET /sapi/v1/system/status`, lịch gỡ cặp từ `deliveryDate` trong `exchangeInfo`. Kênh thông báo chính thức (WebSocket `com_announcement_en`) cần khóa API → xem lại khi có khóa | Lựa chọn kỹ thuật, người dùng có thể đổi |
+| DEC-15 | **Không dùng `/bapi/composite/…/cms/article`** (danh sách thông báo trên web Binance): API nội bộ, không có tài liệu, `robots.txt` chặn `/bapi/` với các bot tìm kiếm. Thay bằng endpoint có tài liệu: bảo trì từ `GET /sapi/v1/system/status`, lịch gỡ cặp từ `deliveryDate` trong `exchangeInfo`. Kênh thông báo chính thức (WebSocket `com_announcement_en`) cần khóa API → thêm khi có khóa (DEC-18) | Lựa chọn kỹ thuật, người dùng có thể đổi |
 
 ## Việc
 
@@ -201,3 +201,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 - **Không phải số tạm:** hỏi lại lúc 05:03:46, 10/10 giá trị trùng với DB.
 - **Đối chiếu:** `SETTLE` 1 phút: lần hỏi đầu đã có số (nên không biết sàn có sớm hơn 65 giây hay không). `POLL` 1 phút: nếu trễ như script đo thì thêm 1–2 lần hỏi là có. `GRACE` 30 phút: dư xa so với 132 giây. `STATS_LAG` 1 giờ (gán cho dữ liệu nạp bù): lớn hơn độ trễ đo được, không nhìn trước tương lai. → **Giữ nguyên cả bốn.**
 - **Giới hạn:** một giờ chưa nói lên lúc sàn bận. Xem lại phân bố độ trễ trong DB sau 5 ngày chạy (Gate GĐ1).
+
+### 2026-12-22 — Người dùng chốt DEC-16..18 (cho GĐ2)
+
+Khoảng chặn quanh giờ ra tin, chặn cặp có lịch gỡ, thêm kênh thông báo Binance khi có khóa API: xem [`01-chan-lenh-theo-tin.md`](../thiet-ke/01-chan-lenh-theo-tin.md). Chưa có trong code. Thay cho các mục "Chưa chốt (GĐ2)" / "người dùng quyết, GĐ2" ở nhật ký ING-10, ING-11.
