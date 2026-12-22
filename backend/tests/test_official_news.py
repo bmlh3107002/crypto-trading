@@ -123,7 +123,8 @@ class Rig:
     def __init__(self, repo):
         self.repo, self.now, self.answer, self.get = repo, NOW, False, pages()
         self.news = NewsStore(repo)
-        self.feed = OfficialFeed(news_jobs(self.news, self, self), clock=lambda: self.now)
+        self.feed = OfficialFeed(news_jobs(self.news, self, self, lambda: self.now),
+                                 clock=lambda: self.now)
         self.info = INFO[MAIN]
         self.rules = RulesFeed({MAIN: self}, RulesStore(repo), (BTC, "ETHUSDT"),
                                clock=lambda: self.now)
@@ -205,7 +206,7 @@ def test_fed_news_api_and_dead_feed(pg_repo):
     def dead(_):
         raise SourceError("HTTP_503")
     r.get, r.now = dead, NOW + H + MIN
-    r.feed = OfficialFeed(news_jobs(r.news, r, r), clock=lambda: r.now)
+    r.feed = OfficialFeed(news_jobs(r.news, r, r, lambda: r.now), clock=lambda: r.now)
     r.feed.run_due(FED)
     b = r.api().get("/api/official/news").json()
     assert b["fed_status"] == "MISSING" and len(b["fed"]) == 6  # bài cũ vẫn xem được

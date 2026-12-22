@@ -205,6 +205,10 @@ def test_migration_downgrade_and_upgrade_again(pg_template):
         command.upgrade(cfg, "head")
         repo = SqlRepository(eng)
         seed(repo)
+        # Bảng chỉ-thêm đã có dòng của nguồn mới: vẫn lùi một bản rồi lên lại được.
+        CheckStore(repo).write(OfficialSource.FED_NEWS, T0, None, False)
+        command.downgrade(cfg, "0010")
+        command.upgrade(cfg, "head")
         eng.dispose()
     finally:
         drop_database(pg_template, url)

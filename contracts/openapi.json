@@ -860,7 +860,8 @@
           "CALENDAR_UPDATED",
           "NEWS_PUBLISHED",
           "EXCHANGE_STATUS",
-          "RULES_CHANGED"
+          "RULES_CHANGED",
+          "SOURCE_RECOVERED"
         ],
         "title": "EventType",
         "type": "string"
@@ -956,6 +957,188 @@
           "status"
         ],
         "title": "EventView",
+        "type": "object"
+      },
+      "FedNewsOut": {
+        "description": "``hold_until`` chỉ có ở thông cáo **ngoài lịch** (DEC-26); ``holding`` tính lúc hỏi.\n``title`` / ``url`` lấy từ kho tin, không nằm trong kết quả phân tích.",
+        "properties": {
+          "hold_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Until"
+          },
+          "holding": {
+            "title": "Holding",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NewsKind"
+          },
+          "known_at": {
+            "format": "date-time",
+            "title": "Known At",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "typical_move": {
+            "enum": [
+              "BIG",
+              "USUAL",
+              "UNKNOWN"
+            ],
+            "title": "Typical Move",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "typical_move",
+          "title",
+          "url",
+          "published_at",
+          "known_at",
+          "hold_until",
+          "holding"
+        ],
+        "title": "FedNewsOut",
+        "type": "object"
+      },
+      "FedNewsView": {
+        "description": "Chung cho mọi cặp.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "data_quality": {
+            "default": 0,
+            "title": "Data Quality",
+            "type": "number"
+          },
+          "drivers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "features": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewsFeatures"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quality_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Quality Flags",
+            "type": "array"
+          },
+          "risk_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "status"
+        ],
+        "title": "FedNewsView",
         "type": "object"
       },
       "Group": {
@@ -1356,6 +1539,35 @@
         ],
         "title": "MarkOut",
         "type": "object"
+      },
+      "NewsFeatures": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FedNewsOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "NewsFeatures",
+        "type": "object"
+      },
+      "NewsKind": {
+        "enum": [
+          "FOMC_STATEMENT",
+          "FOMC_PROJECTIONS",
+          "FOMC_MINUTES",
+          "DISCOUNT_MINUTES",
+          "POLICY_OTHER",
+          "SPEECH",
+          "TESTIMONY"
+        ],
+        "title": "NewsKind",
+        "type": "string"
       },
       "NewsOut": {
         "properties": {
@@ -3217,6 +3429,27 @@
           }
         },
         "summary": "Event View",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
+    "/api/analysis/news": {
+      "get": {
+        "operationId": "news_view_api_analysis_news_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FedNewsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "News View",
         "tags": [
           "analysis"
         ]

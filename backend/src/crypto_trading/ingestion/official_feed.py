@@ -38,6 +38,8 @@ EVENTS_OF: dict[OfficialSource, tuple[EconomicEvent, ...]] = {
     OfficialSource.BEA_CALENDAR: (E_.PCE, E_.GDP),
     OfficialSource.BLS_CALENDAR: (E_.CPI, E_.NFP),
 }
+#: Nguồn có ghi lại từng lần tải (bảng ``source_checks``).
+CHECKED = frozenset({*EVENTS_OF, OfficialSource.FED_NEWS})
 
 
 @dataclass(frozen=True)
@@ -79,9 +81,10 @@ def source_status(last_ok_at: datetime | None, invalid: bool, stale_after: timed
 
 
 class OfficialFeed:
-    """``checks``: ghi lại mỗi lần tải lịch, để bản phân tích sự kiện (EVT-01) và ``ct-replay`` biết
-    nguồn có khỏe không tại một lúc bất kỳ. Cổng chặn lệnh **không** dùng bảng này: nó dùng trạng
-    thái trong bộ nhớ, sau khi khởi động lại phải tải được mới hết "chưa biết"."""
+    """``checks``: ghi lại mỗi lần tải lịch và tin Fed, để các bản phân tích (EVT-01, NWS-01) và
+    ``ct-replay`` biết nguồn có khỏe không tại một lúc bất kỳ. Cổng chặn lệnh **không** dùng bảng
+    này: nó dùng trạng thái trong bộ nhớ, sau khi khởi động lại phải tải được mới hết "chưa
+    biết"."""
 
     def __init__(self, jobs: list[Job], *, clock: Clock = utcnow,
                  close: Callable[[], None] | None = None,
@@ -128,11 +131,11 @@ class OfficialFeed:
                                                                  "rows": written})
         with self._lock:
             self._states[source] = new
-        if self._checks is not None and source in EVENTS_OF:
+        if self._checks is not None and source in CHECKED:
             try:
                 self._checks.write(source, self._clock(), new.error, bad_page)
-            except Exception as e:  # noqa: BLE001 — thiếu dòng này thì EVT-01 chỉ sớm thành "cũ"
-                log.error("không ghi được lần tải lịch",
+            except Exception as e:  # noqa: BLE001 — thiếu dòng này chỉ làm phân tích sớm "cũ"
+                log.error("không ghi được lần tải nguồn",
                           extra={"source": source.value, "error_type": type(e).__name__})
         return new.error is None
 
@@ -207,10 +210,13 @@ def check_status(source: StatusSource, news: NewsStore, now: datetime) -> int:
                       [NewsItem(now.isoformat(), title, "", None, now)], now)
 
 
-def news_jobs(news: NewsStore, fetcher: Fetcher, status: StatusSource) -> list[Job]:
+def news_jobs(news: NewsStore, fetcher: Fetcher, status: StatusSource,
+              clock: Clock = utcnow) -> list[Job]:
     S = OfficialSource
+    # Lúc biết tin = lúc tải **xong**, như lịch ở trên.
     return [
-        Job(S.FED_NEWS, lambda now: news.write(S.FED_NEWS, fed_news.collect(fetcher.get, now), now),
+        Job(S.FED_NEWS,
+            lambda now: news.write(S.FED_NEWS, fed_news.collect(fetcher.get, now), clock()),
             NEWS_EVERY, NEWS_STALE, timedelta(minutes=15)),
         Job(S.BINANCE_STATUS, lambda now: check_status(status, news, now),
             STATUS_EVERY, STATUS_STALE, timedelta(minutes=5)),

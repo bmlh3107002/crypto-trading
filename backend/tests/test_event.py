@@ -270,8 +270,8 @@ def test_every_load_is_recorded_when_it_finishes(pg_repo):
     assert f.go(0) == LastChecks(f.now, False)
 
 
-def test_only_calendars_are_recorded(pg_repo, caplog):
-    f = Feed(pg_repo, S.FED_NEWS)
+def test_exchange_status_is_not_recorded(pg_repo, caplog):
+    f = Feed(pg_repo, S.BINANCE_STATUS)
     assert f.go(0) is None and "không ghi được" not in caplog.text
 
 
@@ -280,7 +280,7 @@ def test_failure_to_record_never_breaks_the_gates_source(pg_repo, monkeypatch, c
     monkeypatch.setattr(f.checks, "write", lambda *a: 1 / 0)
     f.go(0)
     assert f.feed.views()[0].status is ST.HEALTHY
-    assert "không ghi được lần tải lịch" in caplog.text
+    assert "không ghi được lần tải nguồn" in caplog.text
 
 
 def test_calendar_is_known_only_after_the_download_ends(pg_repo):

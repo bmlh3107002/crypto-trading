@@ -21,7 +21,7 @@ Một trong ba nguồn (Fed, BEA, BLS) không dùng được → **không có da
 | `…_CALENDAR_UNKNOWN` | chưa tải được lần nào, quá 26 giờ không tải được, hoặc trang trả nội dung lạ |
 | `…_CALENDAR_SHORT` | tải được nhưng lịch không kéo tới hết 7 ngày tới |
 
-**Bảng `source_checks`:** một dòng cho mỗi lần tải lịch, xong hay hỏng (khoảng 12 dòng/ngày). Trước đây trạng thái nguồn chỉ nằm trong bộ nhớ, nên về sau không biết được "không có tin" lúc đó là thật hay do nguồn chết, và `ct-replay` không tính lại được. Cổng chặn lệnh **vẫn dùng trạng thái trong bộ nhớ**, không đổi: sau khi khởi động lại phải tải được mới hết "chưa biết" (DEC-22).
+**Bảng `source_checks`:** một dòng cho mỗi lần tải lịch, xong hay hỏng (khoảng 12 dòng/ngày; từ NWS-01 ghi cả các lần tải tin Fed). Trước đây trạng thái nguồn chỉ nằm trong bộ nhớ, nên về sau không biết được "không có tin" lúc đó là thật hay do nguồn chết, và `ct-replay` không tính lại được. Cổng chặn lệnh **vẫn dùng trạng thái trong bộ nhớ**, không đổi: sau khi khởi động lại phải tải được mới hết "chưa biết" (DEC-22).
 
 **Lúc biết lịch = lúc tải xong.** Trước đây `available_at` của lịch là lúc *bắt đầu* tải, sớm hơn thật vài giây tới một phút. Job chạy đúng khoảng đó sẽ cho kết quả khác khi tính lại. Đã sửa ở `calendar_jobs`. Còn một khe rất hẹp (vài mili giây giữa lúc lấy giờ và lúc ghi xong DB).
 
@@ -51,5 +51,6 @@ Biên độ nến H1 chứa giờ ra tin, so với trung vị cùng giờ New Yo
 ## Giới hạn
 
 - BLS là bảng chép tay: BLS dời lịch giữa chừng thì không tự biết.
-- Fed ra thông cáo **ngoài lịch** không có ở đây (cổng chặn vẫn chặn theo DEC-26); thuộc phần tin tức NWS-01.
+- Fed ra thông cáo **ngoài lịch** không có ở đây (cổng chặn vẫn chặn theo DEC-26); xem [`09-tin-tuc.md`](09-tin-tuc.md).
+- Máy tắt quá 26 giờ rồi bật lại: job có thể chạy trước lần tải lịch đầu tiên, thẻ ghi "chưa biết" tới giờ sau (tin Fed đã có `SOURCE_RECOVERED`, lịch thì chưa).
 - Chưa có số dự báo của thị trường nên không nói được tin ra "bất ngờ" hay không.

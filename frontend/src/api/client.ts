@@ -16,6 +16,8 @@ export type OrchestratorJob = components["schemas"]["JobOut"];
 export type TechnicalView = components["schemas"]["TechnicalView"];
 export type RegimeView = components["schemas"]["RegimeView"];
 export type PositioningView = components["schemas"]["PositioningView"];
+export type FedNewsView = components["schemas"]["FedNewsView"];
+export type FedNewsOut = components["schemas"]["FedNewsOut"];
 export type EventView = components["schemas"]["EventView"];
 export type EconomicEventOut = components["schemas"]["EconomicEventOut"];
 export type TechnicalLevel = components["schemas"]["LevelOut"];
@@ -107,6 +109,7 @@ export const api = {
   positioning: (symbol: string) => request<PositioningOut>(`/api/market/positioning?symbol=${symbol}`),
   technical: (symbol: string) => request<TechnicalView>(`/api/analysis/technical?symbol=${symbol}`),
   events: () => request<EventView>("/api/analysis/events"),
+  fedNews: () => request<FedNewsView>("/api/analysis/news"),
   positions: (symbol: string) => request<PositioningView>(`/api/analysis/positioning?symbol=${symbol}`),
   regime: (symbol: string) => request<RegimeView>(`/api/analysis/regime?symbol=${symbol}`),
   rules: (symbol: string) => request<RulesOut[]>(`/api/market/rules?symbol=${symbol}`),

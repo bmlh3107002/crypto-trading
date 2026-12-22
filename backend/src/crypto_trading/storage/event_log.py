@@ -16,9 +16,10 @@ from typing import Any
 from sqlalchemy import Connection, Table, cast, func, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
 
-from crypto_trading.common.enums import OfficialSource, Timeframe
+from crypto_trading.common.enums import OfficialSource, SourceStatus, Timeframe
 from crypto_trading.common.time import ensure_utc
 from crypto_trading.contracts.candle import DELTAS
+from crypto_trading.ingestion.official_feed import NEWS_STALE, source_status
 from crypto_trading.orchestrator.events import Event, EventType
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.schema import (
@@ -27,6 +28,7 @@ from crypto_trading.storage.schema import (
     event_log,
     market_metrics,
     official_news,
+    source_checks,
     symbol_rules,
 )
 
@@ -49,6 +51,25 @@ def _rows(conn: Connection, t: Table, lo: datetime | None, hi: datetime) -> Iter
 
 def _iso(t: datetime) -> str:
     return ensure_utc(t).isoformat()
+
+
+def _recoveries(conn: Connection, lo: datetime | None, hi: datetime) -> Iterator[Event]:
+    """Lần tải được đầu tiên sau lúc tin Fed "chưa biết" (máy vừa bật, mất mạng lâu, trang hỏng).
+    Không có nó thì bản phân tích chạy ngay trước lần tải đó nằm mãi ở "chưa biết" tới giờ sau."""
+    c, source = source_checks.c, OfficialSource.FED_NEWS.value
+    q = select(source_checks).where(c.source == source, c.at <= hi).order_by(c.seq)
+    if lo is not None:
+        q = q.where(c.at >= lo - NEWS_STALE)  # đủ để biết trạng thái ngay trước mỗi dòng
+    last_ok, invalid = None, False
+    for r in conn.execute(q):
+        if r.error is not None:
+            invalid = invalid or r.invalid
+            continue
+        before = source_status(last_ok, invalid, NEWS_STALE, r.at)
+        if before is not SourceStatus.HEALTHY and (lo is None or r.at > lo):
+            yield Event(EventType.SOURCE_RECOVERED, source, f"s{r.seq}", r.at, r.at,
+                        {"source": source, "seq": r.seq})
+        last_ok, invalid = r.at, False
 
 
 def derive(conn: Connection, lo: datetime | None, hi: datetime) -> list[Event]:
@@ -85,6 +106,7 @@ def derive(conn: Connection, lo: datetime | None, hi: datetime) -> list[Event]:
     for r in _rows(conn, symbol_rules, lo, hi):
         out.append(Event(E.RULES_CHANGED, f"{r.env}:{r.symbol}", f"s{r.seq}", r.known, r.known,
                          {"env": r.env, "symbol": r.symbol, "seq": r.seq}))
+    out += _recoveries(conn, lo, hi)
     return sorted(out, key=lambda e: e.order_key)
 
 

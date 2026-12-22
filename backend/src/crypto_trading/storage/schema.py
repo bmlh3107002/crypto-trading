@@ -269,7 +269,7 @@ calendar_events = Table(
     CheckConstraint("revision >= 0", name="ck_calendar_revision"),
 )
 
-# --- Các lần tải lịch (EVT-01) -------------------------------------------------------------------
+# --- Các lần tải lịch và tin Fed (EVT-01, NWS-01) ------------------------------------------------
 # Một dòng = một lần tải xong hoặc hỏng. Không có bảng này thì về sau không biết được, tại một lúc
 # trong quá khứ, "không có tin" là thật hay do nguồn chết. ``error`` trống = tải được.
 source_checks = Table(
@@ -280,7 +280,8 @@ source_checks = Table(
     Column("at", DateTime(timezone=True), nullable=False),
     Column("error", String(64)),
     Column("invalid", Boolean, nullable=False),
-    CheckConstraint(_in("source", _CALENDAR_SOURCES), name="ck_source_checks_source"),
+    CheckConstraint(_in("source", (*_CALENDAR_SOURCES, OfficialSource.FED_NEWS)),
+                    name="ck_source_checks_source"),
     CheckConstraint("NOT invalid OR error IS NOT NULL", name="ck_source_checks_invalid"),
 )
 

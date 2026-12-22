@@ -20,6 +20,7 @@
 | `NEWS_PUBLISHED` | `official_news` (Fed) | giờ đăng; trống hoặc ở tương lai → lúc biết |
 | `EXCHANGE_STATUS` | `official_news` (Binance) | lúc biết |
 | `RULES_CHANGED` | `symbol_rules` | lúc biết |
+| `SOURCE_RECOVERED` | `source_checks` (tin Fed) | lần tải được đầu tiên sau lúc tin Fed "chưa biết": máy vừa bật, quá 1 giờ không tải được, hoặc trang hỏng |
 
 Sàn sửa số → phiên bản mới → sự kiện mới.
 

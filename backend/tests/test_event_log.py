@@ -22,7 +22,7 @@ from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.event_log import EventLogStore, derive
 from crypto_trading.storage.market_facts import RulesStore
 from crypto_trading.storage.metrics import MetricStore
-from crypto_trading.storage.official import CalendarStore, NewsStore
+from crypto_trading.storage.official import CalendarStore, CheckStore, NewsStore
 from crypto_trading.storage.schema import event_log, market_metrics
 from tests.test_candles import row
 from tests.test_market_facts import rules
@@ -127,6 +127,34 @@ def test_nothing_from_the_future(x):
     assert x.log.scan(T0 + 9 * MIN - SEC) == []
     assert [e.event_type for e in x.log.scan(T0 + 9 * MIN)] == [E.NEWS_PUBLISHED]
     assert x.log.read(as_of=T0 + 2 * MIN - SEC)[-1].event_type is E.CALENDAR_UPDATED
+
+
+def test_fed_news_readable_again_is_an_event_only_when_it_was_unknown(x):
+    def check(at, error=None, invalid=False, source=S.FED_NEWS):
+        CheckStore(x.repo).write(source, T0 + at, error, invalid)
+    for at, *rest in [
+            (0 * MIN,),  # lần đầu tiên → sự kiện
+            (10 * MIN,), (20 * MIN, "TIMEOUT"), (30 * MIN,),  # lỗi mạng ngắn: vẫn còn dùng được
+            (90 * MIN,),  # đúng 1 giờ: vẫn còn dùng được
+            (150 * MIN + SEC,),  # quá 1 giờ (máy tắt) → sự kiện
+            (160 * MIN, "FEED_NOT_XML", True), (161 * MIN, "TIMEOUT"),
+            (170 * MIN,), (180 * MIN,),  # hết trang hỏng → một sự kiện
+            (300 * MIN, "TIMEOUT"), (310 * MIN,)]:  # mất mạng lâu → sự kiện
+        check(at, *rest)
+    check(5 * MIN, source=S.BLS_CALENDAR)
+    want = [0 * MIN, 150 * MIN + SEC, 170 * MIN, 310 * MIN]
+    hi = T0 + 9 * H
+    with x.repo.engine.connect() as conn:
+        everything = derive(conn, None, hi)
+        assert [e.known_at - T0 for e in everything] == want
+        # Quét từ mốc nào cũng ra đúng các sự kiện sau mốc đó.
+        for m in range(-10, 320):
+            lo = T0 + m * MIN
+            assert derive(conn, lo, hi) == [e for e in everything if e.known_at > lo], m
+        assert derive(conn, None, T0 + 150 * MIN) == everything[:1]
+    e = everything[0]
+    assert (e.event_type, e.subject, e.occurred_at) == (E.SOURCE_RECOVERED, "FED_NEWS", T0)
+    assert e.payload == {"source": "FED_NEWS", "seq": int(e.version[1:])}
 
 
 def test_late_commit_within_a_day_is_caught(x):

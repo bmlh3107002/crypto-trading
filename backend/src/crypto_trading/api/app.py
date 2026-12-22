@@ -269,7 +269,7 @@ def create_app(
     app.include_router(safety_api.router(repo, safety, auth, clock))
     app.include_router(blocks_api.router(block_log, clock))
     app.include_router(orchestrator_api.router(events, jobs, event_log, job_log, clock))
-    app.include_router(analysis_api.router(job_log, clock))
+    app.include_router(analysis_api.router(job_log, NewsStore(repo), clock))
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,
                                          SpreadStore(repo), positioning, MetricStore(repo)))
     app.include_router(official_api.router(CalendarStore(repo), official, clock,

@@ -105,7 +105,7 @@ class LastChecks:
 
 
 class CheckStore:
-    """Các lần tải lịch (EVT-01)."""
+    """Các lần tải lịch và tin Fed (EVT-01, NWS-01)."""
 
     def __init__(self, repo: SqlRepository) -> None:
         self._engine = repo.engine

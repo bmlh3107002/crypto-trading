@@ -1,4 +1,4 @@
-"""API kết quả phân tích cho Dashboard (ANA-02, REG-01, EVT-01, POS-01). Chỉ đọc, chỉ mô tả.
+"""API kết quả phân tích cho Dashboard (ANA-02, REG-01, EVT-01, POS-01, NWS-01). Chỉ đọc, chỉ mô tả.
 
 Trả kết quả **mới nhất** của đúng phiên bản đang chạy, kèm trạng thái **tại lúc hỏi**: kết quả tốt
 nhưng đã hết hạn là ``STALE``, không bao giờ trông như còn mới.
@@ -12,12 +12,13 @@ from typing import Any, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from crypto_trading.analysts import event, positioning, regime, technical
+from crypto_trading.analysts import event, news, positioning, regime, technical
 from crypto_trading.api.market import SymbolParam
 from crypto_trading.common.enums import EconomicEvent, OfficialSource, SourceStatus, Timeframe
 from crypto_trading.common.time import Clock
 from crypto_trading.contracts.analyst import AnalystOutput
 from crypto_trading.storage.job_log import JobLogStore
+from crypto_trading.storage.official import NewsStore
 
 
 class LevelOut(BaseModel):
@@ -131,6 +132,25 @@ class PositioningFeatures(BaseModel):
     funding_level: Literal["NEGATIVE", "NORMAL", "HIGH"]
 
 
+class FedNewsOut(BaseModel):
+    """``hold_until`` chỉ có ở thông cáo **ngoài lịch** (DEC-26); ``holding`` tính lúc hỏi.
+    ``title`` / ``url`` lấy từ kho tin, không nằm trong kết quả phân tích."""
+    key: str
+    kind: news.NewsKind
+    typical_move: Literal["BIG", "USUAL", "UNKNOWN"]
+    title: str | None
+    url: str | None
+    published_at: datetime | None
+    known_at: datetime
+    hold_until: datetime | None
+    holding: bool
+
+
+class NewsFeatures(BaseModel):
+    #: 7 ngày trước lúc phân tích, mới → cũ.
+    items: list[FedNewsOut]
+
+
 class ResultView(BaseModel):
     """``status`` khác HEALTHY → không được dùng; ``features`` nếu có chỉ là số cũ."""
     version: str
@@ -166,6 +186,11 @@ class EventView(ResultView):
     features: EventFeatures | None = None
 
 
+class FedNewsView(ResultView):
+    """Chung cho mọi cặp."""
+    features: NewsFeatures | None = None
+
+
 class PositioningView(ResultView):
     """Kết quả từ số liệu vị thế mỗi giờ của một cặp."""
     symbol: str
@@ -174,7 +199,7 @@ class PositioningView(ResultView):
     features: PositioningFeatures | None = None
 
 
-def router(jobs: JobLogStore, clock: Clock) -> APIRouter:
+def router(jobs: JobLogStore, news_store: NewsStore, clock: Clock) -> APIRouter:
     r = APIRouter(prefix="/api/analysis", tags=["analysis"])
 
     def latest(analyst: str, version: str, symbol: str | None,
@@ -225,5 +250,21 @@ def router(jobs: JobLogStore, clock: Clock) -> APIRouter:
             view["features"] = o.features | {
                 "events": [e | {"phase": phase(e)} for e in o.features["events"]]}
         return EventView.model_validate(view)
+
+    @r.get("/news", response_model=FedNewsView)
+    def news_view() -> FedNewsView:
+        now = clock()
+        view, o = latest(news.ANALYST, news.VERSION, None, now)
+        if o is not None and o.features:
+            # Đúng bản tin mà lần phân tích đã đọc, không phải bản sửa về sau.
+            text = {n.key: {"title": n.title, "url": n.url} for n in news_store.latest(
+                OfficialSource.FED_NEWS, as_of=o.as_of, limit=news.READ)}
+
+            def item(i: dict[str, Any]) -> dict[str, Any]:
+                hold = i["hold_until"]
+                return ({"title": None, "url": None} | i | text.get(i["key"], {})
+                        | {"holding": hold is not None and now < datetime.fromisoformat(hold)})
+            view["features"] = {"items": [item(i) for i in o.features["items"]]}
+        return FedNewsView.model_validate(view)
 
     return r

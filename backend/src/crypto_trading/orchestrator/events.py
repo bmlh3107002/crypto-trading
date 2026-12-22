@@ -25,6 +25,7 @@ class EventType(StrEnum):
     NEWS_PUBLISHED = "NEWS_PUBLISHED"  # tin Fed
     EXCHANGE_STATUS = "EXCHANGE_STATUS"  # Binance bắt đầu / hết bảo trì
     RULES_CHANGED = "RULES_CHANGED"  # bộ lọc sàn, gồm lịch gỡ cặp
+    SOURCE_RECOVERED = "SOURCE_RECOVERED"  # nguồn tin Fed từ "chưa biết" thành đọc được
 
 
 @dataclass(frozen=True)

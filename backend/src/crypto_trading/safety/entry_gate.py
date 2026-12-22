@@ -9,6 +9,7 @@ nến, biến động giá và funding: tự hết khi hết nguyên nhân, khô
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
@@ -116,16 +117,23 @@ def calendar_block(row: CalendarRow, now: datetime) -> EntryBlock | None:
     return EntryBlock(reason, event=row.event, until=end) if start <= now < end else None
 
 
+def policy_hold(n: NewsRow, calendar: Sequence[CalendarRow]) -> datetime | None:
+    """Giữ chặn tới lúc nào vì bài này (DEC-26). ``None`` = không chặn: phát biểu, hoặc thông cáo
+    đúng giờ trên lịch Fed. Bài không ghi giờ đăng: tính từ lúc nhận, và không có cách nào khớp với
+    lịch. Dùng chung với NWS-01."""
+    if not is_policy(n.url):
+        return None
+    if n.published_at is not None and any(
+            r.source is OfficialSource.FED_CALENDAR and not r.removed and not r.all_day
+            and abs(n.published_at - r.event_at) <= POLICY_MATCH for r in calendar):
+        return None
+    return (n.published_at or n.available_at) + POLICY_HOLD
+
+
 def policy_block(news: list[NewsRow], calendar: list[CalendarRow],
                  now: datetime) -> EntryBlock | None:
-    """Thông cáo chính sách ngoài lịch còn trong khoảng giữ chặn; nhiều bài → tới bài muộn nhất.
-    Bài không ghi giờ đăng: tính từ lúc nhận, và không có cách nào khớp với lịch."""
-    scheduled = [r.event_at for r in calendar if r.source is OfficialSource.FED_CALENDAR
-                 and not r.removed and not r.all_day]
-    ends = [(n.published_at or n.available_at) + POLICY_HOLD for n in news if is_policy(n.url)
-            and not (n.published_at is not None
-                     and any(abs(n.published_at - at) <= POLICY_MATCH for at in scheduled))]
-    end = max(ends, default=now)
+    """Thông cáo chính sách ngoài lịch còn trong khoảng giữ chặn; nhiều bài → tới bài muộn nhất."""
+    end = max((h for n in news if (h := policy_hold(n, calendar)) is not None), default=now)
     return EntryBlock(BlockReason.FED_UNSCHEDULED, until=end) if now < end else None
 
 

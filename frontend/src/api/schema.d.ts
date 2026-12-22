@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analysis/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** News View */
+        get: operations["news_view_api_analysis_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analysis/positioning": {
         parameters: {
             query?: never;
@@ -659,7 +676,7 @@ export interface components {
          * EventType
          * @enum {string}
          */
-        EventType: "CANDLE_CLOSED" | "METRIC_UPDATED" | "CALENDAR_UPDATED" | "NEWS_PUBLISHED" | "EXCHANGE_STATUS" | "RULES_CHANGED";
+        EventType: "CANDLE_CLOSED" | "METRIC_UPDATED" | "CALENDAR_UPDATED" | "NEWS_PUBLISHED" | "EXCHANGE_STATUS" | "RULES_CHANGED" | "SOURCE_RECOVERED";
         /**
          * EventView
          * @description Chung cho mọi cặp.
@@ -682,6 +699,72 @@ export interface components {
             /** Expires At */
             expires_at?: string | null;
             features?: components["schemas"]["EventFeatures"] | null;
+            /**
+             * Quality Flags
+             * @default []
+             */
+            quality_flags: string[];
+            /**
+             * Risk Flags
+             * @default []
+             */
+            risk_flags: string[];
+            status: components["schemas"]["SourceStatus"];
+            /** Version */
+            version: string;
+        };
+        /**
+         * FedNewsOut
+         * @description ``hold_until`` chỉ có ở thông cáo **ngoài lịch** (DEC-26); ``holding`` tính lúc hỏi.
+         *     ``title`` / ``url`` lấy từ kho tin, không nằm trong kết quả phân tích.
+         */
+        FedNewsOut: {
+            /** Hold Until */
+            hold_until: string | null;
+            /** Holding */
+            holding: boolean;
+            /** Key */
+            key: string;
+            kind: components["schemas"]["NewsKind"];
+            /**
+             * Known At
+             * Format: date-time
+             */
+            known_at: string;
+            /** Published At */
+            published_at: string | null;
+            /** Title */
+            title: string | null;
+            /**
+             * Typical Move
+             * @enum {string}
+             */
+            typical_move: "BIG" | "USUAL" | "UNKNOWN";
+            /** Url */
+            url: string | null;
+        };
+        /**
+         * FedNewsView
+         * @description Chung cho mọi cặp.
+         */
+        FedNewsView: {
+            /** As Of */
+            as_of?: string | null;
+            /** Computed At */
+            computed_at?: string | null;
+            /**
+             * Data Quality
+             * @default 0
+             */
+            data_quality: number;
+            /**
+             * Drivers
+             * @default []
+             */
+            drivers: string[];
+            /** Expires At */
+            expires_at?: string | null;
+            features?: components["schemas"]["NewsFeatures"] | null;
             /**
              * Quality Flags
              * @default []
@@ -825,6 +908,16 @@ export interface components {
              */
             next_funding_at: string;
         };
+        /** NewsFeatures */
+        NewsFeatures: {
+            /** Items */
+            items: components["schemas"]["FedNewsOut"][];
+        };
+        /**
+         * NewsKind
+         * @enum {string}
+         */
+        NewsKind: "FOMC_STATEMENT" | "FOMC_PROJECTIONS" | "FOMC_MINUTES" | "DISCOUNT_MINUTES" | "POLICY_OTHER" | "SPEECH" | "TESTIMONY";
         /** NewsOut */
         NewsOut: {
             /**
@@ -1492,6 +1585,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventView"];
+                };
+            };
+        };
+    };
+    news_view_api_analysis_news_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FedNewsView"];
                 };
             };
         };

@@ -8,6 +8,7 @@
 | Mã | Nội dung | Trạng thái |
 | --- | --- | --- |
 | DEC-28 | Bắt đầu GĐ3 khi GĐ0–GĐ2 còn chờ chạy trên máy Windows (người dùng 2026-12-22: *"đi tiếp phần sau, GĐ3"*). Gate GĐ3 chỉ đóng sau khi ba Gate trước đóng | Đã chốt |
+| DEC-29 | NWS-01 dùng **luật cố định**, không dùng mô hình ngôn ngữ (người dùng 2026-12-23: *"Dùng luật cố định"*). Lý do: nguồn tin mới chỉ có Fed, không tốn phí, tính lại được y hệt. Có thêm nguồn thì xét lại | Đã chốt |
 
 ## Việc
 
@@ -22,7 +23,7 @@
 | REG-01 | Regime: xu hướng / đi ngang / biến động cao | `[x]` | `analysts/regime.py`, job `REGIME`, `GET /api/analysis/regime`, `RegimeCard.tsx`. [`06-trang-thai-thi-truong.md`](../thiet-ke/06-trang-thai-thi-truong.md) |
 | EVT-01 | Sự kiện: tin sắp ra, vừa ra, mức quan trọng | `[x]` | `analysts/event.py`, job `EVENT`, bảng `source_checks`, `GET /api/analysis/events`, `EventCard.tsx`. Dùng chung hàm với cổng chặn (DEC-16, 20, 21). [`07-su-kien.md`](../thiet-ke/07-su-kien.md) |
 | POS-01 | Vị thế: funding, open interest, long/short | `[x]` | `analysts/positioning.py`, job `POSITIONING`, `GET /api/analysis/positioning`, `PositionsCard.tsx`. Đo trên 2 năm. [`08-vi-the.md`](../thiet-ke/08-vi-the.md) |
-| NWS-01 | Tin tức | `[ ]` | Chọn cách làm và chi phí: hỏi người dùng |
+| NWS-01 | Tin tức: loại tin Fed, thông cáo ngoài lịch | `[x]` | `analysts/news.py`, job `NEWS`, sự kiện `SOURCE_RECOVERED`, `GET /api/analysis/news`, `FedNewsCard.tsx`. Luật cố định (DEC-29). [`09-tin-tuc.md`](../thiet-ke/09-tin-tuc.md) |
 
 ## Case
 
@@ -56,6 +57,12 @@
 | 3-C26 | Thiếu vài giờ trong 28 ngày | Vẫn dùng được, gắn cờ, hạ `data_quality`; dưới 95 % thì không dùng | `[x]` như trên |
 | 3-C27 | Job chạy đúng lúc số của nhóm khác đang ghi dở; sàn sửa số về sau | Tính lại tại giờ cũ ra đúng kết quả cũ | `[x]` như trên |
 | 3-C28 | Đa số tài khoản luôn nghiêng một phía | So với 28 ngày của chính nó, không gọi là khác thường | `[x]` như trên |
+| 3-C29 | Tiêu đề lạ, gần giống loại quen, dấu nháy cong, địa chỉ lạ hoặc thiếu | Thành "thông cáo khác", không đoán, không gọi là ít quan trọng | `[x]` `tests/test_news_analyst.py`, `FedNewsCard.test.tsx` |
+| 3-C30 | Thông cáo lãi suất khẩn cấp, tiêu đề như thường lệ (như 3/2020) | Nhận đúng loại, ghi "ngoài lịch"; lúc hết giữ chặn trùng cổng chặn từng phút | `[x]` như trên |
+| 3-C31 | Tin Fed chết, trang hỏng, chưa tải lần nào; lịch Fed chết | Tin chết: không có danh sách, không trông như "không có tin". Lịch chết: vẫn nêu tin, hạ `data_quality` | `[x]` như trên |
+| 3-C32 | Job chạy ngay trước lần tải đầu tiên sau khi bật máy | Tự chạy lại khi vừa đọc được nguồn, không nằm ở "chưa biết" tới giờ sau | `[x]` như trên, `tests/test_event_log.py` |
+| 3-C33 | Tiêu đề chứa câu lệnh hoặc chữ lạ | Kết quả phân tích không chứa chữ nào từ bên ngoài | `[x]` `tests/test_news_analyst.py` |
+| 3-C34 | Fed sửa bài, lịch đổi, nguồn hỏng sau khi đã phân tích | Tính lại tại giờ cũ ra đúng kết quả cũ; nhãn cũ không đứng cạnh tiêu đề mới | `[x]` như trên, `tests/test_analysis_api.py` |
 
 ## Gate GĐ3
 
@@ -64,6 +71,15 @@
 3. Gate GĐ0, GĐ1, GĐ2 đã đóng; người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-23 — Bước 7: NWS-01, tin Fed
+
+- **Cách làm:** luật cố định (DEC-29). Ý tưởng từ `gold_trading@72b7dd2` `analysts/news.py`, `ingestion/news_tags.py`; không chép code. Khác và lý do: [`09-tin-tuc.md`](../thiet-ke/09-tin-tuc.md).
+- **Đo:** thông cáo sau họp lãi suất làm giá dao động gấp khoảng 3 lần giờ thường; biên bản họp, biên bản lãi suất chiết khấu, điều trần gần như giờ thường; phát biểu chỉ hơn khoảng 15 %. Chia phát biểu theo chủ đề không tách được gì nên không đưa vào.
+- **Cổng chặn:** tách phần tính của DEC-26 thành hàm `policy_hold` để dùng chung; quy tắc không đổi. Lúc biết tin Fed nay ghi theo lúc tải **xong**.
+- **DB:** migration 0011, bảng `source_checks` nhận thêm tin Fed.
+- **Lỗi tìm thấy khi dựng Docker thật:** job chạy trước lần tải tin đầu tiên 0,3 giây, ra "chưa biết" và sẽ nằm như thế tới giờ sau. Thêm sự kiện `SOURCE_RECOVERED`; dựng lại thì tự thành `HEALTHY`.
+- **Kiểm:** 1.315 bài thật từ 2016 khớp hoàn toàn cách tính độc lập. Đột biến backend 83/84 (cái còn lại không thể làm khác kết quả; lần đầu lọt 3, đã thêm test), giao diện 25/25. Xem trên bản chạy thử với tin thật và 5 bài dựng thêm: thẻ khớp cổng chặn đang chạy, khổ 375 px không tràn ngang.
 
 ### 2026-12-23 — Bước 6: POS-01, vị thế thị trường
 

@@ -1,5 +1,5 @@
-"""ANA-02, REG-01, EVT-01, POS-01 (case 3-C11..C13): kết quả phân tích mới nhất, kèm trạng thái tại
-lúc hỏi."""
+"""ANA-02, REG-01, EVT-01, POS-01, NWS-01 (case 3-C11..C13): kết quả phân tích mới nhất, kèm trạng
+thái tại lúc hỏi."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from crypto_trading.analysts import event, positioning, regime
+from crypto_trading.analysts import event, news, positioning, regime
 from crypto_trading.analysts.technical import ANALYST, VERSION
 from crypto_trading.api.analysis import router
 from crypto_trading.api.app import create_app
@@ -17,7 +17,8 @@ from crypto_trading.common.enums import BinanceEnv
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
 from crypto_trading.orchestrator.jobs import JobRow, JobState
 from crypto_trading.storage.job_log import JobLogStore
-from tests import test_event, test_positioning_analyst, test_regime
+from crypto_trading.storage.official import NewsStore
+from tests import test_event, test_news_analyst, test_positioning_analyst, test_regime
 from tests.test_auth import HASH, PASSWORD, URL
 from tests.test_technical import NOW, H, T, run, walk
 
@@ -28,7 +29,7 @@ class Rig:
     def __init__(self, repo):
         self.jobs, self.now, self.n = JobLogStore(repo), NOW, 0
         app = FastAPI()
-        app.include_router(router(self.jobs, lambda: self.now))
+        app.include_router(router(self.jobs, NewsStore(repo), lambda: self.now))
         self.client = TestClient(app)
 
     def save(self, result, *, state=JobState.SUCCEEDED, job_type=ANALYST, version=VERSION):
@@ -160,7 +161,7 @@ def test_unknown_pair_is_refused(x, name):
     assert x.client.get(f"/api/analysis/{name}?symbol=DOGEUSDT").status_code == 422
 
 
-@pytest.mark.parametrize("name", ["technical", "regime", "events", "positioning"])
+@pytest.mark.parametrize("name", ["technical", "regime", "events", "positioning", "news"])
 def test_running_app_needs_login(pg_repo, name):
     cfg = load_auth_config({PASSWORD_HASH_VAR: HASH, PUBLIC_URL_VAR: URL})
     app = create_app(pg_repo, cfg, binance_env=BinanceEnv.TESTNET, disk_paths=())
@@ -263,3 +264,58 @@ def test_positions_expire_and_never_fall_back(x):
     save_positions(x, PO.bad("sót kỳ funding"))
     d = x.get(name="positioning")
     assert (d["status"], d["features"], d["drivers"]) == ("INVALID", None, ["FUNDING_GAP"])
+
+
+# --- NWS-01 --------------------------------------------------------------------------------------
+
+NW = test_news_analyst
+
+
+def save_news(x, rows, calendar=(), **over):
+    x.now = NW.NOW
+    x.save(NW.run(rows, calendar, **over).model_dump(mode="json"), job_type=news.ANALYST,
+           version=news.VERSION)
+
+
+def fed_news(x):
+    r = x.client.get("/api/analysis/news")
+    assert r.status_code == 200
+    return r.json()
+
+
+def test_fed_news_takes_the_text_it_was_worked_out_from(x, pg_repo):
+    assert (fed_news(x)["status"], fed_news(x)["features"]) == ("MISSING", None)
+    store = NewsStore(pg_repo)
+    store.write(NW.S.FED_NEWS, [NW.A], NW.NOW - 5 * timedelta(seconds=1))
+    save_news(x, store.latest(NW.S.FED_NEWS, as_of=NW.NOW, limit=9), [NW.on_calendar()])
+    # Fed sửa bài sau lần phân tích: nhãn cũ không được đứng cạnh tiêu đề mới.
+    x.now += MIN
+    store.write(NW.S.FED_NEWS, [NW.NewsItem("a", "Khác", "", None, NW.T)], x.now)
+    d = fed_news(x)
+    assert (d["status"], d["expires_at"], d["version"], d["drivers"]) == (
+        "HEALTHY", "2026-12-09T20:02:00Z", news.VERSION, ["POLICY_NEWS"])
+    assert d["features"] == {"items": [{
+        "key": "a", "kind": "FOMC_STATEMENT", "typical_move": "BIG", "title": NW.STATEMENT,
+        "url": NW.PRESS, "published_at": "2026-12-09T19:00:00Z",
+        "known_at": "2026-12-09T19:00:22Z", "hold_until": None, "holding": False}]}
+
+
+def test_fed_hold_is_worked_out_when_asked(x):
+    at = NW.NOW - 10 * MIN
+    save_news(x, [NW.post(at=at)])
+    seen = []
+    for now in (at + 60 * MIN - timedelta(seconds=1), at + 60 * MIN):
+        x.now = now
+        (i,) = fed_news(x)["features"]["items"]
+        assert (i["title"], i["url"]) == (None, None)  # kho tin không có bài: không bịa
+        seen.append(i["holding"])
+    assert seen == [True, False]
+
+
+def test_fed_news_expires_and_dead_source_carries_no_list(x):
+    save_news(x, [NW.post()])
+    x.now = NW.T + H + 2 * MIN
+    assert (fed_news(x)["status"], len(fed_news(x)["features"]["items"])) == ("STALE", 1)
+    save_news(x, [NW.post()], FED_NEWS=NW.LastChecks(None, False))
+    d = fed_news(x)
+    assert (d["status"], d["features"], d["drivers"]) == ("MISSING", None, ["FED_NEWS_UNKNOWN"])

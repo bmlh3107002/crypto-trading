@@ -7,6 +7,7 @@ import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/StateView";
 import { EventCard } from "../components/market/EventCard";
+import { FedNewsCard } from "../components/market/FedNewsCard";
 import { PositioningCard } from "../components/market/PositioningCard";
 import { PositionsCard } from "../components/market/PositionsCard";
 import { RegimeCard } from "../components/market/RegimeCard";
@@ -72,6 +73,7 @@ export function MarketPage({ status, theme }: { status: Status | null; theme: Th
         <ChartPanel key={`${symbol}-${tf}`} symbol={symbol} tf={tf} theme={theme} />
       </Card>
       <EventCard />
+      <FedNewsCard />
       <RegimeCard key={`g-${symbol}`} symbol={symbol} />
       <TechnicalCard key={`t-${symbol}`} symbol={symbol} />
       <PositionsCard key={`o-${symbol}`} symbol={symbol} />
