@@ -147,6 +147,8 @@ def test_wiring_mainnet_ws_kick_and_ban(benv, sqlite_file_repo):
     m = build_monitors({}, benv, safety, timedelta(seconds=1), sqlite_file_repo)
     candles, live = m.candles, m.live
     assert live.prices._on_quote == m.spread.add
+    assert m.positioning._source.base_url == "https://fapi.binance.com"  # luôn sàn thật
+    assert m.positioning._source.guard is candles._source.guard
     # Bộ lọc: luôn có sàn đặt lệnh + sàn lấy dữ liệu, đúng địa chỉ từng sàn.
     urls = {e: c.base_url for e, c in m.rules._sources.items()}
     assert urls == {e: endpoints_for(e).futures_rest for e in {benv, BinanceEnv.MAINNET}}

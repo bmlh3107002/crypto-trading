@@ -15,16 +15,18 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
-from crypto_trading.common.enums import BinanceEnv, SourceStatus, Timeframe
+from crypto_trading.common.enums import BinanceEnv, Metric, SourceStatus, Timeframe
 from crypto_trading.common.time import Clock
 from crypto_trading.contracts.candle import CandleFlag
 from crypto_trading.contracts.symbol_rules import SymbolRules
 from crypto_trading.ingestion.candle_feed import MARKET_ENV
 from crypto_trading.ingestion.candles import Series
 from crypto_trading.ingestion.live import LiveFeed
+from crypto_trading.ingestion.positioning import Group, PositioningFeed
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import SpreadStore, SpreadSummary
+from crypto_trading.storage.metrics import MetricStore, Point
 
 SPREAD_WINDOW = timedelta(hours=1)
 SymbolParam = Literal["BTCUSDT", "ETHUSDT"]
@@ -109,8 +111,39 @@ class SpreadOut(BaseModel):
     max_bps: Decimal | None
 
 
+class GroupOut(BaseModel):
+    group: Group
+    status: SourceStatus
+    last_at: datetime | None
+    missing: int
+    error: str | None
+
+
+class PositioningOut(BaseModel):
+    """Số mới nhất **đã biết** của từng loại; ``None`` = chưa có. Tỷ lệ long là phần trong tổng
+    (0–1). ``oi_change_24h``: thay đổi open interest (theo coin) so với đúng 24 giờ trước."""
+    symbol: str
+    groups: list[GroupOut]
+    funding_rate: Decimal | None
+    funding_at: datetime | None
+    funding_interval_hours: int | None
+    #: |funding| ≥ 0,1 % một kỳ (10 lần mức thường 0,01 %). Chỉ để hiển thị, không phải tín hiệu.
+    funding_unusual: bool
+    open_interest: Decimal | None
+    open_interest_value: Decimal | None
+    oi_change_24h: Decimal | None
+    global_long: Decimal | None
+    top_account_long: Decimal | None
+    top_position_long: Decimal | None
+
+
+FUNDING_UNUSUAL = Decimal("0.001")
+
+
 def router(store: CandleStore, clock: Clock, live: LiveFeed | None = None,
-           rules_feed: RulesFeed | None = None, spreads: SpreadStore | None = None) -> APIRouter:
+           rules_feed: RulesFeed | None = None, spreads: SpreadStore | None = None,
+           positioning: PositioningFeed | None = None,
+           metrics: MetricStore | None = None) -> APIRouter:
     r = APIRouter(prefix="/api/market", tags=["market"])
 
     @r.get("/candles", response_model=CandlesView)
@@ -151,5 +184,33 @@ def router(store: CandleStore, clock: Clock, live: LiveFeed | None = None,
             if spreads else SpreadSummary(0, 0, None, None)
         return SpreadOut(symbol=symbol, window_minutes=SPREAD_WINDOW // timedelta(minutes=1),
                          **vars(s))
+
+    @r.get("/positioning", response_model=PositioningOut)
+    def positions(symbol: SymbolParam) -> PositioningOut:
+        now = clock()
+
+        def last(m: Metric, at: datetime | None = None) -> Point | None:
+            rows = metrics.read(MARKET_ENV, symbol, m, as_of=now, at=at) if metrics else []
+            return rows[-1] if rows else None
+
+        def value(m: Metric) -> Decimal | None:
+            p = last(m)
+            return p.value if p else None
+        funding, oi = last(Metric.FUNDING_RATE), last(Metric.OPEN_INTEREST)
+        before = last(Metric.OPEN_INTEREST, oi.at - timedelta(days=1)) if oi else None
+        step = positioning.intervals.get(symbol) if positioning else None
+        return PositioningOut(
+            symbol=symbol,
+            groups=[GroupOut(**vars(v)) for v in positioning.views(symbol)] if positioning else [],
+            funding_rate=funding.value if funding else None,
+            funding_at=funding.at if funding else None,
+            funding_interval_hours=step // timedelta(hours=1) if step else None,
+            funding_unusual=funding is not None and abs(funding.value) >= FUNDING_UNUSUAL,
+            open_interest=oi.value if oi else None,
+            open_interest_value=value(Metric.OPEN_INTEREST_VALUE),
+            oi_change_24h=round(oi.value / before.value - 1, 6) if oi and before else None,
+            global_long=value(Metric.GLOBAL_LONG_ACCOUNT),
+            top_account_long=value(Metric.TOP_LONG_ACCOUNT),
+            top_position_long=value(Metric.TOP_LONG_POSITION))
 
     return r

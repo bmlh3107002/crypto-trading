@@ -39,12 +39,38 @@ READ_ONLY_PATHS: dict[str, int] = {
     "/fapi/v1/time": 1,
     "/fapi/v1/exchangeInfo": 1,
     "/sapi/v1/account/apiRestrictions": 1,
+    # Không tính vào weight phút; sàn giới hạn riêng theo IP (tài liệu đọc 2026-12-22):
+    # fundingRate + fundingInfo 500 lần / 5 phút (limit > 200: 100 lần), /futures/data 1.000 lần.
+    "/fapi/v1/fundingRate": 0,
+    "/fapi/v1/fundingInfo": 0,
+    "/futures/data/openInterestHist": 0,
+    "/futures/data/globalLongShortAccountRatio": 0,
+    "/futures/data/topLongShortAccountRatio": 0,
+    "/futures/data/topLongShortPositionRatio": 0,
     "/fapi/v1/klines": 10,  # mức cao nhất; weight thật theo ``limit`` (``klines_weight``)
 }
 #: Khung nến được phép (GĐ1). Cả ba căn theo UTC trên Binance.
 KLINE_INTERVALS = ("1h", "4h", "1d")
 MAX_KLINES = 1500
+#: Thống kê theo giờ → đường dẫn.
+FUTURES_STATS = {
+    "OPEN_INTEREST": "/futures/data/openInterestHist",
+    "GLOBAL_ACCOUNT": "/futures/data/globalLongShortAccountRatio",
+    "TOP_ACCOUNT": "/futures/data/topLongShortAccountRatio",
+    "TOP_POSITION": "/futures/data/topLongShortPositionRatio",
+}
 _SYMBOL = re.compile(r"[A-Z0-9]{2,20}")
+
+
+def _check_range(symbol: object, start_ms: object, end_ms: object, limit: object,
+                 max_limit: int) -> None:
+    if not isinstance(symbol, str) or not _SYMBOL.fullmatch(symbol):
+        raise ValueError("symbol không hợp lệ")
+    for v in (start_ms, end_ms, limit):
+        if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+            raise ValueError("start_ms / end_ms / limit phải là số nguyên không âm")
+    if start_ms > end_ms or not 1 <= limit <= max_limit:
+        raise ValueError("khoảng thời gian hoặc limit không hợp lệ")
 
 
 def klines_weight(limit: int) -> int:
@@ -158,21 +184,43 @@ class BinanceReadClient:
         """``GET /fapi/v1/klines`` (công khai, không cần khóa): nến có ``openTime`` trong
         ``[start_ms, end_ms]``, cũ → mới. Trả **nguyên văn** từng dòng (giá là chuỗi, không qua
         float). Có thể kèm nến **chưa đóng**: bên gọi phải lọc theo giờ server."""
-        if not isinstance(symbol, str) or not _SYMBOL.fullmatch(symbol):
-            raise ValueError("symbol không hợp lệ")
+        _check_range(symbol, start_ms, end_ms, limit, MAX_KLINES)
         if interval not in KLINE_INTERVALS:
             raise ValueError("khung nến không được phép")
-        for v in (start_ms, end_ms, limit):
-            if isinstance(v, bool) or not isinstance(v, int) or v < 0:
-                raise ValueError("start_ms / end_ms / limit phải là số nguyên không âm")
-        if start_ms > end_ms or not 1 <= limit <= MAX_KLINES:
-            raise ValueError("khoảng thời gian hoặc limit không hợp lệ")
         data = self._get("/fapi/v1/klines", weight=klines_weight(limit), query=(
             f"symbol={symbol}&interval={interval}&startTime={start_ms}&endTime={end_ms}"
             f"&limit={limit}"))
         if not isinstance(data, list) or len(data) > limit:
             raise GatewayError("BAD_KLINES")
         return data
+
+    def _rows(self, path: str, query: str, code: str) -> list[Any]:
+        data = self._get(path, query=query)
+        if not isinstance(data, list):
+            raise GatewayError(code)
+        return data
+
+    def funding_info(self) -> list[Any]:
+        """``GET /fapi/v1/fundingInfo``: chu kỳ + trần / sàn funding của các cặp."""
+        return self._rows("/fapi/v1/fundingInfo", "", "BAD_FUNDING_INFO")
+
+    def funding_rates(self, symbol: str, *, start_ms: int, end_ms: int,
+                      limit: int = 1000) -> list[Any]:
+        """``GET /fapi/v1/fundingRate``: funding đã thu, cũ → mới."""
+        _check_range(symbol, start_ms, end_ms, limit, 1000)
+        return self._rows("/fapi/v1/fundingRate",
+                          f"symbol={symbol}&startTime={start_ms}&endTime={end_ms}&limit={limit}",
+                          "BAD_FUNDING")
+
+    def futures_stats(self, kind: str, symbol: str, *, start_ms: int, end_ms: int,
+                      limit: int = 500) -> list[Any]:
+        """Thống kê theo giờ (``FUTURES_STATS``). Sàn chỉ giữ 30 ngày; xa hơn → lỗi -1130."""
+        if kind not in FUTURES_STATS:
+            raise ValueError("loại thống kê không được phép")
+        _check_range(symbol, start_ms, end_ms, limit, 500)
+        return self._rows(FUTURES_STATS[kind],
+                          f"symbol={symbol}&period=1h&startTime={start_ms}&endTime={end_ms}"
+                          f"&limit={limit}", "BAD_STATS")
 
     def api_restrictions(self, api_key: Revealable, api_secret: Revealable) -> dict[str, Any]:
         """``GET /sapi/v1/account/apiRestrictions`` (SIGNED). Chỉ gọi trên host có ``/sapi``."""

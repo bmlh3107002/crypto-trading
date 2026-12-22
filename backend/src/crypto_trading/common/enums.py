@@ -83,3 +83,16 @@ class Timeframe(StrEnum):
     H1 = "1h"
     H4 = "4h"
     D1 = "1d"
+
+
+@unique
+class Metric(StrEnum):
+    """Số đo vị thế / dòng tiền (ING-08, ING-09). Tỷ lệ long là phần trong tổng (0–1)."""
+
+    FUNDING_RATE = "FUNDING_RATE"
+    FUNDING_MARK_PRICE = "FUNDING_MARK_PRICE"
+    OPEN_INTEREST = "OPEN_INTEREST"  # theo coin
+    OPEN_INTEREST_VALUE = "OPEN_INTEREST_VALUE"  # theo USDT
+    GLOBAL_LONG_ACCOUNT = "GLOBAL_LONG_ACCOUNT"  # mọi tài khoản, đếm tài khoản
+    TOP_LONG_ACCOUNT = "TOP_LONG_ACCOUNT"  # tài khoản lớn, đếm tài khoản
+    TOP_LONG_POSITION = "TOP_LONG_POSITION"  # tài khoản lớn, theo khối lượng vị thế

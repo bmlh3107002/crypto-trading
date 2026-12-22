@@ -409,6 +409,63 @@
         "title": "DiskView",
         "type": "object"
       },
+      "Group": {
+        "enum": [
+          "FUNDING",
+          "OPEN_INTEREST",
+          "GLOBAL_ACCOUNT",
+          "TOP_ACCOUNT",
+          "TOP_POSITION"
+        ],
+        "title": "Group",
+        "type": "string"
+      },
+      "GroupOut": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "group": {
+            "$ref": "#/components/schemas/Group"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          }
+        },
+        "required": [
+          "group",
+          "status",
+          "last_at",
+          "missing",
+          "error"
+        ],
+        "title": "GroupOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -555,6 +612,142 @@
           "password"
         ],
         "title": "PasswordIn",
+        "type": "object"
+      },
+      "PositioningOut": {
+        "description": "Số mới nhất **đã biết** của từng loại; ``None`` = chưa có. Tỷ lệ long là phần trong tổng\n(0–1). ``oi_change_24h``: thay đổi open interest (theo coin) so với đúng 24 giờ trước.",
+        "properties": {
+          "funding_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding At"
+          },
+          "funding_interval_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding Interval Hours"
+          },
+          "funding_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding Rate"
+          },
+          "funding_unusual": {
+            "title": "Funding Unusual",
+            "type": "boolean"
+          },
+          "global_long": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Global Long"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupOut"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "oi_change_24h": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oi Change 24H"
+          },
+          "open_interest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Interest"
+          },
+          "open_interest_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Interest Value"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "top_account_long": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Account Long"
+          },
+          "top_position_long": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Position Long"
+          }
+        },
+        "required": [
+          "symbol",
+          "groups",
+          "funding_rate",
+          "funding_at",
+          "funding_interval_hours",
+          "funding_unusual",
+          "open_interest",
+          "open_interest_value",
+          "oi_change_24h",
+          "global_long",
+          "top_account_long",
+          "top_position_long"
+        ],
+        "title": "PositioningOut",
         "type": "object"
       },
       "QuoteOut": {
@@ -1444,6 +1637,52 @@
           }
         },
         "summary": "Live Prices",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/market/positioning": {
+      "get": {
+        "operationId": "positions_api_market_positioning_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "enum": [
+                "BTCUSDT",
+                "ETHUSDT"
+              ],
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositioningOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Positions",
         "tags": [
           "market"
         ]

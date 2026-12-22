@@ -33,6 +33,7 @@ from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.config.auth import AuthConfig
 from crypto_trading.ingestion.candle_feed import CandleFeed
 from crypto_trading.ingestion.live import LiveFeed
+from crypto_trading.ingestion.positioning import PositioningFeed
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.spread import SpreadRecorder
 from crypto_trading.modes.manager import ModeManager
@@ -44,6 +45,7 @@ from crypto_trading.ops.logging import CorrelationMiddleware
 from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import SpreadStore
+from crypto_trading.storage.metrics import MetricStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.startup import StartupError
@@ -131,6 +133,7 @@ def create_app(
     live_feed: LiveFeed | None = None,
     rules_feed: RulesFeed | None = None,
     spread: SpreadRecorder | None = None,
+    positioning: PositioningFeed | None = None,
     disk_paths: tuple[tuple[str, str], ...] = DEFAULT_PATHS,
     presence: BackendPresence | None = None,
     backup_status_dir: str | None = None,
@@ -144,13 +147,15 @@ def create_app(
         # Giữ kết nối "có mặt" trước mọi thứ khác: backend thứ hai trên cùng DB → không chạy.
         if presence is not None and not presence.acquire():
             raise StartupError("Đã có backend khác đang chạy trên DB này (khóa có mặt bị giữ)")
-        for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread):
+        for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread,
+                  positioning):
             if m is not None:
                 m.start()
         try:
             yield
         finally:
-            for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread):
+            for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread,
+                  positioning):
                 if m is not None:
                     m.stop()
             if presence is not None:
@@ -216,5 +221,5 @@ def create_app(
     app.include_router(auth.router())
     app.include_router(safety_api.router(repo, safety, auth, clock))
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,
-                                         SpreadStore(repo)))
+                                         SpreadStore(repo), positioning, MetricStore(repo)))
     return app

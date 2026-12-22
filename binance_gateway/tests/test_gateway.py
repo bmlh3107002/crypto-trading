@@ -419,7 +419,12 @@ def test_source_uses_only_get():
 
 def test_allowed_paths_are_exactly_read_only():
     assert set(READ_ONLY_PATHS) == {"/fapi/v1/time", "/fapi/v1/exchangeInfo",
-                                    "/sapi/v1/account/apiRestrictions", "/fapi/v1/klines"}
+                                    "/sapi/v1/account/apiRestrictions", "/fapi/v1/klines",
+                                    "/fapi/v1/fundingRate", "/fapi/v1/fundingInfo",
+                                    "/futures/data/openInterestHist",
+                                    "/futures/data/globalLongShortAccountRatio",
+                                    "/futures/data/topLongShortAccountRatio",
+                                    "/futures/data/topLongShortPositionRatio"}
 
 
 # --- nến (BNG-03) --------------------------------------------------------------------------------
@@ -478,3 +483,42 @@ def test_klines_bad_body(body):
     c = kline_client(lambda r: httpx.Response(200, content=json.dumps(body)))
     with pytest.raises(GatewayError, match="BAD_KLINES"):
         c.klines("BTCUSDT", "1h", start_ms=0, end_ms=9, limit=1)
+
+
+# --- funding, thống kê (ING-08, ING-09) ----------------------------------------------------------
+
+
+def test_funding_and_stats_requests():
+    seen = []
+
+    def h(req):
+        seen.append((req.url.path, dict(req.url.params)))
+        return httpx.Response(200, json=[{"x": 1}])
+    c = kline_client(h)
+    assert c.funding_rates("BTCUSDT", start_ms=1, end_ms=2) == [{"x": 1}]
+    c.funding_info()
+    for kind in client_mod.FUTURES_STATS:
+        c.futures_stats(kind, "ETHUSDT", start_ms=1, end_ms=2)
+    rng = {"startTime": "1", "endTime": "2"}
+    assert seen[0] == ("/fapi/v1/fundingRate", {"symbol": "BTCUSDT", "limit": "1000"} | rng)
+    assert seen[1] == ("/fapi/v1/fundingInfo", {})
+    assert [p for p, _ in seen[2:]] == [
+        "/futures/data/openInterestHist", "/futures/data/globalLongShortAccountRatio",
+        "/futures/data/topLongShortAccountRatio", "/futures/data/topLongShortPositionRatio"]
+    assert all(q == {"symbol": "ETHUSDT", "period": "1h", "limit": "500"} | rng
+               for _, q in seen[2:])
+
+
+def test_funding_and_stats_bad_input_and_body():
+    c = kline_client(lambda r: httpx.Response(200, json={"code": 1}))
+    for call in (lambda: c.futures_stats("TAKER", "BTCUSDT", start_ms=1, end_ms=2),
+                 lambda: c.futures_stats("OPEN_INTEREST", "BTC&a=1", start_ms=1, end_ms=2),
+                 lambda: c.futures_stats("OPEN_INTEREST", "BTCUSDT", start_ms=1, end_ms=2,
+                                         limit=501),
+                 lambda: c.funding_rates("BTCUSDT", start_ms=3, end_ms=2)):
+        with pytest.raises(ValueError):
+            call()
+    with pytest.raises(GatewayError, match="BAD_FUNDING$"):
+        c.funding_rates("BTCUSDT", start_ms=1, end_ms=2)
+    with pytest.raises(GatewayError, match="BAD_STATS"):
+        c.futures_stats("TOP_ACCOUNT", "BTCUSDT", start_ms=1, end_ms=2)

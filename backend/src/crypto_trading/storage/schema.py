@@ -33,6 +33,7 @@ from crypto_trading.common.enums import (
     AuditOutcome,
     BinanceEnv,
     LoginOutcome,
+    Metric,
     SafetyState,
     Timeframe,
     TradingMode,
@@ -54,6 +55,7 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "candle_quarantine",
     "spread_minutes",
     "symbol_rules",
+    "market_metrics",
 )
 
 
@@ -212,3 +214,24 @@ symbol_rules = Table(
     CheckConstraint(_in("env", BinanceEnv), name="ck_rules_env"),
 )
 Index("ix_symbol_rules_series", symbol_rules.c.env, symbol_rules.c.symbol, symbol_rules.c.seq)
+
+# --- Funding, open interest, long/short (ING-08, ING-09) -----------------------------------------
+# Một dòng = một số tại một mốc. ``at``: funding = giờ thu phí; các số còn lại = **cuối** giờ thống
+# kê (chụp tại mốc đó). Sàn sửa số → dòng mới với ``revision`` + 1.
+market_metrics = Table(
+    "market_metrics",
+    metadata,
+    Column("env", String(16), nullable=False),
+    Column("symbol", String(20), nullable=False),
+    Column("metric", String(32), nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("revision", Integer, nullable=False),
+    Column("value", Numeric, nullable=False),
+    Column("ingested_at", DateTime(timezone=True), nullable=False),
+    Column("available_at", DateTime(timezone=True), nullable=False),
+    Column("flags", JsonType, nullable=False),
+    PrimaryKeyConstraint("env", "symbol", "metric", "at", "revision"),
+    CheckConstraint(_in("env", BinanceEnv), name="ck_metrics_env"),
+    CheckConstraint(_in("metric", Metric), name="ck_metrics_metric"),
+    CheckConstraint("revision >= 0 AND available_at >= at", name="ck_metrics_values"),
+)

@@ -55,6 +55,23 @@ const rulesOf = (env: string, over: object = {}, r: object = {}) => ({
   rules: { tick_size: "0.10", step_size: "0.001", min_qty: "0.001", market_max_qty: "120", min_notional: "50", percent_up: "1.0300", percent_down: "0.9700", ...r },
   ...over,
 });
+const GROUPS = ["FUNDING", "OPEN_INTEREST", "GLOBAL_ACCOUNT", "TOP_ACCOUNT", "TOP_POSITION"];
+const posOf = (over: object = {}, status: Record<string, string> = {}) => ({
+  symbol: "BTCUSDT",
+  groups: GROUPS.map((group) => ({ group, status: status[group] ?? "HEALTHY", last_at: E, missing: 0, error: null })),
+  funding_rate: "-0.00000905",
+  funding_at: E,
+  funding_interval_hours: 8,
+  funding_unusual: false,
+  open_interest: "116093.125",
+  open_interest_value: "5319712048.25",
+  oi_change_24h: "-0.0312",
+  global_long: "0.7455",
+  top_account_long: "0.7641",
+  top_position_long: "0.6629",
+  ...over,
+});
+let posReply: object = posOf();
 let rulesReply: object[] = [];
 let spreadReply: object = { minutes: 0, samples: 0, avg_bps: null, max_bps: null };
 let liveReply: () => object | Promise<never> = live;
@@ -65,6 +82,7 @@ function stub(reply: (url: string) => Reply) {
     "fetch",
     vi.fn(async (url: string) => {
       if (url.startsWith("/api/market/live")) return new Response(JSON.stringify(await liveReply()));
+      if (url.startsWith("/api/market/positioning")) return new Response(JSON.stringify(posReply));
       if (url.startsWith("/api/market/rules")) return new Response(JSON.stringify(rulesReply));
       if (url.startsWith("/api/market/spread")) return new Response(JSON.stringify(spreadReply));
       calls.push(url);
@@ -247,5 +265,33 @@ describe("MarketPage", () => {
     expect(await screen.findByText("Chưa đọc được")).toBeInTheDocument();
     expect(screen.getByTestId("rule-tick").querySelector("td")).toHaveTextContent("—");
     expect(await screen.findByText(/Chưa ghi được phút chênh lệch/)).toBeInTheDocument();
+  });
+
+  it("vị thế: funding âm = bên bán trả; OI, tỷ lệ long đúng số; nhãn từng số", async () => {
+    stub(() => ({ candles: [k(1)] }));
+    posReply = posOf({}, { TOP_POSITION: "STALE" });
+    page();
+    await waitFor(() => expect(screen.getByTestId("pos-funding")).toHaveTextContent("-0,0009 % / 8 giờ"));
+    const at = (x: string) => screen.getByTestId(`pos-${x}`);
+    expect(at("funding")).toHaveTextContent("Bên bán trả cho bên mua");
+    expect(at("oi")).toHaveTextContent("116.093 BTC · 5,32 tỷ USDT");
+    expect(at("oi")).toHaveTextContent("-3,1% so với 24 giờ trước");
+    expect(at("global")).toHaveTextContent("74,6%");
+    expect(at("topAccount")).toHaveTextContent("76,4%");
+    expect(at("topPosition")).toHaveTextContent("66,3%CŨ");
+    expect(screen.queryByText("CAO BẤT THƯỜNG")).not.toBeInTheDocument();
+  });
+
+  it("vị thế: funding dương + bất thường; chưa có số thì không hiện 0", async () => {
+    stub(() => ({ candles: [k(1)] }));
+    posReply = posOf(
+      { funding_rate: "0.0015", funding_unusual: true, funding_interval_hours: null, open_interest: null, oi_change_24h: null, global_long: null },
+      { OPEN_INTEREST: "MISSING", GLOBAL_ACCOUNT: "MISSING" },
+    );
+    page();
+    await waitFor(() => expect(screen.getByTestId("pos-funding")).toHaveTextContent("0,1500 %"));
+    expect(screen.getByTestId("pos-funding")).toHaveTextContent("Bên mua trả cho bên bán CAO BẤT THƯỜNG");
+    expect(screen.getByTestId("pos-oi")).toHaveTextContent("—Chưa có");
+    expect(screen.getByTestId("pos-global")).toHaveTextContent("—Chưa có");
   });
 });

@@ -3,6 +3,7 @@ import type { components } from "./schema";
 export type Status = components["schemas"]["Status"];
 export type CandlesView = components["schemas"]["CandlesView"];
 export type CandleOut = components["schemas"]["CandleOut"];
+export type PositioningOut = components["schemas"]["PositioningOut"];
 export type RulesOut = components["schemas"]["RulesOut"];
 export type SpreadOut = components["schemas"]["SpreadOut"];
 export type LiveView = components["schemas"]["LiveView"];
@@ -90,6 +91,7 @@ export const api = {
     request<CandlesView>(`/api/market/candles?symbol=${symbol}&timeframe=${timeframe}&limit=500`),
   live: (symbol: string, timeframe: Timeframe) =>
     request<LiveView>(`/api/market/live?symbol=${symbol}&timeframe=${timeframe}`),
+  positioning: (symbol: string) => request<PositioningOut>(`/api/market/positioning?symbol=${symbol}`),
   rules: (symbol: string) => request<RulesOut[]>(`/api/market/rules?symbol=${symbol}`),
   spread: (symbol: string) => request<SpreadOut>(`/api/market/spread?symbol=${symbol}`),
   safety: () => request<SafetyView>("/api/safety"),

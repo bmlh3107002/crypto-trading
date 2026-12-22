@@ -123,6 +123,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/positioning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Positions */
+        get: operations["positions_api_market_positioning_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/rules": {
         parameters: {
             query?: never;
@@ -331,6 +348,22 @@ export interface components {
             /** Used Pct */
             used_pct: number | null;
         };
+        /**
+         * Group
+         * @enum {string}
+         */
+        Group: "FUNDING" | "OPEN_INTEREST" | "GLOBAL_ACCOUNT" | "TOP_ACCOUNT" | "TOP_POSITION";
+        /** GroupOut */
+        GroupOut: {
+            /** Error */
+            error: string | null;
+            group: components["schemas"]["Group"];
+            /** Last At */
+            last_at: string | null;
+            /** Missing */
+            missing: number;
+            status: components["schemas"]["SourceStatus"];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -381,6 +414,37 @@ export interface components {
         PasswordIn: {
             /** Password */
             password: string;
+        };
+        /**
+         * PositioningOut
+         * @description Số mới nhất **đã biết** của từng loại; ``None`` = chưa có. Tỷ lệ long là phần trong tổng
+         *     (0–1). ``oi_change_24h``: thay đổi open interest (theo coin) so với đúng 24 giờ trước.
+         */
+        PositioningOut: {
+            /** Funding At */
+            funding_at: string | null;
+            /** Funding Interval Hours */
+            funding_interval_hours: number | null;
+            /** Funding Rate */
+            funding_rate: string | null;
+            /** Funding Unusual */
+            funding_unusual: boolean;
+            /** Global Long */
+            global_long: string | null;
+            /** Groups */
+            groups: components["schemas"]["GroupOut"][];
+            /** Oi Change 24H */
+            oi_change_24h: string | null;
+            /** Open Interest */
+            open_interest: string | null;
+            /** Open Interest Value */
+            open_interest_value: string | null;
+            /** Symbol */
+            symbol: string;
+            /** Top Account Long */
+            top_account_long: string | null;
+            /** Top Position Long */
+            top_position_long: string | null;
         };
         /** QuoteOut */
         QuoteOut: {
@@ -800,6 +864,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LiveView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    positions_api_market_positioning_get: {
+        parameters: {
+            query: {
+                symbol: "BTCUSDT" | "ETHUSDT";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositioningOut"];
                 };
             };
             /** @description Validation Error */

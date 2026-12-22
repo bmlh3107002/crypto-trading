@@ -37,8 +37,8 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
-| ING-08 | Funding rate: lịch sử + kỳ tới | `[ ]` | |
-| ING-09 | Open interest, tỷ lệ long/short | `[ ]` | Kiểm lịch sử Binance cho phép lấy |
+| ING-08 | Funding rate: lịch sử + kỳ tới | `[x]` | `ingestion/positioning.py`, bảng `market_metrics`: 2 năm lịch sử + mark price lúc thu; chu kỳ đọc từ `fundingInfo` (không giả định 8 giờ). Kỳ tới: giá sống (ING-07). `tests/test_positioning.py` |
+| ING-09 | Open interest, tỷ lệ long/short | `[x]` | Cùng chỗ: open interest (coin + USDT), tỷ lệ long của mọi tài khoản / tài khoản lớn / vị thế tài khoản lớn, mỗi giờ. Sàn chỉ cho lấy lại **30 ngày**. Mua / bán chủ động lấy từ nến, không lưu riêng |
 
 ### 1D — Lịch và tin
 
@@ -51,7 +51,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
-| ING-12 | Trạng thái từng nguồn (HEALTHY / STALE / MISSING / INVALID) | `[~]` | Nến: xong (ING-04) — `STALE` khi trễ > 2 phút sau giờ đóng, `INVALID` khi có khoảng thiếu, `MISSING` khi chưa có. Giá sống: xong (ING-07). Bộ lọc sàn: xong (ING-06). Còn: funding / OI, lịch, tin |
+| ING-12 | Trạng thái từng nguồn (HEALTHY / STALE / MISSING / INVALID) | `[~]` | Nến: xong (ING-04) — `STALE` khi trễ > 2 phút sau giờ đóng, `INVALID` khi có khoảng thiếu, `MISSING` khi chưa có. Giá sống: xong (ING-07). Bộ lọc sàn: xong (ING-06). Funding / OI / long-short: xong. Còn: lịch, tin |
 | DSH-02 | Trang **Thị trường**: biểu đồ nến, trạng thái nguồn | `[x]` | `GET /api/market/candles` (nến đã đóng, giá là chuỗi đúng chữ số), `pages/MarketPage.tsx`, `components/chart/` (`lightweight-charts@4.2.1`): BTC / ETH × H1 / H4 / D1, khối lượng, nhãn + banner trạng thái. `tests/test_market_api.py`, `MarketPage.test.tsx`. Funding / OI / giá sống thêm khi có nguồn |
 
 ## Case
@@ -73,8 +73,10 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | 1-C13 | Hai tiến trình cùng nạp một cặp | Không nhân đôi, không lỗi | `[x]` `tests/test_candles.py` |
 | 1-C14 | WebSocket đứt / đóng băng / quá 24 giờ | Nối lại, vá bằng REST, nguồn báo STALE | `[x]` `binance_gateway/tests/test_stream.py`, `tests/test_live.py`; rút mạng thật 38 giây |
 | 1-C15 | Sàn bảo trì, cặp bị ngừng giao dịch, bộ lọc đổi | Phát hiện, báo rõ, không coi là dữ liệu tốt | `[x]` `tests/test_market_facts.py` (bộ lọc, trạng thái cặp), `test_live.py` + `test_stream.py` (sàn im). Chậm nhất 1 giờ mới biết cặp đổi trạng thái; làn nhanh ở GĐ2 |
-| 1-C16 | Funding bất thường, đổi chu kỳ funding | Lưu đúng giá trị + chu kỳ thật, gắn cờ | `[ ]` |
+| 1-C16 | Funding bất thường, đổi chu kỳ funding | Lưu đúng giá trị + chu kỳ thật, gắn cờ | `[x]` `tests/test_positioning.py`: chu kỳ lạ / không có → không đoán; đổi chu kỳ → theo + log; ≥ 0,1 % một kỳ → nhãn trên giao diện (chưa phải luật giao dịch) |
 | 1-C17 | WebSocket nối được nhưng một luồng im lặng (sai đường dẫn, sàn đổi luồng) | Không coi là khỏe: nối lại, báo lỗi, số của luồng đó thành cũ | `[x]` `binance_gateway/tests/test_stream.py` |
+| 1-C18 | Tắt máy quá 30 ngày (sàn không cho lấy lại open interest, long/short) | Không hỏi quá giới hạn, nạp phần còn lấy được, chỗ mất để trống trong DB; không báo lỗi mãi | `[x]` `tests/test_positioning.py` |
+| 1-C19 | Sàn / tài liệu ghi lẫn trường long và short, mốc đầu giờ và cuối giờ | Kiểm chéo long + short = 1 và long / short = tỷ lệ sàn trả; lệch → không nhận | `[x]` `tests/test_positioning.py` |
 
 ## Gate GĐ1
 
@@ -144,3 +146,14 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 - **Đột biến:** 22/22 (lần đầu "sàn này lỗi chặn sàn kia" sống vì sàn lỗi đứng cuối danh sách trong test → sửa test).
 - Sửa test sao lưu "cắt đuôi file": cắt theo % lấn vào mục lục khi thêm bảng → cắt cố định 24 byte. Hành vi hệ thống không đổi.
 - Kết quả: backend 929 passed, frontend 66 + build, gateway 97, ruff sạch.
+
+### 2026-12-22 — ING-08, ING-09: funding, open interest, long/short
+
+- **Đo thật trước khi viết:** `/futures/data/*` chỉ lấy lại được 30 ngày (xa hơn → HTTP 400, `-1130`); funding lấy được ≥ 2 năm, giờ thu lệch tối đa 16 ms so với giờ tròn.
+- **Bẫy lệch một giờ:** mốc của open interest và long/short là **cuối** giờ, của `takerlongshortRatio` là **đầu** giờ. So 300 giờ mỗi cặp: số mua / bán chủ động trùng `taker_buy_volume` của nến, chỉ lệch nhỏ ở một phần số giờ → không lưu nguồn thứ hai.
+- Tài liệu Binance mô tả lẫn `longAccount` / `shortAccount` → không tin tên trường, kiểm bằng phép tính (1-C19).
+- **`available_at`:** số nhận trực tiếp = lúc nhận. Lịch sử nạp lần đầu = mốc + 1 giờ (không biết ngày xưa sàn công bố lúc nào; với bot H1, trễ 1 giờ chắc chắn không nhìn trước).
+- **Chạy thật:** 15.840 số, không thiếu giờ nào; script riêng tải lại 4.300 số so từng chữ số: lệch 0.
+- **Đột biến:** 20/20 (lần đầu 2 sống: tổng long + short, lùi khi lỗi → siết test).
+- **Giới hạn:** chu kỳ funding rút ngắn (vd. 8 → 4 giờ) mà thiếu một kỳ thì không tự nhận ra là thiếu. Nhãn "cao bất thường" (0,1 %) chỉ để hiển thị; ngưỡng dùng cho phân tích quyết ở GĐ3.
+- Kết quả: backend 966 passed, gateway 99, frontend 68 + build, ruff sạch.

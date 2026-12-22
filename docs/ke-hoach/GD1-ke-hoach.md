@@ -6,6 +6,6 @@ Chi tiết việc và case: [`../giai-doan/GD1-du-lieu-vao.md`](../giai-doan/GD1
 - [x] Bước 2 — Chạy trong backend + trang Thị trường: ING-04, DSH-02, ING-12 (phần nến; các nguồn khác thêm dần ở bước 3–6)
 - [x] Bước 3 — WebSocket kline, bid/ask, mark price: ING-05, ING-07
 - [x] Bước 4 — Bộ lọc sàn: ING-06; thêm ING-13 (chênh lệch mỗi phút)
-- [ ] Bước 5 — Funding, open interest, long/short: ING-08, ING-09
+- [x] Bước 5 — Funding, open interest, long/short: ING-08, ING-09
 - [ ] Bước 6 — Lịch kinh tế, tin chính thức: ING-10, ING-11
 - [ ] Bước 7 — Chạy ≥ 5 ngày trên máy thật, Gate
