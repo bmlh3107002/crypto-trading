@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/analysis/regime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Regime View */
+        get: operations["regime_view_api_analysis_regime_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analysis/technical": {
         parameters: {
             query?: never;
@@ -832,6 +849,83 @@ export interface components {
             /** Spread Bps */
             spread_bps: string;
         };
+        /** RegimeFeatures */
+        RegimeFeatures: {
+            /** Adx14 */
+            adx14: number;
+            /** Atr14 */
+            atr14: number;
+            /** Atr Pct */
+            atr_pct: number;
+            /** Bars In Direction */
+            bars_in_direction: number | null;
+            /** Bars In Regime */
+            bars_in_regime: number;
+            /** Close */
+            close: number;
+            /** Direction */
+            direction: ("UP" | "DOWN") | null;
+            /** Direction Since */
+            direction_since: string | null;
+            /** Minus Di */
+            minus_di: number;
+            /** Near Threshold */
+            near_threshold: boolean;
+            /** Plus Di */
+            plus_di: number;
+            /** Previous Regime */
+            previous_regime: ("TREND" | "RANGE" | "HIGH_VOL") | null;
+            /**
+             * Regime
+             * @enum {string}
+             */
+            regime: "TREND" | "RANGE" | "HIGH_VOL";
+            /** Regime Since */
+            regime_since: string | null;
+            /** Vol Ratio */
+            vol_ratio: number;
+        };
+        /** RegimeView */
+        RegimeView: {
+            /** As Of */
+            as_of?: string | null;
+            /**
+             * Bars
+             * @default 0
+             */
+            bars: number;
+            /** Computed At */
+            computed_at?: string | null;
+            /**
+             * Data Quality
+             * @default 0
+             */
+            data_quality: number;
+            /**
+             * Drivers
+             * @default []
+             */
+            drivers: string[];
+            /** Expires At */
+            expires_at?: string | null;
+            features?: components["schemas"]["RegimeFeatures"] | null;
+            /**
+             * Quality Flags
+             * @default []
+             */
+            quality_flags: string[];
+            /**
+             * Risk Flags
+             * @default []
+             */
+            risk_flags: string[];
+            status: components["schemas"]["SourceStatus"];
+            /** Symbol */
+            symbol: string;
+            timeframe: components["schemas"]["Timeframe"];
+            /** Version */
+            version: string;
+        };
         /**
          * RulesOut
          * @description Bộ lọc của một sàn. Chỉ dùng được khi ``status`` = HEALTHY.
@@ -1082,10 +1176,7 @@ export interface components {
             /** Vol Ratio */
             vol_ratio: number;
         };
-        /**
-         * TechnicalView
-         * @description ``status`` khác HEALTHY → không được dùng; ``features`` nếu có chỉ là số cũ.
-         */
+        /** TechnicalView */
         TechnicalView: {
             /** As Of */
             as_of?: string | null;
@@ -1161,6 +1252,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    regime_view_api_analysis_regime_get: {
+        parameters: {
+            query: {
+                symbol: "BTCUSDT" | "ETHUSDT";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegimeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     technical_view_api_analysis_technical_get: {
         parameters: {
             query: {

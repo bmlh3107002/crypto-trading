@@ -1,4 +1,4 @@
-"""ANA-02 (case 3-C11..C13): kết quả phân tích mới nhất, kèm trạng thái tại lúc hỏi."""
+"""ANA-02, REG-01 (case 3-C11..C13): kết quả phân tích mới nhất, kèm trạng thái tại lúc hỏi."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from crypto_trading.analysts import regime
 from crypto_trading.analysts.technical import ANALYST, VERSION
 from crypto_trading.api.analysis import router
 from crypto_trading.api.app import create_app
@@ -15,6 +16,7 @@ from crypto_trading.common.enums import BinanceEnv
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
 from crypto_trading.orchestrator.jobs import JobRow, JobState
 from crypto_trading.storage.job_log import JobLogStore
+from tests import test_regime
 from tests.test_auth import HASH, PASSWORD, URL
 from tests.test_technical import NOW, H, T, run, walk
 
@@ -34,8 +36,8 @@ class Rig:
         assert self.jobs.write(JobRow(f"j{self.n}", f"e{self.n}", job_type, version, state, 1,
                                       self.now, None if ok else "X", result if ok else None))
 
-    def get(self, symbol="BTCUSDT"):
-        r = self.client.get("/api/analysis/technical", params={"symbol": symbol})
+    def get(self, symbol="BTCUSDT", name="technical"):
+        r = self.client.get(f"/api/analysis/{name}", params={"symbol": symbol})
         assert r.status_code == 200
         return r.json()
 
@@ -121,14 +123,47 @@ def test_latest_of_this_pair_and_this_version_only(x):
     assert x.get()["computed_at"] == "2026-12-22T09:02:22Z"
 
 
-def test_unknown_pair_is_refused(x):
-    assert x.client.get("/api/analysis/technical?symbol=DOGEUSDT").status_code == 422
+def save_regime(x, rows, **over):
+    o = test_regime.run(rows)
+    x.save(o.model_dump(mode="json") | over, job_type=regime.ANALYST, version=regime.VERSION)
+    return o
 
 
-def test_running_app_needs_login(pg_repo):
+def test_regime_is_its_own_result(x):
+    x.save(out())
+    assert x.get(name="regime")["status"] == "MISSING"  # không lấy nhầm của bản phân tích khác
+    o = save_regime(x, test_regime.walk())
+    d = x.get(name="regime")
+    assert (d["status"], d["version"], d["bars"], d["as_of"], d["timeframe"]) == (
+        "HEALTHY", "regime-2", regime.WINDOW, "2026-12-22T09:00:00Z", "1h")
+    assert d["drivers"] == list(o.drivers)
+    dates = ("regime_since", "direction_since")
+    assert {k: v and v.replace("Z", "+00:00") if k in dates else v
+            for k, v in d["features"].items()} == o.features
+    assert x.get()["version"] == VERSION
+
+
+def test_regime_expires_and_never_falls_back(x):
+    save_regime(x, test_regime.walk())
+    x.now = T + H + 2 * MIN
+    assert x.get(name="regime")["status"] == "STALE"
+    x.now = NOW
+    save_regime(x, test_regime.walk()[1:])
+    d = x.get(name="regime")
+    assert (d["status"], d["features"], d["drivers"]) == (
+        "INVALID", None, ["INSUFFICIENT_HISTORY"])
+
+
+@pytest.mark.parametrize("name", ["technical", "regime"])
+def test_unknown_pair_is_refused(x, name):
+    assert x.client.get(f"/api/analysis/{name}?symbol=DOGEUSDT").status_code == 422
+
+
+@pytest.mark.parametrize("name", ["technical", "regime"])
+def test_running_app_needs_login(pg_repo, name):
     cfg = load_auth_config({PASSWORD_HASH_VAR: HASH, PUBLIC_URL_VAR: URL})
     app = create_app(pg_repo, cfg, binance_env=BinanceEnv.TESTNET, disk_paths=())
-    path = "/api/analysis/technical?symbol=BTCUSDT"
+    path = f"/api/analysis/{name}?symbol=BTCUSDT"
     with TestClient(app, base_url=URL, headers={"Origin": URL}) as c:
         assert c.get(path).status_code == 401
         c.post("/api/auth/login", json={"password": PASSWORD})

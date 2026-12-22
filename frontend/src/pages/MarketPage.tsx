@@ -7,6 +7,7 @@ import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/StateView";
 import { PositioningCard } from "../components/market/PositioningCard";
+import { RegimeCard } from "../components/market/RegimeCard";
 import { TechnicalCard } from "../components/market/TechnicalCard";
 import { RulesCard } from "../components/market/RulesCard";
 import { usePolling } from "../hooks/usePolling";
@@ -68,6 +69,7 @@ export function MarketPage({ status, theme }: { status: Status | null; theme: Th
         {/* key: đổi cặp / khung → dựng lại hoàn toàn, phản hồi cũ về trễ không thể hiện dưới tên mới */}
         <ChartPanel key={`${symbol}-${tf}`} symbol={symbol} tf={tf} theme={theme} />
       </Card>
+      <RegimeCard key={`g-${symbol}`} symbol={symbol} />
       <TechnicalCard key={`t-${symbol}`} symbol={symbol} />
       <PositioningCard key={`p-${symbol}`} symbol={symbol} />
       <RulesCard key={symbol} symbol={symbol} />

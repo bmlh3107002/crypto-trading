@@ -27,7 +27,6 @@ from crypto_trading.common.enums import SourceStatus, Timeframe
 from crypto_trading.contracts.analyst import AnalystOutput
 from crypto_trading.contracts.candle import DELTAS, Candle, CandleFlag
 from crypto_trading.orchestrator.events import EventType
-from crypto_trading.orchestrator.handlers import build_handlers
 from crypto_trading.orchestrator.jobs import JobRunner, JobState
 from crypto_trading.orchestrator.replay import replay
 from crypto_trading.orchestrator.scanner import EventScanner
@@ -398,9 +397,13 @@ def world(pg_repo):
     return pg_repo, store
 
 
+def only_technical(repo):
+    return (technical_handler(CandleStore(repo)),)
+
+
 def tick(repo, now):
     events, jobs = EventLogStore(repo), JobLogStore(repo)
-    runner = JobRunner(jobs, events, build_handlers(repo), clock=lambda: now)
+    runner = JobRunner(jobs, events, only_technical(repo), clock=lambda: now)
     EventScanner(events, runner, clock=lambda: now).run_once()
     runner.run_once()
     return [r for r in jobs.latest([e.event_id for e in events.read(
@@ -416,7 +419,7 @@ def test_new_h1_candle_runs_once_and_replays_identically(world):
     assert [c["status"] for c in o.features["higher"]] == ["HEALTHY"] * 2
     assert o.usable_at(NOW) and o.input["last_open"] == (T - H).isoformat()
     assert tick(repo, NOW + timedelta(minutes=1)) == [r]
-    rep = replay(repo, build_handlers(repo), now=NOW + H)
+    rep = replay(repo, only_technical(repo), now=NOW + H)
     assert (rep.jobs, rep.problems) == (1, [])
 
 
@@ -426,7 +429,7 @@ def test_later_data_never_changes_a_past_result(world):
     # Sàn sửa nến cũ và có nến mới: kết quả tính lại tại giờ cũ không đổi.
     store.ingest(S, [row(T - 2 * H, close="100.9"), row(T)], server_time=T + H,
                  ingested_at=T + H + 20 * SEC, backfill=False)
-    (h,) = build_handlers(repo)
+    (h,) = only_technical(repo)
     events = EventLogStore(repo).read(as_of=NOW, since=NOW - H)
     assert h.run(events[0], NOW).items() == before.items()
     later = h.run(events[0], T + H + 30 * SEC)
@@ -459,7 +462,7 @@ def test_late_h4_candle_triggers_another_run_with_the_full_picture(world):
     last = jobs.last_result("TECHNICAL", VERSION, "BTCUSDT")
     assert [c["status"] for c in last["features"]["higher"]] == ["HEALTHY"] * 2
     assert last["quality_flags"] == [] and last["as_of"] == "2026-12-22T12:00:00Z"
-    rep = replay(repo, build_handlers(repo), now=noon + H)
+    rep = replay(repo, only_technical(repo), now=noon + H)
     assert (rep.jobs, rep.problems) == (3, [])
 
 

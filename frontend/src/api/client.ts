@@ -14,6 +14,7 @@ export type BlockSpan = components["schemas"]["BlockSpanOut"];
 export type OrchestratorView = components["schemas"]["OrchestratorView"];
 export type OrchestratorJob = components["schemas"]["JobOut"];
 export type TechnicalView = components["schemas"]["TechnicalView"];
+export type RegimeView = components["schemas"]["RegimeView"];
 export type TechnicalLevel = components["schemas"]["LevelOut"];
 export type LiveView = components["schemas"]["LiveView"];
 export type Timeframe = components["schemas"]["Timeframe"];
@@ -102,6 +103,7 @@ export const api = {
     request<LiveView>(`/api/market/live?symbol=${symbol}&timeframe=${timeframe}`),
   positioning: (symbol: string) => request<PositioningOut>(`/api/market/positioning?symbol=${symbol}`),
   technical: (symbol: string) => request<TechnicalView>(`/api/analysis/technical?symbol=${symbol}`),
+  regime: (symbol: string) => request<RegimeView>(`/api/analysis/regime?symbol=${symbol}`),
   rules: (symbol: string) => request<RulesOut[]>(`/api/market/rules?symbol=${symbol}`),
   spread: (symbol: string) => request<SpreadOut>(`/api/market/spread?symbol=${symbol}`),
   calendar: () => request<CalendarOut>("/api/official/calendar?days=30"),

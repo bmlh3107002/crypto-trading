@@ -1662,6 +1662,246 @@
         "title": "QuoteOut",
         "type": "object"
       },
+      "RegimeFeatures": {
+        "properties": {
+          "adx14": {
+            "title": "Adx14",
+            "type": "number"
+          },
+          "atr14": {
+            "title": "Atr14",
+            "type": "number"
+          },
+          "atr_pct": {
+            "title": "Atr Pct",
+            "type": "number"
+          },
+          "bars_in_direction": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bars In Direction"
+          },
+          "bars_in_regime": {
+            "title": "Bars In Regime",
+            "type": "integer"
+          },
+          "close": {
+            "title": "Close",
+            "type": "number"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "UP",
+                  "DOWN"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "direction_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction Since"
+          },
+          "minus_di": {
+            "title": "Minus Di",
+            "type": "number"
+          },
+          "near_threshold": {
+            "title": "Near Threshold",
+            "type": "boolean"
+          },
+          "plus_di": {
+            "title": "Plus Di",
+            "type": "number"
+          },
+          "previous_regime": {
+            "anyOf": [
+              {
+                "enum": [
+                  "TREND",
+                  "RANGE",
+                  "HIGH_VOL"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Regime"
+          },
+          "regime": {
+            "enum": [
+              "TREND",
+              "RANGE",
+              "HIGH_VOL"
+            ],
+            "title": "Regime",
+            "type": "string"
+          },
+          "regime_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regime Since"
+          },
+          "vol_ratio": {
+            "title": "Vol Ratio",
+            "type": "number"
+          }
+        },
+        "required": [
+          "close",
+          "regime",
+          "direction",
+          "near_threshold",
+          "bars_in_regime",
+          "regime_since",
+          "previous_regime",
+          "bars_in_direction",
+          "direction_since",
+          "adx14",
+          "plus_di",
+          "minus_di",
+          "atr14",
+          "atr_pct",
+          "vol_ratio"
+        ],
+        "title": "RegimeFeatures",
+        "type": "object"
+      },
+      "RegimeView": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "bars": {
+            "default": 0,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "data_quality": {
+            "default": 0,
+            "title": "Data Quality",
+            "type": "number"
+          },
+          "drivers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "features": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RegimeFeatures"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quality_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Quality Flags",
+            "type": "array"
+          },
+          "risk_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "timeframe": {
+            "$ref": "#/components/schemas/Timeframe"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "timeframe",
+          "version",
+          "status"
+        ],
+        "title": "RegimeView",
+        "type": "object"
+      },
       "RulesOut": {
         "description": "Bộ lọc của một sàn. Chỉ dùng được khi ``status`` = HEALTHY.",
         "properties": {
@@ -2361,7 +2601,6 @@
         "type": "object"
       },
       "TechnicalView": {
-        "description": "``status`` khác HEALTHY → không được dùng; ``features`` nếu có chỉ là số cũ.",
         "properties": {
           "as_of": {
             "anyOf": [
@@ -2536,6 +2775,52 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/analysis/regime": {
+      "get": {
+        "operationId": "regime_view_api_analysis_regime_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "enum": [
+                "BTCUSDT",
+                "ETHUSDT"
+              ],
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegimeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Regime View",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
     "/api/analysis/technical": {
       "get": {
         "operationId": "technical_view_api_analysis_technical_get",

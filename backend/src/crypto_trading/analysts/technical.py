@@ -88,15 +88,16 @@ def structure(swings: Sequence[Swing]) -> str:
     return "MIXED"
 
 
-def problems(rows: Sequence[Candle], tf: Timeframe,
-             last_due: datetime) -> list[tuple[str, SourceStatus]]:
-    """Lý do không được phân tích trên các nến này. ``last_due``: giờ mở của nến phải có."""
+def problems(rows: Sequence[Candle], tf: Timeframe, last_due: datetime,
+             need: int = WINDOW) -> list[tuple[str, SourceStatus]]:
+    """Lý do không được phân tích trên các nến này. ``last_due``: giờ mở của nến phải có;
+    ``need``: số nến tối thiểu."""
     if not rows:
         return [("NO_CANDLES", SourceStatus.MISSING)]
     out, step = [], DELTAS[tf]
     if rows[-1].open_time < last_due:
         out.append(("STALE_INPUT", SourceStatus.STALE))
-    if len(rows) < WINDOW:
+    if len(rows) < need:
         out.append(("INSUFFICIENT_HISTORY", SourceStatus.INVALID))
     if any(b.open_time - a.open_time != step for a, b in zip(rows, rows[1:], strict=False)):
         out.append(("MISSING_CANDLES", SourceStatus.INVALID))
@@ -106,6 +107,17 @@ def problems(rows: Sequence[Candle], tf: Timeframe,
         if run == FROZEN_RUN:
             out.append(("FROZEN_PRICE", SourceStatus.INVALID))
             break
+    return out
+
+
+def quality_flags(rows: Sequence[Candle]) -> list[str]:
+    """Nến lạ: vẫn phân tích được nhưng phải nói ra."""
+    out = []
+    ranges = [float(c.high) - float(c.low) for c in rows]
+    if max(ranges[-EXTREME_BARS:]) >= EXTREME_RANGE * median(ranges):
+        out.append("EXTREME_BAR")
+    if any(CandleFlag.ZERO_VOLUME in c.flags for c in rows):
+        out.append("ZERO_VOLUME")
     return out
 
 
@@ -193,7 +205,6 @@ def analyze(rows: Sequence[Candle], higher: Mapping[Timeframe, Sequence[Candle]]
         return AnalystOutput(**base, status=bad[0][1], data_quality=0,
                              drivers=tuple(code for code, _ in bad))
 
-    highs, lows = [float(c.high) for c in rows], [float(c.low) for c in rows]
     closes = [float(c.close) for c in rows]
     t = trend_of(rows)
     a, close, r = t.atrs[-1], closes[-1], rsi(closes)[-1]
@@ -212,14 +223,9 @@ def analyze(rows: Sequence[Candle], higher: Mapping[Timeframe, Sequence[Candle]]
     def near(level: dict[str, Any] | None, edge: str) -> dict[str, Any] | None:
         return level and level | {"distance_atr": round(abs(close - level[edge]) / a, 2)}
 
-    risk, quality = [], []
+    risk, quality = [], quality_flags(rows)
     if vol_ratio >= HIGH_VOL_RATIO:
         risk.append("HIGH_VOLATILITY")
-    ranges = [h - lo for h, lo in zip(highs, lows, strict=True)]
-    if max(ranges[-EXTREME_BARS:]) >= EXTREME_RANGE * median(ranges):
-        quality.append("EXTREME_BAR")
-    if any(CandleFlag.ZERO_VOLUME in c.flags for c in rows):
-        quality.append("ZERO_VOLUME")
     if any(c["trend"] is None for c in context):
         quality.append("HIGHER_TF_UNKNOWN")
 

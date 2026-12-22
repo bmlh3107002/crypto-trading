@@ -1,6 +1,6 @@
 """Chỉ báo kỹ thuật thuần (TEC-01). Tính bằng float: chỉ để mô tả, không dùng cho giá đặt lệnh.
 
-Nguồn: gold_trading@72b7dd2 ``analysts/indicators.py`` (EMA, RSI, ATR).
+Nguồn: gold_trading@72b7dd2 ``analysts/indicators.py`` (EMA, RSI, ATR, ADX).
 
 Quy ước: kết quả cùng độ dài với input; vị trí chưa đủ dữ liệu (warm-up) là ``None``.
 """
@@ -89,3 +89,43 @@ def atr(
         prev = (prev * (period - 1) + tr[i]) / period
         out[i] = prev
     return out
+
+
+def adx(
+    highs: Sequence[float], lows: Sequence[float], closes: Sequence[float], period: int = 14
+) -> tuple[list[float | None], list[float | None], list[float | None]]:
+    """ADX Wilder → ``(adx, +DI, −DI)``.
+
+    - +DM = H − H₋₁ nếu lớn hơn L₋₁ − L và > 0, ngược lại 0; −DM đối xứng.
+    - ±DI = 100 · ±DM / TR, cả ba làm mượt Wilder như ``atr``; giá trị đầu ở chỉ số ``period``.
+    - DX = 100 · |+DI − −DI| / (+DI + −DI), tổng 0 → 0. ADX đầu = trung bình ``period`` DX đầu (chỉ
+      số ``2·period − 1``), sau đó làm mượt Wilder.
+    """
+    trs = atr(highs, lows, closes, period)
+    n = len(trs)
+    up, down = [0.0] * n, [0.0] * n
+    for i in range(1, n):
+        u, d = highs[i] - highs[i - 1], lows[i - 1] - lows[i]
+        up[i] = u if u > d and u > 0 else 0.0
+        down[i] = d if d > u and d > 0 else 0.0
+    out: list[float | None] = [None] * n
+    plus, minus = list(out), list(out)
+    if n <= period:
+        return out, plus, minus
+    p, m = sum(up[1 : period + 1]) / period, sum(down[1 : period + 1]) / period
+    dx = []
+    for i in range(period, n):
+        if i > period:
+            p = (p * (period - 1) + up[i]) / period
+            m = (m * (period - 1) + down[i]) / period
+        tr = trs[i]
+        plus[i], minus[i] = (100 * p / tr, 100 * m / tr) if tr else (0.0, 0.0)
+        dx.append(100 * abs(p - m) / (p + m) if p + m > 0 else 0.0)
+    if len(dx) < period:
+        return out, plus, minus
+    prev = sum(dx[:period]) / period
+    out[2 * period - 1] = prev
+    for i in range(2 * period, n):
+        prev = (prev * (period - 1) + dx[i - period]) / period
+        out[i] = prev
+    return out, plus, minus

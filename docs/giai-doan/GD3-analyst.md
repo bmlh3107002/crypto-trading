@@ -19,7 +19,7 @@
 | TEC-02 | Cổng chất lượng nến trước khi phân tích | `[x]` | `analysts/technical.py::problems` |
 | TEC-03 | Xu hướng, cấu trúc, đỉnh/đáy, hỗ trợ/kháng cự trên H1 | `[x]` | `analysts/technical.py::analyze`, job `TECHNICAL` |
 | TEC-04 | Bối cảnh khung lớn H4, D1 | `[x]` | `analysts/technical.py::higher_context`, `alignment`; ô "Xu hướng khung lớn" trong thẻ |
-| REG-01 | Regime: xu hướng / đi ngang / biến động cao | `[ ]` | |
+| REG-01 | Regime: xu hướng / đi ngang / biến động cao | `[x]` | `analysts/regime.py`, job `REGIME`, `GET /api/analysis/regime`, `RegimeCard.tsx`. [`06-trang-thai-thi-truong.md`](../thiet-ke/06-trang-thai-thi-truong.md) |
 | EVT-01 | Sự kiện: tin sắp ra, mức quan trọng | `[ ]` | Dùng lại lịch và cách xếp loại của DEC-20 |
 | POS-01 | Vị thế: funding, open interest, long/short | `[ ]` | |
 | NWS-01 | Tin tức | `[ ]` | Chọn cách làm và chi phí: hỏi người dùng |
@@ -43,6 +43,9 @@
 | 3-C13 | Chưa có kết quả; lỗi tải; kết quả của phiên bản khác | Nói rõ từng trường hợp; không dùng kết quả phiên bản khác | `[x]` như trên |
 | 3-C14 | Nến H4 / D1 vừa đóng chưa về, thiếu, hoặc chưa đủ lịch sử | Khung đó "chưa biết", không dùng nến trước, không bao giờ nói H1 thuận khung lớn; phần H1 vẫn dùng được | `[x]` `tests/test_technical.py` |
 | 3-C15 | Nến H4 về trước hoặc sau nến H1 cùng giờ | Không nhìn trước; tự chạy lại để kết quả cuối đủ cả ba khung | `[x]` như trên |
+| 3-C16 | ADX hoặc biến động dao động quanh ngưỡng | Có vùng đệm, nhãn không nhảy qua lại; báo sát ngưỡng | `[x]` `tests/test_regime.py` |
+| 3-C17 | Giá vừa quay đầu, nhãn vẫn là xu hướng, +DI và −DI gần bằng nhau | Ghi "chưa rõ hướng", không chọn bừa | `[x]` như trên, `RegimeCard.test.tsx` |
+| 3-C18 | Trạng thái có từ hơn 7 ngày trước | Không ghi mốc bắt đầu, không đoán | `[x]` như trên |
 
 ## Gate GĐ3
 
@@ -51,6 +54,18 @@
 3. Gate GĐ0, GĐ1, GĐ2 đã đóng; người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-22 — Bước 4: REG-01, trạng thái thị trường
+
+- **Nguồn:** `gold_trading@72b7dd2` `analysts/regime.py`, hàm `adx` trong `analysts/indicators.py`. Khác và lý do: [`06-trang-thai-thi-truong.md`](../thiet-ke/06-trang-thai-thi-truong.md).
+- **Đo trước khi đặt ngưỡng:** ADX ≥ 25 chiếm 50 % thời gian cả trên nến thật lẫn nến xáo trộn, và 24 giờ sau giá đi tiếp chỉ 50,0 % (BTC) / 47,2 % (ETH). Nhãn "có xu hướng" vì vậy chỉ tả quá khứ; thẻ ghi rõ điều này. Riêng biến động cao thì thường còn kéo dài.
+- **Lỗi tự tìm ra trên kết quả thật đầu tiên:** `regime-1` ghi BTC "đi lên" khi +DI và −DI gần bằng nhau → `regime-2` chỉ nói hướng khi đủ rõ. Hai kết quả `regime-1` trong DB dev giữ nguyên, `ct-replay` bỏ qua.
+- **Kiểm:** 10.850 cửa sổ thật khớp 100 % cách tính độc lập bằng pandas (nhãn, hướng, thời gian kéo dài, trạng thái trước). Đột biến backend 87/88 (kiểu còn lại tương đương), giao diện 25/25. Xem trên bản chạy thử 4 tình huống, khổ 375 px không tràn ngang.
+- Tách khung thẻ chung `AnalysisCard.tsx` cho các bản phân tích sau.
+
+### 2026-12-22 — Kiểm lại TEC-04 trên Docker dev
+
+- Nến 10:00 UTC: job `TECHNICAL` tự chạy lúc 10:00:27, BTC và ETH `SUCCEEDED`, `HEALTHY`, không cờ. `ct-replay`: 6 job tính lại, ĐẠT.
 
 ### 2026-12-22 — Bước 3: TEC-04, xu hướng H4 và D1
 

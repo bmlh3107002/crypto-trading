@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from crypto_trading.analysts.regime import regime_handler
 from crypto_trading.analysts.technical import technical_handler
 from crypto_trading.orchestrator.jobs import Handler
 from crypto_trading.storage.candles import CandleStore
@@ -9,4 +10,5 @@ from crypto_trading.storage.repository import SqlRepository
 
 
 def build_handlers(repo: SqlRepository) -> tuple[Handler, ...]:
-    return (technical_handler(CandleStore(repo)),)
+    candles = CandleStore(repo)
+    return (technical_handler(candles), regime_handler(candles))
