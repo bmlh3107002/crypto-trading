@@ -191,3 +191,18 @@
 - **Đã xem:** bản thử với bộ xử lý giả (xong, hỏng, treo) trên bản sao nhật ký thật, cả khổ điện thoại, không tràn ngang.
 - **Giới hạn:** việc hỏng đang chờ giờ thử lại không tính vào "đang chờ" mà hiện ở "Việc gần đây". Việc quá 2 ngày bị bỏ thì biến khỏi "đang chờ", không có dòng nào ghi lại.
 - Kết quả: backend 1303 passed, frontend 91 + build, ruff sạch.
+
+### 2026-12-22 — FAST-03: đo chênh lệch lần đầu (chưa đủ để chốt ngưỡng)
+
+- **Dữ liệu:** `spread_minutes`, sàn thật, 11:12–14:58 giờ Việt Nam, 186 phút (BTC) và 187 phút (ETH) trong 227 phút (thiếu các lúc dựng lại Docker). Không có lần ra tin hay giá chạy mạnh nào.
+
+| Phần vạn của giá | BTC | ETH |
+| --- | --- | --- |
+| Bình thường (trung vị) | 0,022 | 0,068 |
+| Trung vị của phút rộng nhất | 0,022 | 0,069 |
+| Mẫu rộng nhất | 1,98 | 3,43 |
+| Số phút có mẫu ≥ 1 | 1 | 3 |
+
+- **Nhận xét:** bình thường chênh lệch bằng đúng một bước giá. Các lần giãn chỉ kéo dài cỡ 1–2 mẫu (khoảng 1 giây), chưa có phút nào giãn kéo dài. Chặn theo từng mẫu sẽ bật / tắt liên tục → nên xét trung vị của vài giây.
+- **Chưa đề xuất chốt:** ngưỡng cần số đo lúc thị trường xấu, mà mẫu này không có.
+- **Nguồn lịch sử tìm được** (sửa nhận định ở GĐ1 rằng chưa thấy nguồn nào): `data.binance.vision`, `futures/um/daily/bookTicker`, 320 file mỗi cặp, 16/05/2023 → 30/03/2024, khoảng 50–390 MB mỗi file. Mới xem danh mục, chưa tải. Dữ liệu cũ hơn 2 năm, chỉ dùng để tham khảo mức giãn lúc có tin.
