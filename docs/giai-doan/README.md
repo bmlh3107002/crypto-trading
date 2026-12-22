@@ -44,8 +44,8 @@ Mã **không bao giờ đổi hoặc dùng lại**. Việc bị bỏ giữ dòng
 
 | GĐ | Tên | Trạng thái |
 | --- | --- | --- |
-| 0 | Nền móng: monorepo, contract, DB TimescaleDB + Alembic, Docker song song bot vàng, CI TimescaleDB thật, đăng nhập một mật khẩu, khóa API, Safety/Mode/kill switch, sao lưu | `[~]` (tài liệu xong 2026-12-14, bắt đầu code) |
-| 1 | Dữ liệu vào: kline REST + WS (BTCUSDT, ETHUSDT), mark price, order book/spread, funding, open interest, long/short ratio, `exchangeInfo` (bộ lọc), lịch kinh tế Mỹ, tin tức; trạng thái nguồn; point-in-time; bảo trì sàn | `[ ]` |
+| 0 | Nền móng: monorepo, contract, DB TimescaleDB + Alembic, Docker song song bot vàng, CI TimescaleDB thật, đăng nhập một mật khẩu, khóa API, Safety/Mode/kill switch, sao lưu | `[~]` (code xong 2026-12-17, còn Gate trên máy Windows) |
+| 1 | Dữ liệu vào: kline REST + WS (BTCUSDT, ETHUSDT), mark price, order book/spread, funding, open interest, long/short ratio, `exchangeInfo` (bộ lọc), lịch kinh tế Mỹ, tin tức; trạng thái nguồn; point-in-time; bảo trì sàn | `[~]` |
 | 2 | Event Orchestrator + làn nhanh (biến động mạnh, spread giãn, funding bất thường, sàn bảo trì, WS đóng băng) | `[ ]` |
 | 3 | Analyst bản luật: kỹ thuật, regime, sự kiện, vị thế (funding/OI/LS), tin tức | `[ ]` |
 | 4 | Snapshot → Quality Gate → Fusion → MarketView | `[ ]` |
@@ -59,5 +59,6 @@ Mã **không bao giờ đổi hoặc dùng lại**. Việc bị bỏ giữ dòng
 ## File theo giai đoạn
 
 - [GD0-nen-mong.md](GD0-nen-mong.md)
+- [GD1-du-lieu-vao.md](GD1-du-lieu-vao.md)
 
 (File GĐ sau tạo khi bắt đầu giai đoạn đó.)

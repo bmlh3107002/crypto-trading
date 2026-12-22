@@ -21,13 +21,22 @@ from sqlalchemy import (
     Index,
     Integer,
     MetaData,
+    Numeric,
+    PrimaryKeyConstraint,
     String,
     Table,
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
-from crypto_trading.common.enums import AuditOutcome, LoginOutcome, SafetyState, TradingMode
+from crypto_trading.common.enums import (
+    AuditOutcome,
+    BinanceEnv,
+    LoginOutcome,
+    SafetyState,
+    Timeframe,
+    TradingMode,
+)
 
 metadata = MetaData()
 
@@ -41,6 +50,8 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "mode_changes",
     "audit_log",
     "login_events",
+    "candles",
+    "candle_quarantine",
 )
 
 
@@ -113,3 +124,51 @@ login_events = Table(
     CheckConstraint(_in("outcome", LoginOutcome), name="ck_login_outcome"),
 )
 Index("ix_login_events_at", login_events.c.at)
+
+# --- Nến (ING-01) --------------------------------------------------------------------------------
+# ``env`` nằm trong khóa chính: nến testnet và mainnet không bao giờ trộn (1-C12). Giá NUMERIC (đúng
+# từng chữ số sàn trả). Giá trị đổi → dòng mới với ``revision`` + 1, không sửa dòng cũ.
+# Bảng thường, không phải hypertable: H1/H4/D1 của 2 cặp chỉ ~23.000 dòng mỗi năm.
+candles = Table(
+    "candles",
+    metadata,
+    Column("env", String(16), nullable=False),
+    Column("symbol", String(20), nullable=False),
+    Column("timeframe", String(4), nullable=False),
+    Column("open_time", DateTime(timezone=True), nullable=False),
+    Column("revision", Integer, nullable=False),
+    Column("open", Numeric, nullable=False),
+    Column("high", Numeric, nullable=False),
+    Column("low", Numeric, nullable=False),
+    Column("close", Numeric, nullable=False),
+    Column("volume", Numeric, nullable=False),
+    Column("quote_volume", Numeric, nullable=False),
+    Column("trades", BigInteger, nullable=False),
+    Column("taker_buy_volume", Numeric, nullable=False),
+    Column("taker_buy_quote_volume", Numeric, nullable=False),
+    Column("ingested_at", DateTime(timezone=True), nullable=False),
+    Column("available_at", DateTime(timezone=True), nullable=False),
+    Column("flags", JsonType, nullable=False),
+    PrimaryKeyConstraint("env", "symbol", "timeframe", "open_time", "revision"),
+    CheckConstraint(_in("env", BinanceEnv), name="ck_candles_env"),
+    CheckConstraint(_in("timeframe", Timeframe), name="ck_candles_timeframe"),
+    CheckConstraint("revision >= 0", name="ck_candles_revision"),
+    CheckConstraint(
+        "low > 0 AND low <= open AND low <= close AND high >= open AND high >= close",
+        name="ck_candles_ohlc",
+    ),
+)
+
+candle_quarantine = Table(
+    "candle_quarantine",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    # Dấu vân tay (env, cặp, khung, lý do, nội dung): cùng một dòng hỏng chỉ lưu một lần.
+    Column("fingerprint", String(64), nullable=False, unique=True),
+    Column("received_at", DateTime(timezone=True), nullable=False),
+    Column("env", String(16), nullable=False),
+    Column("symbol", String(20), nullable=False),
+    Column("timeframe", String(4), nullable=False),
+    Column("reason", String(64), nullable=False),
+    Column("raw", JsonType, nullable=False),
+)

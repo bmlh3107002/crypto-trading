@@ -1,0 +1,97 @@
+# GĐ1 — Dữ liệu vào (BTCUSDT, ETHUSDT)
+
+**Mục tiêu:** có dữ liệu thị trường đúng, đủ, point-in-time để GĐ2–GĐ6 dùng: nến, giá sống, funding, open interest, tỷ lệ long/short, bộ lọc của sàn, lịch kinh tế Mỹ, tin chính thức. Chỉ đọc, **không có đường gửi lệnh**.
+
+## Quyết định
+
+| Mã | Nội dung | Trạng thái |
+| --- | --- | --- |
+| DEC-12 | **Nguồn dữ liệu thị trường.** Đề xuất: dữ liệu phân tích lấy từ endpoint công khai của **MAINNET** (không cần khóa, không liên quan lệnh), kể cả khi `CT_BINANCE_ENV=TESTNET`. Lý do: khối lượng testnet không thật (đo 2026-12-22, cùng một giờ BTCUSDT: testnet 155.884 BTC, mainnet 7.945 BTC). Mỗi bản ghi mang `env`, không bao giờ trộn. Giá testnet chỉ dùng cho khớp lệnh thử ở GĐ9 | **Chờ người dùng xác nhận** |
+| DEC-13 | Bắt đầu GĐ1 khi GĐ0 chỉ còn Gate trên máy Windows (người dùng 2026-12-22: *"t chưa có máy win ở đây, hãy code tiếp đi tối về t sẽ dựng"*). Gate GĐ0 **vẫn mở**, không coi là đã đạt | Đã chốt |
+| DEC-14 | Giữ khung chính **H1** (người dùng xác nhận lại 2026-12-22). Nạp thêm H4, D1 làm bối cảnh; cả ba căn theo UTC | Đã chốt |
+
+## Việc
+
+Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ người dùng.
+
+### 1A — Nến
+
+| Mã | Việc | TT | Ghi chú |
+| --- | --- | --- | --- |
+| BNG-03 | Gateway đọc `/fapi/v1/klines` (chỉ GET, weight theo `limit`) | `[x]` | `BinanceReadClient.klines`: symbol / khung / khoảng kiểm chặt, trả nguyên văn (chuỗi), weight theo `limit`; `binance_gateway/tests/test_gateway.py` |
+| ING-01 | Contract `Candle`, bảng `candles` + `candle_quarantine` chỉ-thêm, giá `NUMERIC` (không float) | `[x]` | `contracts/candle.py`, `storage/schema.py`, migration `0002`. `env` trong khóa chính; CHECK OHLC ở DB; bảng thường (~23.000 dòng / năm, không cần hypertable) |
+| ING-02 | Cửa nạp nến duy nhất: kiểm tra, khử trùng, revision, cách ly | `[x]` | `ingestion/candles.py::plan_ingest` (hàm thuần), `storage/candles.py::ingest` (một transaction, khóa theo chuỗi nến) |
+| ING-03 | Nạp lịch sử, nạp tiếp, vá nến thiếu bằng REST; đọc point-in-time | `[x]` | `ingestion/candle_sync.py`, `CandleStore.read(as_of=…)` / `missing`; lệnh `ct-market sync --env MAINNET\|TESTNET [--days N]` |
+| ING-04 | Vòng chạy trong backend: đồng bộ sau mỗi giờ đóng nến, trạng thái nguồn | `[ ]` | |
+| ING-05 | WebSocket kline (`x = true`), tự nối lại, đổi kết nối trước 24 giờ, đối chiếu REST | `[ ]` | Kiểm lại host WS (SEC-05) |
+
+### 1B — Giá sống và thông tin sàn
+
+| Mã | Việc | TT | Ghi chú |
+| --- | --- | --- | --- |
+| ING-06 | `exchangeInfo`: lưu bộ lọc có phiên bản, phát hiện đổi bộ lọc / đổi trạng thái cặp | `[ ]` | Bộ lọc luôn theo sàn đặt lệnh |
+| ING-07 | Bid/ask + spread sống, mark price | `[ ]` | |
+
+### 1C — Vị thế và dòng tiền
+
+| Mã | Việc | TT | Ghi chú |
+| --- | --- | --- | --- |
+| ING-08 | Funding rate: lịch sử + kỳ tới | `[ ]` | |
+| ING-09 | Open interest, tỷ lệ long/short | `[ ]` | Kiểm lịch sử Binance cho phép lấy |
+
+### 1D — Lịch và tin
+
+| Mã | Việc | TT | Ghi chú |
+| --- | --- | --- | --- |
+| ING-10 | Lịch kinh tế Mỹ (FOMC, CPI, NFP, PCE, GDP) | `[ ]` | Tái dùng nguồn chính thức của bot vàng |
+| ING-11 | Tin chính thức: thông báo Binance (bảo trì, delist), Fed | `[ ]` | |
+
+### 1E — Chung
+
+| Mã | Việc | TT | Ghi chú |
+| --- | --- | --- | --- |
+| ING-12 | Trạng thái từng nguồn (HEALTHY / STALE / MISSING / INVALID) | `[ ]` | |
+| DSH-02 | Trang **Thị trường**: biểu đồ nến, trạng thái nguồn | `[ ]` | |
+
+## Case
+
+| Mã | Tình huống | Hành vi | TT |
+| --- | --- | --- | --- |
+| 1-C01 | Nến chưa đóng (Binance luôn trả kèm nến đang chạy) | Bỏ qua, không lưu; "đã đóng" xét theo **giờ server Binance**, không theo giờ máy | `[x]` `tests/test_candles.py` |
+| 1-C02 | Nến trùng giống hệt | Bỏ qua (idempotent) | `[x]` `tests/test_candles.py` |
+| 1-C03 | Nến đã lưu nay có giá trị khác | Revision mới, giữ bản cũ; đọc quá khứ vẫn thấy bản cũ | `[x]` `tests/test_candles.py` |
+| 1-C04 | Một phản hồi có hai nến cùng giờ nhưng khác giá trị | Cách ly cả hai, không chọn bừa | `[x]` `tests/test_candles.py` |
+| 1-C05 | OHLC sai, giá ≤ 0, NaN, khối lượng âm, lệch khung, `closeTime` sai, thiếu cột | Cách ly kèm lý do | `[x]` `tests/test_candles.py` |
+| 1-C06 | Thiếu nến ở giữa | Tự lấy lại bằng REST; sàn không có → báo thiếu, **không nội suy** | `[x]` `tests/test_candles.py` |
+| 1-C07 | Hệ thống tắt nhiều giờ rồi chạy lại | Nạp bù; `available_at` = lúc nhận thật, không giả là đã biết từ trước | `[x]` `tests/test_candles.py` |
+| 1-C08 | Đứt giữa lúc nạp lịch sử lần đầu | Không ghi gì (một transaction), lần sau nạp lại từ đầu | `[x]` `tests/test_candles.py` |
+| 1-C09 | Nến khối lượng 0 (bảo trì, không có giao dịch) | Lưu + cờ `ZERO_VOLUME` | `[x]` `tests/test_candles.py` |
+| 1-C10 | 429 / 418 / timeout / JSON hỏng khi nạp nến | Dừng lần nạp, không ghi dữ liệu dở; 418 → HALT | `[x]` `tests/test_candles.py` |
+| 1-C11 | Giờ máy chạy nhanh hoặc chậm | Không nhận nhầm nến chưa đóng | `[x]` `tests/test_candles.py` |
+| 1-C12 | Trộn nến testnet với mainnet | Không thể: `env` nằm trong khóa chính | `[x]` `tests/test_candles.py` |
+| 1-C13 | Hai tiến trình cùng nạp một cặp | Không nhân đôi, không lỗi | `[x]` `tests/test_candles.py` |
+| 1-C14 | WebSocket đứt / đóng băng / quá 24 giờ | Nối lại, vá bằng REST, nguồn báo STALE | `[ ]` |
+| 1-C15 | Sàn bảo trì, cặp bị ngừng giao dịch, bộ lọc đổi | Phát hiện, báo rõ, không coi là dữ liệu tốt | `[ ]` |
+| 1-C16 | Funding bất thường, đổi chu kỳ funding | Lưu đúng giá trị + chu kỳ thật, gắn cờ | `[ ]` |
+
+## Gate GĐ1
+
+1. Mọi việc `[x]` (trừ việc người dùng hoãn), mọi case có test, CI xanh.
+2. Trên máy chạy thật: ≥ 5 ngày liên tục, nến H1 của hai cặp không thiếu, đối chiếu REST khớp 100 %.
+3. Rút mạng / tắt máy vài giờ rồi bật lại: tự nạp bù đủ.
+4. Gate GĐ0 đã đóng.
+5. Người dùng xác nhận.
+
+## Nhật ký
+
+### 2026-12-22 — BNG-03, ING-01, ING-02, ING-03: nến qua REST
+
+- **Nguồn:** `gold_trading@72b7dd2` `ingestion/candles.py`, `storage/candles.py` (khử trùng, revision, cách ly, `BACKFILL`). Viết lại theo Binance: `Decimal` / `NUMERIC` thay float; bỏ lịch phiên; H4 / D1 căn UTC.
+- **"Đã đóng" theo giờ server Binance**, đo *trước* khi gọi klines. Dùng giờ máy thì máy chạy nhanh vài giây là nhận nhầm nến đang chạy.
+- **`available_at`:** nến nạp bù sau khi hệ thống tắt = lúc nhận thật. Chỉ lần nạp lịch sử đầu tiên dùng giờ đóng nến (cờ `BACKFILL`), và lần đó ghi trọn trong một transaction để không có lịch sử nạp dở.
+- Không gắn cờ thiếu nến vào từng nến như bot vàng: bảng chỉ-thêm, cờ sẽ sai sau khi vá → khoảng thiếu tính lúc đọc.
+- Dòng cách ly lưu dạng chữ (JSONB không nhận NaN / ký tự NUL) và chỉ lưu một lần theo dấu vân tay.
+- **Chạy thật (mainnet, DB tạm):** 730 ngày × 2 cặp × 3 khung = 45.260 nến, 0 thiếu, 0 cách ly; chạy lần 2 không thêm nến nào. Script riêng tải lại 2.376 nến ngẫu nhiên: lệch 0.
+- **Đột biến:** 22/22 bị bắt.
+- **Giới hạn:** chưa có vòng chạy tự động trong backend (ING-04), nên hiện phải gọi `ct-market sync` bằng tay; chưa hiện trên Dashboard (DSH-02).
+- Kết quả: backend 831 passed (TimescaleDB thật + Docker), gateway 78, ruff sạch.

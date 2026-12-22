@@ -65,6 +65,7 @@ Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_
 - Test API: `TestClient(app, base_url=CT_PUBLIC_URL, headers={"Origin": CT_PUBLIC_URL})`; băm mật khẩu test dùng `n=2**14` cho nhanh.
 - Code gửi lệnh (GĐ9) phải gọi `SafetySupervisor.allows_new_orders()` **ngay trước** khi gửi; không cache kết quả.
 - Ghi chuyển Safety / Mode: luôn đặt `prev_*_id` = sự kiện cuối đã đọc; `StaleStateError` → đọc lại, không ghi đè.
+- Nến: chỉ ghi qua `CandleStore.ingest`, đọc qua `CandleStore.read(as_of=…)`; giá là `Decimal`, không đổi sang float khi tính tiền. "Đã đóng" xét theo giờ server Binance.
 - Client Binance mới trong backend dùng **guard chung theo host** (`build_monitors` trong `api/main.py`), không tự tạo `RateGuard` (418 ở một client phải chặn mọi client cùng host).
 - Luồng nền mới (monitor) nối vào `lifespan` của `create_app`; test khởi động không được gọi mạng thật (patch `check`).
 - Lỗi DB ở route → để `SQLAlchemyError` nổi lên: handler chung trả 503 "CHƯA có hiệu lực", log chỉ loại lỗi.
@@ -81,7 +82,7 @@ docker run -d --name ct-test-db -e POSTGRES_USER=ct -e POSTGRES_PASSWORD=ct_test
 cd backend && CT_TEST_DATABASE_URL=postgresql+psycopg://ct:ct_test_only@127.0.0.1:55432/ct CT_REQUIRE_PG_TESTS=1 uv run pytest -q
 ```
 
-Mỗi test một DB mới tạo từ DB mẫu `ct_test_template` (đã migrate, `ALLOW_CONNECTIONS false`). Mật khẩu `ct_test_only` chỉ dùng cho container test cục bộ.
+Mỗi test một DB mới tạo từ DB mẫu `ct_test_template_<pid>` (đã migrate, `ALLOW_CONNECTIONS false`). Mật khẩu `ct_test_only` chỉ dùng cho container test cục bộ.
 
 ## Chạy dev (máy Mac)
 

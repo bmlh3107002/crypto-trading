@@ -73,3 +73,13 @@ class LoginOutcome(StrEnum):
     SUCCESS = "SUCCESS"
     FAILURE = "FAILURE"
     LOCKED_OUT = "LOCKED_OUT"
+
+
+@unique
+class Timeframe(StrEnum):
+    """Khung nến (DEC-14): H1 là khung chính, H4 / D1 làm bối cảnh. Giá trị = ``interval`` của
+    Binance; cả ba căn theo UTC."""
+
+    H1 = "1h"
+    H4 = "4h"
+    D1 = "1d"

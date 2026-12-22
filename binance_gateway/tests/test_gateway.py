@@ -12,7 +12,7 @@ import httpx
 import pytest
 
 from binance_gateway import client as client_mod
-from binance_gateway.client import READ_ONLY_PATHS, BinanceReadClient
+from binance_gateway.client import READ_ONLY_PATHS, BinanceReadClient, klines_weight
 from binance_gateway.clock import ServerClock
 from binance_gateway.errors import (
     ClockNotSyncedError,
@@ -419,4 +419,62 @@ def test_source_uses_only_get():
 
 def test_allowed_paths_are_exactly_read_only():
     assert set(READ_ONLY_PATHS) == {"/fapi/v1/time", "/fapi/v1/exchangeInfo",
-                                    "/sapi/v1/account/apiRestrictions"}
+                                    "/sapi/v1/account/apiRestrictions", "/fapi/v1/klines"}
+
+
+# --- nến (BNG-03) --------------------------------------------------------------------------------
+
+
+def kline_client(handler):
+    clock = Clock()
+    return BinanceReadClient("https://fapi.binance.com", guard=RateGuard(clock),
+                             server_clock=ServerClock(clock), clock=clock,
+                             transport=httpx.MockTransport(handler))
+
+
+@pytest.mark.parametrize("limit,weight", [(1, 1), (99, 1), (100, 2), (499, 2), (500, 5),
+                                          (1000, 5), (1001, 10), (1500, 10)])
+def test_klines_weight(limit, weight):
+    assert klines_weight(limit) == weight
+
+
+def test_klines_request_public_and_raw():
+    seen = []
+
+    def h(req):
+        seen.append(req)
+        return httpx.Response(200, json=[[1, "45005.50"]])
+    assert kline_client(h).klines("BTCUSDT", "1h", start_ms=5, end_ms=9, limit=7) == [
+        [1, "45005.50"]]
+    (req,) = seen
+    assert req.method == "GET" and req.url.path == "/fapi/v1/klines"
+    assert dict(req.url.params) == {"symbol": "BTCUSDT", "interval": "1h", "startTime": "5",
+                                    "endTime": "9", "limit": "7"}
+    assert "x-mbx-apikey" not in req.headers
+
+
+def test_klines_uses_real_weight_near_limit():
+    # Còn chỗ cho weight 1 nhưng không đủ cho 10 → chỉ request nhỏ được gửi.
+    c = kline_client(lambda r: httpx.Response(200, json=[]))
+    c.guard.limit_1m, c.guard.used_1m, c.guard._used_at = 100, 75, T0
+    c.klines("BTCUSDT", "1h", start_ms=0, end_ms=1, limit=10)
+    with pytest.raises(RateLimitedError):
+        c.klines("BTCUSDT", "1h", start_ms=0, end_ms=1, limit=1500)
+
+
+@pytest.mark.parametrize("kw", [
+    {"symbol": "btcusdt"}, {"symbol": "BTC&x=1"}, {"symbol": "BTCUSDT\n"}, {"interval": "1m"},
+    {"start_ms": -1}, {"start_ms": 10, "end_ms": 9}, {"limit": 0}, {"limit": 1501},
+    {"limit": True}, {"end_ms": 1.5}])
+def test_klines_bad_args_send_nothing(kw):
+    c = kline_client(lambda r: pytest.fail("không được gửi"))
+    args = {"symbol": "BTCUSDT", "interval": "1h", "start_ms": 0, "end_ms": 9, "limit": 5} | kw
+    with pytest.raises(ValueError):
+        c.klines(args.pop("symbol"), args.pop("interval"), **args)
+
+
+@pytest.mark.parametrize("body", [{}, None, "x", [[1], [2]]])
+def test_klines_bad_body(body):
+    c = kline_client(lambda r: httpx.Response(200, content=json.dumps(body)))
+    with pytest.raises(GatewayError, match="BAD_KLINES"):
+        c.klines("BTCUSDT", "1h", start_ms=0, end_ms=9, limit=1)

@@ -9,7 +9,7 @@ dependencies = [
   "fastapi>=0.115",
   "psycopg[binary]>=3.2.3",
   "pydantic>=2.8",
-  "sqlalchemy>=2.0.36",
+  "sqlalchemy>=2.1",
   "uvicorn>=0.30",
 ]
 
@@ -17,6 +17,7 @@ dependencies = [
 ct-gateway = "crypto_trading.ops.gateway_check:main"
 ct-hash-password = "crypto_trading.security.password:main"
 ct-break-glass = "crypto_trading.safety.break_glass:main"
+ct-market = "crypto_trading.ingestion.cli:main"
 
 [dependency-groups]
 dev = [

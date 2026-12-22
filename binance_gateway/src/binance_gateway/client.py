@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -38,7 +39,24 @@ READ_ONLY_PATHS: dict[str, int] = {
     "/fapi/v1/time": 1,
     "/fapi/v1/exchangeInfo": 1,
     "/sapi/v1/account/apiRestrictions": 1,
+    "/fapi/v1/klines": 10,  # mức cao nhất; weight thật theo ``limit`` (``klines_weight``)
 }
+#: Khung nến được phép (GĐ1). Cả ba căn theo UTC trên Binance.
+KLINE_INTERVALS = ("1h", "4h", "1d")
+MAX_KLINES = 1500
+_SYMBOL = re.compile(r"[A-Z0-9]{2,20}")
+
+
+def klines_weight(limit: int) -> int:
+    """Weight của ``/fapi/v1/klines`` (đo thật 2026-12-22: 99 → 1, 499 → 2, 1000 → 5, 1500 → 10;
+    ranh giới giữa các mức theo tài liệu Binance)."""
+    if limit < 100:
+        return 1
+    if limit < 500:
+        return 2
+    return 5 if limit <= 1000 else 10
+
+
 DEFAULT_TIMEOUT = httpx.Timeout(10.0)
 
 
@@ -74,10 +92,11 @@ class BinanceReadClient:
 
     # --- lõi ----------------------------------------------------------------------------------
 
-    def _get(self, path: str, *, query: str = "", headers: dict[str, str] | None = None) -> Any:
-        weight = READ_ONLY_PATHS.get(path)
-        if weight is None:
+    def _get(self, path: str, *, query: str = "", headers: dict[str, str] | None = None,
+             weight: int | None = None) -> Any:
+        if path not in READ_ONLY_PATHS:
             raise ForbiddenEndpointError("ENDPOINT_NOT_ALLOWED")
+        weight = READ_ONLY_PATHS[path] if weight is None else weight
         self.guard.before_request(weight)
         url = f"{path}?{query}" if query else path
         try:
@@ -132,6 +151,27 @@ class BinanceReadClient:
         if not isinstance(data, dict) or not isinstance(data.get("symbols"), list):
             raise GatewayError("BAD_EXCHANGE_INFO")
         self.guard.learn_limits(data.get("rateLimits"))
+        return data
+
+    def klines(self, symbol: str, interval: str, *, start_ms: int, end_ms: int,
+               limit: int = 1000) -> list[Any]:
+        """``GET /fapi/v1/klines`` (công khai, không cần khóa): nến có ``openTime`` trong
+        ``[start_ms, end_ms]``, cũ → mới. Trả **nguyên văn** từng dòng (giá là chuỗi, không qua
+        float). Có thể kèm nến **chưa đóng**: bên gọi phải lọc theo giờ server."""
+        if not isinstance(symbol, str) or not _SYMBOL.fullmatch(symbol):
+            raise ValueError("symbol không hợp lệ")
+        if interval not in KLINE_INTERVALS:
+            raise ValueError("khung nến không được phép")
+        for v in (start_ms, end_ms, limit):
+            if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+                raise ValueError("start_ms / end_ms / limit phải là số nguyên không âm")
+        if start_ms > end_ms or not 1 <= limit <= MAX_KLINES:
+            raise ValueError("khoảng thời gian hoặc limit không hợp lệ")
+        data = self._get("/fapi/v1/klines", weight=klines_weight(limit), query=(
+            f"symbol={symbol}&interval={interval}&startTime={start_ms}&endTime={end_ms}"
+            f"&limit={limit}"))
+        if not isinstance(data, list) or len(data) > limit:
+            raise GatewayError("BAD_KLINES")
         return data
 
     def api_restrictions(self, api_key: Revealable, api_secret: Revealable) -> dict[str, Any]:

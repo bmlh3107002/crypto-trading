@@ -21,7 +21,8 @@ from sqlalchemy.pool import NullPool
 from crypto_trading.storage.repository import SqlRepository
 
 T0 = datetime(2026, 12, 15, 1, 0, tzinfo=UTC)
-TEMPLATE_DB = "ct_test_template"
+# Theo tiến trình: nhiều pytest chạy song song trên cùng một server không giẫm lên nhau.
+TEMPLATE_DB = f"ct_test_template_{os.getpid()}"
 
 
 @pytest.fixture

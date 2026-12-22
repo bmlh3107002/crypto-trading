@@ -3,11 +3,12 @@
 > File này **ngắn** và được nạp tự động mỗi lượt (qua `CLAUDE.md`). Chỉ giữ trạng thái hiện tại. Chi tiết theo giai đoạn ở `docs/giai-doan/` — mỗi phiên chỉ mở **file của giai đoạn đang làm**.
 > Kiến trúc tham khảo: bot vàng `../gold_trading` (commit `72b7dd2`, chỉ đọc). Ghi chú kỹ thuật: `docs/ghi-chu-ky-thuat.md` — chỉ đọc mục liên quan.
 
-**Cập nhật lần cuối:** 2026-12-17 · **Nhánh làm việc:** `develop`
+**Cập nhật lần cuối:** 2026-12-22 · **Nhánh làm việc:** `develop`
 
 ## Trạng thái hiện tại
 
 - **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): tài liệu xong (việc, 37 case, Gate, DEC-01..11). **Xong:** CORE-01..04, DB-01..04, SAF-01..03, MOD-01, MOD-02, SEC-01..03, SEC-05, BNG-01, BNG-02, OPS-01, OPS-02, OPS-04..08, DSH-01; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). Tiếp: **Gate trên máy Windows** (checklist `deploy/README.md` mục 9) → người dùng xác nhận đóng GĐ0.
+- **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (làm song song khi Gate GĐ0 chờ máy Windows, DEC-13). **Xong:** BNG-03, ING-01..03 (nến REST H1/H4/D1, lệnh `ct-market sync`). **Chờ người dùng:** DEC-12 (dữ liệu phân tích lấy từ mainnet công khai). Tiếp: ING-04 vòng chạy trong backend → ING-12 trạng thái nguồn → DSH-02 trang Thị trường.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -45,4 +46,4 @@ cd binance_gateway && uv sync && uv run pytest -q && uv run ruff check .
 cd frontend && npm install && npm run check && npm run build
 ```
 
-Kết quả lần cuối (2026-12-17): backend 763 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), frontend 48 passed + build đạt, binance_gateway 54 passed, ruff sạch; CI xanh. Bản `deploy/` build từ GitHub theo commit + e2e đạt (Mac).
+Kết quả lần cuối (2026-12-22): backend 831 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 78 passed, frontend 48 passed + build đạt (2026-12-17), ruff sạch.

@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, insert, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.pool import NullPool
 
+from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.repository import SqlRepository, StaleStateError
 from crypto_trading.storage.schema import (
     APPEND_ONLY_TABLES,
@@ -30,6 +31,8 @@ def seed(repo: SqlRepository) -> None:
     repo.append_mode(mc())
     repo.append_audit(AuditEntry(at=T0, actor="system", action="a.b", outcome="NOOP"))
     repo.append_login(LoginEvent(at=T0, outcome="SUCCESS", client="127.0.0.1"))
+    from tests.test_candles import S, T, row
+    CandleStore(repo).ingest(S, [row(T0), "hỏng"], server_time=T, ingested_at=T, backfill=False)
 
 
 def test_timescaledb_extension_present(pg_repo):
@@ -42,14 +45,15 @@ def test_timescaledb_extension_present(pg_repo):
 
 @pytest.mark.parametrize("table", APPEND_ONLY_TABLES)
 @pytest.mark.parametrize("stmt", [
-    "UPDATE {t} SET at = at", "DELETE FROM {t}", "TRUNCATE {t}", "TRUNCATE {t} CASCADE",
+    "UPDATE {t} SET {c} = {c}", "DELETE FROM {t}", "TRUNCATE {t}", "TRUNCATE {t} CASCADE",
 ])
 def test_append_only_enforced_by_db(pg_repo, table, stmt):
     # 0-C03: kể cả có quyền SQL trực tiếp cũng không sửa / xóa / làm rỗng được.
     seed(pg_repo)
     with pytest.raises(DBAPIError, match="chỉ-thêm"):
         with pg_repo.engine.begin() as conn:
-            conn.execute(text(stmt.format(t=table)))
+            column = {"candles": "close", "candle_quarantine": "reason"}.get(table, "at")
+            conn.execute(text(stmt.format(t=table, c=column)))
     with pg_repo.engine.connect() as conn:
         assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 1
 
