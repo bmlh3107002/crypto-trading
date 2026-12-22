@@ -14,7 +14,7 @@
 | Mã | Việc | TT | Vị trí / ghi chú |
 | --- | --- | --- | --- |
 | ANA-01 | Khung chung: hết hạn, trạng thái nguồn, phiên bản, lưu chỉ-thêm, tính lại được | `[x]` | `contracts/analyst.py::AnalystOutput`, lưu qua `job_log`. [`05-phan-tich-ky-thuat.md`](../thiet-ke/05-phan-tich-ky-thuat.md) |
-| ANA-02 | Thẻ giao diện cho kết quả phân tích | `[ ]` | |
+| ANA-02 | Thẻ giao diện cho kết quả phân tích | `[x]` | Kỹ thuật H1: `api/analysis.py` (`GET /api/analysis/technical`), `TechnicalCard.tsx` ở trang Thị trường. Các bản phân tích sau tự thêm thẻ của mình |
 | TEC-01 | EMA, RSI, ATR | `[x]` | `analysts/indicators.py`; tính tay + pandas |
 | TEC-02 | Cổng chất lượng nến trước khi phân tích | `[x]` | `analysts/technical.py::problems` |
 | TEC-03 | Xu hướng, cấu trúc, đỉnh/đáy, hỗ trợ/kháng cự trên H1 | `[x]` | `analysts/technical.py::analyze`, job `TECHNICAL` |
@@ -38,6 +38,9 @@
 | 3-C08 | Đổi công thức hoặc ngưỡng | Test số tham chiếu đỏ, buộc tăng phiên bản | `[x]` như trên |
 | 3-C09 | Kết quả đã hết hạn | `usable_at` trả sai | `[x]` như trên |
 | 3-C10 | NaN / vô cực trong đặc trưng | Contract từ chối, không lặng lẽ thành `null` | `[x]` như trên |
+| 3-C11 | Kết quả tốt nhưng đã hết hạn; trang mất kết nối | Hiện "CŨ", số mờ, không bao giờ trông như còn mới | `[x]` `tests/test_analysis_api.py`, `TechnicalCard.test.tsx` |
+| 3-C12 | Lần phân tích mới nhất không dùng được, trước đó có kết quả tốt | Nêu lý do, không quay về số cũ | `[x]` như trên |
+| 3-C13 | Chưa có kết quả; lỗi tải; kết quả của phiên bản khác | Nói rõ từng trường hợp; không dùng kết quả phiên bản khác | `[x]` như trên |
 
 ## Gate GĐ3
 
@@ -46,6 +49,13 @@
 3. Gate GĐ0, GĐ1, GĐ2 đã đóng; người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-22 — Bước 2: ANA-02, thẻ Phân tích kỹ thuật
+
+- `GET /api/analysis/technical?symbol=`: kết quả ghi sau cùng của đúng phiên bản đang chạy, trạng thái tính **tại lúc hỏi**. Đọc từ `job_log`, không thêm bảng.
+- Thẻ ở trang Thị trường, đi theo cặp đang chọn, luôn là H1 dù biểu đồ xem khung khác. Không tô xanh / đỏ cho chiều giá, để không bị đọc thành lời khuyên mua / bán. Khoảng cách tới vùng giá tính từ **giá đóng của nến đã phân tích**, không phải giá đang chạy.
+- Trang Bộ điều phối hiện tên việc bằng tiếng Việt.
+- **Kiểm:** đột biến API 12/13 (kiểu còn lại tương đương: DB chỉ cho dòng `SUCCEEDED` có kết quả), giao diện 15/15. Xem trên bản chạy thử với 5 tình huống (kết quả thật, cờ cảnh báo, không có vùng, hết hạn, thiếu nến), khổ 375 px không tràn ngang.
 
 ### 2026-12-22 — Bước 1: ANA-01, TEC-01..03
 

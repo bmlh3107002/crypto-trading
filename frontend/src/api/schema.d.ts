@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/analysis/technical": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Technical View */
+        get: operations["technical_view_api_analysis_technical_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -604,6 +621,17 @@ export interface components {
          * @enum {string}
          */
         JobState: "RUNNING" | "SUCCEEDED" | "FAILED" | "DEAD";
+        /** LevelOut */
+        LevelOut: {
+            /** Distance Atr */
+            distance_atr: number;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Touches */
+            touches: number;
+        };
         /**
          * LiveView
          * @description Nến ``bar`` **chưa đóng**: chỉ để xem, không bao giờ dùng để ra quyết định.
@@ -933,6 +961,21 @@ export interface components {
             official_sources: components["schemas"]["OfficialSourceView"][];
             safety: components["schemas"]["SafetyState"];
         };
+        /** SwingOut */
+        SwingOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "HIGH" | "LOW";
+            /**
+             * Open Time
+             * Format: date-time
+             */
+            open_time: string;
+            /** Price */
+            price: number;
+        };
         /** SymbolRules */
         SymbolRules: {
             /** Contract Type */
@@ -983,6 +1026,81 @@ export interface components {
             /** Trigger Protect */
             trigger_protect: string;
         };
+        /** TechnicalFeatures */
+        TechnicalFeatures: {
+            /** Atr14 */
+            atr14: number;
+            /** Atr Pct */
+            atr_pct: number;
+            /** Close */
+            close: number;
+            /** Ema20 */
+            ema20: number;
+            /** Ema50 */
+            ema50: number;
+            resistance: components["schemas"]["LevelOut"] | null;
+            /** Rsi14 */
+            rsi14: number;
+            /**
+             * Structure
+             * @enum {string}
+             */
+            structure: "BULLISH" | "BEARISH" | "MIXED" | "UNKNOWN";
+            support: components["schemas"]["LevelOut"] | null;
+            /** Swings */
+            swings: components["schemas"]["SwingOut"][];
+            /**
+             * Trend
+             * @enum {string}
+             */
+            trend: "UP" | "DOWN" | "FLAT";
+            /** Vol Ratio */
+            vol_ratio: number;
+        };
+        /**
+         * TechnicalView
+         * @description ``status`` khác HEALTHY → không được dùng; ``features`` nếu có chỉ là số cũ.
+         */
+        TechnicalView: {
+            /** As Of */
+            as_of?: string | null;
+            /**
+             * Bars
+             * @default 0
+             */
+            bars: number;
+            /** Computed At */
+            computed_at?: string | null;
+            /**
+             * Data Quality
+             * @default 0
+             */
+            data_quality: number;
+            /**
+             * Drivers
+             * @default []
+             */
+            drivers: string[];
+            /** Expires At */
+            expires_at?: string | null;
+            features?: components["schemas"]["TechnicalFeatures"] | null;
+            /**
+             * Quality Flags
+             * @default []
+             */
+            quality_flags: string[];
+            /**
+             * Risk Flags
+             * @default []
+             */
+            risk_flags: string[];
+            status: components["schemas"]["SourceStatus"];
+            /** Symbol */
+            symbol: string;
+            timeframe: components["schemas"]["Timeframe"];
+            /** Version */
+            version: string;
+        };
         /**
          * Timeframe
          * @description Khung nến (DEC-14): H1 là khung chính, H4 / D1 làm bối cảnh. Giá trị = ``interval`` của
@@ -1018,6 +1136,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    technical_view_api_analysis_technical_get: {
+        parameters: {
+            query: {
+                symbol: "BTCUSDT" | "ETHUSDT";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechnicalView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     login_api_auth_login_post: {
         parameters: {
             query?: never;

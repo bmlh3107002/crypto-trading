@@ -83,6 +83,7 @@ function stub(reply: (url: string) => Reply) {
     vi.fn(async (url: string) => {
       if (url.startsWith("/api/market/live")) return new Response(JSON.stringify(await liveReply()));
       if (url.startsWith("/api/market/positioning")) return new Response(JSON.stringify(posReply));
+      if (url.startsWith("/api/analysis/technical")) return new Response(JSON.stringify({ symbol: "BTCUSDT", timeframe: "1h", version: "x", status: "MISSING", as_of: null, computed_at: null, expires_at: null, bars: 0, data_quality: 0, drivers: [], risk_flags: [], quality_flags: [], features: null }));
       if (url.startsWith("/api/market/rules")) return new Response(JSON.stringify(rulesReply));
       if (url.startsWith("/api/market/spread")) return new Response(JSON.stringify(spreadReply));
       calls.push(url);

@@ -941,6 +941,34 @@
         "title": "JobState",
         "type": "string"
       },
+      "LevelOut": {
+        "properties": {
+          "distance_atr": {
+            "title": "Distance Atr",
+            "type": "number"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "touches": {
+            "title": "Touches",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "low",
+          "high",
+          "touches",
+          "distance_atr"
+        ],
+        "title": "LevelOut",
+        "type": "object"
+      },
       "LiveView": {
         "description": "Nến ``bar`` **chưa đóng**: chỉ để xem, không bao giờ dùng để ra quyết định.",
         "properties": {
@@ -1981,6 +2009,34 @@
         "title": "Status",
         "type": "object"
       },
+      "SwingOut": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "HIGH",
+              "LOW"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "open_time": {
+            "format": "date-time",
+            "title": "Open Time",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "open_time",
+          "price"
+        ],
+        "title": "SwingOut",
+        "type": "object"
+      },
       "SymbolRules": {
         "additionalProperties": false,
         "properties": {
@@ -2111,6 +2167,207 @@
         "title": "SymbolRules",
         "type": "object"
       },
+      "TechnicalFeatures": {
+        "properties": {
+          "atr14": {
+            "title": "Atr14",
+            "type": "number"
+          },
+          "atr_pct": {
+            "title": "Atr Pct",
+            "type": "number"
+          },
+          "close": {
+            "title": "Close",
+            "type": "number"
+          },
+          "ema20": {
+            "title": "Ema20",
+            "type": "number"
+          },
+          "ema50": {
+            "title": "Ema50",
+            "type": "number"
+          },
+          "resistance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LevelOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rsi14": {
+            "title": "Rsi14",
+            "type": "number"
+          },
+          "structure": {
+            "enum": [
+              "BULLISH",
+              "BEARISH",
+              "MIXED",
+              "UNKNOWN"
+            ],
+            "title": "Structure",
+            "type": "string"
+          },
+          "support": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LevelOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "swings": {
+            "items": {
+              "$ref": "#/components/schemas/SwingOut"
+            },
+            "title": "Swings",
+            "type": "array"
+          },
+          "trend": {
+            "enum": [
+              "UP",
+              "DOWN",
+              "FLAT"
+            ],
+            "title": "Trend",
+            "type": "string"
+          },
+          "vol_ratio": {
+            "title": "Vol Ratio",
+            "type": "number"
+          }
+        },
+        "required": [
+          "close",
+          "trend",
+          "structure",
+          "ema20",
+          "ema50",
+          "rsi14",
+          "atr14",
+          "atr_pct",
+          "vol_ratio",
+          "support",
+          "resistance",
+          "swings"
+        ],
+        "title": "TechnicalFeatures",
+        "type": "object"
+      },
+      "TechnicalView": {
+        "description": "``status`` khác HEALTHY → không được dùng; ``features`` nếu có chỉ là số cũ.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "bars": {
+            "default": 0,
+            "title": "Bars",
+            "type": "integer"
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "data_quality": {
+            "default": 0,
+            "title": "Data Quality",
+            "type": "number"
+          },
+          "drivers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Drivers",
+            "type": "array"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "features": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TechnicalFeatures"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quality_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Quality Flags",
+            "type": "array"
+          },
+          "risk_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SourceStatus"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "timeframe": {
+            "$ref": "#/components/schemas/Timeframe"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "timeframe",
+          "version",
+          "status"
+        ],
+        "title": "TechnicalView",
+        "type": "object"
+      },
       "Timeframe": {
         "description": "Khung nến (DEC-14): H1 là khung chính, H4 / D1 làm bối cảnh. Giá trị = ``interval`` của\nBinance; cả ba căn theo UTC.",
         "enum": [
@@ -2180,6 +2437,52 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/analysis/technical": {
+      "get": {
+        "operationId": "technical_view_api_analysis_technical_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "enum": [
+                "BTCUSDT",
+                "ETHUSDT"
+              ],
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechnicalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Technical View",
+        "tags": [
+          "analysis"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "login_api_auth_login_post",

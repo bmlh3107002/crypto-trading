@@ -97,7 +97,7 @@ function StateCard({ d }: { d: OrchestratorView }) {
           {d.handlers.length === 0 && <dd className="card__desc">{t("orchestrator.noHandlers")}</dd>}
           {d.handlers.map((h) => (
             <dd key={h.job_type}>
-              {h.job_type}{" "}
+              {t(`orchestrator.jobType.${h.job_type}`, { defaultValue: h.job_type })}{" "}
               <Badge tone={h.stuck ? "loss" : "profit"} dot>
                 {t(h.stuck ? "orchestrator.handlerStuck" : "orchestrator.handlerOk")}
               </Badge>
@@ -143,7 +143,7 @@ function JobsCard(p: { title: string; desc: string; empty: string; jobs: Orchest
               {p.jobs.map((j) => (
                 <tr key={`${j.job_type}-${j.version}-${j.event_type}-${j.subject}-${j.at}`} data-testid={p.testId}>
                   <td>
-                    {j.job_type}
+                    {t(`orchestrator.jobType.${j.job_type}`, { defaultValue: j.job_type })}
                     <div className="card__desc">
                       {j.event_type && t(`orchestrator.eventType.${j.event_type}`, { defaultValue: j.event_type })}
                       {j.subject && ` · ${subjectText(j.subject)}`}

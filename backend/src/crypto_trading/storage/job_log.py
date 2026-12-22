@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import distinct_on, insert
@@ -47,6 +48,16 @@ class JobLogStore:
             return {r.job_id: JobRow(r.job_id, r.event_id, r.job_type, r.version,
                                      JobState(r.state), r.attempt, ensure_utc(r.at),
                                      r.error_code, r.result) for r in conn.execute(q)}
+
+    def last_result(self, job_type: str, version: str, symbol: str) -> dict[str, Any] | None:
+        """Kết quả ghi sau cùng của một cặp, đúng phiên bản này."""
+        c = job_log.c
+        q = (select(c.result).where(
+                c.state == JobState.SUCCEEDED.value, c.job_type == job_type, c.version == version,
+                c.result["symbol"].as_string() == symbol)
+             .order_by(c.seq.desc()).limit(1))
+        with self._engine.connect() as conn:
+            return conn.execute(q).scalar_one_or_none()
 
     def recent(self, *, since: datetime, limit: int,
                state: JobState | None = None) -> list[RecentJob]:
