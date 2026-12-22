@@ -187,3 +187,17 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 - **Đột biến:** 29/29 (lần đầu 2 sống: thứ tự bài không ghi giờ, cờ "đã sửa" → thêm test).
 - **Giới hạn:** không biết trước giờ bảo trì; `system/status` là trạng thái chung, có thể không phản ánh khi chỉ Futures bảo trì. Lịch gỡ cặp mới hiển thị, chưa chặn lệnh (người dùng quyết, GĐ2).
 - Kết quả: backend 1066 passed, gateway 107, frontend 80 + build, ruff sạch.
+
+### 2026-12-22 — Đo độ trễ công bố open interest, long/short (ING-09)
+
+Đo **một mốc duy nhất**: 05:00 UTC, sàn thật.
+
+| Cách đo | Kết quả |
+| --- | --- |
+| DB (`available_at − at`, không cờ `BACKFILL`), BTC + ETH, đủ 5 chỉ số (10 dòng) | 65,5–66,5 giây; lấy được ngay lần hỏi đầu |
+| Script riêng, BTC, hỏi mỗi ~5 giây, `limit=1` không kèm thời gian | open interest 105 s · top position 106 s · global account 127 s · top account 132 s |
+
+- **Hai cách đo lệch nhau 40–66 giây, chưa rõ vì sao.** Khác biệt đã biết: backend gọi kèm `startTime`/`endTime`, script thì không; có thể sàn trả bản mới nhất chậm hơn ở kiểu gọi đó (chưa kiểm chứng). Số trong DB là hệ thống thật nhận được.
+- **Không phải số tạm:** hỏi lại lúc 05:03:46, 10/10 giá trị trùng với DB.
+- **Đối chiếu:** `SETTLE` 1 phút: lần hỏi đầu đã có số (nên không biết sàn có sớm hơn 65 giây hay không). `POLL` 1 phút: nếu trễ như script đo thì thêm 1–2 lần hỏi là có. `GRACE` 30 phút: dư xa so với 132 giây. `STATS_LAG` 1 giờ (gán cho dữ liệu nạp bù): lớn hơn độ trễ đo được, không nhìn trước tương lai. → **Giữ nguyên cả bốn.**
+- **Giới hạn:** một giờ chưa nói lên lúc sàn bận. Xem lại phân bố độ trễ trong DB sau 5 ngày chạy (Gate GĐ1).
