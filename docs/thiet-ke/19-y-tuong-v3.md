@@ -119,13 +119,13 @@ Khi Binance báo sẽ gỡ một đồng, bán hợp đồng của đồng đó,
 
 - **Lãi từ đâu:** người đang giữ phải bán trước hạn, bên tạo thanh khoản rút đi. **Vì sao có thể còn:** mỗi lần chỉ chứa được ít tiền, dễ bị kéo giá ngược rất mạnh, nên vốn lớn không làm.
 - **Ủng hộ:** 73 đồng bị gỡ thật từ 2021: giảm 28,5 % trong ngày báo, rồi **giảm thêm 51,5 %** (trung vị) từ cuối ngày báo tới lúc giao dịch cuối ([Asalio](https://github.com/Asalio123/binance-listing-study)). Tức là không cần nhanh từng giây.
-- **Chưa biết, và có thể loại ngay ý này:**
+- **Chưa biết lúc viết bản này** (điều 2 đã có câu trả lời ở [`20-kiem-kha-thi-bao-go.md`](20-kiem-kha-thi-bao-go.md): khoảng 6 ngày, vào được lệnh):
   1. Trang không nói số trên là giá Spot hay Futures, cũng không nói bao nhiêu đồng lúc đó có hợp đồng.
   2. Hợp đồng còn mở bao lâu sau khi báo. Một bài blog nói cả quá trình "vài ngày" và sàn cấm mở vị thế mới 30 phút trước khi đóng ([mathquant](https://blog.mathquant.com/2026/05/18/shorting-binance-delisted-perpetuals-a-grid-strategy-from-monitoring-to-auto-execution.html)), không có số thống kê. Nếu Futures đóng trước Spot nhiều ngày thì phần giảm 51,5 % phần lớn nằm ngoài tầm với.
 - **Chi phí funding tôi đo được** (112 hợp đồng đã ngừng, 7 ngày cuối, cửa sổ chốt trước, không đụng tới giá): trung vị +0,1 %, trung bình **−2,8 %**, một phần mười xấu nhất từ −8,6 % trở xuống, lần xấu nhất **−97 %**. Bình thường thì rẻ, nhưng có lần đủ xóa sạch nhiều lần thắng.
 - **Điểm yếu lớn nhất:** funding −97 % trong 7 ngày là dấu hiệu bị ép rất dữ. Không được đặt lệnh to.
 - **Số lần:** trong kho có 24, 30, 41 hợp đồng ngừng ở 2024, 2025, 2026, rơi vào 74 ngày khác nhau tính cả các năm trước. Một phần là đổi tên hay gộp token chứ không phải bị gỡ, phải lọc ra.
-- **Kiểm được không:** 74 ngày và độ phân tán giả định 40 % mỗi lần thì lãi thật phải từ khoảng 16 % mỗi lần mới dễ chứng minh ở mức 99 %. Chỉ được nếu hiệu ứng lớn như nguồn nói.
+- **Kiểm được không:** đo lại ở [bước khả thi](20-kiem-kha-thi-bao-go.md): 71 lần nhưng chỉ 26 ngày báo khác nhau, nên lãi thật phải từ khoảng 17–24 % mỗi lần mới dễ chứng minh ở mức 99 %.
 - **Bước kiểm khả thi, chỉ về thời gian và số lần:** gom giờ Binance đăng thông báo gỡ từ trang thông báo công khai, đối chiếu với giờ hợp đồng ngừng. **Không xem giá sau khi báo.** Đề xuất dừng luôn nếu có ít hơn 60 lần mà hợp đồng còn mở từ 24 giờ trở lên sau khi báo.
 - **Cái gì chứng tỏ nó sai:** không đủ số lần ở bước khả thi; hoặc sau funding và phí không hơn bán ngẫu nhiên các đồng nhỏ khác trong cùng ngày.
 

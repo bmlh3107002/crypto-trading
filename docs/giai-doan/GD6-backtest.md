@@ -22,7 +22,7 @@
 | BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[ ]` | |
 | BTE-06 | Ý tưởng v2, người dùng chọn | `[x]` | [`../thiet-ke/15-y-tuong-v2.md`](../thiet-ke/15-y-tuong-v2.md); chọn bước 1 của ý A |
 | BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`; số đầy đủ ở `docs/ket-qua/carry-1/` |
-| BTE-08 | Ý tưởng v3, người dùng chọn | `[~]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); chờ người dùng chọn |
+| BTE-08 | Ý tưởng v3, người dùng chọn | `[~]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); ý G qua [bước khả thi](../thiet-ke/20-kiem-kha-thi-bao-go.md), chờ người dùng cho viết luật |
 
 ## Case
 
@@ -56,6 +56,12 @@ C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`.
 | 6-C24 | Kết quả bị sửa một dòng | Chương trình đối chiếu báo không khớp | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Kiểm khả thi ý G (bán đồng vừa bị báo gỡ): qua mốc
+
+- Cách đếm khóa ở commit `6a2de90` trước khi đọc nội dung thông báo. **Không xem giá, không tốn lượt thử.**
+- 71 hợp đồng còn mở từ 24 giờ sau khi báo (mốc 60), 65 khớp cả hai nguồn; thường còn khoảng 6 ngày, sàn chỉ cấm mở mới 30 phút cuối.
+- Nhưng chỉ có 26 ngày báo khác nhau, và hợp đồng đóng trước Spot. Lãi thật phải rất lớn mới chứng minh được.
 
 ### 2026-12-23 — Bản nháp ý tưởng v3, chờ người dùng chọn
 
