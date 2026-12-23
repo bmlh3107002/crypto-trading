@@ -15,6 +15,7 @@
 | DEC-67 | Bỏ luật "nguồn lãi phải khác hẳn v1" **cho riêng ý F** (theo xu hướng trên 20 đồng). Trượt thì bỏ hẳn họ xu hướng (người dùng 2026-12-23: *"Bỏ luật, viết ý F"*) | Đã chốt |
 | DEC-68 | Luật `trend-1` (theo xu hướng trên 20 đồng lớn) và danh sách 616 hợp đồng khóa trước khi chạy; giữ trần rủi ro 2 % vốn (người dùng 2026-12-23: *"Duyệt luật ý F"*) | Đã chốt |
 | DEC-69 | Tám điều kiện đạt của `trend-1`, gồm mức 5 %/năm trên vốn cho 4/2025 – 11/2026; là lần thử thứ tư; trượt thì bỏ hẳn họ xu hướng | Đã chốt |
+| DEC-70 | **Dừng tìm chiến lược tự động**, giữ lại lần thử thứ năm (người dùng 2026-12-23: *"Dừng tìm chiến lược tự động, giữ lại lượt thử thứ 5"*). Lý do: bốn lần thử đều không đạt. Không chỉnh số chạy lại bốn chiến lược cũ. Muốn dùng lần thứ năm phải có quyết định mới của người dùng | Đã chốt |
 
 ## Việc
 
@@ -80,6 +81,12 @@ C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`; C25
 | 6-C41 | Thư mục thừa hoặc thiếu file, danh sách khác bản khóa, thư mục kết quả đã có | Dừng | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Dừng tìm chiến lược tự động (DEC-70)
+
+- Đã dùng 4 / 5 lần thử, không chiến lược nào đạt. Lần thứ năm giữ lại, chưa dùng.
+- Hướng tiếp theo người dùng chọn: bot canh lệnh tự đánh. Kế hoạch chờ duyệt: [`../ke-hoach/canh-lenh-ke-hoach.md`](../ke-hoach/canh-lenh-ke-hoach.md).
+- BTE-05 và Gate GĐ6 vẫn mở.
 
 ### 2026-12-23 — Chạy chính thức `trend-1`: KHÔNG ĐẠT
 
