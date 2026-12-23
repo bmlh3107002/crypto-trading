@@ -242,7 +242,7 @@ def describe(m: Market) -> dict[str, Any]:
                                 zip(m.funding, m.funding[1:], strict=False))}
 
 
-def _commit(draft: bool) -> str:
+def code_commit(draft: bool) -> str:
     here = Path(__file__).parent
 
     def git(*args: str) -> str:
@@ -264,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
     args = a.parse_args(argv)
     if args.out.exists():
         raise SystemExit(f"{args.out} đã có: không ghi đè kết quả cũ")
-    commit = _commit(args.draft)
+    commit = code_commit(args.draft)
     digest = hashlib.sha256()
     files = sorted(args.folder.glob("*.zip"))
     for f in files:

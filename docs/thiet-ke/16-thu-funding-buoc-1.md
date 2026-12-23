@@ -1,6 +1,6 @@
 # Thu funding hai chân: bước 1, phép tính loại nhanh
 
-> Bản nháp 2026-12-23, **chờ người dùng duyệt** (DEC-52). Viết **trước** khi tải và xem funding của các đồng. Ý tưởng, nguồn lãi, điểm yếu: [`15-y-tuong-v2.md`](15-y-tuong-v2.md), ý A.
+> **Người dùng duyệt 2026-12-23** (DEC-52), giữ nguyên mọi con số. Viết **trước** khi tải và xem funding của các đồng. Ý tưởng, nguồn lãi, điểm yếu: [`15-y-tuong-v2.md`](15-y-tuong-v2.md), ý A.
 > Trình tự: duyệt → viết code và test bằng dữ liệu giả → commit để khóa → tải dữ liệu → chạy chính thức **một lần**.
 
 ## Bước này trả lời câu gì
@@ -46,6 +46,19 @@ Mức 5 % lấy theo lãi gửi USDC và quỹ tiền tệ, được báo là c�
 
 - Không đạt ngay cả với 0,38 % → bỏ, kết luận chắc.
 - Đạt với 0,38 % nhưng không đạt với 0,70 % → **vẫn là không đạt**. Báo cáo ghi rõ là sát ngưỡng.
+
+## Quy ước chi tiết
+
+Chốt lúc viết code, **trước khi tải dữ liệu**. Chỗ nào văn bản trên chưa nói rõ thì chọn cách bất lợi hơn cho kết quả.
+
+- **Lần xét:** đóng trước, mở sau; chỗ vừa trống dùng được ngay. Funding bằng nhau thì xếp theo tên. Lần cuối là 16:00 ngày 30/11/2026: đóng hết và trả đủ phí, không mở thêm.
+- **Đủ dữ liệu:** kỳ cuối phải đúng giờ xét, kỳ đầu cách mốc 72 giờ trước không quá 8 giờ. Đồng mới niêm yết xét được từ khoảng ngày thứ ba.
+- **Tiền tính theo lúc phát sinh.** Vị thế vắt qua hai đoạn thì chia theo từng kỳ funding và từng nửa phí. Một năm là 365 ngày, cộng đơn.
+- **Điều kiện 3:** trên đoạn 2022 – 11/2026, gồm 20 quý, quý cuối chỉ có hai tháng và tính theo số ngày thật. Cận dưới là mức 0,5 % thấp nhất.
+- **Điều kiện 4:** 1 % đếm trên mọi lần mở, làm tròn lên, bỏ sau khi đã bỏ đồng tốt nhất. Chỗ trống không lấp bằng đồng khác.
+- **Dữ liệu lạ:** dòng lệch quá 10 phút so với giờ tròn thì bỏ; hai số khác nhau cho cùng một giờ thì lấy số thấp hơn; cả hai đều đếm vào báo cáo. Dòng không đọc được, thiếu file, thừa file thì dừng, không tính.
+
+Code: `backtest/carry.py`, lệnh `ct-carry`. Tải dữ liệu: `scripts/fetch_funding.py`. Chương trình đối chiếu viết riêng: `scripts/check_carry.py`.
 
 ## Báo cáo thêm, không dùng để xét hay chọn số
 

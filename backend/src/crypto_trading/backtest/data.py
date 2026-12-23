@@ -10,10 +10,11 @@ import io
 import re
 import zipfile
 from array import array
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from math import inf, nan
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from crypto_trading.contracts.candle import Candle, CandleFlag
 
 MINUTE = timedelta(minutes=1)
 H4 = 240  # phút
+HOUR_MS = 3_600_000
 MISSING, QUIET, TRADED = 0, 1, 2
 _NAME = re.compile(r"-(\d{4})-(\d{2})(?:-(\d{2}))?\.zip$")
 
@@ -146,6 +148,34 @@ def load_funding(paths: Sequence[Path], symbol: str) -> list[tuple[int, float]]:
                 raise DataError(f"{path.name}: funding sai ở {r}")
             out.append((t, rate))
     return out
+
+
+def load_rates(paths: Sequence[Path], symbol: str) -> tuple[dict[int, Decimal], Counter[str]]:
+    """Funding của một đồng bất kỳ (BTE-07): ``{giờ: tỉ lệ}`` và số dòng bất thường theo loại.
+
+    Khác ``load_funding``: thiếu tháng thì để trống chỗ đó, và nhận mọi chu kỳ thu. Dòng lệch quá
+    10 phút so với giờ tròn → bỏ; hai số khác nhau cho cùng một giờ → lấy số **thấp hơn**, tức bất
+    lợi cho bên thu. Cả hai đều được đếm. Không đọc được, hoặc ngoài tháng của file → dừng."""
+    out: dict[int, Decimal] = {}
+    odd: Counter[str] = Counter()
+    for path in sorted(paths):
+        a, b = (x // 60 for x in period(path))
+        for r in _rows(path, f"{symbol}-fundingRate-"):
+            try:
+                ms, x = int(r[0]), Decimal(r[2])
+            except (ValueError, IndexError, InvalidOperation):
+                raise DataError(f"{path.name}: dòng không đọc được {r}") from None
+            hour = (ms + HOUR_MS // 2) // HOUR_MS
+            if not a <= hour <= b or not x.is_finite() or abs(x) >= 1:
+                raise DataError(f"{path.name}: funding sai ở {r}")
+            if abs(ms - hour * HOUR_MS) > 600_000:
+                odd["lệch giờ"] += 1
+                continue
+            if hour in out:
+                odd["trùng, cùng số" if out[hour] == x else "trùng, khác số"] += 1
+                x = min(x, out[hour])
+            out[hour] = x
+    return dict(sorted(out.items())), odd
 
 
 def _exact(x: float) -> Decimal:

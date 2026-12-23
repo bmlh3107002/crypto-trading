@@ -21,11 +21,11 @@
 | BTE-04 | Lệnh `ct-backtest`, chạy chính thức một lần | `[x]` | `backtest/run.py`; kết quả ở `docs/ket-qua/breakout-1/` |
 | BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[ ]` | |
 | BTE-06 | Ý tưởng v2, người dùng chọn | `[x]` | [`../thiet-ke/15-y-tuong-v2.md`](../thiet-ke/15-y-tuong-v2.md); chọn bước 1 của ý A |
-| BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[~]` | Luật [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md), chờ duyệt |
+| BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[~]` | Luật đã duyệt [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`. Còn: chạy chính thức |
 
 ## Case
 
-Tất cả ở `tests/test_backtest.py`.
+C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`.
 
 | Mã | Tình huống | Hành vi bắt buộc | TT |
 | --- | --- | --- | --- |
@@ -45,8 +45,22 @@ Tất cả ở `tests/test_backtest.py`.
 | 6-C14 | Có tín hiệu khi đang giữ lệnh | Bỏ hẳn | `[x]` |
 | 6-C15 | Đổi giá sau lúc ra lệnh | Kết quả lệnh không đổi | `[x]` |
 | 6-C16 | Từng điều kiện đạt hỏng một mình | Cả bài kiểm không đạt | `[x]` |
+| 6-C17 | Đồng thu funding mỗi 1, 2, 4, 8 giờ; đổi chu kỳ giữa chừng | Cùng một mức trung bình mỗi 8 giờ | `[x]` |
+| 6-C18 | Funding đứt quá 8 giờ | Không vào cho tới khi đủ 3 ngày liền; đang giữ thì đóng | `[x]` |
+| 6-C19 | Hợp đồng hoặc cặp Spot ngừng lúc đang giữ | Đóng, vẫn trả đủ phí | `[x]` |
+| 6-C20 | Hơn 5 đồng cùng đủ điều kiện | Lấy 5 đồng cao nhất, không đổi đồng đang giữ | `[x]` |
+| 6-C21 | Đổi funding sau lúc quyết định | Quyết định trước đó không đổi | `[x]` |
+| 6-C22 | Funding giả luôn thấp; luôn cao; chỉ đạt với phí 0,38 % | Không đạt; đạt; không đạt, ghi là sát ngưỡng | `[x]` |
+| 6-C23 | Trùng giờ, lệch giờ, số lạ, thiếu hoặc thừa file | Lấy số thấp, bỏ và đếm, dừng | `[x]` |
+| 6-C24 | Kết quả bị sửa một dòng | Chương trình đối chiếu báo không khớp | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Code bước 1 của ý A, khóa trước khi tải dữ liệu
+
+- **Người dùng duyệt luật** (DEC-52), không đổi số nào. Các chỗ luật chưa nói rõ được chốt trước khi tải: mục "Quy ước chi tiết" trong file luật.
+- **Đối chiếu:** chương trình viết riêng ra trùng cả 866 lần mở và mọi con số trên 16.600 file **giả** cỡ dữ liệu thật.
+- **Đột biến:** 53/54; cái còn lại không đổi kết quả nào (mở ở lần xét cuối thì không bao giờ thành vị thế). Lần đầu 3 sống → thêm test khoảng cách đúng 9 giờ và danh mục nhiều trang.
 
 ### 2026-12-23 — Luật bước 1 của ý A, chờ duyệt
 

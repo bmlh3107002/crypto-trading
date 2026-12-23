@@ -739,7 +739,7 @@ def test_official_run_needs_committed_code(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="chưa commit"):
         cli.main([str(tmp_path), "--out", str(tmp_path / "a.json")])
     Out.stdout = ""
-    assert cli._commit(draft=False) == ""
+    assert cli.code_commit(draft=False) == ""
 
 
 def test_exchange_filters_and_costs_are_the_approved_ones():
