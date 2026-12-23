@@ -11,10 +11,13 @@
 | DEC-47 | Thông báo vào lệnh: làm sẵn, tắt tới khi có chiến lược qua bài kiểm; `breakout-1` bị chặn riêng | Đã chốt |
 | DEC-48 | 23:00–07:00 giờ VN: tin nặng có chuông, tin khác gửi ngay không chuông | Đã chốt |
 | DEC-49 | Tóm tắt 07:00 giờ VN; nhắc 30 phút trước tin mạnh | Đã chốt |
-| DEC-50 | Chưa dùng dịch vụ theo dõi bên ngoài; xét lại trước GĐ9 | Đã chốt |
+| DEC-50 | Chưa dùng dịch vụ theo dõi bên ngoài; xét lại trước GĐ9 | Thay bằng DEC-57 |
 | DEC-54 | Canh app bằng container riêng, nhóm compose riêng; app dừng khoảng 2–3 phút thì nhắn, chạy lại thì nhắn. Bổ sung DEC-50: máy tắt, ngủ, mất mạng vẫn chưa có gì báo | Đã chốt |
+| DEC-55 | Mọi tin một khung: trên cảnh báo, giữa nội dung, dưới thời gian; có biểu tượng, không chữ kỹ thuật | Đã chốt |
+| DEC-56 | App chết: tin đầu sau 2–3 phút, nhắc lại mỗi 15 phút tới khi chạy lại; một câu "APP KHÔNG PHẢN HỒI" | Đã chốt |
+| DEC-57 | Dùng healthchecks.io để biết máy mất điện, tắt, ngủ, mất mạng; tùy chọn | Đã chốt |
 
-DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc viết code. DEC-54: người dùng yêu cầu cùng ngày, sau khi tự tắt cả nhóm container và không thấy tin nào.
+DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc viết code. DEC-54: người dùng yêu cầu cùng ngày, sau khi tự tắt cả nhóm container và không thấy tin nào. DEC-55..57: người dùng yêu cầu cùng ngày, và duyệt cả bộ mẫu tin trước khi đưa lên chạy.
 
 ## Việc
 
@@ -27,6 +30,8 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | NTF-05 | Thông báo vào lệnh, để tắt | `[x]` | `notify/orders.py` (`PASSED` rỗng), `tests/test_orders_notice.py`. Tin đã khớp, dời SL, đã đóng, lãi / lỗ: khi GĐ8–GĐ9 có lệnh |
 | NTF-06 | Trạng thái Telegram trên Dashboard | `[x]` | `components/overview/TelegramCard.tsx`; `telegram` trong `/api/status` |
 | NTF-07 | Canh app từ bên ngoài, app dừng thì nhắn | `[x]` | `notify/watchdog.py` (`ct-watchdog`), `docker-compose.canh-app.yml`, `tests/test_watchdog.py`, `deploy/README.md` mục 11 |
+| NTF-08 | Mẫu tin mới; app chết thì nhắc lại mỗi 15 phút | `[x]` | `notify/texts.py` (khung, chữ), `tests/wording.py` (quét mọi tin), `notify/watchdog.py`. Mẫu tin đặt lệnh đã duyệt, nằm ở tài liệu 14, code khi GĐ9 có lệnh |
+| NTF-09 | Báo ra dịch vụ bên ngoài để biết máy mất điện | `[x]` | `notify/heartbeat.py`, `tests/test_heartbeat.py`, `deploy/README.md` mục 12. Người dùng còn phải dán địa chỉ |
 
 ## Case
 
@@ -52,8 +57,22 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | 8-C18 | App cập nhật, chập chờn, máy vừa ngủ dậy | Không báo nhầm | `[x]` `tests/test_watchdog.py` |
 | 8-C19 | Phần canh khởi động lại giữa lúc app dừng; file nhớ hỏng | Không gửi trùng; file hỏng thì vẫn canh | `[x]` như trên |
 | 8-C20 | Telegram hỏng lúc app dừng | Thử tới khi chắc chắn đã tới, ghi "có thể trùng"; app đã sống lại thì bỏ tin | `[x]` như trên |
+| 8-C21 | App chết lâu; phần canh khởi động lại, máy ngủ, đồng hồ lùi giữa chừng | Nhắc mỗi 15 phút, không dồn tin, không im luôn | `[x]` như trên |
+| 8-C22 | Mã lỗi, trạng thái, lý do mới chưa có chữ | Không lọt mã vào tin | `[x]` `tests/wording.py`, `tests/test_alerts.py` |
+| 8-C23 | Telegram chê phần in đậm | Gửi lại đúng tin đó, không in đậm | `[x]` `tests/test_telegram.py` |
+| 8-C24 | Sự cố mở bằng tin kiểu cũ, app cập nhật rồi mới hết | Đóng đúng sự cố, đúng cặp | `[x]` `tests/test_alerts.py` |
+| 8-C25 | Địa chỉ dịch vụ ngoài sai, hết hiệu lực, chậm, treo | Phần canh vẫn chạy; `--check` nói rõ; địa chỉ không vào log | `[x]` `tests/test_heartbeat.py`, `tests/test_watchdog.py` |
+| 8-C26 | App chết đúng lúc Telegram hỏng, hoặc vòng canh hỏng | Ngừng gọi ra ngoài để dịch vụ ngoài báo thay | `[x]` như trên |
 
 ## Nhật ký
+
+### 2026-12-23 — NTF-08, NTF-09: mẫu tin mới, nhắc 15 phút, dịch vụ bên ngoài
+
+- Lý do: người dùng muốn tin dễ đọc, có biểu tượng, không chữ kỹ thuật; app chết thì nhắc 15 phút một lần; máy mất điện cũng phải biết. Người dùng xem và duyệt cả bộ mẫu trước.
+- Mẫu tin đổi ở một chỗ (`texts.message`). Mọi tin sinh ra trong test đều qua bộ quét khung và chữ kỹ thuật.
+- **Thử bằng Docker thật** trên bản sao của app, Telegram giả và dịch vụ ngoài giả (khoảng nhắc rút còn 25 giây): tắt backend, tắt cả nhóm, nhắc lại, khởi động lại phần canh lúc app đang tắt, bật lại. Đủ tin, không dồn; phần canh tắt thì hết gọi ra ngoài; token và địa chỉ không có trong log.
+- Đột biến: 75 cái, 67 bị bắt ngay; 8 cái lọt, đã thêm test cho 7 (đáng kể nhất: chưa test nào bắt tin nặng phải mở đầu bằng 🚨), cái còn lại không đổi hành vi.
+- **Chưa kiểm:** gọi healthchecks.io thật (chờ người dùng dán địa chỉ); tin của họ khi máy mất điện thật.
 
 ### 2026-12-23 — NTF-07: canh app
 

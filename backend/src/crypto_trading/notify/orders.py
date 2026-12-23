@@ -7,6 +7,7 @@ nói rõ điều đó. Thiếu số nào thì ghi thiếu, không đoán.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -28,6 +29,8 @@ from crypto_trading.safety.entry_gate import EntryBlock, EntryGate
 from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.notices import Once
 from crypto_trading.strategy.breakout import JOB
+
+log = logging.getLogger("crypto_trading.alerts")
 
 ORDER = "ORDER"
 #: Chiến lược **đã qua bài kiểm**. Thêm tên ở đây là bật thông báo vào lệnh cho nó: phải có kết quả
@@ -87,28 +90,29 @@ class Orders:
         rules = self._src.rules(p.symbol)
         stop = stop_on_tick(side, p.stop, rules.tick_size) if rules is not None else p.stop
         lines = [
-            f"{p.symbol} · {'MUA' if side is Side.LONG else 'BÁN'} · chiến lược {p.strategy}",
-            f"Giá lúc {texts.clock(now, now)}: "
+            f"📌 {p.symbol} · {'MUA' if side is Side.LONG else 'BÁN'} · chiến lược {p.strategy}",
+            f"💵 Giá lúc {texts.clock(now, now)}: "
             + (texts.number(price) if price is not None else "THIẾU, giá đang đứng"),
-            f"SL: {texts.number(stop)}",
+            f"🛑 SL: {texts.number(stop)}",
             *self._size(p, price, stop, rules),
-            f"Hết hạn: {texts.clock(p.expires_at, now)}"]
+            f"⌛ Hết hạn: {texts.clock(p.expires_at, now)}"]
         if why := self._stopped(p, price, now):
-            lines.append(f"LÚC NÀY KHÔNG VÀO ĐƯỢC: {'; '.join(why)}.")
-        lines += ["Chưa qua bước duyệt lệnh.",
+            lines.append(f"⛔ LÚC NÀY KHÔNG VÀO ĐƯỢC: {'; '.join(why)}.")
+        lines += ["", "Chưa qua bước duyệt lệnh.",
                   "Đây là kết quả tính của bot, không phải lời khuyên mua bán."]
-        return texts.message("🔵", "ĐỀ XUẤT LỆNH, CHƯA GỬI LÊN SÀN", self._env, now, lines)
+        return texts.message(texts.ORDER, "ĐỀ XUẤT LỆNH, CHƯA GỬI LÊN SÀN", self._env, now, lines)
 
     def _size(self, p: TradeProposal, price: Decimal | None, stop: Decimal,
               rules: SymbolRules | None) -> list[str]:
         profile = self._src.profile()
         miss = [m for m, bad in (("chưa đặt hồ sơ rủi ro", profile is None),
                                  ("không có giá lúc này", price is None),
-                                 ("không có bộ lọc của sàn", rules is None),
-                                 ("không có bậc ký quỹ", p.symbol not in WEB_TABLES)) if bad]
+                                 ("không có quy định của sàn", rules is None),
+                                 ("không có bảng ký quỹ của cặp này",
+                                  p.symbol not in WEB_TABLES)) if bad]
         if miss:
-            return [f"THIẾU: {', '.join(miss)} nên chưa tính được khối lượng, đòn bẩy, giá thanh "
-                    "lý, mức lỗ."]
+            return [f"❗ THIẾU: {', '.join(miss)} nên chưa tính được khối lượng, đòn bẩy, giá "
+                    "thanh lý, mức lỗ."]
         try:
             got = size_order(side=p.side, entry=price, stop=stop, risk_budget=profile.risk_budget,
                              available=profile.paper_capital, max_leverage=profile.max_leverage,
@@ -116,32 +120,34 @@ class Orders:
         except SQLAlchemyError:
             raise
         except Exception as e:  # noqa: BLE001 — vẫn báo đề xuất, nói rõ là không có số
-            return [f"THIẾU: không tính được khối lượng ({type(e).__name__})."]
+            log.error("không tính được khối lượng", extra={"error_type": type(e).__name__})
+            return ["❗ THIẾU: không tính được khối lượng."]
         money = f"vốn giả lập {texts.number(profile.paper_capital)} USDT, rủi ro " \
                 f"{texts.number(profile.risk_percent)} %"
         if isinstance(got, Refused):
             need = f", cần ít nhất {texts.number(_up(got.need))} USDT" if got.need else ""
-            return [f"KHÔNG ĐẶT ĐƯỢC với {money}: {texts.REFUSAL.get(got.reason, got.reason)}"
+            return [f"⛔ KHÔNG ĐẶT ĐƯỢC với {money}: {texts.REFUSAL.get(got.reason, got.reason)}"
                     f"{need}."]
         liq = "không có" if got.liquidation is None else \
             texts.number(stop_on_tick(p.side, got.liquidation, rules.tick_size))
         value = got.notional.quantize(Decimal(1), ROUND_HALF_EVEN)
-        return [f"Khối lượng: {texts.number(got.qty)} {texts.coin(p.symbol)} "
+        return [f"📦 Khối lượng: {texts.number(got.qty)} {texts.coin(p.symbol)} "
                 f"({texts.number(value)} USDT)",
-                f"Đòn bẩy: x{got.leverage} · Thanh lý: {liq}",
-                f"Lỗ nếu chạm SL: {texts.number(_up(got.loss_at_stop))} USDT, gồm phí và trượt giá",
-                f"Tính theo {money}"]
+                f"⚖️ Đòn bẩy: x{got.leverage}", f"💥 Giá thanh lý: {liq}",
+                f"📉 Lỗ nếu chạm SL: {texts.number(_up(got.loss_at_stop))} USDT, gồm phí và trượt "
+                "giá",
+                f"🧮 Tính theo {money}"]
 
     def _stopped(self, p: TradeProposal, price: Decimal | None, now: datetime) -> list[str]:
         out = []
         state = self._src.safety()
         if state is not SafetyState.ACTIVE:
-            out.append(f"Safety đang {state.value}")
+            out.append(f"bot đang {texts.STATE[state]}")
         mine: list[EntryBlock] = [b for b in self._src.gate.blocks()
                                   if b.symbol in (None, p.symbol)]
         if mine:
             why = dict.fromkeys(texts.BLOCK_RULE.get(b.reason.value, "thiếu dữ liệu") for b in mine)
-            out.append(f"cổng chặn đang đóng ({', '.join(why)})")
+            out.append(f"đang tạm chặn ({', '.join(why)})")
         if price is not None and (problem := p.entry_problem(price, now)) is not None:
             out.append(texts.ENTRY_PROBLEM.get(problem, problem))
         return out

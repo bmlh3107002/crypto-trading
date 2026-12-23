@@ -7,7 +7,7 @@ này; nó chết thì chỉ mất tin nhắn.
 - *Sự cố* (``RULES``): một tin lúc bắt đầu, một tin lúc hết. Đếm bằng **số nhịp tự thấy**, không
   bằng đồng hồ: máy ngủ 50 phút không phải mất giá 50 phút. Không xét được → giữ nguyên, không coi
   là hết.
-- *Sự việc* (Safety đổi trạng thái, sàn đổi bộ lọc, máy ngủ, bot tắt lâu): mỗi việc một tin.
+- *Sự việc* (Safety đổi trạng thái, sàn đổi quy định, máy ngủ, app tắt lâu): mỗi việc một tin.
 - Tin tóm tắt mỗi sáng và nhắc trước tin mạnh: ``daily.py``, chạy trong cùng nhịp.
 - Mã tin tất định và nằm trong DB: khởi động lại không gửi lại, sự cố đang mở vẫn được báo hết.
 """
@@ -278,9 +278,9 @@ class AlertWatcher:
         lines = [f"Bot đứng từ {texts.clock(gaps[0][0], now)} tới {texts.clock(gaps[-1][1], now)}, "
                  + (f"{len(gaps)} quãng, tổng {texts.span(lost)}." if len(gaps) > 1
                     else f"{texts.span(lost)}."),
-                 "Trong lúc đó không có dữ liệu mới và không có cảnh báo. Giờ đã chạy lại."]
+                 texts.NO_WATCH, "Giờ đã chạy lại."]
         return [Notice(notice_id("SLEPT", "", gaps[0][0].isoformat()), "SLEPT", now, texts.message(
-            texts.WARN, "MÁY VỪA NGỦ HOẶC TREO", self._env, now, lines))]
+            texts.WARN, "MÁY VỪA NGỦ HOẶC BỊ TREO", self._env, now, lines))]
 
     # --- sự việc trong DB -------------------------------------------------------------------------
 
@@ -297,17 +297,17 @@ class AlertWatcher:
         if hello is None:
             last = self._facts.safety_after(mem.safety - 1)[:1] if mem.safety else []
             new.append(Notice(notice_id(HELLO, "", ""), HELLO, now, texts.message(
-                texts.INFO, "ĐÃ BẬT CẢNH BÁO TELEGRAM", self._env, now, [
+                texts.HELLO, "ĐÃ BẬT CẢNH BÁO", self._env, now, [
                     texts.safety_now(last[0] if last else None, now),
-                    "Từ giờ bot báo vào đây khi có sự cố và khi Safety đổi trạng thái.",
+                    "Từ giờ có sự cố là bot báo vào đây.",
                     "Bot chỉ gửi, không đọc tin nhắn của bạn."])))
         elif (trace := self._facts.last_trace(self._started)) is not None \
                 and self._started - trace >= DOWN:
             new.append(Notice(notice_id("DOWN", "", trace.isoformat()), "DOWN", now, texts.message(
-                texts.WARN, "BOT VỪA CHẠY LẠI", self._env, now, [
-                    f"Không có ghi chép nào từ {texts.clock(trace, now)} tới "
+                texts.GOOD, "APP VỪA BẬT LẠI", self._env, now, [
+                    f"App không chạy từ khoảng {texts.clock(trace, now)} tới "
                     f"{texts.clock(self._started, now)} ({texts.span(self._started - trace)}).",
-                    "Trong lúc đó không có dữ liệu mới và không có cảnh báo."])))
+                    texts.NO_WATCH])))
         for n in self._store.still_open(tuple(RULES)):
             if self._tracks.setdefault(n.kind, _Track()).open is None:
                 self._tracks[n.kind] = _Track(times=1, open=n, about=_about(n))
@@ -347,9 +347,9 @@ class AlertWatcher:
                 continue
             out.append(Notice(
                 name, "RULES", r.at,
-                texts.message(texts.WARN, "SÀN ĐỔI BỘ LỌC", self._env, r.at, [
-                    f"{r.symbol} trên {texts.PLACE[r.env]}:", *texts.rules_diff(r.old, r.new),
-                    "Bot đã nạp bộ lọc mới."], texts.coin(r.symbol))))
+                texts.message(texts.WARN, "SÀN ĐỔI QUY ĐỊNH", self._env, r.at, [
+                    f"Binance ({texts.PLACE[r.env]}) vừa đổi: {texts.rules_change(r.old, r.new)}.",
+                    "Bot đã cập nhật theo quy định mới."], texts.coin(r.symbol))))
         if rows:
             self._mem.rules = rows[-1].seq
         return out
@@ -364,21 +364,20 @@ class AlertWatcher:
             return {}
         out: dict[str, Seen] = {}
         if R.MAINTENANCE in have:
-            out["MAINTENANCE"] = Seen(True, ("Binance báo đang bảo trì hệ thống.",
-                                             "Bot không mở lệnh mới trong lúc này."))
+            out["MAINTENANCE"] = Seen(True, ("Sàn tạm ngừng để bảo trì.", texts.NO_NEW))
         else:
             out["MAINTENANCE"] = UNKNOWN if R.MAINTENANCE_UNKNOWN in have else FINE
         dates = [texts.EVENT.get(b.event, b.event) for b in blocks
                  if b.reason is R.CALENDAR_UNKNOWN and b.event is not None]
         lines = [f"Không biết giờ ra tin: {', '.join(dates)}."] if dates else []
         if R.FED_NEWS_UNKNOWN in have:
-            lines.append("Quá 1 giờ không đọc được tin Fed.")
-        out["NEWS_UNREAD"] = Seen(True, (*lines, "Đang chặn mở lệnh mới với mọi cặp.")) \
-            if lines else FINE
+            lines.append("Hơn 1 giờ chưa đọc được tin Fed.")
+        out["NEWS_UNREAD"] = Seen(True, (*lines, texts.NO_NEW)) if lines else FINE
         gone, unsure = self._pairs(now)
         for s in self._src.symbols:
-            out[f"PAIR_GONE:{s}"] = Seen(True, (*gone[s], f"Đang chặn mở lệnh mới với {s}."),
-                                         texts.coin(s)) if s in gone \
+            out[f"PAIR_GONE:{s}"] = Seen(
+                True, (*gone[s], f"⛔ Bot tạm không mở lệnh mới với {texts.coin(s)}."),
+                texts.coin(s)) if s in gone \
                 else UNKNOWN if s in unsure else FINE
         lost = [b for b in blocks if b.reason in DATA_REASONS
                 and not (b.reason is R.PAIR_UNUSABLE and b.symbol in gone)]
@@ -395,8 +394,8 @@ class AlertWatcher:
                                 + (f": {texts.coins(s for s in hit if s)}." if any(hit) else "."))
             every = any(b.symbol is None for b in lost)
             who = [s for s in self._src.symbols if every or any(b.symbol == s for b in lost)]
-            out["DATA_LOST"] = Seen(True, (*text, "Đang chặn mở lệnh mới với các cặp này."),
-                                    texts.coins(who))
+            out["DATA_LOST"] = Seen(
+                True, (*text, "⛔ Bot tạm không mở lệnh mới với các cặp này."), texts.coins(who))
         return out
 
     def _pairs(self, now: datetime) -> tuple[dict[str, list[str]], set[str]]:
@@ -407,13 +406,13 @@ class AlertWatcher:
             views = self._src.rules.views(s) if self._src.rules is not None else []
             why = []
             for v in views:
-                place = texts.PLACE[v.env]
+                place = f"Trên {texts.PLACE[v.env]}:"
                 if v.rules is not None and v.rules.delist_at is not None:
-                    why.append(f"{s} trên {place}: gỡ lúc {texts.clock(v.rules.delist_at, now)}.")
+                    why.append(f"{place} sẽ bị gỡ lúc {texts.clock(v.rules.delist_at, now)}.")
                 if v.error == "SYMBOL_NOT_LISTED":
-                    why.append(f"{s} trên {place}: không còn trong danh sách của sàn.")
+                    why.append(f"{place} không còn trong danh sách của sàn.")
                 elif v.error is not None and v.rules is not None and v.error == v.rules.problem:
-                    why.append(f"{s} trên {place}: không giao dịch được ({v.error}).")
+                    why.append(f"{place} sàn đang không cho giao dịch.")
             if why:
                 gone[s] = why
             elif not views or any(v.status is not SourceStatus.HEALTHY for v in views):
@@ -424,12 +423,12 @@ class AlertWatcher:
         g = self._src.guards
         if not g:
             return {}
-        banned = Seen(True, ("Binance trả mã 418. Bot đã ngừng gọi và chuyển Safety sang HALTED.",
-                             "Đừng khởi động lại liên tục: gọi tiếp thì bị cấm lâu hơn.")) \
+        banned = Seen(True, ("Binance tạm không cho bot truy cập.", texts.NO_NEW,
+                             "👉 Đừng khởi động lại app liên tục, có thể bị cấm lâu hơn.")) \
             if any(x.banned for x in g) else \
-            Seen(False, ("Safety vẫn giữ nguyên tới khi bạn mở lại.",)) \
+            Seen(False, ("👉 Bot không tự mở lại. Muốn chạy tiếp thì vào Dashboard.",)) \
             if all(x.answered for x in g) else UNKNOWN
-        limited = Seen(True, ("Bot đang tự gọi thưa lại. Dữ liệu có thể trễ.",)) \
+        limited = Seen(True, ("Bot đang giãn bớt số lần hỏi giá. Giá có thể về trễ.",)) \
             if any(x.limited for x in g) else FINE
         return {"IP_BANNED": banned, "RATE_LIMITED": limited}
 
@@ -439,32 +438,33 @@ class AlertWatcher:
         k = self._src.key.snapshot
         if k.status in ("NOT_RUN", "RUNNING"):
             return {}
-        why = tuple(f"{texts.KEY_REASON.get(r, r)}." for r in k.reasons if r != "IP_BANNED")
-        why = tuple(w[0].upper() + w[1:] for w in why)
+        why = tuple(dict.fromkeys(texts.KEY_REASON.get(r, "Quyền của khóa chưa đúng.")
+                                  for r in k.reasons if r != "IP_BANNED"))
         if k.status == "FAILED":
-            unsafe = Seen(True, (*why, "Bot đã chuyển Safety sang HALTED. Sửa quyền trên Binance "
-                                       "rồi khởi động lại.")) if why else UNKNOWN
+            unsafe = Seen(True, (*why, texts.NO_NEW, "👉 Sửa quyền của khóa trên Binance rồi "
+                                       "khởi động lại app.")) if why else UNKNOWN
             return {"KEY_UNSAFE": unsafe, "KEY_UNKNOWN": FINE}
         if k.status == "UNKNOWN":
             return {"KEY_UNSAFE": UNKNOWN, "KEY_UNKNOWN": Seen(
-                True, (f"Mã lỗi: {', '.join(k.reasons)}.", "Bot vẫn đang thử lại."))}
+                True, ("Chưa hỏi được Binance về quyền của khóa.", "Bot vẫn đang thử lại."))}
         return {"KEY_UNSAFE": FINE, "KEY_UNKNOWN": FINE}
 
     def _see_clock(self, now: datetime) -> dict[str, Seen]:
         if self._src.clock is None:
             return {}
         c = self._src.clock.snapshot
-        lines = []
+        def off(seconds: float, to: str) -> str:
+            return f"Đồng hồ máy lệch {texts.number(round(abs(seconds), 2))} giây so với {to}."
+        line = None
         if c.host_state == "WARN":
-            lines.append(f"Đồng hồ máy lệch {texts.number(c.host_offset_s)} giây so với giờ chuẩn.")
-        if c.binance_state == "SKEW_TOO_HIGH":
-            lines.append(f"Lệch {texts.number(c.binance_offset_ms)} ms so với Binance, "
-                         f"ngưỡng {texts.number(c.max_server_skew_ms)} ms.")
+            line = off(c.host_offset_s, "giờ chuẩn")
+        elif c.binance_state == "SKEW_TOO_HIGH":
+            line = off(c.binance_offset_ms / 1000, "Binance")
         elif c.binance_state in ("BAD_SERVER_TIME", "LOCAL_CLOCK_WENT_BACKWARDS"):
-            lines.append(f"Đo giờ Binance ra số vô lý ({c.binance_state}).")
-        bad = True if lines else False if c.binance_state == "OK" else None
-        fix = ("Bật đồng bộ giờ tự động trên máy chạy bot.",) if lines else ()
-        return {"CLOCK_SKEW": Seen(bad, (*lines, *fix), stamp=c.host_measured_at)}
+            line = "Giờ của máy và của Binance không khớp nhau."
+        bad = True if line else False if c.binance_state == "OK" else None
+        lines = (line, "👉 Bật tự động chỉnh giờ trên máy.") if line else ()
+        return {"CLOCK_SKEW": Seen(bad, lines, stamp=c.host_measured_at)}
 
     def _see_backup(self, now: datetime) -> dict[str, Seen]:
         if self._src.backup is None:
@@ -474,14 +474,13 @@ class AlertWatcher:
             return {}
         if b.state == "MISSING":
             return {"BACKUP_BAD": UNKNOWN, "BACKUP_MISSING": Seen(
-                True, ("Không đọc được tình trạng sao lưu trong thư mục sao lưu.",
-                       "Xem container ct-backup có đang chạy không."))}
+                True, ("Không thấy thông tin sao lưu nào.",
+                       "👉 Xem phần sao lưu của app có đang chạy không."))}
         at = texts.clock(b.finished_at, now) if b.finished_at else "không rõ"
         bad = {"FAILED": f"Lần sao lưu lúc {at} bị lỗi.",
-               "STALE": f"Bản sao lưu gần nhất từ {at}, đã quá hạn "
-                        f"(mỗi {b.interval_hours} giờ một lần)."}.get(b.state)
+               "STALE": f"Bản sao lưu gần nhất từ {at}, đã quá hạn."}.get(b.state)
         return {"BACKUP_MISSING": FINE, "BACKUP_BAD": Seen(
-            True, (bad, "Xem log của container ct-backup.")) if bad
+            True, (bad, "Dữ liệu trong app vẫn còn, nhưng chưa có bản dự phòng mới.")) if bad
             else Seen(False, (f"Bản mới nhất lúc {at}.",))}
 
     def _see_disk(self, now: datetime) -> dict[str, Seen]:
@@ -495,7 +494,7 @@ class AlertWatcher:
                     ("DISK_FULL", DISK_FULL_PCT, d.used_pct >= DISK_FULL_PCT),
                     ("DISK_WARN", DISK_WARN_PCT, d.used_pct > DISK_WARN_PCT)):
                 bad = True if over else False if d.used_pct <= limit - DISK_SLACK else None
-                lines = (line, "Đầy hẳn thì bot không ghi được gì nữa. Dọn bớt ổ đĩa.") \
+                lines = (line, "👉 Dọn bớt ổ đĩa. Đầy hẳn thì bot không ghi được gì nữa.") \
                     if over else (line,)
                 out[f"{kind}:{d.name}"] = Seen(bad, lines)
             if d.used_pct >= DISK_FULL_PCT:
@@ -507,10 +506,10 @@ class AlertWatcher:
         if s.scanner is not None:
             at = s.scanner.scanned_at
             late = at is None or now - at > _MIN
-            code = s.scanner.error or (s.jobs.error if s.jobs is not None else None)
+            broken = s.scanner.error or (s.jobs.error if s.jobs is not None else None)
             out["LOOP_STOPPED"] = Seen(True, (
-                "Bộ điều phối không chạy được nên không có phân tích mới."
-                + (f" Mã lỗi: {code}." if code else ""),)) if late or code else FINE
+                "Bot không có phân tích mới.", "👉 Lâu không hết thì khởi động lại app.")) \
+                if late or broken else FINE
         if s.jobs is None or s.job_log is None:
             return out
         stuck = s.jobs.stuck()
@@ -520,11 +519,13 @@ class AlertWatcher:
                 ended.setdefault((j.job_type, j.subject), j)
         for kind in (h.job_type for h in s.jobs.handlers):
             mine = [(subject, j) for (t, subject), j in ended.items() if t == kind]
-            lines = [f"{texts.JOB.get(kind, kind)}" + (f", {subject}" if subject else "")
-                     + f": lỗi {j.error_code}, đã thử {j.attempt} lần."
-                     for subject, j in mine if j.state is JobState.DEAD]
+            name = texts.JOB.get(kind, "Một phần phân tích")
+            dead = [subject or "" for subject, j in mine if j.state is JobState.DEAD]
+            of = [c for c in s.symbols if any(d.startswith(c) for d in dead)]
+            lines = [name + (f" ({texts.coins(of)})" if of else "")
+                     + ": bị lỗi, thử lại vẫn không được."] if dead else []
             if kind in stuck:
-                lines.append(f"{texts.JOB.get(kind, kind)}: một lần chạy bị treo.")
+                lines.append(f"{name}: đang bị treo.")
             out[f"JOB_BAD:{kind}"] = Seen(True, (*lines, "Phần này chưa có kết quả mới.")) \
                 if lines else FINE if mine else UNKNOWN
         return out
@@ -535,17 +536,18 @@ class AlertWatcher:
         n = sum(timedelta(0) <= now - t < RESTART_WINDOW
                 for t in (*self._mem.starts, self._started))
         return {"RESTART_LOOP": Seen(True, (f"{n} lần trong 30 phút vừa rồi.",
-                                            "Xem log của container ct-backend."))
+                                            "Bot có thể không theo dõi thị trường liên tục."))
                 if n >= RESTARTS else FINE}
 
     def _see_db(self) -> Seen:
         if self._db_down:
-            return Seen(True, ("Bot không đọc được cơ sở dữ liệu nên đang chặn mọi lệnh mới.",))
+            return Seen(True, ("Bot không đọc được dữ liệu đã lưu.", texts.NO_NEW))
         if self._gate_error:
-            return Seen(True, ("Bot không xét được điều kiện mở lệnh nên đang chặn mọi lệnh mới.",))
+            return Seen(True, ("Bot không kiểm tra được điều kiện vào lệnh.", texts.NO_NEW))
         if self._src.recorder is not None and self._src.recorder.unsaved:
-            return Seen(True, ("Bot đọc được nhưng không ghi được vào cơ sở dữ liệu.",
-                               "Nút HALT trên Dashboard có thể không có hiệu lực. Xem ổ đĩa."))
+            return Seen(True, ("Bot không lưu được dữ liệu mới.",
+                               "Nút Dừng khẩn trên Dashboard có thể không có tác dụng.",
+                               "👉 Xem ổ đĩa còn chỗ không."))
         return FINE
 
     # --- luồng nền --------------------------------------------------------------------------------
@@ -579,6 +581,7 @@ def _rules_id(r: RulesRow) -> str | None:
 
 
 def _about(n: Notice) -> str:
-    """Phần sau giờ ở dòng hai của tin đã gửi (vd. ``BTC, ETH``)."""
-    head = n.body.split("\n", 2)[1:2]
-    return head[0].partition(" · ")[2] if head else ""
+    """Tin đã gửi nói về gì (vd. ``BTC, ETH``): nằm sau tiêu đề; tin kiểu cũ thì sau giờ ở dòng
+    hai."""
+    first, second, *_ = [*n.body.split("\n", 2), ""]
+    return (second or first).partition(" · ")[2]

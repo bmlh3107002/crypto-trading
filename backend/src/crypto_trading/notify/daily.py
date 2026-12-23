@@ -137,9 +137,9 @@ class Daily:
                 continue
             windows = [block_window(r) for r in c]
             out.append(Notice(nid, REMIND, now, texts.message(
-                texts.INFO, "SẮP CÓ TIN KINH TẾ MỸ", self._env, now, [
+                texts.NEWS, "SẮP CÓ TIN KINH TẾ MỸ", self._env, now, [
                     *texts.releases(c, now),
-                    f"Theo luật chặn, bot không mở lệnh mới từ "
+                    f"⛔ Bot không mở lệnh mới từ "
                     f"{texts.clock(min(w[1] for w in windows), now)} tới "
                     f"{texts.clock(max(w[2] for w in windows), now)}."]), expires_at=c[0].event_at))
         self._once.done(new)
@@ -156,9 +156,11 @@ class Daily:
             return []
         lines: list[str] = []
         for name, part in (
-                ("Safety", self._safety), ("Cảnh báo", lambda t: self._alerts(t, open_)),
-                ("Dữ liệu", self._data), ("Phân tích", self._jobs), ("Sao lưu", self._backup),
-                ("Ổ đĩa", self._disk), ("Khóa API", self._key), ("Tin Mỹ", self._calendar)):
+                ("🤖 Bot", self._safety), ("🔔 Cảnh báo", lambda t: self._alerts(t, open_)),
+                ("📈 Dữ liệu giá", self._data), ("🧠 Phân tích", self._jobs),
+                ("💾 Sao lưu", self._backup),
+                ("💽 Ổ đĩa", self._disk), ("🔑 Khóa Binance", self._key),
+                ("📅 Tin Mỹ", self._calendar)):
             try:
                 lines += part(now)
             except Exception as e:  # noqa: BLE001 — tin này là dấu hiệu bot còn sống
@@ -167,24 +169,24 @@ class Daily:
                 lines.append(f"{name}: không đọc được.")
         self._once.done([nid])
         return [Notice(nid, SUMMARY, now, texts.message(
-            texts.INFO, "TÓM TẮT 24 GIỜ", self._env, now, lines), expires_at=start + LATE)]
+            texts.SUMMARY, "TÓM TẮT 24 GIỜ", self._env, now, lines), expires_at=start + LATE)]
 
     def _safety(self, now: datetime) -> list[str]:
         mark = self._src.facts.safety_mark(now)
         last = self._src.facts.safety_after(mark - 1)[-1:] if mark else []
         return [texts.safety_now(last[0] if last else None, now),
-                f"Chế độ: {self._src.mode().value}. Bot chưa có phần đặt lệnh nên không có lệnh "
-                "nào.",
-                "Chiến lược đã đạt bài kiểm: " + (", ".join(sorted(enabled())) or "chưa có") + "."]
+                f"💼 Chế độ: {texts.MODE[self._src.mode().value]}. Bot chưa có phần đặt lệnh nên "
+                "không có lệnh nào.",
+                f"🎯 Chiến lược đã đạt bài kiểm: {', '.join(sorted(enabled())) or 'chưa có'}."]
 
     def _alerts(self, now: datetime, open_: Mapping[str, Notice]) -> list[str]:
         n, heavy = self._src.store.opened_since(
             now - DAY, exclude=("HELLO", SUMMARY, REMIND, ORDER))
-        out = ["Cảnh báo 24 giờ qua: " + ("không có." if not n else
+        out = ["🔔 Cảnh báo: " + ("không có." if not n else
                f"{n} tin" + (f", {heavy} tin nặng." if heavy else ", không có tin nặng."))]
         for x in sorted(open_.values(), key=lambda x: x.at):
             title = texts.TITLES[x.kind.partition(":")[0]][0]
-            out.append(f"CHƯA HẾT: {title}, báo lúc {texts.clock(x.at, now)}.")
+            out.append(f"❗ Chưa hết: {title}, báo lúc {texts.clock(x.at, now)}.")
         return out
 
     def _data(self, now: datetime) -> list[str]:
@@ -193,44 +195,42 @@ class Daily:
         if R.GATE_ERROR.value in have:
             state = "không xét được"
         else:
-            state = "ĐANG THIẾU" if have & DATA else "đang đủ"
+            state = "đang THIẾU" if have & DATA else "đang đủ"
         rows = self._src.facts.blocks_since(now - DAY)
         lost = episodes(rows, lambda r: "x" if r.reason in DATA else None, now,
                         skip_loading=True)["x"]
-        out = [f"Dữ liệu Binance: {state}. 24 giờ qua "
-               + (f"đứt {lost} lần." if lost else "không đứt lần nào.")]
+        out = [f"📈 Dữ liệu giá: {state}, "
+               + (f"bị đứt {lost} lần." if lost else "không đứt lần nào.")]
         rule = episodes(rows, lambda r: r.reason if r.reason in texts.BLOCK_RULE else None, now)
         if rule:
-            out.append("Chặn mở lệnh theo luật: " + ", ".join(
+            out.append("⛔ Tạm không mở lệnh theo luật: " + ", ".join(
                 f"{texts.BLOCK_RULE[k]} {n} lần" for k, n in rule.most_common()) + ".")
         return out
 
     def _jobs(self, now: datetime) -> list[str]:
         jobs = self._src.job_log.recent(since=now - DAY, limit=5000)
-        ok = [j for j in jobs if j.state is JobState.SUCCEEDED]
-        again, dead = sum(j.attempt > 1 for j in ok), sum(j.state is JobState.DEAD for j in jobs)
+        ok = sum(j.state is JobState.SUCCEEDED for j in jobs)
+        dead = sum(j.state is JobState.DEAD for j in jobs)
         if not jobs:
-            return ["Phân tích: không có lượt nào trong 24 giờ qua."]
-        return [f"Phân tích: {len(ok)} lượt xong"
-                + (f", trong đó {again} lượt phải chạy lại" if again else "")
-                + (f", {dead} lượt LỖI HẲN." if dead else ".")]
+            return ["🧠 Phân tích: không chạy lần nào."]
+        return [f"🧠 Phân tích: xong {ok} lần, " + (f"LỖI {dead} lần." if dead else "không lỗi.")]
 
     def _backup(self, now: datetime) -> list[str]:
         b = self._src.backup()
         at = f" lúc {texts.clock(b.finished_at, now)}" if b.finished_at else ""
-        return ["Sao lưu: " + {
+        return ["💾 Sao lưu: " + {
             "OK": f"xong{at}.", "FAILED": f"LỖI{at}.", "STALE": f"QUÁ HẠN, bản cuối{at}.",
-            "DISABLED": "chưa cài."}.get(b.state, "KHÔNG THẤY bản nào.")]
+            "DISABLED": "chưa bật."}.get(b.state, "KHÔNG THẤY bản nào.")]
 
     def _disk(self, now: datetime) -> list[str]:
-        return [f"{texts.DISK.get(d.name, d.name)}: " + (
+        return [f"💽 {texts.DISK.get(d.name, 'Ổ đĩa')}: " + (
             "không đọc được." if d.used_pct is None
             else f"đã dùng {texts.number(d.used_pct)} %.") for d in self._src.disks()]
 
     def _key(self, now: datetime) -> list[str]:
         state = self._src.key.snapshot.status if self._src.key is not None else "NOT_APPLICABLE"
-        return ["Khóa API: " + {
-            "NOT_APPLICABLE": "không dùng (Testnet).", "OK": "đúng quyền.",
+        return ["🔑 Khóa Binance: " + {
+            "NOT_APPLICABLE": "chưa cần dùng.", "OK": "đúng quyền.",
             "FAILED": "SAI QUYỀN."}.get(state, "chưa kiểm được.")]
 
     def _calendar(self, now: datetime) -> list[str]:
@@ -239,8 +239,9 @@ class Daily:
                 if not r.removed and (block_window(r)[2] if r.all_day else r.event_at) > now]
         unknown = [texts.EVENT.get(b.event, b.event) for b in self._src.gate.blocks()
                    if b.reason is R.CALENDAR_UNKNOWN and b.event is not None]
-        out = ["Tin Mỹ 48 giờ tới:", *texts.releases(rows, now)] if rows else \
-            [] if unknown else ["Tin Mỹ 48 giờ tới: không có tin lớn."]
+        out = ["", "📅 Tin Mỹ 48 giờ tới:",
+               *(f"• {r}" for r in texts.releases(rows, now))] if rows else \
+            [] if unknown else ["📅 Tin Mỹ 48 giờ tới: không có tin lớn."]
         if unknown:
-            out.append(f"KHÔNG BIẾT giờ ra tin: {', '.join(unknown)}.")
+            out.append(f"❗ KHÔNG BIẾT giờ ra tin: {', '.join(unknown)}.")
         return out

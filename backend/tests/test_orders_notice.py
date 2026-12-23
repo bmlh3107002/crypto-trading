@@ -36,6 +36,7 @@ from crypto_trading.storage.risk_profile import RiskProfileStore
 from tests.test_alerts import ETH, db  # noqa: F401
 from tests.test_auth import HASH, URL
 from tests.test_market_facts import BTC, TEST, rules
+from tests.wording import content
 
 BAR = datetime(2026, 12, 23, 4, 0, tzinfo=UTC)  # 11:00 giờ VN
 MIN = timedelta(minutes=1)
@@ -78,6 +79,7 @@ class World:
     def text(self, now=NOW):
         got = self.orders.due(now)
         assert len(got) == 1
+        content(got[0].body)
         return got[0].body
 
 
@@ -142,17 +144,19 @@ def test_full_message(w):
     # x11: ký quỹ 31,914946, trừ funding 0,351064 còn 31,563882. Thanh lý = (351,064409 −
     # 31,563882) / (0,227 × 0,996) = 1413,1439. x12 thì 1424,9, quá gần SL (DEC-35).
     assert w.text() == (
-        "🔵 ĐỀ XUẤT LỆNH, CHƯA GỬI LÊN SÀN · TESTNET\n11:01 23/12 (giờ VN)\n"
-        "ETHUSDT · MUA · chiến lược v9\n"
-        "Giá lúc 11:01: 1.546,23\n"
-        "SL: 1.463,16\n"
-        "Khối lượng: 0,227 ETH (351 USDT)\n"
-        "Đòn bẩy: x11 · Thanh lý: 1.413,15\n"
-        "Lỗ nếu chạm SL: 19,96 USDT, gồm phí và trượt giá\n"
-        "Tính theo vốn giả lập 1.000 USDT, rủi ro 2 %\n"
-        "Hết hạn: 12:00\n"
+        "💡 ĐỀ XUẤT LỆNH, CHƯA GỬI LÊN SÀN\n\n"
+        "📌 ETHUSDT · MUA · chiến lược v9\n"
+        "💵 Giá lúc 11:01: 1.546,23\n"
+        "🛑 SL: 1.463,16\n"
+        "📦 Khối lượng: 0,227 ETH (351 USDT)\n"
+        "⚖️ Đòn bẩy: x11\n"
+        "💥 Giá thanh lý: 1.413,15\n"
+        "📉 Lỗ nếu chạm SL: 19,96 USDT, gồm phí và trượt giá\n"
+        "🧮 Tính theo vốn giả lập 1.000 USDT, rủi ro 2 %\n"
+        "⌛ Hết hạn: 12:00\n\n"
         "Chưa qua bước duyệt lệnh.\n"
-        "Đây là kết quả tính của bot, không phải lời khuyên mua bán.")
+        "Đây là kết quả tính của bot, không phải lời khuyên mua bán.\n\n"
+        "🕒 11:01 · 23/12/2026 · Testnet")
 
 
 def test_short_uses_the_bid_and_rounds_the_stop_down(w):
@@ -160,13 +164,13 @@ def test_short_uses_the_bid_and_rounds_the_stop_down(w):
     text = w.text()
     assert "ETHUSDT · BÁN · " in text and "Giá lúc 11:01: 1.546,22\n" in text
     assert "SL: 1.628,84\n" in text
-    liq = D(text.split("Thanh lý: ")[1].split("\n")[0].replace(".", "").replace(",", "."))
+    liq = D(text.split("thanh lý: ")[1].split("\n")[0].replace(".", "").replace(",", "."))
     assert liq > D("1628.84")
 
 
 def test_never_above_the_leverage_the_user_set(w):
     w.profile = w.profile.model_copy(update={"max_leverage": 5})
-    assert "Đòn bẩy: x5 · " in w.text()
+    assert "Đòn bẩy: x5\n" in w.text()
 
 
 def test_missing_numbers_are_named_not_guessed(w):
@@ -178,8 +182,8 @@ def test_missing_numbers_are_named_not_guessed(w):
     w.boot()
     w.profile, w.quote, w.rules = World().profile, (w.quote[0], SourceStatus.STALE), None
     text = w.text()
-    assert "Giá lúc 11:01: THIẾU, giá đang đứng\nSL: 1.463,153\n" in text  # chưa có bước giá
-    assert "THIẾU: không có giá lúc này, không có bộ lọc của sàn nên" in text
+    assert "Giá lúc 11:01: THIẾU, giá đang đứng\n🛑 SL: 1.463,153\n" in text  # chưa có bước giá
+    assert "THIẾU: không có giá lúc này, không có quy định của sàn nên" in text
     w.boot()
     w.quote = (None, SourceStatus.MISSING)
     assert "THIẾU, giá đang đứng" in w.text()
@@ -195,7 +199,7 @@ def test_order_that_cannot_be_sized(w):
 
 def test_bug_in_sizing_still_reports_the_proposal(w, monkeypatch):
     monkeypatch.setattr(orders, "size_order", lambda **k: 1 / 0)
-    assert "THIẾU: không tính được khối lượng (ZeroDivisionError).\n" in w.text()
+    assert "THIẾU: không tính được khối lượng.\n" in w.text()
 
 
 def test_says_when_entry_is_not_possible_right_now(w):
@@ -204,14 +208,15 @@ def test_says_when_entry_is_not_possible_right_now(w):
                 EntryBlock(BlockReason.PRICE_STALE, ETH), EntryBlock(BlockReason.CANDLES_BAD, ETH),
                 EntryBlock(BlockReason.FUNDING_HIGH, BTC)]
     w.quote = (Quote(NOW, D("1570"), D("1570.01")), OK)
-    assert "LÚC NÀY KHÔNG VÀO ĐƯỢC: Safety đang HALTED; cổng chặn đang đóng (tin mạnh, thiếu dữ " \
+    assert "LÚC NÀY KHÔNG VÀO ĐƯỢC: bot đang dừng khẩn; đang tạm chặn (tin mạnh, thiếu dữ " \
            "liệu); giá đã chạy quá xa giá tín hiệu.\n" in w.text()
 
 
 def test_minutes_left_are_counted_when_sending(w):
     n = w.orders.due(NOW)[0]
-    assert "\nCòn 59 phút.\n#" in compose([Pending(n)], "TESTNET", NOW)
-    assert "\nGửi trễ 20 phút.\nCòn 39 phút.\n#" in compose([Pending(n)], "TESTNET", NOW + 20 * MIN)
+    assert "\n⏳ Còn 59 phút.\n\n🕒 11:01" in compose([Pending(n)], "TESTNET", NOW)
+    late = compose([Pending(n)], "TESTNET", NOW + 20 * MIN)
+    assert "\n⏱ Tin tới trễ 20 phút.\n⏳ Còn 39 phút.\n\n🕒" in late
     other = Notice("x", "REMIND", NOW, "a\nb", expires_at=NOW + MIN)
     assert "Còn" not in compose([Pending(other)], "TESTNET", NOW)
 
@@ -265,5 +270,5 @@ def test_through_the_real_backend(db, monkeypatch):  # noqa: F811
     assert len(got) == 1 and watcher._errors == {}
     body = got[0].body
     for want in ("ETHUSDT · MUA · chiến lược v9", "THIẾU, giá đang đứng", "SL: 1.463,16",
-                 "THIẾU: không có giá lúc này nên", "Safety đang PAUSED", "thiếu dữ liệu"):
+                 "THIẾU: không có giá lúc này nên", "bot đang tạm dừng", "thiếu dữ liệu"):
         assert want in body, want

@@ -1,12 +1,13 @@
-# Canh app: app dừng thì nhắn Telegram (NTF-07). NHÓM RIÊNG, tách khỏi docker-compose.yml, để tắt cả
+# Canh app: app chết thì nhắn Telegram (NTF-07, NTF-08). NHÓM RIÊNG, tách khỏi docker-compose.yml, để tắt cả
 # nhóm crypto-trading thì phần này vẫn sống và báo được.
 #
 #   docker compose -f docker-compose.canh-app.yml up -d      # bật (sau khi app đã chạy lần đầu)
 #   docker exec ct-canh-app ct-watchdog --check              # nó có hỏi được app không
 #   docker compose -f docker-compose.canh-app.yml down       # tắt, ví dụ khi muốn nghỉ hẳn
 #
-# Dùng chung .env. Chỉ nhận token và chat ID: không có mật khẩu DB, không có khóa Binance.
-# Máy tắt, ngủ, mất mạng hoặc Docker tắt thì phần này cũng không báo được.
+# Dùng chung .env. Chỉ nhận token, chat ID và địa chỉ báo mất điện: không có mật khẩu DB, không có
+# khóa Binance. Máy tắt, ngủ, mất mạng hoặc Docker tắt thì phần này cũng không nhắn được: khi đó dịch
+# vụ bên ngoài báo thay, nếu đã điền CT_HEARTBEAT_URL (deploy/README.md mục 12).
 name: crypto-trading-canh
 
 services:
@@ -23,6 +24,7 @@ services:
       CT_BINANCE_ENV: ${CT_BINANCE_ENV:-}
       CT_TELEGRAM_BOT_TOKEN: ${CT_TELEGRAM_BOT_TOKEN:-}
       CT_TELEGRAM_CHAT_ID: ${CT_TELEGRAM_CHAT_ID:-}
+      CT_HEARTBEAT_URL: ${CT_HEARTBEAT_URL:-}
       CT_LOG_LEVEL: ${CT_LOG_LEVEL:-INFO}
     volumes:
       - ct_canh_state:/state

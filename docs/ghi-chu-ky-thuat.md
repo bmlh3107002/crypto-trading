@@ -16,7 +16,7 @@ Chú thích: ✅ xong khung có test · 🟡 có một phần · ⬜ chưa làm
 | Đăng nhập + khung API | ✅ | `security/password.py`, `config/auth.py`, `auth/`, `api/app.py` | SEC-01/02: một mật khẩu (scrypt), phiên bộ nhớ, khóa tạm, reauth một lần; mọi route cần đăng nhập trừ `/api/health`, `/api/auth/login` |
 | Kill switch | ✅ | `api/safety.py`, `safety/break_glass.py` | SAF-02 (API), SAF-03: HALT không cần reauth; thoát HALTED cần reauth; `ct-break-glass` chỉ HALT |
 | Frontend | 🟡 | `frontend/` | DSH-01: Đăng nhập, Tổng quan, kill switch; theme CutlotDesk; type TS sinh từ `contracts/openapi.json` |
-| Cảnh báo Telegram | ✅ | `notify/`, `storage/notices.py`, `storage/alerts.py`, `config/telegram.py` | NTF-01..07, thiết kế `thiet-ke/14`. Canh app: `notify/watchdog.py`, chạy ở `docker-compose.canh-app.yml`. Luồng `ct-alerts` (chỉ đọc, 10 giây một nhịp) → bảng `notices` → luồng `ct-telegram`; không ai chờ hai luồng này. Loại sự cố mới: thêm vào `RULES` (`watch.py`) + `TITLES` (`texts.py`). Báo vào lệnh tắt bằng `PASSED` rỗng (`orders.py`). Test dùng máy chủ giả `tests/telegram_server.py`, không gọi Telegram thật |
+| Cảnh báo Telegram | ✅ | `notify/`, `storage/notices.py`, `storage/alerts.py`, `config/telegram.py` | NTF-01..09, thiết kế `thiet-ke/14`. Canh app: `notify/watchdog.py`, chạy ở `docker-compose.canh-app.yml`. Luồng `ct-alerts` (chỉ đọc, 10 giây một nhịp) → bảng `notices` → luồng `ct-telegram`; không ai chờ hai luồng này. Loại sự cố mới: thêm vào `RULES` (`watch.py`) + `TITLES` (`texts.py`). Mọi tin đi qua `texts.message` (khung trên / giữa / dưới, DEC-55), không chữ kỹ thuật: `tests/wording.py` quét; mã mới phải thêm chữ vào bảng ở `texts.py`. Báo ra dịch vụ ngoài: `notify/heartbeat.py`. Báo vào lệnh tắt bằng `PASSED` rỗng (`orders.py`). Test dùng máy chủ giả `tests/telegram_server.py`, không gọi Telegram thật |
 | Enum / thời gian / ID | ✅ | `backend/src/crypto_trading/common/` | CORE-03/04: `BinanceEnv`; mốc mili-giây Binance bằng số nguyên; `Clock` tiêm được |
 
 ## Nguồn gốc từ bot vàng (`gold_trading` @ `72b7dd2`, chỉ đọc)
@@ -45,7 +45,7 @@ Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_
 
 **Bỏ:** Keycloak / BFF / `auth/` / `accounts/` / đa người dùng (DEC-07); COT CFTC, GLD/IAU; `market/hours.py`, `holidays.py`, `usd_index.py`; CSV MT5.
 
-**Lưu ý:** bot vàng **chưa có** cảnh báo Telegram (KN-17 chưa làm) → đã viết mới ở đây (NTF-01..07).
+**Lưu ý:** bot vàng **chưa có** cảnh báo Telegram (KN-17 chưa làm) → đã viết mới ở đây (NTF-01..09).
 
 ## Quy ước
 

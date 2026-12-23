@@ -21,8 +21,9 @@ def notice_id(kind: str, subject: str, mark: str) -> str:
 
 @dataclass(frozen=True)
 class Notice:
-    """``body``: dòng đầu là tiêu đề. ``urgent`` = tin nặng: có chuông cả ban đêm, không bao giờ bị
-    gộp hay bỏ vì cũ. ``closes`` = mã của tin mở sự cố mà tin này báo hết."""
+    """``body``: khung ở ``texts.message``, dòng đầu là tiêu đề. ``urgent`` = tin nặng: có
+    chuông cả ban đêm, không bao giờ bị gộp hay bỏ vì cũ. ``closes`` = mã của tin mở sự cố
+    mà tin này báo hết."""
     notice_id: str
     kind: str
     at: datetime
@@ -41,12 +42,7 @@ class Notice:
 
     @property
     def title(self) -> str:
-        return self.body.split("\n", 1)[0].split(" · ", 1)[0]
-
-    @property
-    def code(self) -> str:
-        """Mã ngắn cuối tin; tin mở và tin hết của một sự cố có cùng mã."""
-        return "#" + (self.closes or self.notice_id)[:5]
+        return self.body.split("\n", 1)[0]
 
 
 @dataclass(frozen=True)

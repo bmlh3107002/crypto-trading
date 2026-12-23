@@ -215,13 +215,13 @@ def test_watchdog_survives_stopping_the_app_group():
     assert not set(WATCH_DOC["volumes"]) & set(DOC["volumes"])
 
 
-def test_watchdog_image_is_local_and_knows_only_telegram():
+def test_watchdog_image_is_local_and_knows_only_what_it_needs():
     [svc] = WATCH_DOC["services"].values()
     assert svc["image"] == DOC["services"]["backend"]["image"] and svc["pull_policy"] == "never"
     assert "build" not in svc and svc["healthcheck"] == {"disable": True}
     assert set(re.findall(r"\$\{(\w+)", WATCH.read_text(encoding="utf-8"))) == {
         "CT_DASHBOARD_PORT", "CT_BINANCE_ENV", "CT_TELEGRAM_BOT_TOKEN", "CT_TELEGRAM_CHAT_ID",
-        "CT_LOG_LEVEL"}
+        "CT_HEARTBEAT_URL", "CT_LOG_LEVEL"}
     port = re.search(r"CT_DASHBOARD_PORT:-(\d+)", svc["environment"]["CT_WATCH_URL"]).group(1)
     assert port == re.search(r"CT_DASHBOARD_PORT:-(\d+)", RAW).group(1)
 

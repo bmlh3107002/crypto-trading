@@ -1,4 +1,5 @@
-"""NTF-07 / DEC-54: canh app từ bên ngoài. Không gọi Telegram thật, không cần Docker."""
+"""NTF-07, NTF-08 / DEC-54, DEC-56: canh app từ bên ngoài. Không gọi Telegram thật,
+không cần Docker."""
 
 from __future__ import annotations
 
@@ -14,11 +15,14 @@ import httpx
 import pytest
 
 from crypto_trading.common.secrets import Secret
+from crypto_trading.notify import texts
 from crypto_trading.notify import watchdog as wd
 from crypto_trading.notify.telegram import Outcome, TelegramClient
 from crypto_trading.notify.watchdog import Down, Mark, Watchdog, probe
 from crypto_trading.ops.logging import configure_logging
 from tests.telegram_server import CHAT, TOKEN, error, fake_telegram
+from tests.test_heartbeat import HEART
+from tests.wording import content
 
 T0 = datetime(2026, 12, 23, 6, 45, tzinfo=UTC)  # 13:45 giờ VN
 OK = Outcome(message_id=1)
@@ -38,6 +42,7 @@ class Rig:
                             "TESTNET", clock=lambda: self.now, mono=lambda: self.t)
 
     def send(self, text: str, *, silent: bool = False) -> Outcome:
+        content(text)
         self.sent.append(text)
         self.silent.append(silent)
         return self.answers.pop(0) if self.answers else OK
@@ -64,30 +69,59 @@ def test_whole_group_stopped_then_started_again(rig):
     assert rig.ticks(4, Down.NO_CONNECT) == []
     [down] = rig.ticks(1, Down.NO_CONNECT)
     assert down == (
-        "🔴 APP ĐÃ DỪNG · TESTNET\n13:48 23/12 (giờ VN)\n"
-        "Không kết nối được tới app từ khoảng 13:46. Có thể cả nhóm container đã tắt.\n"
-        "Trong lúc này không có cảnh báo hay tin tóm tắt nào khác.\n"
-        "Bật lại: mở Docker Desktop, chạy nhóm crypto-trading. Vẫn lỗi thì xem log của container "
-        "ct-backend.")
-    assert rig.ticks(200, Down.NO_CONNECT) == []  # một tin cho cả lần dừng
+        "🚨 APP KHÔNG PHẢN HỒI\n\n"
+        "Từ khoảng 13:46, đã 2 phút.\n"
+        "Bot không theo dõi thị trường trong lúc này.\n"
+        "🔁 Nhắc lại mỗi 15 phút tới khi app chạy lại.\n\n"
+        "🕒 13:48 · 23/12/2026 · Testnet")
+    again = rig.ticks(200, Down.NO_CONNECT)  # 100 phút
+    assert [m.splitlines()[2] for m in again] == [
+        f"Từ khoảng 13:46, đã {t}." for t in ("17 phút", "32 phút", "47 phút", "1 giờ 2 phút",
+                                              "1 giờ 17 phút", "1 giờ 32 phút")]
+    assert {m.splitlines()[0] for m in again} == {"🚨 APP KHÔNG PHẢN HỒI"}
     assert rig.ticks(1, None) == []
     [up] = rig.ticks(1, None)
     assert up == (
-        "🟢 APP ĐÃ CHẠY LẠI · TESTNET\n15:29 23/12 (giờ VN)\n"
+        "✅ APP ĐÃ CHẠY LẠI\n\n"
         "Đã dừng từ khoảng 13:46 tới 15:29, 1 giờ 42 phút.\n"
-        "Xem lại trạng thái Safety trên Dashboard.")
+        "👉 Xem bot đang chạy hay tạm dừng trên Dashboard.\n\n"
+        "🕒 15:29 · 23/12/2026 · Testnet")
     assert rig.ticks(50, None) == []
     assert len(rig.ticks(5, Down.NO_CONNECT)) == 1  # lần dừng sau là sự việc mới
 
 
-@pytest.mark.parametrize("why, text", [
-    (Down.BACKEND, "Web còn mở được nhưng backend không trả lời từ khoảng 13:45"),
-    (Down.NO_ANSWER, "App không trả lời từ khoảng 13:45"),
-    (Down.ODD, "trả lời không đúng từ khoảng 13:45"),
-])
-def test_message_says_what_was_seen(rig, why, text):
-    [m] = rig.ticks(5, why)
-    assert text in m
+def test_every_way_to_die_reads_the_same(tmp_path):
+    said = {Rig(tmp_path / f"{why}.json").ticks(5, why)[0] for why in Down}
+    assert len(said) == 1
+
+
+def test_reminders_only_while_still_down(rig):
+    rig.ticks(5, Down.BACKEND)
+    assert rig.ticks(29, Down.BACKEND) == [] and len(rig.ticks(1, Down.BACKEND)) == 1
+    assert rig.ticks(29, Down.NO_CONNECT) == []  # đổi kiểu chết vẫn là một lần chết
+    assert len(rig.ticks(2, None)) == 1 and rig.ticks(100, None) == []
+
+
+def test_reminder_that_could_not_be_sent_is_tried_again(rig):
+    rig.ticks(5, Down.BACKEND)
+    rig.answers = [Outcome(error="CONNECT_FAILED"), Outcome(error="TIMEOUT", uncertain=True)]
+    got = rig.ticks(34, Down.BACKEND)  # nhịp 30, 31, 33
+    assert len(got) == 3 and [texts.UNSURE in m for m in got] == [False, False, True]
+    assert rig.ticks(28, Down.BACKEND) == [] and len(rig.ticks(1, Down.BACKEND)) == 1
+
+
+def test_back_up_message_does_not_wait_for_a_stuck_reminder(rig):
+    rig.ticks(5, Down.BACKEND)
+    rig.answers = [Outcome(error="RETRY_AFTER", wait=3600, uncertain=True)]
+    assert len(rig.ticks(30, Down.BACKEND)) == 1
+    [up] = rig.ticks(2, None)  # tin khác: gửi ngay, và chưa hề gửi lần nào nên không "có thể trùng"
+    assert "CHẠY LẠI" in up and texts.UNSURE not in up
+
+
+def test_clock_set_back_does_not_silence_reminders(rig):
+    rig.ticks(5, Down.BACKEND)
+    rig.now -= timedelta(hours=6)
+    assert len(rig.ticks(1, Down.BACKEND)) == 1 and rig.ticks(29, Down.BACKEND) == []
 
 
 def test_update_or_short_blip_is_silent(rig):
@@ -107,17 +141,20 @@ def test_machine_sleep_restarts_the_count(rig):
     rig.wait(3600)
     assert rig.ticks(4, Down.NO_CONNECT) == []
     [m] = rig.ticks(1, Down.NO_CONNECT)
-    assert "từ khoảng 14:47" in m  # không tính quãng máy ngủ
+    assert "Từ khoảng 14:47, đã 2 phút." in m  # không tính quãng máy ngủ
+    rig.wait(3600)
+    assert rig.ticks(4, Down.NO_CONNECT) == []  # vừa dậy: app cũng đang dậy, chưa nhắc
+    assert len(rig.ticks(1, Down.NO_CONNECT)) == 1
     rig.ticks(1, None)
     rig.wait(3600)
     assert rig.ticks(1, None) == [] and len(rig.ticks(1, None)) == 1
 
 
-def test_night_still_rings(rig):
-    rig.now = datetime(2026, 12, 23, 19, 0, tzinfo=UTC)  # 02:00
-    rig.ticks(5, Down.NO_CONNECT)
+def test_at_night_only_reminders_are_silent(rig):
+    rig.now = datetime(2026, 12, 23, 23, 40, tzinfo=UTC)  # 06:40
+    rig.ticks(5 + 60, Down.NO_CONNECT)
     rig.ticks(2, None)
-    assert rig.silent == [False, False]
+    assert rig.silent == [False, True, False, False]  # 06:42, 06:57, 07:12, chạy lại
 
 
 # --- khởi động lại --------------------------------------------------------------------------------
@@ -125,7 +162,10 @@ def test_night_still_rings(rig):
 def test_restart_mid_outage_does_not_repeat(rig):
     rig.ticks(5, Down.NO_CONNECT)
     rig.restart()
-    assert rig.ticks(30, Down.NO_CONNECT) == []
+    assert rig.ticks(29, Down.NO_CONNECT) == []
+    assert len(rig.ticks(1, Down.NO_CONNECT)) == 1  # nhắc đúng 15 phút sau tin trước
+    rig.restart()
+    assert rig.ticks(20, Down.NO_CONNECT) == []
     rig.restart()
     [up] = rig.ticks(2, None)
     assert "từ khoảng 13:45" in up
@@ -140,8 +180,19 @@ def test_restart_before_it_was_sent_still_tells(rig):
     assert len(rig.ticks(5, Down.NO_CONNECT)) == 1
 
 
+def test_mark_from_the_previous_version_still_works(rig):
+    rig.path.write_text('{"down_since": "2026-12-23T06:35:00+00:00"}')
+    rig.restart()
+    [m] = rig.ticks(12, Down.NO_CONNECT)
+    assert "Từ khoảng 13:35, đã 15 phút." in m
+    assert "từ khoảng 13:35" in rig.ticks(2, None)[0]
+
+
 @pytest.mark.parametrize("raw", ["", "{", "[]", "{}", '{"down_since": 5}', '{"down_since": "x"}',
-                                 '{"down_since": "2026-12-23T06:45:00"}', "\x00\x01"])
+                                 '{"down_since": "2026-12-23T06:45:00"}', "\x00\x01",
+                                 '{"down_since": "2026-12-23T06:45:00+00:00", "told_at": 5}',
+                                 '{"down_since": "2026-12-23T06:45:00",'
+                                 ' "told_at": "2026-12-23T06:45:00+00:00"}'])
 def test_broken_mark_is_ignored(rig, raw):
     rig.path.write_text(raw)
     rig.restart()
@@ -150,7 +201,7 @@ def test_broken_mark_is_ignored(rig, raw):
 
 def test_unwritable_mark_does_not_repeat_while_running(tmp_path):
     rig = Rig(tmp_path / "khong-co" / "m.json")
-    assert len(rig.ticks(50, Down.NO_CONNECT)) == 1
+    assert len(rig.ticks(34, Down.NO_CONNECT)) == 1
     assert len(rig.ticks(50, None)) == 1
 
 
@@ -176,7 +227,7 @@ def test_back_before_told_sends_nothing(rig):
     assert rig.ticks(20, None) == []
     # Lần dừng sau không phải chờ theo lần thử cũ.
     [m] = rig.ticks(5, Down.NO_CONNECT)
-    assert wd.UNSURE not in m
+    assert texts.UNSURE not in m
 
 
 def test_down_again_before_recovery_was_told(rig):
@@ -205,24 +256,46 @@ def test_bad_token_or_chat_is_tried_hourly(rig, code):
 def test_unsure_delivery_is_repeated_and_says_so(rig):
     # Thà trùng còn hơn mất: thử tới khi Telegram xác nhận, thưa dần, và nói rõ là có thể trùng.
     rig.answers = [Outcome(error="HTTP_500", uncertain=True)] * 6
-    got = rig.ticks(200, Down.NO_CONNECT)
-    assert len(got) == 7 and wd.UNSURE not in got[0]
-    for m in got[1:]:  # dòng 2 là giờ gửi, còn lại y nguyên
-        assert m.splitlines()[2:] == [*got[0].splitlines()[2:], wd.UNSURE]
+    got = rig.ticks(60, Down.NO_CONNECT)
+    assert len(got) == 7 and texts.UNSURE not in got[0]
+    assert all(content(m).endswith("\n" + texts.UNSURE) for m in got[1:])
     [up] = rig.ticks(2, None)
-    assert wd.UNSURE not in up
+    assert texts.UNSURE not in up
 
 
 def test_doubt_about_one_message_does_not_stick_to_the_next(rig):
     rig.answers = [Outcome(error="TIMEOUT", uncertain=True)]
     rig.ticks(6, Down.NO_CONNECT)
     [up] = rig.ticks(2, None)
-    assert len(rig.sent) == 3 and wd.UNSURE not in up
+    assert len(rig.sent) == 3 and texts.UNSURE not in up
 
 
 def test_without_telegram_it_just_watches(tmp_path):
     rig = Rig(tmp_path / "m.json", telegram=False)
     assert rig.ticks(9, Down.NO_CONNECT) == [] and rig.ticks(9, None) == []
+
+
+# --- khi nào được báo ra ngoài là "vẫn ổn" (DEC-57) -----------------------------------------------
+
+def covered(rig, n, app):
+    out = []
+    for _ in range(n):
+        rig.ticks(1, app)
+        out.append(rig.dog.covered)
+    return out
+
+
+def test_outside_hears_nothing_until_the_user_was_told(rig):
+    assert not rig.dog.covered and covered(rig, 2, None) == [True, True]
+    rig.answers = [Outcome(error="CONNECT_FAILED")]
+    # Chưa báo được qua Telegram thì đừng nói là ổn: để dịch vụ bên ngoài báo thay.
+    assert covered(rig, 7, Down.BACKEND) == [False] * 5 + [True] * 2
+    assert covered(rig, 1, None) == [True]
+
+
+def test_outside_reports_the_app_when_there_is_no_telegram(tmp_path):
+    rig = Rig(tmp_path / "m.json", telegram=False)
+    assert covered(rig, 20, Down.BACKEND) == [False] * 20 and covered(rig, 1, None) == [True]
 
 
 # --- hỏi app --------------------------------------------------------------------------------------
@@ -336,7 +409,7 @@ def test_main_end_to_end_with_fake_telegram(tmp_path, monkeypatch):
         stop.set()
         t.join(5)
         assert not t.is_alive()
-    assert len(tg.got) == 2 and all("APP ĐÃ DỪNG" in x for x in tg.texts)
+    assert len(tg.got) == 2 and all("APP KHÔNG PHẢN HỒI" in x for x in tg.texts)
     assert {g["chat_id"] for g in tg.got} == {int(CHAT)}
     assert json.loads((tmp_path / "m.json").read_text())["down_since"]
 
@@ -376,7 +449,18 @@ def test_logs_never_hold_the_token(tmp_path):
 def test_check_command(tmp_path, capsys):
     with app(GOOD) as (url, _):
         assert wd.main(["--check"], env(url, tmp_path / "m")) == 0
-        assert capsys.readouterr().out == "App đang trả lời.\nTelegram: đã cài.\n"
+        assert capsys.readouterr().out == ("App đang trả lời.\nTelegram: đã cài.\n"
+                                           "Dịch vụ bên ngoài: chưa cài.\n")
+        for got, code, said in ((None, 0, "đã nối."),
+                                ("NOT_FOUND", 1, "KHÔNG nối được (NOT_FOUND)")):
+            e = env(url, tmp_path / "m", CT_HEARTBEAT_URL=HEART)
+            assert wd.main(["--check"], e, ping=lambda u, got=got: got) == code
+            out = capsys.readouterr().out
+            assert f"Dịch vụ bên ngoài: {said}" in out and HEART[-12:] not in out
+        e = env(url, tmp_path / "m", CT_HEARTBEAT_URL="https://x.vn/a")
+        assert wd.main(["--check"], e) == 1
+        out = capsys.readouterr().out
+        assert "SAI địa chỉ" in out and "x.vn" not in out
         assert wd.main(["--check"], env(url, tmp_path / "m", CT_TELEGRAM_CHAT_ID="")) == 1
         assert "chưa cài xong (NO_CHAT_ID)" in capsys.readouterr().out
     assert wd.main(["--check"], env(url, tmp_path / "m")) == 1
@@ -388,6 +472,58 @@ def test_check_command(tmp_path, capsys):
 def test_missing_url_is_refused(tmp_path, url, capsys):
     assert wd.main([], env(url, tmp_path / "m")) == 2
     assert "CT_WATCH_URL" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("url,called", [(HEART, True), ("", False), ("https://x.vn/bi-mat", False)])
+def test_main_calls_outside_only_with_a_good_address(tmp_path, url, called):
+    stop, got = threading.Event(), []
+    threading.Timer(0.3, stop.set).start()
+    with app(GOOD) as (local, _):
+        assert wd.main([], env(local, tmp_path / "m", CT_HEARTBEAT_URL=url), tick=0.01, stop=stop,
+                       ping=lambda u: got.append(u.reveal())) == 0
+    assert got == ([HEART] if called else [])  # một lần, rồi 5 phút sau mới gọi tiếp
+
+
+def test_uncovered_app_death_is_not_reported_as_fine():
+    stop, beats = threading.Event(), []
+
+    class Dog:
+        n, covered = 0, True
+
+        def tick(self) -> None:
+            self.n += 1
+            self.covered = self.n != 2
+            if self.n == 3:
+                stop.set()
+
+    dog = Dog()
+
+    class Heart:
+        def beat(self) -> None:
+            beats.append(dog.n)
+
+    wd.run(dog, stop, 0.0, Heart())
+    assert beats == [1, 3]
+
+
+def test_broken_watch_stops_calling_outside():
+    stop, n, beats = threading.Event(), [], []
+
+    class Bad:
+        covered = True
+
+        def tick(self) -> None:
+            n.append(1)
+            if len(n) == 3:
+                stop.set()
+            raise RuntimeError
+
+    class Heart:
+        def beat(self) -> None:
+            beats.append(1)
+
+    wd.run(Bad(), stop, 0.0, Heart())
+    assert len(n) == 3 and beats == []
 
 
 def test_runs_without_token(tmp_path):

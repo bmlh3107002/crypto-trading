@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 import crypto_trading.notify as notify_pkg
 from crypto_trading.config.telegram import CHAT_VAR, TOKEN_VAR, TelegramSetup, load_telegram
 from crypto_trading.notify import telegram as api
+from crypto_trading.notify import texts
 from crypto_trading.notify.notice import Notice, Pending, notice_id
 from crypto_trading.notify.sender import TelegramSender, choose, compose, is_quiet
 from crypto_trading.notify.telegram import Outcome, TelegramClient, clip
@@ -31,6 +32,7 @@ from crypto_trading.storage.notices import LogRow, NoticeStore
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.schema import notice_log, notices
 from tests.telegram_server import CHAT, TOKEN, error, fake_telegram
+from tests.wording import content
 
 SEC, MIN, H = timedelta(seconds=1), timedelta(minutes=1), timedelta(hours=1)
 T0 = datetime(2026, 12, 23, 5, 0, tzinfo=UTC)  # 12:00 giờ VN
@@ -61,8 +63,8 @@ def client(server, **kw):
 
 
 def note(name="a", *, at=T0, urgent=False, **kw):
-    return Notice(notice_id("T", name, ""), "T", at, kw.pop("body", f"🟡 TIN {name} · TESTNET\nx"),
-                  urgent, **kw)
+    body = texts.message(texts.WARN, f"TIN {name}", "TESTNET", at, ["x"])
+    return Notice(notice_id("T", name, ""), "T", at, kw.pop("body", body), urgent, **kw)
 
 
 class Rig:
@@ -223,11 +225,28 @@ def test_address_is_fixed_in_code():
     assert "environ" not in Path(api.__file__).read_text(encoding="utf-8")
 
 
-def test_message_goes_to_the_configured_chat_as_plain_text(server):
-    assert client(server).send("<b>*x*_", silent=True).message_id == 1
-    assert server.got == [{"chat_id": int(CHAT), "text": "<b>*x*_", "disable_notification": True,
-                           "link_preview_options": {"is_disabled": True}}]
+def test_message_goes_to_the_configured_chat_with_a_bold_title(server):
+    assert client(server).send("🚨 <b>*x*_\n\ny", silent=True).message_id == 1
+    # Không dùng Markdown / HTML: chữ giữ nguyên. Telegram đếm biểu tượng 🚨 là hai đơn vị.
+    assert server.got == [{"chat_id": int(CHAT), "text": "🚨 <b>*x*_\n\ny",
+                           "disable_notification": True,
+                           "link_preview_options": {"is_disabled": True},
+                           "entities": [{"type": "bold", "offset": 0, "length": 10}]}]
     assert server.paths == [f"/bot{TOKEN}/sendMessage"]
+
+
+def test_refused_formatting_falls_back_to_plain_text(server):
+    server.script = [error(400, "Bad Request: can't parse entities")]
+    assert client(server).send("a\n\nb", silent=True).ok
+    first, second = server.got
+    assert first.pop("entities") and first == second
+
+
+@pytest.mark.parametrize("step", ["hang", error(429), error(500), error(401),
+                                  error(400, "chat not found")])
+def test_other_failures_are_not_sent_twice(server, step):
+    server.script = [step]
+    assert not client(server).send("a").ok and len(server.got) == 1
 
 
 # --- đọc trả lời của Telegram --------------------------------------------------------------------
@@ -255,7 +274,7 @@ def test_message_goes_to_the_configured_chat_as_plain_text(server):
      Outcome(error="BAD_RESPONSE", uncertain=True)),  # tới nhầm chat thì không coi là xong
 ])
 def test_every_answer_becomes_a_short_code(server, step, want):
-    server.script = [step]
+    server.script = [step, step]
     assert client(server).send("x") == want
 
 
@@ -282,7 +301,7 @@ def test_long_text_is_cut_the_way_telegram_counts(server):
 def test_sent_once_even_if_queued_again_after_restart(x):
     x.sender.put([note(), note(), note("b")])
     assert x.drain() == 2 and [t.split("\n")[0] for t in x.server.texts] == [
-        "🟡 TIN a · TESTNET", "🟡 TIN b · TESTNET"]
+        "⚠️ TIN a", "⚠️ TIN b"]
     x.sender = x.new()
     x.sender.put([note(), note("b")])
     assert x.drain() == 0 and len(x.server.got) == 2
@@ -296,8 +315,9 @@ def test_timeout_after_the_message_arrived_sends_again_with_a_warning(x):
     x.step(5)
     assert x.sender.run_once() and not x.sender.run_once()
     first, second = x.server.texts
-    assert "trùng" not in first and "Có thể trùng" in second
-    assert first.splitlines()[-1] == second.splitlines()[-1] == note().code
+    assert texts.UNSURE not in first and texts.UNSURE in second
+    assert content(second).startswith(content(first))
+    assert first.splitlines()[-1] == second.splitlines()[-1]
     assert x.log() == [(1, "SENDING", None, False), (1, "FAILED", "TIMEOUT", True),
                        (2, "SENDING", None, False), (2, "SENT", None, False)]
 
@@ -307,7 +327,7 @@ def test_backend_killed_while_sending(x):
     n = note().notice_id
     x.store.write([LogRow(n, 1, "SENDING", x.now)])  # tắt đúng lúc này
     x.sender = x.new()
-    assert x.sender.run_once() and "Có thể trùng" in x.server.texts[0]
+    assert x.sender.run_once() and texts.UNSURE in x.server.texts[0]
     assert x.drain() == 0
 
 
@@ -317,7 +337,7 @@ def test_not_reaching_telegram_is_not_called_a_possible_duplicate(x):
     x.sender.run_once()
     x.step(3)
     x.sender.run_once()
-    assert len(x.server.got) == 2 and "trùng" not in x.server.texts[1]
+    assert len(x.server.got) == 2 and texts.UNSURE not in x.server.texts[1]
 
 
 def test_result_not_written_does_not_cause_a_second_message(x, monkeypatch):
@@ -389,14 +409,15 @@ def test_broken_setup_stops_and_keeps_the_queue(x, step, code):
     x.step(100)
     assert x.sender.run_once() and x.sender.state.error is None
     assert (x.sender.state.last_error, x.sender.state.error_at) == (code, s.error_at)
-    assert x.sender.state.last_sent_at == x.now and "Gửi trễ 60 phút" in x.server.texts[1]
+    assert x.sender.state.last_sent_at == x.now
+    assert "Tin tới trễ 60 phút" in content(x.server.texts[1])
 
 
 def test_one_bad_message_does_not_block_the_rest(x):
-    x.server.script = [error(400, "message is weird")]
+    x.server.script = [error(400, "message is weird")] * 2  # có chữ đậm rồi không
     x.sender.put([note("xấu", urgent=True), note("tốt", urgent=True)])
     x.drain()
-    assert "tốt" in x.server.texts[1] and x.log()[1] == (1, "DROPPED", "BAD_REQUEST", False)
+    assert "tốt" in x.server.texts[2] and x.log()[1] == (1, "DROPPED", "BAD_REQUEST", False)
     assert x.drain() == 0
 
 
@@ -425,20 +446,23 @@ def test_hundred_errors_in_a_minute(x):
     x.step(700)
     x.drain()
     assert len(x.server.got) <= 13
-    merged = [t for t in x.server.texts if "GỘP" in t]
+    merged = [t for t in x.server.texts if " CẢNH BÁO" in t]
     assert sum(int(t.split()[2]) for t in merged) == 100  # không tin nào biến mất
     assert x.store.pending() == []
 
 
 def test_small_number_of_messages_is_not_merged(x):
     x.sender.put([note(i) for i in "abc"])
-    assert x.drain() == 3 and not any("GỘP" in t for t in x.server.texts)
+    assert x.drain() == 3 and not any(" CẢNH BÁO" in t for t in x.server.texts)
 
 
-def test_merged_message_lists_time_title_and_code():
+def test_merged_message_lists_time_and_title():
     ps = [Pending(note(str(i), at=T0 + i * MIN)) for i in range(40)]
     out = compose(ps, "MAINNET", T0 + H)
-    assert out.startswith("🟡 GỘP 40 TIN · MAINNET\n13:00 23/12 (giờ VN)\n12:00 🟡 TIN 0 #")
+    assert out.startswith("⚠️ CÓ 40 CẢNH BÁO\n\n• 12:00 ⚠️ TIN 0\n• 12:01 ⚠️ TIN 1\n")
+    assert content(out).endswith("tin nữa.\n👉 Xem tình trạng trên Dashboard.")
+    assert out.endswith("🕒 13:00 · 23/12/2026 · Sàn thật")
+    assert texts.UNSURE in content(compose([*ps, Pending(note(), uncertain=True)], "MAINNET", T0))
     assert "… và 10 tin nữa" in out and len(out) < 4096
 
 
@@ -468,7 +492,6 @@ def test_incident_already_over_sends_only_the_closing_message(x):
     x.sender.put([a, note("hết", closes=a.notice_id)])
     x.drain()
     assert len(x.server.got) == 1 and "TIN hết" in x.server.texts[0]
-    assert x.server.texts[0].endswith(a.code)
     b = note("mở 2")
     x.server.script = ["hang"]
     x.sender.put([b])
@@ -550,7 +573,7 @@ def test_uncertain_send_while_database_is_down_is_marked(x, broken):
     x.sender.run_once()
     x.step(5)
     x.sender.run_once()
-    assert "Có thể trùng" in x.server.texts[1]
+    assert texts.UNSURE in x.server.texts[1]
     broken.down = False
     x.step()
     x.sender.run_once()

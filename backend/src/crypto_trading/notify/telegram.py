@@ -69,11 +69,20 @@ class TelegramClient:
         self._http = httpx.Client(timeout=timeout, follow_redirects=False)
 
     def send(self, text: str, *, silent: bool = False) -> Outcome:
-        """Gửi một tin tới đúng chat đã cấu hình. Không ném lỗi."""
+        """Gửi một tin tới đúng chat đã cấu hình, dòng đầu in đậm. Không ném lỗi.
+
+        In đậm bằng ``entities``, không bằng Markdown / HTML: ký tự lạ trong tin không làm hỏng định
+        dạng. Telegram vẫn chê thì gửi lại bản chữ thường: thà mất chữ đậm còn hơn mất cảnh báo."""
+        text = clip(text)
+        body = {"chat_id": self._chat_id, "text": text, "disable_notification": silent,
+                "link_preview_options": {"is_disabled": True}}
+        head = len(text.split("\n", 1)[0].encode("utf-16-le")) // 2
+        got = self._call(body | {"entities": [{"type": "bold", "offset": 0, "length": head}]})
+        return self._call(body) if got.error == "BAD_REQUEST" else got
+
+    def _call(self, body: dict) -> Outcome:
         try:
-            status, headers, raw = self._post({
-                "chat_id": self._chat_id, "text": clip(text), "disable_notification": silent,
-                "link_preview_options": {"is_disabled": True}})
+            status, headers, raw = self._post(body)
         except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
             return Outcome(error="CONNECT_FAILED")  # chưa gửi được byte nào
         except (httpx.TimeoutException, TimeoutError):

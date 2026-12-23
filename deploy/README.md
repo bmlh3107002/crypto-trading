@@ -205,7 +205,7 @@ Trên máy Windows, bạn tự kiểm từng mục dưới đây rồi báo lạ
 
 ## 10. Cảnh báo Telegram (tùy chọn)
 
-Bot nhắn cho bạn khi Safety đổi trạng thái, mất dữ liệu Binance, sao lưu lỗi, ổ đĩa gần đầy... và một tin tóm tắt lúc 7 giờ sáng. Bot **chỉ gửi**: nhắn gì cho nó cũng không điều khiển được hệ thống. Không cài thì mọi thứ khác vẫn chạy như thường.
+Bot nhắn cho bạn khi bot dừng khẩn hoặc mở lại, mất dữ liệu giá, sao lưu lỗi, ổ đĩa gần đầy... và một tin tóm tắt lúc 7 giờ sáng. Bot **chỉ gửi**: nhắn gì cho nó cũng không điều khiển được hệ thống. Không cài thì mọi thứ khác vẫn chạy như thường.
 
 > **Chỉ cài trên một máy.** Hai máy cùng giữ token thì tin của hai bên lẫn vào nhau, và bạn không biết tin nào của máy nào.
 >
@@ -229,7 +229,7 @@ docker compose up -d
 docker exec ct-backend ct-telegram chat-id
 ```
 
-**Bước 4. Ghi dòng đó vào `.env`** rồi chạy lại lệnh dưới. Vài giây sau bạn nhận tin "ĐÃ BẬT CẢNH BÁO TELEGRAM" (chỉ gửi một lần duy nhất).
+**Bước 4. Ghi dòng đó vào `.env`** rồi chạy lại lệnh dưới. Vài giây sau bạn nhận tin "🔔 ĐÃ BẬT CẢNH BÁO" (chỉ gửi một lần duy nhất).
 
 ```powershell
 docker compose up -d
@@ -243,14 +243,14 @@ docker exec ct-backend ct-telegram test
 
 - **Không nhận được tin?** Lệnh thử nói rõ vì sao: sai token, chưa bấm Start, sai chat ID, hoặc máy không vào được `api.telegram.org`.
 - **Tắt cảnh báo:** xóa giá trị của hai dòng trên trong `.env`, chạy `docker compose up -d`.
-- **7 giờ sáng không thấy tin tóm tắt** nghĩa là máy tắt, ngủ, mất mạng, hoặc bot đã dừng. Riêng trường hợp bot dừng thì có phần canh app báo (mục 11).
+- **7 giờ sáng không thấy tin tóm tắt** nghĩa là máy tắt, ngủ, mất mạng, hoặc bot đã dừng. App dừng thì có phần canh app báo (mục 11); máy mất điện, ngủ, mất mạng thì có dịch vụ bên ngoài báo (mục 12).
 - Từ 23 giờ đến 7 giờ, tin thường không kêu chuông. Tin nặng (dừng khẩn, Binance cấm IP, khóa sai quyền, cơ sở dữ liệu lỗi, ổ đĩa sắp hết chỗ) luôn kêu. Muốn nghe được ban đêm thì cho phép chat này vượt chế độ Không làm phiền của điện thoại.
 
 ## 11. Canh app: app dừng thì nhắn Telegram
 
 App tắt thì nó không tự báo được. Vì vậy có thêm một container nhỏ, `ct-canh-app`, nằm ở **nhóm riêng** `crypto-trading-canh`: tắt cả nhóm `crypto-trading` thì nó vẫn sống.
 
-- Nó hỏi app mỗi 30 giây. App không trả lời **5 lần liền** (khoảng 2 đến 3 phút) thì nhắn "APP ĐÃ DỪNG". App chạy lại thì nhắn "APP ĐÃ CHẠY LẠI" kèm dừng bao lâu. Mỗi lần dừng chỉ một tin.
+- Nó hỏi app mỗi 30 giây. App không trả lời **5 lần liền** (khoảng 2 đến 3 phút) thì nhắn "🚨 APP KHÔNG PHẢN HỒI", và **nhắc lại mỗi 15 phút** tới khi app chạy lại. App chạy lại thì nhắn "✅ APP ĐÃ CHẠY LẠI" kèm dừng bao lâu. Từ 23 giờ đến 7 giờ, tin đầu có chuông, các lần nhắc sau thì không.
 - Dùng chung token và chat ID ở mục 10. Chưa cài Telegram thì nó chỉ ghi log.
 - Trên Windows, `cap-nhat.ps1` tự bật phần này. Bật bằng tay (sau khi app đã chạy lần đầu, và sau mỗi lần đổi token hoặc chat ID):
 
@@ -265,4 +265,31 @@ docker exec ct-canh-app ct-watchdog --check
 ```
 
 - **Muốn tắt app mà không bị nhắn:** tắt phần canh trước, `docker compose -f docker-compose.canh-app.yml down`.
-- **Không báo được** khi máy tắt, ngủ, mất mạng, hoặc Docker Desktop tắt: lúc đó phần canh cũng tắt theo. Muốn biết cả những lúc này thì phải có dịch vụ bên ngoài máy, ví dụ healthchecks.io.
+- **Không tự báo được** khi máy tắt, ngủ, mất mạng, hoặc Docker Desktop tắt: lúc đó phần canh cũng tắt theo. Muốn biết cả những lúc này thì làm mục 12.
+
+## 12. Báo khi máy mất điện (tùy chọn)
+
+Máy đã tắt thì không gì trên máy báo được, nên phải nhờ một dịch vụ bên ngoài: healthchecks.io, gói miễn phí là đủ. Phần canh app gọi họ mỗi 5 phút; khoảng 15 phút không thấy gọi thì **họ** nhắn bạn. Họ chỉ thấy địa chỉ mạng của máy và giờ gọi, không thấy dữ liệu của bot.
+
+1. Vào https://healthchecks.io, tạo tài khoản bằng email.
+2. Tạo một mục (check), đặt tên **App không phản hồi**, **Period** 5 phút, **Grace Time** 10 phút.
+3. Vào **Integrations**, chọn **Telegram**: mở bot HealthchecksBot của họ, gửi `/start`, bấm link nó trả về, chọn **Connect Telegram**. Bỏ qua bước này thì họ chỉ gửi email.
+4. Chép địa chỉ dạng `https://hc-ping.com/...` của mục đó vào `.env` rồi lưu. Địa chỉ này là riêng của bạn, đừng gửi cho ai:
+
+```
+CT_HEARTBEAT_URL=<địa chỉ của bạn>
+```
+
+Nạp lại phần canh, rồi kiểm (phải thấy "Dịch vụ bên ngoài: đã nối."):
+
+```powershell
+docker compose -f docker-compose.canh-app.yml up -d
+```
+
+```powershell
+docker exec ct-canh-app ct-watchdog --check
+```
+
+- **Máy ngủ cũng bị báo**, vì từ bên ngoài không phân biệt được ngủ với mất điện. Máy chạy bot thì nên tắt chế độ ngủ.
+- **Muốn tắt máy mà không bị nhắn:** bấm **Pause** ở mục đó trên healthchecks.io. Máy chạy lại thì nó tự canh tiếp.
+- **Chuyển máy:** mỗi máy một mục riêng, hoặc xóa giá trị dòng trên ở máy cũ. Hai máy dùng chung một địa chỉ thì một máy chết sẽ không ai báo.

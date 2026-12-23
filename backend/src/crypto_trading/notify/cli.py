@@ -125,8 +125,8 @@ def send_test(env: Mapping[str, str], token: Secret, chat: Secret, *, base_url: 
     client = TelegramClient(token, chat, base_url=base_url)
     try:
         got = client.send(texts.message(
-            texts.INFO, "TIN THỬ", env.get("CT_BINANCE_ENV") or "không rõ môi trường", utcnow(),
-            ["Đây là tin thử, không phải cảnh báo. Bot gửi được tới bạn."]))
+            texts.TEST, "TIN THỬ", env.get("CT_BINANCE_ENV") or "không rõ môi trường", utcnow(),
+            ["Bot gửi được tin tới bạn.", "Đây là tin thử, không phải cảnh báo."]))
     finally:
         client.close()
     if got.ok:

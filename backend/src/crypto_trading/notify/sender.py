@@ -20,8 +20,9 @@ from datetime import datetime, timedelta
 from typing import Protocol
 
 from crypto_trading.common.time import Clock, utcnow
+from crypto_trading.notify import texts
 from crypto_trading.notify.notice import VN, Notice, Pending
-from crypto_trading.notify.telegram import MAX_TEXT, Outcome, clip
+from crypto_trading.notify.telegram import Outcome
 from crypto_trading.storage.notices import DROPPED, FAILED, SENDING, SENT, LogRow, NoticeStore
 
 log = logging.getLogger("crypto_trading.telegram")
@@ -84,27 +85,23 @@ def choose(pending: Sequence[Pending], now: datetime,
 
 
 def compose(batch: Sequence[Pending], env: str, now: datetime) -> str:
-    unsure = "Có thể trùng: lần gửi trước không rõ đã tới chưa."
     if len(batch) == 1:
         p, n = batch[0], batch[0].notice
         tail = []
         if now - n.at > LATE:
-            tail.append(f"Gửi trễ {(now - n.at) // timedelta(minutes=1)} phút.")
+            tail.append(f"⏱ Tin tới trễ {(now - n.at) // timedelta(minutes=1)} phút.")
         if n.kind == "ORDER" and n.expires_at is not None:  # tính lúc gửi, không phải lúc soạn
-            tail.append(f"Còn {max((n.expires_at - now) // timedelta(minutes=1), 0)} phút.")
+            tail.append(f"⏳ Còn {max((n.expires_at - now) // timedelta(minutes=1), 0)} phút.")
         if p.uncertain:
-            tail.append(unsure)
-        end = "\n".join(["", *tail, n.code])
-        return clip(n.body, MAX_TEXT - len(end)) + end
-    lines = [f"🟡 GỘP {len(batch)} TIN · {env}", f"{now.astimezone(VN):%H:%M %d/%m} (giờ VN)"]
+            tail.append(texts.UNSURE)
+        return texts.extend(n.body, tail)
+    lines = [f"• {p.notice.at.astimezone(VN):%H:%M} {p.notice.title[:80]}" for p in batch[:30]]
+    if len(batch) > len(lines):
+        lines.append(f"… và {len(batch) - len(lines)} tin nữa.")
     if any(p.uncertain for p in batch):
-        lines.append(unsure)
-    rest = [f"{p.notice.at.astimezone(VN):%H:%M} {p.notice.title[:80]} {p.notice.code}"
-            for p in batch]
-    shown = rest[:30]
-    if len(rest) > len(shown):
-        shown.append(f"… và {len(rest) - len(shown)} tin nữa")
-    return clip("\n".join([*lines, *shown, "Chi tiết xem trên Dashboard."]))
+        lines.append(texts.UNSURE)
+    return texts.message(texts.WARN, f"CÓ {len(batch)} CẢNH BÁO", env, now,
+                         [*lines, "👉 Xem tình trạng trên Dashboard."])
 
 
 @dataclass(frozen=True)

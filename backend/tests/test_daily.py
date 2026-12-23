@@ -27,6 +27,7 @@ from crypto_trading.storage.official import CalendarRow, CalendarStore
 from tests.test_alerts import BTC, ETH, NO_FACTS, STALE_BOTH, STEP, Rig, db, kinds, one  # noqa: F401
 from tests.test_auth import HASH, URL
 from tests.test_market_facts import TEST
+from tests.wording import content
 
 E, R = EconomicEvent, BlockReason
 SEC, MIN, H = timedelta(seconds=1), timedelta(minutes=1), timedelta(hours=1)
@@ -99,18 +100,19 @@ def test_summary_of_a_good_day(day):
     assert day.until("06:59") == []
     n = one(day.until("07:05"))
     assert n.body == (
-        "⚪ TÓM TẮT 24 GIỜ · TESTNET\n07:00 23/12 (giờ VN)\n"
-        "Safety: PAUSED (chưa mở lần nào).\n"
-        "Chế độ: PAPER. Bot chưa có phần đặt lệnh nên không có lệnh nào.\n"
-        "Chiến lược đã đạt bài kiểm: chưa có.\n"
-        "Cảnh báo 24 giờ qua: không có.\n"
-        "Dữ liệu Binance: đang đủ. 24 giờ qua không đứt lần nào.\n"
-        "Phân tích: 2 lượt xong, trong đó 1 lượt phải chạy lại.\n"
-        "Sao lưu: xong lúc 03:10.\n"
-        "Ổ Docker (chứa DB): đã dùng 41 %.\n"
-        "Khóa API: không dùng (Testnet).\n"
-        "Tin Mỹ 48 giờ tới:\n"
-        "20:30 hôm nay: GDP quý 3/2026 (ước tính lần 3); PCE tháng 11/2026.")
+        "📋 TÓM TẮT 24 GIỜ\n\n"
+        "🤖 Bot: đang tạm dừng, chưa mở lần nào.\n"
+        "💼 Chế độ: giả lập. Bot chưa có phần đặt lệnh nên không có lệnh nào.\n"
+        "🎯 Chiến lược đã đạt bài kiểm: chưa có.\n"
+        "🔔 Cảnh báo: không có.\n"
+        "📈 Dữ liệu giá: đang đủ, không đứt lần nào.\n"
+        "🧠 Phân tích: xong 2 lần, không lỗi.\n"
+        "💾 Sao lưu: xong lúc 03:10.\n"
+        "💽 Ổ chứa dữ liệu app: đã dùng 41 %.\n"
+        "🔑 Khóa Binance: chưa cần dùng.\n\n"
+        "📅 Tin Mỹ 48 giờ tới:\n"
+        "• 20:30 hôm nay: GDP quý 3/2026 (ước tính lần 3); PCE tháng 11/2026.\n\n"
+        "🕒 07:00 · 23/12/2026 · Testnet")
     assert n.kind == "SUMMARY" and not n.urgent and n.expires_at == vn("10:00")
 
 
@@ -138,7 +140,7 @@ def test_summary_waits_for_prices_after_waking(day):
     day.now = vn("08:00")
     assert "SUMMARY" not in kinds(day.tick(18))
     day.blocks = []
-    assert "Dữ liệu Binance: đang đủ." in [n for n in day.tick(3) if n.kind == "SUMMARY"][0].body
+    assert "Dữ liệu giá: đang đủ," in [n for n in day.tick(3) if n.kind == "SUMMARY"][0].body
 
 
 def test_summary_says_what_is_wrong(day):
@@ -154,15 +156,15 @@ def test_summary_says_what_is_wrong(day):
                LogRow("3", t + H, BLOCKED, "FUNDING_HIGH", ETH),
                LogRow("4", vn("05:00", 22), BLOCKED, "PRICE_STALE", BTC)]  # quá 24 giờ
     text = [n for n in day.until("07:05") if n.kind == "SUMMARY"][0].body
-    for want in ("Cảnh báo 24 giờ qua: 3 tin, 1 tin nặng.",
-                 "CHƯA HẾT: MẤT DỮ LIỆU BINANCE, báo lúc 06:55.",
-                 "CHƯA HẾT: Ổ ĐĨA SẮP HẾT CHỖ, báo lúc 06:50.", "CHƯA HẾT: SAO LƯU LỖI",
-                 "Dữ liệu Binance: ĐANG THIẾU. 24 giờ qua đứt 1 lần.",
-                 "Chặn mở lệnh theo luật: funding cao 1 lần.",
-                 "Phân tích: 0 lượt xong, 1 lượt LỖI HẲN.",
+    for want in ("🔔 Cảnh báo: 3 tin, 1 tin nặng.",
+                 "❗ Chưa hết: MẤT DỮ LIỆU GIÁ, báo lúc 06:55.",
+                 "❗ Chưa hết: Ổ ĐĨA SẮP HẾT CHỖ, báo lúc 06:50.", "❗ Chưa hết: SAO LƯU BỊ LỖI",
+                 "Dữ liệu giá: đang THIẾU, bị đứt 1 lần.",
+                 "Tạm không mở lệnh theo luật: funding cao 1 lần.",
+                 "Phân tích: xong 0 lần, LỖI 1 lần.",
                  "Sao lưu: QUÁ HẠN, bản cuối lúc 03:10 20/12.",
-                 "Ổ Docker (chứa DB): đã dùng 97,25 %.", "Ổ chứa bản sao lưu: không đọc được.",
-                 "Khóa API: chưa kiểm được.", "KHÔNG BIẾT giờ ra tin: CPI."):
+                 "Ổ chứa dữ liệu app: đã dùng 97,25 %.", "Ổ chứa bản sao lưu: không đọc được.",
+                 "Khóa Binance: chưa kiểm được.", "KHÔNG BIẾT giờ ra tin: CPI."):
         assert want in text, want
     assert "không có tin lớn" not in text
 
@@ -170,9 +172,9 @@ def test_summary_says_what_is_wrong(day):
 def test_a_broken_source_costs_one_line_not_the_message(day):
     day.boom = {"log", "jobs", "mode", "backup", "disk", "calendar"}
     text = [n for n in day.until("07:05") if n.kind == "SUMMARY"][0].body
-    for name in ("Safety", "Dữ liệu", "Phân tích", "Sao lưu", "Ổ đĩa", "Tin Mỹ"):
+    for name in ("🤖 Bot", "📈 Dữ liệu giá", "🧠 Phân tích", "💾 Sao lưu", "💽 Ổ đĩa", "📅 Tin Mỹ"):
         assert f"\n{name}: không đọc được." in text
-    assert "Khóa API: không dùng" in text and "bí mật" not in text
+    assert "Khóa Binance: chưa cần dùng" in text and "bí mật" not in text
     day.boom = set()
     assert "SUMMARY" not in kinds(day.until("07:30"))
 
@@ -183,13 +185,13 @@ def test_summary_calendar_lines(day):
         cal(E.CPI, vn("12:00", 21), all_day=True), cal(E.NFP, vn("06:00")),
         cal(E.GDP, vn("20:30"), removed=True)]
     text = one(day.until("07:05")).body
-    assert text.endswith("Tin Mỹ 48 giờ tới:\nNgày 22/12 bên Mỹ, chưa rõ giờ: quyết định lãi suất "
-                         "Fed.")
+    assert content(text).endswith("Tin Mỹ 48 giờ tới:\n• Ngày 22/12 bên Mỹ, chưa rõ giờ: "
+                                  "quyết định lãi suất Fed.")
     day.calendar = []
     day.now = vn("06:50", 24)
     day.boot()
     text = [n for n in day.until("07:05", 24) if n.kind == "SUMMARY"][0].body
-    assert text.endswith("Tin Mỹ 48 giờ tới: không có tin lớn.")
+    assert content(text).endswith("Tin Mỹ 48 giờ tới: không có tin lớn.")
 
 
 def test_queue_that_cannot_be_written_does_not_flood(day):
@@ -202,7 +204,7 @@ def test_queue_that_cannot_be_written_does_not_flood(day):
 def test_gate_that_cannot_answer_is_not_good_data(day):
     day.blocks = [EntryBlock(R.GATE_ERROR)]
     text = [n for n in day.until("07:05") if n.kind == "SUMMARY"][0].body
-    assert "Dữ liệu Binance: không xét được." in text
+    assert "Dữ liệu giá: không xét được," in text
 
 
 def test_database_down_at_seven_only_delays(day):
@@ -226,9 +228,10 @@ def test_reminder_half_an_hour_before(eve):
     assert eve.until("19:59") == []
     n = one(eve.until("20:29"))
     assert n.body == (
-        "⚪ SẮP CÓ TIN KINH TẾ MỸ · TESTNET\n20:00 23/12 (giờ VN)\n"
+        "📅 SẮP CÓ TIN KINH TẾ MỸ\n\n"
         "20:30 hôm nay: GDP quý 3/2026 (ước tính lần 3); PCE tháng 11/2026.\n"
-        "Theo luật chặn, bot không mở lệnh mới từ 20:15 tới 20:45.")
+        "⛔ Bot không mở lệnh mới từ 20:15 tới 20:45.\n\n"
+        "🕒 20:00 · 23/12/2026 · Testnet")
     assert n.kind == "REMIND" and not n.urgent and n.expires_at == vn("20:30")
     eve.boot()
     assert eve.until("21:30") == []
@@ -379,10 +382,11 @@ def test_through_the_real_backend(db):  # noqa: F811
     by = {n.kind: n for n in got}
     assert "07:20 hôm nay: PCE tháng 11/2026." in by["REMIND"].body
     text = by["SUMMARY"].body
-    for want in ("Cảnh báo 24 giờ qua: 2 tin, 1 tin nặng.", "24 giờ qua không đứt lần nào.",
-                 "Chặn mở lệnh theo luật: chênh lệch mua/bán giãn 1 lần.",
-                 "Phân tích: không có lượt nào", "Sao lưu: chưa cài.", "Chế độ: PAPER.",
-                 "Safety: PAUSED (chưa mở lần nào).", "07:20 hôm nay: PCE tháng 11/2026.",
+    for want in ("Cảnh báo: 2 tin, 1 tin nặng.", "đang THIẾU, không đứt lần nào.",
+                 "Tạm không mở lệnh theo luật: chênh lệch mua/bán giãn 1 lần.",
+                 "Phân tích: không chạy lần nào.", "Sao lưu: chưa bật.",
+                 "Chế độ: giả lập.", "Bot: đang tạm dừng, chưa mở lần nào.",
+                 "07:20 hôm nay: PCE tháng 11/2026.",
                  "Ngày 23/12 bên Mỹ, chưa rõ giờ: CPI.", "KHÔNG BIẾT giờ ra tin:"):
         assert want in text, (want, text)
     assert "không đọc được" not in text

@@ -17,12 +17,21 @@ from sqlalchemy import create_engine, func, insert, select
 from sqlalchemy.exc import OperationalError
 
 from crypto_trading.api.app import create_app
-from crypto_trading.common.enums import BinanceEnv, EconomicEvent, OfficialSource, SourceStatus
+from crypto_trading.common.enums import (
+    BinanceEnv,
+    EconomicEvent,
+    OfficialSource,
+    SafetyState,
+    SourceStatus,
+    TradingMode,
+)
 from crypto_trading.common.time import utcnow
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
 from crypto_trading.config.telegram import CHAT_VAR, TOKEN_VAR, TelegramSetup, load_telegram
+from crypto_trading.contracts.symbol_rules import SymbolRules
 from crypto_trading.ingestion.rules_feed import RulesView
 from crypto_trading.notify import texts, watch
+from crypto_trading.notify.notice import Notice
 from crypto_trading.notify.sender import SenderState, TelegramSender
 from crypto_trading.notify.telegram import TelegramClient
 from crypto_trading.notify.watch import RULES, AlertWatcher, Sources
@@ -45,6 +54,7 @@ from crypto_trading.storage.schema import event_log, notices
 from tests.telegram_server import CHAT, TOKEN, fake_telegram
 from tests.test_auth import HASH, PASSWORD, URL
 from tests.test_market_facts import BTC, MAIN, TEST, rules
+from tests.wording import content
 
 ETH = "ETHUSDT"
 R = BlockReason
@@ -128,6 +138,10 @@ class Rig:
         return self.blocks
 
     def put(self, new):
+        for n in new:
+            content(n.body)  # mọi tin của mọi test: đúng khung, không chữ kỹ thuật
+            # Tin nặng là 🚨, hoặc ✅ khi báo đã hết; 🚨 không bao giờ là tin nhẹ.
+            assert n.body[0] in ("🚨✅" if n.urgent else "⚠✅🔔📋📅💡"), n.body
         self.queue += new
         self.store.add(new)
 
@@ -188,17 +202,17 @@ def test_data_loss_one_message_each_way(mem):
     assert mem.tick(11) == []
     n = one(mem.tick())
     assert (n.kind, n.urgent, n.closes) == ("DATA_LOST", False, None)
-    assert n.body == ("🟡 MẤT DỮ LIỆU BINANCE · TESTNET\n12:06 23/12 (giờ VN) · BTC, ETH\n"
-                      "Giá đứng: BTC, ETH.\nNến trễ hoặc thiếu: ETH.\n"
-                      "Đang chặn mở lệnh mới với các cặp này.\n"
-                      "Bắt đầu từ 12:04.\nHết thì tôi nhắn.")
+    assert n.body == ("⚠️ MẤT DỮ LIỆU GIÁ · BTC, ETH\n\n"
+                      "Giá đứng yên: BTC, ETH.\nBiểu đồ giá bị trễ hoặc thiếu: ETH.\n"
+                      "⛔ Bot tạm không mở lệnh mới với các cặp này.\n"
+                      "Bắt đầu từ 12:04.\n\n🕒 12:06 · 23/12/2026 · Testnet")
     assert mem.mins(60) == []  # vẫn hỏng: không nhắc lại
     mem.blocks = []
     assert mem.tick(29) == []
     end = one(mem.tick())
-    assert end.closes == n.notice_id and end.code == n.code and not end.urgent
-    assert end.body == ("🟢 CÓ LẠI DỮ LIỆU BINANCE · TESTNET\n13:11 23/12 (giờ VN) · BTC, ETH\n"
-                        "Bị từ 12:04 tới 13:06.")
+    assert end.closes == n.notice_id and not end.urgent
+    assert end.body == ("✅ CÓ LẠI DỮ LIỆU GIÁ · BTC, ETH\n\nBị từ 12:04 tới 13:06.\n\n"
+                        "🕒 13:11 · 23/12/2026 · Testnet")
     assert mem.mins(60) == []
 
 
@@ -229,10 +243,10 @@ def test_relapse_is_reported_but_closes_slowly(mem):
         return got
     loss()
     assert kinds(mem.tick(30)) == ["DATA_LOST/hết"]
-    assert one(loss()).body.startswith("🟡 LẠI MẤT DỮ LIỆU BINANCE · TESTNET\n")
+    assert one(loss()).title == "⚠️ MẤT DỮ LIỆU GIÁ (LẦN NỮA) · BTC, ETH"
     assert mem.tick(179) == [] and kinds(mem.tick()) == ["DATA_LOST/hết"]
     mem.mins(31)
-    assert one(loss()).body.startswith("🟡 MẤT DỮ LIỆU BINANCE")
+    assert one(loss()).title == "⚠️ MẤT DỮ LIỆU GIÁ · BTC, ETH"
     assert kinds(mem.tick(30)) == ["DATA_LOST/hết"]
 
 
@@ -344,7 +358,7 @@ def test_down_for_a_while(rig):
     rig.boot()
     n = one(rig.mins(5))
     assert n.kind == "DOWN"
-    assert "Không có ghi chép nào từ 12:04 tới 19:44 (7 giờ 40 phút)." in n.body
+    assert "App không chạy từ khoảng 12:04 tới 19:44 (7 giờ 40 phút)." in n.body
 
 
 def test_restart_loop_is_one_incident(rig):
@@ -377,7 +391,7 @@ def test_restart_keeps_open_incidents_and_never_repeats(rig):
     rig.disks = [DiskUsage("docker", "OK", 60.0, 40.0)]
     end = one(rig.mins(5))
     assert end.closes == n.notice_id
-    assert "Đã báo lúc 12:04, hết trong lúc bot tắt." in end.body
+    assert "Đã báo lúc 12:04, hết trong lúc app tắt." in end.body
     rig.boot()
     rig.disks = [DiskUsage("docker", "WARN", 91.0, 9.5)]
     again = one(rig.tick(2))  # sự cố cũ đã đóng: lần này là sự cố mới
@@ -392,29 +406,32 @@ def test_first_run_starts_from_now(db):
     rig = Rig(db)
     n = one(rig.tick())
     assert n.kind == "HELLO" and not n.urgent
-    assert "Safety: HALTED từ 12:00 16/12, lý do: bấm HALT trên Dashboard." in n.body
+    assert "🤖 Bot: đang dừng khẩn từ 12:00 16/12, lý do: nút Dừng khẩn trên Dashboard được bấm." \
+        in n.body
 
 
 def test_safety_changes(rig):
     dash = {"trigger_source": "dashboard", "actor": "user"}
     rig.safety.resume("USER_RESUME", **dash)
     n = one(rig.tick())
-    assert not n.urgent and "Trước đó PAUSED." in n.body  # chưa từng ghi lúc vào PAUSED
+    # Chưa từng ghi lúc vào PAUSED nên không nói bao lâu.
+    assert not n.urgent and "Bot được mở lại sau khi tạm dừng.\n" in n.body
     rig.safety.halt("IP_BANNED", trigger_source="binance-gateway", actor="system")
     n = one(rig.tick())
     assert n.urgent and n.body == (
-        "🔴 DỪNG KHẨN (HALTED) · TESTNET\n12:04 23/12 (giờ VN)\nLý do: Binance cấm IP (418).\n"
-        "Người dừng: bot tự làm.\n"
-        "Bot không mở lệnh mới. Chỉ mở lại được trên Dashboard, phải nhập mật khẩu.")
+        "🚨 BOT ĐÃ DỪNG KHẨN\n\nLý do: Binance tạm cấm bot truy cập.\n"
+        "⛔ Bot tạm không mở lệnh mới.\n"
+        "👉 Muốn chạy lại: vào Dashboard bấm Mở lại, cần nhập mật khẩu.\n\n"
+        "🕒 12:04 · 23/12/2026 · Testnet")
     rig.now += 23 * MIN - STEP
     rig.safety.resume("USER_RESUME", reauthenticated=True, **dash)
     rig.now -= 20 * MIN  # tránh bị coi là máy ngủ
     n = one(rig.tick())
-    assert n.urgent and "Trước đó HALTED 23 phút." in n.body
-    assert "Không phải bạn? Vào Dashboard bấm HALT ngay." in n.body
+    assert n.urgent and "Bot được mở lại sau khi dừng khẩn 23 phút." in n.body
+    assert "Không phải bạn mở? Vào Dashboard bấm Dừng khẩn ngay." in n.body
     rig.safety.pause("USER_PAUSE", **dash)
     n = one(rig.tick())
-    assert not n.urgent and n.body.startswith("🟡 TẠM DỪNG (PAUSED)")
+    assert not n.urgent and n.title == "⚠️ BOT TẠM DỪNG"
 
 
 def test_break_glass_while_backend_is_down_is_reported(db):
@@ -428,7 +445,7 @@ def test_break_glass_while_backend_is_down_is_reported(db):
     rig.now = got.at + MIN
     rig.boot()
     n = next(n for n in rig.tick() if n.kind == "SAFETY")
-    assert n.urgent and "dừng khẩn bằng ct-break-glass (THU_MAY)" in n.body
+    assert n.urgent and "Lý do: lệnh dừng khẩn được chạy trên máy." in n.body
     assert n.at == got.at
 
 
@@ -438,8 +455,8 @@ def test_many_changes_between_two_ticks_all_arrive(rig):
     rig.safety.resume("USER_RESUME", reauthenticated=True, **kw)
     rig.safety.halt("KILL_SWITCH", **kw)
     got = rig.tick()
-    assert [n.title for n in got] == ["🔴 DỪNG KHẨN (HALTED)", "🟢 ĐÃ MỞ LẠI (ACTIVE)",
-                                      "🔴 DỪNG KHẨN (HALTED)"]
+    assert [n.title for n in got] == ["🚨 BOT ĐÃ DỪNG KHẨN", "✅ BOT HOẠT ĐỘNG LẠI",
+                                      "🚨 BOT ĐÃ DỪNG KHẨN"]
     assert len({n.notice_id for n in got}) == 3
 
 
@@ -461,7 +478,7 @@ def test_418_while_already_halted(rig):
         g.after_response(200, {})
     end = one(rig.mins(5))
     assert end.closes == n.notice_id and end.urgent
-    assert "Safety vẫn giữ nguyên tới khi bạn mở lại." in end.body
+    assert "Bot không tự mở lại." in end.body
 
 
 def test_429_only_when_it_lasts(mem):
@@ -477,7 +494,7 @@ def test_429_only_when_it_lasts(mem):
     assert kinds(mem.mins(5)) == ["RATE_LIMITED/hết"]
 
 
-def test_rules_change_names_old_and_new(rig):
+def test_rules_change_says_what_changed(rig):
     store = RulesStore(rig.repo)
     store.save(TEST, rules(TEST), rig.now)
     store.save(TEST, rules(TEST, ETH), rig.now)
@@ -487,16 +504,15 @@ def test_rules_change_names_old_and_new(rig):
         "order_types": rules(TEST).order_types - {"LIMIT"} | {"ICEBERG"}})
     store.save(TEST, new, rig.now)
     n = one(rig.tick())
-    old = rules(TEST)
-    assert n.kind == "RULES" and not n.urgent and "BTCUSDT trên Testnet:" in n.body
-    assert f"bước giá: {texts.number(old.tick_size)} → 0,5" in n.body
-    assert f"giá trị lệnh nhỏ nhất (USDT): {texts.number(old.min_notional)} → 1.234,5" in n.body
-    assert "loại lệnh: bỏ LIMIT; thêm ICEBERG" in n.body
+    assert n.kind == "RULES" and not n.urgent and n.title == "⚠️ SÀN ĐỔI QUY ĐỊNH · BTC"
+    assert content(n.body).startswith("Binance (Testnet) vừa đổi: ")
+    changed = content(n.body).split("đổi: ")[1].split(".")[0].split(", ")
+    assert sorted(changed) == ["bước giá", "giá trị lệnh nhỏ nhất", "loại lệnh"]
     rig.boot()
     assert rig.mins(1) == []  # không báo lại sau khi khởi động lại
     store.save(MAIN, rules(MAIN), rig.now)
     store.save(MAIN, replace_delivery(rules(MAIN), T0 + 30 * 24 * H), rig.now)
-    assert "ngày gỡ cặp: không có → 12:00 22/01/2027" in one(rig.tick()).body
+    assert "Binance (sàn thật) vừa đổi: ngày gỡ cặp." in one(rig.tick()).body
 
 
 def replace_delivery(r, at):
@@ -509,26 +525,27 @@ def test_delisting_is_urgent_per_pair(mem):
     mem.blocks = [EntryBlock(R.DELIST, BTC)]
     n = one(mem.tick())
     assert n.kind == "PAIR_GONE:BTCUSDT" and n.urgent
-    assert "BTCUSDT trên sàn thật: gỡ lúc 12:00 25/12." in n.body
+    assert "Trên sàn thật: sẽ bị gỡ lúc 12:00 25/12." in n.body
     e = mem.views[TEST, ETH]
     mem.views[TEST, ETH] = replace(e, status=INVALID, error="SYMBOL_NOT_LISTED")
     mem.blocks = [EntryBlock(R.DELIST, BTC), EntryBlock(R.PAIR_UNUSABLE, ETH)]
     n = one(mem.mins(10))  # không kèm thêm tin "mất dữ liệu"
-    assert n.kind == "PAIR_GONE:ETHUSDT" and "không còn trong danh sách của sàn" in n.body
+    assert n.kind == "PAIR_GONE:ETHUSDT"
+    assert "Trên Testnet: không còn trong danh sách của sàn" in n.body
 
 
 def test_halted_symbol_and_unreadable_rules(mem):
     v = mem.views[TEST, BTC]
     settling = v.rules.model_copy(update={"status": "SETTLING"})
     mem.views[TEST, BTC] = replace(v, status=INVALID, error="STATUS_SETTLING", rules=settling)
-    assert "không giao dịch được (STATUS_SETTLING)" in one(mem.tick()).body
+    assert "Trên Testnet: sàn đang không cho giao dịch." in one(mem.tick()).body
     mem.views[TEST, BTC] = replace(v, status=STALE)
     assert mem.mins(30) == []  # không đọc được sàn: chưa được nói là đã bình thường
     mem.views[TEST, BTC] = v
     assert kinds(mem.mins(5)) == ["PAIR_GONE:BTCUSDT/hết"]
     mem.views[TEST, ETH] = replace(mem.views[TEST, ETH], status=INVALID, error="BAD_RULES")
     mem.blocks = [EntryBlock(R.PAIR_UNUSABLE, ETH)]
-    assert "Không đọc được bộ lọc sàn: ETH." in one(mem.mins(3)).body
+    assert "Không đọc được quy định của sàn: ETH." in one(mem.mins(3)).body
 
 
 # --- khóa, đồng hồ, sao lưu, ổ đĩa, job -----------------------------------------------------------
@@ -536,11 +553,11 @@ def test_halted_symbol_and_unreadable_rules(mem):
 def test_key_problems(mem):
     mem.key.snapshot = KeyCheckSnapshot("UNKNOWN", ("TIMEOUT",))
     assert mem.tick(89) == []
-    assert "Mã lỗi: TIMEOUT." in one(mem.tick()).body
+    assert "Chưa hỏi được Binance về quyền của khóa." in one(mem.tick()).body
     mem.key.snapshot = KeyCheckSnapshot("FAILED", ("ENABLEWITHDRAWALS_ON", "IPRESTRICT_OFF"))
     n = one(mem.tick())
     assert n.kind == "KEY_UNSAFE" and n.urgent
-    assert "Khóa có quyền RÚT TIỀN, hãy tắt trên Binance.\nKhóa chưa giới hạn IP." in n.body
+    assert "Khóa đang cho phép RÚT TIỀN.\nKhóa chưa giới hạn máy được dùng." in n.body
     assert kinds(mem.mins(10)) == ["KEY_UNKNOWN/hết"]
     mem.key.snapshot = KeyCheckSnapshot("RUNNING")
     mem.boot()
@@ -564,8 +581,7 @@ def test_clock_counts_measurements_not_ticks(mem):
     measured(host_state="WARN", host_offset_s=-3.24, binance_state="SKEW_TOO_HIGH",
              binance_offset_ms=-3240)
     n = one(mem.tick())
-    assert "Đồng hồ máy lệch -3,24 giây so với giờ chuẩn." in n.body
-    assert "Lệch -3.240 ms so với Binance, ngưỡng 1.000 ms." in n.body
+    assert "Đồng hồ máy lệch 3,24 giây so với giờ chuẩn." in n.body
     for _ in range(3):
         measured(host_state="UNKNOWN", host_offset_s=None, binance_state="UNREACHABLE")
         assert mem.tick() == []  # không đo được không phải là đã đúng
@@ -628,7 +644,7 @@ def test_dead_job_until_the_same_part_works_again(rig):
     add_job(rig, "a", JobState.DEAD, error="ValueError")
     n = one(rig.tick())
     assert n.kind == "JOB_BAD:TECHNICAL"
-    assert "Phân tích kỹ thuật, BTCUSDT|1h: lỗi ValueError, đã thử 3 lần." in n.body
+    assert "Phân tích kỹ thuật (BTC): bị lỗi, thử lại vẫn không được." in n.body
     add_job(rig, "b", JobState.SUCCEEDED, subject="ETHUSDT|1h")
     assert rig.mins(10) == []  # ETH chạy được không có nghĩa BTC đã chạy lại
     add_job(rig, "c", JobState.DEAD, error="ValueError")
@@ -650,15 +666,16 @@ def test_dead_job_aging_out_is_not_recovery(rig):
 
 def test_stuck_job_and_stopped_loop(mem):
     mem.stuck = {"TECHNICAL"}
-    assert "Phân tích kỹ thuật: một lần chạy bị treo." in one(mem.tick()).body
+    assert "Phân tích kỹ thuật: đang bị treo." in one(mem.tick()).body
     mem.scanning = False
     got = mem.tick(5 + 29)
     assert got == [] and kinds(mem.tick(2)) == ["LOOP_STOPPED"]
 
 
-def test_loop_error_code_is_shown(mem):
+def test_loop_error_is_an_incident_without_its_code(mem):
     mem.jobs.error = "KeyError"
-    assert "Mã lỗi: KeyError." in one(mem.tick(30)).body
+    n = one(mem.tick(30))
+    assert n.kind == "LOOP_STOPPED" and "KeyError" not in n.body
 
 
 # --- DB hỏng, nguồn hỏng (8-C14) ------------------------------------------------------------------
@@ -695,7 +712,7 @@ def test_db_down_at_the_very_first_tick(db, monkeypatch):
 def test_write_only_failure_warns_about_the_halt_button(mem):
     mem.recorder.unsaved = 3
     n = one(mem.tick(6))
-    assert "không ghi được" in n.body and "Nút HALT" in n.body
+    assert "không lưu được" in n.body and "Nút Dừng khẩn" in n.body
 
 
 @pytest.mark.parametrize("name", ["key", "clock", "jobs", "backup", "disk", "gate"])
@@ -734,6 +751,69 @@ def test_storm_of_errors_stays_small(mem):
 
 def test_every_rule_has_titles():
     assert set(texts.TITLES) == set(RULES)
+
+
+def test_every_code_the_user_could_see_has_words():
+    """Mã mới thêm sau này phải có chữ, không được lọt nguyên mã vào tin."""
+    assert set(texts.STATE) == set(SafetyState)
+    assert set(texts.MODE) == {m.value for m in TradingMode}
+    assert set(texts.EVENT) == {e.value for e in EconomicEvent}
+    assert {r.value for r in watch.DATA_REASONS} == set(texts.DATA_REASON)
+    assert set(SymbolRules.model_fields) - {"symbol", "env", "read_at"} >= set(texts.FIELD)
+    for code in ("KILL_SWITCH", "IP_BANNED", "BREAK_GLASS_X", "MA_LA_SAU_NAY"):
+        assert "_" not in texts.reason(code)
+
+
+def test_unknown_key_problem_is_still_told_in_words(mem):
+    mem.key.snapshot = KeyCheckSnapshot("FAILED", ("LA_ON", "LA2_ON"))
+    assert content(one(mem.tick()).body).count("Quyền của khóa chưa đúng.") == 1
+
+
+@pytest.mark.parametrize("off,want", [
+    ({"binance_state": "SKEW_TOO_HIGH", "binance_offset_ms": 1500},
+     "lệch 1,5 giây so với Binance."),
+    ({"binance_state": "BAD_SERVER_TIME"}, "Giờ của máy và của Binance không khớp nhau.")])
+def test_clock_wrong_only_against_binance(mem, off, want):
+    for _ in range(2):
+        mem.clock.snapshot = replace(CLOCK_OK, host_measured_at=mem.now, **off)
+        got = mem.tick()
+    assert want in one(got).body
+
+
+def test_fields_with_the_same_name_are_listed_once():
+    old = rules(TEST)
+    new = old.model_copy(update={"min_qty": old.min_qty * 2, "market_min_qty": old.min_qty * 3})
+    assert texts.rules_change(old, new) == "khối lượng nhỏ nhất"
+
+
+def test_a_moment_is_not_written_as_a_range():
+    m = texts.closed("MAINTENANCE", "TESTNET", T0 + timedelta(minutes=5), "", reported=T0, since=T0,
+                     until=T0 + timedelta(seconds=20), times=1, lines=[])
+    assert content(m) == "Bị lúc 12:00."
+
+
+def test_extra_line_goes_above_the_time():
+    m = texts.message("🔔", "A", "MAINNET", T0, ["b"], "BTC")
+    assert m == "🔔 A · BTC\n\nb\n\n🕒 12:00 · 23/12/2026 · Sàn thật"
+    assert texts.extend(m, ["c", "d"]) == m.replace("b\n", "b\nc\nd\n")
+    assert texts.extend(m, []) == m
+    assert texts.extend("🟡 CŨ · TESTNET\n12:00\n\nx", ["c"]).endswith("x\nc")  # tin kiểu cũ
+
+
+def test_very_long_content_never_loses_the_time():
+    m = texts.message("🔔", "A", "TESTNET", T0, ["x" * 5000])
+    assert len(m) < 3000 and m.endswith("…\n\n🕒 12:00 · 23/12/2026 · Testnet")
+
+
+@pytest.mark.parametrize("body", [
+    "🟡 MẤT DỮ LIỆU BINANCE · TESTNET\n12:06 23/12 (giờ VN) · BTC, ETH\nGiá đứng: BTC.",
+    "⚠️ MẤT DỮ LIỆU GIÁ · BTC, ETH\n\nGiá đứng yên: BTC.\n\n🕒 12:06 · 23/12/2026 · Testnet"])
+def test_incident_opened_before_the_update_closes_with_the_same_pairs(body):
+    """Tin mở sự cố đang nằm trong DB có thể là tin kiểu cũ."""
+    rig = Rig(None)
+    rig.store.all = [Notice("h", "HELLO", T0 - H, "x"), Notice("n", "DATA_LOST", T0 - H, body)]
+    end = one(rig.mins(9))
+    assert end.closes == "n" and end.title == "✅ CÓ LẠI DỮ LIỆU GIÁ · BTC, ETH"
 
 
 @pytest.mark.parametrize("v,want", [
@@ -789,14 +869,14 @@ def test_halt_button_reaches_telegram(db, cfg, monkeypatch):
             c.post("/api/auth/login", json={"password": PASSWORD}, headers={"Origin": URL})
             r = c.post("/api/safety", json={"action": "HALT"}, headers={"Origin": URL})
             assert r.status_code == 200, r.text
-            assert wait_for(lambda: any("DỪNG KHẨN" in t for t in tg.texts))
+            assert wait_for(lambda: any("BOT ĐÃ DỪNG KHẨN" in t for t in tg.texts))
             assert wait_for(lambda: app.state.telegram.state.waiting == 0)
             raw = c.get("/api/status").text
             v = json.loads(raw)["telegram"]
             assert (v["setup"], v["watching"], v["error"], v["waiting"]) == ("READY", True, None, 0)
             assert v["last_sent_at"] is not None and v["order_strategies"] == []
             assert TOKEN not in raw and CHAT not in raw
-        halt = next(g for g in tg.got if "DỪNG KHẨN" in g["text"])
+        halt = next(g for g in tg.got if "BOT ĐÃ DỪNG KHẨN" in g["text"])
         assert halt["disable_notification"] is False and halt["chat_id"] == int(CHAT)
         # Khởi động lại: không gửi lại tin cũ.
         app = create_app(db, cfg, binance_env=BinanceEnv.TESTNET, disk_paths=(),
@@ -805,7 +885,7 @@ def test_halt_button_reaches_telegram(db, cfg, monkeypatch):
             assert wait_for(lambda: app.state.alerts.checked_at is not None)
             assert wait_for(lambda: app.state.telegram.state.waiting == 0)
             time.sleep(0.3)
-        for title in ("ĐÃ BẬT CẢNH BÁO", "DỪNG KHẨN"):
+        for title in ("ĐÃ BẬT CẢNH BÁO", "BOT ĐÃ DỪNG KHẨN"):
             assert sum(title in t for t in tg.texts) == 1
 
 
@@ -878,6 +958,6 @@ def test_alert_lost_in_memory_is_reported_after_restart(rig, monkeypatch):
     rig.safety.resume("USER_RESUME", reauthenticated=True, **kw)
     assert kinds(rig.tick()) == ["SAFETY"]
     rig.boot()
-    assert "🔴 DỪNG KHẨN (HALTED)" in [n.title for n in rig.tick()]
+    assert "🚨 BOT ĐÃ DỪNG KHẨN" in [n.title for n in rig.tick()]
     rig.boot()
     assert rig.mins(1) == []

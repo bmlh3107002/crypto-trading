@@ -14,7 +14,7 @@
 - **GĐ4** — [`GD4-nhan-dinh.md`](docs/giai-doan/GD4-nhan-dinh.md) (DEC-30): code xong. **Không nêu hướng mua/bán** (DEC-31); thiếu kỹ thuật, trạng thái hoặc sự kiện → không có nhận định → không có lệnh mới (DEC-32). Còn: Gate (`ct-views`).
 - **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (DEC-33): xong bước 1–4, thêm tính thử lệnh trên trang Rủi ro (RPF-03). Chưa duyệt, chưa gửi lệnh nào. Còn bước 5–6 (sổ rủi ro, cổng duyệt).
 - **GĐ6** — [`GD6-backtest.md`](docs/giai-doan/GD6-backtest.md) (mở sớm, DEC-45): `ct-backtest` xong; **chiến lược v1 KHÔNG ĐẠT** (538 lệnh, +0,069 R, khoảng −0,089…+0,228) → bỏ v1. [Kết quả](docs/thiet-ke/13-kiem-chien-luoc.md). Ý v2 thu funding hai chân cũng **KHÔNG ĐẠT** (3,9 %/năm, cần 8 %) → bỏ. [Kết quả](docs/thiet-ke/16-thu-funding-buoc-1.md) (DEC-51, 52). **Chưa có chiến lược nào dùng được.**
-- **GĐ8** — [`GD8-chay-gia-lap.md`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng cảnh báo Telegram, DEC-46..50, 54): **code xong** (NTF-01..07), đang chạy thật trên máy Mac từ 23/12; app tắt thì container `ct-canh-app` (nhóm riêng) nhắn. Còn: thử mạng máy Windows; chuyển máy thì tắt Telegram trên Mac trước ([`deploy/README.md`](deploy/README.md) mục 10). Báo vào lệnh đang tắt.
+- **GĐ8** — [`GD8-chay-gia-lap.md`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng cảnh báo Telegram, DEC-46..50, 54..57): **code xong** (NTF-01..09), đang chạy thật trên máy Mac từ 23/12; app chết thì container `ct-canh-app` (nhóm riêng) nhắn, nhắc lại mỗi 15 phút; máy mất điện thì healthchecks.io nhắn (người dùng tự dán `CT_HEARTBEAT_URL`). Mẫu tin khi bot đặt lệnh đã duyệt, code ở GĐ9. Còn: thử mạng máy Windows; chuyển máy thì tắt Telegram trên Mac trước ([`deploy/README.md`](deploy/README.md) mục 10). Báo vào lệnh đang tắt.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions 4 job, có TimescaleDB thật và dựng cả hệ thống — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -32,7 +32,7 @@
 | Môi trường | Mặc định **TESTNET**; MAINNET + LIVE khóa mặc định (DEC-08) |
 | Dữ liệu phân tích | Nến công khai từ **sàn thật** (MAINNET), kể cả khi đặt lệnh ở TESTNET (DEC-12) |
 | Chặn lệnh theo tin (GĐ2) | Tin mạnh 15/15 phút, tin vừa 5/10; chưa rõ giờ → cả ngày; không biết → chặn; funding cao, chênh lệch giãn, Fed ngoài lịch → chặn. **Giá chạy mạnh: đã bỏ, không chặn** (DEC-53). Số cụ thể: DEC-16..27 ([`01-chan-lenh-theo-tin.md`](docs/thiet-ke/01-chan-lenh-theo-tin.md)) |
-| Telegram | Một chiều; tin nặng luôn có chuông, đêm 23–7 giờ các tin khác không chuông; tóm tắt 07:00; báo vào lệnh **tắt** tới khi có chiến lược đạt (DEC-46..50) |
+| Telegram | Một chiều; tin nặng luôn có chuông, đêm 23–7 giờ các tin khác không chuông; tóm tắt 07:00; báo vào lệnh **tắt** tới khi có chiến lược đạt (DEC-46..50); mọi tin một khung, không chữ kỹ thuật (DEC-55) |
 | Khóa API | Một khóa: đọc + Futures, không quyền rút, có giới hạn IP, tự kiểm lúc khởi động (DEC-09); tắt cả quyền chuyển nội bộ (DEC-11) |
 | Ngôn ngữ / stack | Python + `uv`, FastAPI/Pydantic, SQLAlchemy 2 Core + psycopg 3, Alembic, TimescaleDB; React 18 + TS + Vite, i18next tiếng Việt, theme CutlotDesk, `lightweight-charts@4.2.1` |
 | Cấu trúc | Monorepo: `backend/`, `binance_gateway/`, `frontend/`, `contracts/`, `ops/`, `deploy/` |
@@ -42,4 +42,4 @@
 
 `backend/` và `binance_gateway/`: `uv sync && uv run pytest -q && uv run ruff check .` · `frontend/`: `npm install && npm run check && npm run build`. Test trên TimescaleDB thật (bắt buộc trước push nếu sửa DB): `docs/ghi-chu-ky-thuat.md` mục "Test DB".
 
-Kết quả lần cuối (2026-12-23): backend 2391 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 108 passed, frontend 236 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-23): backend 2485 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 108 passed, frontend 236 passed + build đạt, ruff sạch.

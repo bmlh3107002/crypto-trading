@@ -8,6 +8,7 @@ from crypto_trading.config.telegram import CHAT_VAR, TOKEN_VAR, load_telegram
 from crypto_trading.notify import cli
 from crypto_trading.ops.logging import _clear_registered_secrets_for_tests
 from tests.telegram_server import CHAT, TOKEN, error, fake_telegram
+from tests.wording import content
 
 ENV = {TOKEN_VAR: TOKEN, CHAT_VAR: CHAT, "CT_BINANCE_ENV": "TESTNET"}
 
@@ -81,7 +82,7 @@ def test_test_message(tg, capsys):
     assert cli.main(["test"], ENV, tg.url) == 0
     assert tg.got[0]["chat_id"] == int(CHAT)
     text = tg.got[0]["text"]
-    assert text.startswith("⚪ TIN THỬ · TESTNET\n") and "không phải cảnh báo" in text
+    assert text.startswith("🧪 TIN THỬ\n\n") and "không phải cảnh báo" in content(text)
     tg.script = [error(403)]
     assert cli.main(["test"], ENV, tg.url) == 1
     out = capsys.readouterr().out
