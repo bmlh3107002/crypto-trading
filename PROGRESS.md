@@ -7,8 +7,8 @@
 
 ## Trạng thái hiện tại
 
-- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): code xong; một phần: SEC-04 (còn khóa MAINNET thật). **Đã cài trên máy Windows tối 23/12.** Còn: Gate ở đó (`deploy/README.md` mục 9) → người dùng xác nhận.
-- **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (DEC-13): code xong; một phần: ING-11 (cần khóa API, DEC-15). Còn: Gate trên máy thật (≥ 5 ngày).
+- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): code xong; một phần: SEC-04 (còn khóa MAINNET thật). **Chạy trên máy Windows từ 23/12**, diễn tập Gate gần đủ. Còn: khóa thật, chạy cùng bot vàng (đang tắt), HALT trên web, 4 case một phần → người dùng xác nhận.
+- **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (DEC-13): code xong; một phần: ING-11 (cần khóa API, DEC-15). Còn: Gate, đang chạy đủ 5 ngày tới **22:03 ngày 28/12**: hạn chế cập nhật app trên máy Windows.
 - **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (DEC-19): code xong. Lần ra tin mạnh 23/12 trên máy Mac: **đạt** (DEC-62). Còn: Gate (`ct-replay`, chờ GĐ0, GĐ1).
 - **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (DEC-28): code xong. Còn: Gate (≥ 3 ngày).
 - **GĐ4** — [`GD4-nhan-dinh.md`](docs/giai-doan/GD4-nhan-dinh.md) (DEC-30): code xong. **Không nêu hướng mua/bán** (DEC-31); thiếu kỹ thuật, trạng thái hoặc sự kiện → không có nhận định → không có lệnh mới (DEC-32). Còn: Gate (`ct-views`).

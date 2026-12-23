@@ -10,8 +10,9 @@ Máy Windows **chỉ cài commit mà CI trên GitHub đã chạy xanh**. Script 
 
 1. **Docker Desktop** đã có (bot vàng đang dùng). Mở lên, đợi trạng thái "running".
 2. **Tắt chế độ ngủ** khi cắm điện: Settings → System → Power → *Sleep* đặt **Never** (laptop: cả khi gập nắp). Máy ngủ thì bot dừng hẳn: không nhận giá, không phân tích, không theo dõi vị thế.
-3. Tạo thư mục **riêng**, khác thư mục bot vàng, ví dụ `C:\crypto-trading`.
-4. Mở **PowerShell** trong thư mục đó, tải script:
+3. **Chỉnh đồng hồ:** Settings → Time & language → Date & time, bật *Set time automatically* rồi bấm *Sync now*. Lệch quá 1 giây so với Binance thì app báo lỗi và sau này không gửi được lệnh (đã gặp thật: nhanh 1,2 giây sau khi khởi động lại máy). Kiểm bằng `docker exec ct-backend ct-gateway check` sau khi cài.
+4. Tạo thư mục **riêng**, khác thư mục bot vàng, ví dụ `C:\crypto-trading`.
+5. Mở **PowerShell** trong thư mục đó, tải script:
 
 ```powershell
 curl.exe -fsSLO https://raw.githubusercontent.com/bmlh3107002/crypto-trading/develop/deploy/cap-nhat.ps1
