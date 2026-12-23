@@ -11,7 +11,14 @@ Quy tắc (mặc định an toàn):
 - Giới hạn chưa biết → dùng ``UNKNOWN_LIMIT`` = 1200 (thấp hơn cả hai môi trường).
 - Weight đã dùng ≥ ``threshold`` × giới hạn → không gửi request mới tới hết phút.
 - 429 → lùi lại ``Retry-After`` hoặc 60 s, nhân đôi mỗi lần 429 liên tiếp (trần 15 phút).
-- 418 → cấm vĩnh viễn trong tiến trình (``banned``); không bao giờ tự gỡ.
+- 418 → cấm vĩnh viễn trong tiến trình (``banned``); không bao giờ tự gỡ, kể cả khi đã qua
+  ``banned_until``: giờ đó chỉ để **hiện cho người dùng**.
+
+Thời hạn cấm (đọc lại tài liệu 2026-12-23) có hai chỗ, đều không chắc cho Futures:
+- Câu báo lỗi -1003: "Way too many requests; IP banned until %s." Tài liệu **không nói đơn vị** của
+  ``%s``. Chỉ nhận số 13 chữ số mà khi hiểu là mili giây thì rơi vào 3 ngày tới; khác → không biết.
+- Header ``Retry-After``: tài liệu Spot nói là số giây tới khi hết cấm; tài liệu Futures không nhắc.
+Có cả hai → lấy giờ muộn hơn. Không có → ``None``, không đoán.
 """
 
 from __future__ import annotations
@@ -19,7 +26,7 @@ from __future__ import annotations
 import re
 import threading
 from collections.abc import Callable, Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from binance_gateway.errors import IpBannedError, RateLimitedError
 
@@ -27,6 +34,9 @@ UNKNOWN_LIMIT = 1200
 DEFAULT_THRESHOLD = 0.8
 BASE_BACKOFF = timedelta(seconds=60)
 MAX_BACKOFF = timedelta(minutes=15)
+MAX_BAN = timedelta(days=3)  # "from 2 minutes to 3 days"
+BAN_SLACK = timedelta(minutes=1)  # đồng hồ máy có thể chậm hơn sàn một chút
+_BANNED_UNTIL = re.compile(r"\bbanned until (\d{13})\b", re.IGNORECASE)
 _HEADER = re.compile(r"^x-mbx-used-weight-1m$", re.IGNORECASE)
 
 
@@ -39,6 +49,20 @@ def _retry_after(headers: Mapping[str, str]) -> timedelta | None:
                 return None
             return timedelta(seconds=secs) if 0 < secs <= 3 * 24 * 3600 else None
     return None
+
+
+def ban_end(now: datetime, headers: Mapping[str, str], message: str = "") -> datetime | None:
+    """Giờ hết cấm theo phản hồi 418; ``None`` = sàn không nói, hoặc nói không hiểu được."""
+    ends = []
+    wait = _retry_after(headers)
+    if wait is not None:
+        ends.append(now + wait)
+    found = _BANNED_UNTIL.search(message)
+    if found is not None:
+        at = datetime.fromtimestamp(int(found.group(1)) / 1000, UTC)
+        if now < at <= now + MAX_BAN + BAN_SLACK:
+            ends.append(at)
+    return max(ends, default=None)
 
 
 class RateGuard:
@@ -56,6 +80,8 @@ class RateGuard:
         self._backoff_until: datetime | None = None
         self._consecutive_429 = 0
         self.banned = False
+        #: Giờ hết cấm theo lời sàn (UTC); ``None`` = chưa bị cấm hoặc không biết. Không tự gỡ cấm.
+        self.banned_until: datetime | None = None
         #: Đã từng được trả lời bình thường (không phải 429 / 418).
         self.answered = False
 
@@ -108,7 +134,9 @@ class RateGuard:
 
     # --- sau khi nhận ------------------------------------------------------------------------
 
-    def after_response(self, status: int, headers: Mapping[str, str]) -> None:
+    def after_response(self, status: int, headers: Mapping[str, str], message: str = "") -> None:
+        """``message``: câu báo lỗi của sàn khi 418, chỉ để đọc giờ hết cấm. Câu này có thể chứa địa
+        chỉ IP: không giữ lại, không ghi log."""
         now = self._clock()
         ban = False
         with self._lock:
@@ -120,6 +148,9 @@ class RateGuard:
                     except (TypeError, ValueError):
                         pass
             if status == 418:
+                until = ban_end(now, headers, message)
+                if until is not None and (self.banned_until is None or until > self.banned_until):
+                    self.banned_until = until
                 self.banned = True
                 ban = True
             elif status == 429:

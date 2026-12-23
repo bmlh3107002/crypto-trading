@@ -27,6 +27,10 @@ from binance_gateway.signing import sign, signed_query
 FIX = Path(__file__).parent / "fixtures"
 T0 = datetime(2026, 12, 15, 1, 0, 0, tzinfo=UTC)
 
+
+def repr_short(v: bytes) -> str:
+    return repr(v[:16])
+
 # Ví dụ trong tài liệu chính thức (General Info, SIGNED Endpoint Examples — HMAC Keys).
 DOC_SECRET = "2b5eb11e18796d12d88f13dc27dbbd02c2cc51ff7059765ed9821957d82bb4d9"
 DOC_QUERY = ("symbol=BTCUSDT&side=BUY&type=LIMIT&quantity=1&price=9000&timeInForce=GTC"
@@ -244,6 +248,55 @@ def test_418_bans_forever_and_calls_on_ban():
     assert g.banned
 
 
+def says(at: datetime | str) -> str:
+    """Nguyên văn mẫu -1003 trong tài liệu Futures; ``%s`` không ghi đơn vị."""
+    v = at if isinstance(at, str) else ms(at)
+    return (f"Way too many requests; IP banned until {v}. Please use the websocket for live "
+            "updates to avoid bans.")
+
+
+H = timedelta(hours=1)
+
+
+@pytest.mark.parametrize("headers,message,end", [
+    ({}, says(T0 + H), T0 + H),
+    ({}, says(T0 + H).replace("IP banned", "IP(203.0.113.7) banned"), T0 + H),
+    ({"retry-after": "120"}, "", T0 + timedelta(minutes=2)),
+    ({"Retry-After": "120"}, says(T0 + H), T0 + H),  # hai nguồn khác nhau → lấy giờ muộn hơn
+    ({"Retry-After": "7200"}, says(T0 + H), T0 + 2 * H),
+    ({"Retry-After": "259200"}, says(T0 + timedelta(days=3)), T0 + timedelta(days=3)),
+    # Không nói, hoặc nói không hiểu được → không biết. Không đoán đơn vị.
+    ({}, "", None), ({}, "Way too many requests.", None),
+    ({}, says(T0), None), ({}, says(T0 - H), None),  # đã qua
+    ({}, says(T0 + timedelta(days=3, minutes=2)), None),  # quá 3 ngày: trái với tài liệu
+    ({}, says(str(ms(T0 + H) // 1000)), None),  # 10 chữ số
+    ({}, says(str(ms(T0 + H)) + "000"), None),  # 16 chữ số
+    ({}, says("2026-12-15 02:00:00"), None), ({}, says("%s"), None),
+    ({"Retry-After": "0"}, "", None), ({"Retry-After": "-5"}, "", None),
+    ({"Retry-After": "259201"}, "", None), ({"Retry-After": "abc"}, says(T0 + H), T0 + H),
+])
+def test_ban_end_is_read_or_unknown(headers, message, end):
+    g = RateGuard(Clock())
+    g.after_response(418, headers, message)
+    assert g.banned and g.banned_until == end
+
+
+def test_ban_end_only_moves_later_and_never_lifts_the_ban():
+    c = Clock()
+    g = RateGuard(c)
+    g.after_response(429, {"Retry-After": "60"}, says(T0 + H))
+    assert not g.banned and g.banned_until is None  # 429 chưa phải là cấm
+    g.after_response(418, {}, says(T0 + 2 * H))
+    for headers, message in (({}, says(T0 + H)), ({}, ""), ({"Retry-After": "120"}, "")):
+        g.after_response(418, headers, message)
+        assert g.banned_until == T0 + 2 * H
+    g.after_response(418, {}, says(T0 + 3 * H))
+    assert g.banned_until == T0 + 3 * H
+    c.t = T0 + 4 * H  # qua giờ rồi vẫn không tự gửi lại
+    with pytest.raises(IpBannedError):
+        g.before_request()
+
+
 # --- client --------------------------------------------------------------------------------
 
 
@@ -350,6 +403,27 @@ def test_418_stops_everything():
     with pytest.raises(IpBannedError):
         cl.sync_time()
     assert len(sent) == 1 and banned == [1]
+
+
+def test_418_end_time_read_from_the_body_and_ip_never_logged(caplog):
+    body = {"code": -1003, "msg": says(T0 + H).replace("IP banned", "IP(203.0.113.7) banned")}
+    cl, g, *_ = make(lambda req: httpx.Response(418, json=body))
+    with caplog.at_level("DEBUG"), pytest.raises(IpBannedError) as e:
+        cl.exchange_info()
+    assert g.banned_until == T0 + H
+    assert "203.0.113.7" not in caplog.text + str(e.value) + repr(vars(g))
+
+
+@pytest.mark.parametrize("body", [
+    b"", b"<html>teapot</html>", b"\xff\xfe\x00", b"null", b"[]", b'"x"', b'{"msg": 5}',
+    b'{"msg": null}', b"[" * 200_000], ids=repr_short)
+def test_418_with_a_strange_body_still_bans(body):
+    banned = []
+    cl, g, *_ = make(lambda req: httpx.Response(418, content=body),
+                     on_ban=lambda: banned.append(1))
+    with pytest.raises(IpBannedError):
+        cl.exchange_info()
+    assert g.banned and g.banned_until is None and banned == [1]
 
 
 @pytest.mark.parametrize("exc,code", [(httpx.ReadTimeout("t"), "TIMEOUT"),

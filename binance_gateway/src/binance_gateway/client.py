@@ -95,6 +95,16 @@ def _utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+def _error_text(resp: httpx.Response) -> str:
+    """``msg`` của phản hồi lỗi. Không bao giờ ném lỗi: nội dung lạ vẫn phải ghi nhận lệnh cấm."""
+    try:
+        data = resp.json()
+    except Exception:  # noqa: BLE001 — JSON hỏng, sai bảng mã, lồng quá sâu...
+        return ""
+    msg = data.get("msg") if isinstance(data, dict) else None
+    return msg if isinstance(msg, str) else ""
+
+
 class BinanceReadClient:
     def __init__(
         self,
@@ -134,7 +144,8 @@ class BinanceReadClient:
         except httpx.HTTPError:
             log.warning("binance GET %s lỗi", path, extra={"error": "NETWORK_ERROR"})
             raise GatewayError("NETWORK_ERROR") from None
-        self.guard.after_response(resp.status_code, resp.headers)
+        self.guard.after_response(resp.status_code, resp.headers,
+                                  _error_text(resp) if resp.status_code == 418 else "")
         log.info("binance GET %s %s", path, resp.status_code)
         if resp.status_code == 418:
             raise IpBannedError("IP_BANNED", http_status=418)

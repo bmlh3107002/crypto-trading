@@ -54,6 +54,15 @@ const vi = {
     badData: "Dữ liệu nến đang cũ hoặc thiếu — xem thẻ Dữ liệu nến.",
     stale: "Dữ liệu trên trang đã cũ — đang thử kết nối lại.",
   },
+  ipBan: {
+    title: "Binance đang cấm địa chỉ mạng (IP) của máy này",
+    until: "Theo Binance, hết cấm lúc {{at}}.",
+    unknown: "Binance không cho biết cấm tới lúc nào. Theo tài liệu của họ, mỗi lần cấm kéo dài từ 2 phút đến 3 ngày.",
+    next: "Bot đã dừng khẩn và không tự chạy lại. Đừng khởi động lại app khi chưa hết cấm, có thể bị cấm lâu hơn.",
+    titleOver: "Binance đã cấm IP của máy này, nay đã qua giờ hết cấm",
+    over: "Theo Binance, lệnh cấm hết lúc {{at}}.",
+    nextOver: "Bot vẫn đang dừng khẩn. Muốn chạy tiếp: khởi động lại app, rồi bấm mở lại ở đây.",
+  },
   overview: {
     title: "Tổng quan",
     subtitle: "Trạng thái an toàn và chế độ chạy của bot",

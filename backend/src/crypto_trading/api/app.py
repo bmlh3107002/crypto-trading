@@ -145,6 +145,11 @@ class EntryBlockOut(BaseModel):
     until: datetime | None
 
 
+class IpBanView(BaseModel):
+    """0-C20. ``until`` = giờ hết cấm theo lời Binance; ``None`` = không biết, không đoán."""
+    until: datetime | None
+
+
 class Status(BaseModel):
     safety: SafetyState
     mode: TradingMode
@@ -154,6 +159,9 @@ class Status(BaseModel):
     #: Lý do đang chặn mở lệnh mới, ngoài công tắc Safety.
     entry_blocks: list[EntryBlockOut]
     binance_env: BinanceEnv
+    #: Binance đang cấm IP (418) kể từ lúc backend khởi động. ``None`` = chưa bị. Khởi động lại thì
+    #: mất thông tin này, nhưng Safety vẫn HALTED với lý do ``IP_BANNED``.
+    ip_ban: IpBanView | None
     #: Kết quả kiểm quyền khóa lần gần nhất (SEC-04). ``NOT_RUN`` = chưa chạy, ``RUNNING`` = đang
     #: chạy lần đầu. Mã lý do / cảnh báo (không chứa bí mật) để Dashboard giải thích.
     api_key_check: KeyCheckView
@@ -338,6 +346,14 @@ def create_app(
             watching=at is not None and abs(clock() - at) <= ALERTS_FRESH,
             order_strategies=sorted(enabled()), **vars(s))
 
+    def ip_ban_view() -> IpBanView | None:
+        ends = [g.banned_until for g in guards if g.banned]
+        if not ends:
+            return None
+        # Nhiều máy chủ cùng cấm: chỉ nói giờ khi biết hết, và lấy giờ muộn nhất.
+        known = [e for e in ends if e is not None]
+        return IpBanView(until=max(known) if len(known) == len(ends) else None)
+
     @app.get("/api/status", response_model=Status)
     def status() -> Status:
         key = key_snapshot()
@@ -348,7 +364,8 @@ def create_app(
         return Status(safety=safety.state, mode=modes.mode,
                       allows_new_orders=bool(allowed), allowed_symbols=allowed,
                       entry_blocks=[EntryBlockOut(**vars(b)) for b in blocks],
-                      binance_env=app.state.binance_env, api_key_check=key.status,
+                      binance_env=app.state.binance_env, ip_ban=ip_ban_view(),
+                      api_key_check=key.status,
                       api_key_reasons=list(key.reasons), api_key_warnings=list(key.warnings),
                       market_data="BINANCE" if has_data else "NONE", clock=clock_view(),
                       candle_sources=[CandleSourceView(**vars(v)) for v in candles],

@@ -81,7 +81,7 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 | 0-C08 | Sai mật khẩu nhiều lần | Khóa tạm tăng dần, ghi `login_events`; đúng mật khẩu trong lúc khóa vẫn bị từ chối | `[x]` `tests/test_auth.py` (khóa, nhân đôi, không kiểm mật khẩu khi khóa, đăng nhập đúng đặt lại) |
 | 0-C09 | Request từ web khác (CSRF), Origin lạ, DNS rebinding | Từ chối + audit | `[x]` `tests/test_auth.py` (thiếu Origin, Origin lạ / giả tiền tố / http, `null`; Host lạ → 400) |
 | 0-C10 | Phiên hết hạn (idle / tối đa) | 401, đăng nhập lại | `[x]` `tests/test_auth.py` (+ đăng xuất, cookie giả, chống cố định phiên) |
-| 0-C11 | Mật khẩu, băm mật khẩu, API key/secret, chữ ký, cookie xuất hiện trong log | Không bao giờ — test quét log sau luồng đầy đủ; thử đột biến tắt che → test phải đỏ | `[~]` Bộ che + luồng log giả lập (`tests/test_logging_secrets.py`) + luồng ký request Binance thật qua log JSON (`tests/test_key_monitor.py::test_key_never_in_logs`); log `httpx` (có URL ký) và access log uvicorn tắt hẳn. Còn: quét log container trong CI (OPS-05). |
+| 0-C11 | Mật khẩu, băm mật khẩu, API key/secret, chữ ký, cookie xuất hiện trong log | Không bao giờ — test quét log sau luồng đầy đủ; thử đột biến tắt che → test phải đỏ | `[x]` Bộ che + luồng log giả lập (`tests/test_logging_secrets.py`) + luồng ký request Binance thật qua log JSON (`tests/test_key_monitor.py::test_key_never_in_logs`); log `httpx` (có URL ký) và access log uvicorn tắt hẳn. Log thật của mọi container, kể cả `ct-canh-app`: `ops/scripts/scan_logs.py` chạy trong CI (`ci_stack.sh` bước 5), `tests/test_scan_logs.py`; tắt bộ che trong app thật thì CI đỏ (2026-12-23). |
 | 0-C12 | Khóa API MAINNET **có quyền rút tiền** | Từ chối chế độ gửi lệnh, Safety HALTED, báo rõ "khóa có quyền rút — tắt quyền rút trên Binance" | `[x]` `tests/test_api_key_check.py` + `tests/test_key_monitor.py` (chạy khi app lên → HALT `API_KEY_UNSAFE`; `/api/status` trả lý do) + Dashboard hiện "Khóa có quyền RÚT TIỀN — tắt trên Binance". Thử khóa thật: Gate. |
 | 0-C13 | Khóa MAINNET **không giới hạn IP** | Như 0-C12 | `[x]` Như 0-C12 (`IPRESTRICT_OFF`). |
 | 0-C14 | Không đọc được quyền khóa (timeout, 401, 5xx, JSON lạ) | Coi như **không đạt** (không đoán), không cho gửi lệnh, thử lại có backoff | `[x]` UNKNOWN không đạt, không HALT; thử lại 60 s → 120 → 240 → 480 → 900 s (trần); lỗi bất ngờ → UNKNOWN `CHECK_ERROR` (không bao giờ đạt): `tests/test_key_monitor.py`. |
@@ -90,7 +90,7 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 | 0-C17 | Đồng hồ máy lệch (NTP) | > 2 s cảnh báo; không đo được → cảnh báo, không âm thầm coi là OK | `[x]` Trung vị ≥ 3 nguồn (một nguồn sai không kéo được), mẫu chậm > 5 s / giờ máy nhảy lùi bị bỏ, < 3 nguồn → `UNKNOWN`; Dashboard: "LỆCH GIỜ > 2 giây" / "Không đo được": `tests/test_clock_monitor.py`, `OverviewPage.test.tsx` |
 | 0-C18 | Lệch giờ với server Binance vượt ngưỡng / không đo được | Cờ "không ký request ghi" bật; Dashboard báo | `[x]` Gateway: không ký khi chưa đo / lệch > ngưỡng / khứ hồi > 2 s / số đo > 10 phút. Backend đo định kỳ; lỗi mạng / 429 / 418 → xóa số đo cũ, `signing_allowed = False`; số đo quá 10 phút → `STALE` kể cả khi luồng nền chết; Dashboard: "Ký request gửi Binance: Đang chặn". Đã đo thật testnet: lệch 287 ms, khứ hồi 383 ms |
 | 0-C19 | Binance trả 429 khi kiểm lúc khởi động | Lùi theo `Retry-After`, không dồn request | `[x]` Lùi `Retry-After` hoặc 60 s nhân đôi (trần 15 phút); request sau 429 không được gửi; gần 80 % weight → không gửi |
-| 0-C20 | Binance trả **418** (IP bị cấm) | Dừng hẳn mọi request, Safety HALTED, báo rõ thời hạn cấm | `[~]` Gateway cấm vĩnh viễn trong tiến trình; backend nối `on_ban` → HALT `IP_BANNED` ngay lúc nhận 418 (cả ở bước đo giờ, cả ở luồng đồng hồ): `tests/test_key_monitor.py`, `tests/test_clock_monitor.py`. Còn: hiện thời hạn cấm trên Dashboard. |
+| 0-C20 | Binance trả **418** (IP bị cấm) | Dừng hẳn mọi request, Safety HALTED, báo rõ thời hạn cấm | `[x]` Gateway cấm vĩnh viễn trong tiến trình; backend nối `on_ban` → HALT `IP_BANNED` ngay lúc nhận 418 (cả ở bước đo giờ, cả ở luồng đồng hồ): `tests/test_key_monitor.py`, `tests/test_clock_monitor.py`. Trang Tổng quan hiện giờ hết cấm, hoặc nói không biết: `test_gateway.py::test_ban_end_is_read_or_unknown`, `test_clock_monitor.py::test_status_shows_ban_end`, `OverviewPage.test.tsx`. |
 | 0-C21 | Chọn SHADOW/LIVE khi dữ liệu `SAMPLE` | Từ chối | `[x]` `tests/test_modes.py` (SAMPLE, lỗi, `None`, chuỗi) |
 | 0-C22 | Bật LIVE: thiếu checklist, không nhập lại mật khẩu, nhập sai, `BinanceEnv=TESTNET`, kiểm khóa chưa đạt | Từ chối, audit lý do | `[~]` Logic + audit: `tests/test_modes.py` (13 kiểu từ chối). Còn: mật khẩu thật (SEC-01) + API |
 | 0-C23 | Web/đăng nhập hỏng khi cần dừng khẩn | `ct-break-glass halt` vẫn HALT được; backend nhận trong vài giây | `[x]` `tests/test_kill_switch.py`: app đang ACTIVE thấy HALTED **ngay** request kế tiếp (Safety đọc DB) |
@@ -326,4 +326,26 @@ Theo `deploy/README.md` mục 9. "Có số liệu" là đọc từ kết quả l
 
 - **Gặp thật:** sau khi khởi động lại, đồng hồ Windows nhanh hơn Binance 1.205 ms, quá mức 1.000 ms (`SKEW_TOO_HIGH`). Bấm *Sync now* thì còn 84 ms. Đã thêm bước này vào `deploy/README.md` mục 1. Windows thưa đồng bộ giờ nên **có thể lệch lại**; theo dõi qua tin "ĐỒNG HỒ MÁY SAI GIỜ".
 - **Người dùng chọn** để bản sao lưu ở `C:\crypto-trading\backups`, cùng ổ với DB: hỏng ổ C thì mất cả hai. Xét lại trước khi có dữ liệu không tải lại được (lệnh thật, GĐ9).
-- **Còn lại để đóng Gate:** mục 2, 4 (HALT trên web), 9; các case một phần 0-C11 (quét log container trong CI), 0-C16 (khóa thật), 0-C20 (hiện thời hạn cấm IP trên Dashboard), 0-C22 (chưa có API bật LIVE); người dùng xác nhận.
+- **Còn lại để đóng Gate:** mục 2, 4 (HALT trên web), 9; các case một phần 0-C16 (khóa thật), 0-C22 (chưa có API bật LIVE); người dùng xác nhận. (0-C11 và 0-C20 xong cùng tối, xem ngay dưới.)
+
+### 2026-12-23 — 0-C11, 0-C20 xong
+
+**0-C11, quét log container.** CI đã có bước quét từ 17/12, nhưng hở:
+
+- `.env` của CI không có token Telegram, chat ID, khóa Binance, địa chỉ healthchecks.io, nên có lộ cũng không thấy. Nay điền giá trị **giả, ngẫu nhiên**, đúng dạng thật.
+- Không chạy `ct-canh-app`. Nay chạy và quét cả nó.
+- Log rỗng vẫn báo sạch. Nay log rỗng hoặc danh sách bí mật hỏng → đỏ.
+- Bộ quét (`ops/scripts/scan_logs.py`) tìm nguyên văn, dạng trong URL, dạng trong JSON, 16 ký tự đầu / cuối của bí mật dài, và dạng chung (cookie, scrypt, token Telegram, chữ ký). Chỉ in tên bí mật + số dòng. CI cấy thử từng bí mật vào log thật, phải bị phát hiện.
+- **Thử trong app thật:** tắt `redact` và mở log `httpx` → đỏ: token Telegram trong log `ct-backend`, địa chỉ healthchecks.io trong log `ct-canh-app`.
+- **Mỗi lần CI chạy** có vài yêu cầu tới Telegram và healthchecks.io bằng giá trị giả (bị từ chối): đó là đường dễ lộ nhất, vì bí mật nằm trong URL.
+- **Giới hạn:** CI ở TESTNET nên không ký request nào; phần đó vẫn do `test_key_never_in_logs` kiểm.
+
+**0-C20, thời hạn cấm IP.** `GET /api/status` có thêm `ip_ban`; trang Tổng quan có ô đỏ.
+
+- **Nguồn** (tài liệu Binance, đọc 2026-12-23): câu báo lỗi -1003 "IP banned until %s" (Futures, **không nói đơn vị**); header `Retry-After` tính bằng giây (chỉ tài liệu Spot nói); cấm từ 2 phút đến 3 ngày.
+- **Cách đọc:** chỉ nhận số 13 chữ số mà hiểu là mili giây thì rơi vào 3 ngày tới. Có cả hai nguồn thì lấy giờ muộn hơn. Không đọc được, hoặc còn một máy chủ chưa rõ giờ → ghi "không cho biết", không đoán.
+- **Chỉ để hiện:** qua giờ đó bot vẫn không tự gửi lại, vẫn HALTED; người dùng khởi động lại app rồi mở lại.
+- Câu báo lỗi có thể chứa địa chỉ IP: không giữ lại, không ghi log (có test).
+- **Giới hạn:** chưa gặp 418 thật (không cố tình gây ra). 418 lúc bắt tay WebSocket không đọc giờ → "không cho biết". Khởi động lại app thì mất giờ hết cấm, chỉ còn lý do `IP_BANNED` trong lịch sử an toàn. Tin Telegram chưa có giờ này.
+
+**Kiểm tra:** đột biến 29/29 bị bắt (lần đầu lọt 2, đã thêm test). Chạy `ci_stack.sh` thật trên máy Mac: đạt.

@@ -1031,6 +1031,14 @@ export interface components {
             /** Trend */
             trend: ("UP" | "DOWN" | "FLAT") | null;
         };
+        /**
+         * IpBanView
+         * @description 0-C20. ``until`` = giờ hết cấm theo lời Binance; ``None`` = không biết, không đoán.
+         */
+        IpBanView: {
+            /** Until */
+            until: string | null;
+        };
         /** JobOut */
         JobOut: {
             /**
@@ -1876,6 +1884,7 @@ export interface components {
             disks: components["schemas"]["DiskView"][];
             /** Entry Blocks */
             entry_blocks: components["schemas"]["EntryBlockOut"][];
+            ip_ban: components["schemas"]["IpBanView"] | null;
             /**
              * Market Data
              * @enum {string}

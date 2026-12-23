@@ -5,6 +5,7 @@ import { ApiError, api, type SafetyCommand, type SafetyView, type Status } from 
 import { BlockHistoryCard } from "../components/overview/BlockHistoryCard";
 import { CalendarCard } from "../components/overview/CalendarCard";
 import { EntryBlocks } from "../components/overview/EntryBlocks";
+import { IpBan } from "../components/overview/IpBan";
 import { MarketViewCard } from "../components/overview/MarketViewCard";
 import { NewsCard } from "../components/overview/NewsCard";
 import { SourcesCard } from "../components/overview/SourcesCard";
@@ -84,6 +85,7 @@ export function OverviewPage({
           <div className={`banner ${s.binance_env === "MAINNET" ? "banner--error" : "banner--info"}`} role="note">
             <span className="banner__body">{t(s.binance_env === "MAINNET" ? "banner.mainnet" : "banner.testnet")}</span>
           </div>
+          <IpBan ban={s.ip_ban} />
           {s.market_data === "NONE" && (
             <div className="banner banner--warn" role="note">
               <span className="banner__body">{t("banner.noData")}</span>

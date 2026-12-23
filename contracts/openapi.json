@@ -1612,6 +1612,28 @@
         "title": "HigherOut",
         "type": "object"
       },
+      "IpBanView": {
+        "description": "0-C20. ``until`` = giờ hết cấm theo lời Binance; ``None`` = không biết, không đoán.",
+        "properties": {
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "until"
+        ],
+        "title": "IpBanView",
+        "type": "object"
+      },
       "JobOut": {
         "properties": {
           "at": {
@@ -3982,6 +4004,16 @@
             "title": "Entry Blocks",
             "type": "array"
           },
+          "ip_ban": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IpBanView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "market_data": {
             "enum": [
               "NONE",
@@ -4015,6 +4047,7 @@
           "allowed_symbols",
           "entry_blocks",
           "binance_env",
+          "ip_ban",
           "api_key_check",
           "api_key_reasons",
           "api_key_warnings",

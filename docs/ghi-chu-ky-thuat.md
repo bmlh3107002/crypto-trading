@@ -41,7 +41,7 @@ Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_
 | Safety / Mode / Order FSM | `safety/`, `modes/manager.py`, `execution/order_fsm.py` | Mode: bỏ "người duyệt khác người bật" (DEC-07) |
 | Vận hành | `ops/logging.py`, `clock.py`, `storage_report.py`, `ops/backup/` | Bỏ DB Keycloak; thêm mẫu che khóa Binance |
 | Frontend | `styles/`, `components/ui/`, `i18n`, `lib/format`, `lib/connection` | |
-| CI / Docker | `.github/workflows/ci.yml`, `ops/scripts/ci_stack.sh`, Dockerfile | |
+| CI / Docker | `.github/workflows/ci.yml`, `ops/scripts/ci_stack.sh` (thêm container hay bí mật mới vào compose thì thêm cả ở đây), `ops/scripts/scan_logs.py`, Dockerfile | |
 
 **Viết lại theo Binance:** `mt5_gateway/` → `binance_gateway/`; Guardian EA → SL `STOP_MARKET closePosition` trên sàn + Safety; lịch phiên → phát hiện bảo trì / nến khối lượng 0 / WS đóng băng; spread lane → order book; `ingestion/candles.py` (giữ lõi, bỏ định danh MT5); Risk Engine / Ledger (viết mới, tránh F-02 + KN-02); `storage/schema.py`, `repository.py`; analyst vị thế → funding/OI/LS; analyst vĩ mô → quyết ở GĐ3.
 

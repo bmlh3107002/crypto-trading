@@ -3,8 +3,9 @@
     python3 ops/scripts/e2e_smoke.py --base http://localhost:8090 [--expect-safety PAUSED]
 
 Mật khẩu Dashboard đọc từ biến môi trường ``CT_E2E_PASSWORD`` (không qua tham số dòng lệnh: lộ
-trong danh sách tiến trình). Cookie phiên là ``__Host-`` + ``Secure``: thư viện chuẩn không gửi
-lại cookie Secure qua http, nên tự quản lý header ``Cookie``.
+trong danh sách tiến trình). Có ``CT_E2E_COOKIES_OUT`` thì ghi thêm giá trị cookie đã nhận vào
+file đó, để ``scan_logs.py`` tìm đúng giá trị ấy trong log. Cookie phiên là ``__Host-`` +
+``Secure``: thư viện chuẩn không gửi lại cookie Secure qua http, nên tự quản lý header ``Cookie``.
 
 Các bước:
 1. ``/api/health`` 200; ``/api/status`` chưa đăng nhập 401; Host lạ 400; POST khác origin 403.
@@ -51,6 +52,10 @@ class Client:
             value = rest.split(";", 1)[0]
             if value:
                 self.cookies[name.strip()] = value
+                out = os.environ.get("CT_E2E_COOKIES_OUT")
+                if out and value != '""':  # '""' = lệnh xóa cookie lúc đăng xuất
+                    with open(out, "a", encoding="utf-8") as f:
+                        f.write(f"giá trị cookie {name.strip()}={value}\n")
             else:
                 self.cookies.pop(name.strip(), None)
         try:

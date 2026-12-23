@@ -10,6 +10,7 @@ import httpx
 import pytest
 from binance_gateway.client import BinanceReadClient
 from binance_gateway.clock import ServerClock
+from binance_gateway.errors import IpBannedError
 from binance_gateway.ratelimit import RateGuard
 from fastapi.testclient import TestClient
 
@@ -358,6 +359,52 @@ def test_status_shows_clock(sqlite_file_repo):
     assert s["binance_signing_allowed"] is False and s["host_state"] == "UNKNOWN"
     assert s["max_server_skew_ms"] == 1000
     assert GOOD  # (dùng chung fixture dữ liệu với test kiểm khóa)
+
+
+def _guard(until: datetime | None | str) -> RateGuard:
+    g = RateGuard(lambda: T0)
+    if until != "không cấm":
+        g.after_response(418, {}, "" if until is None else f"IP banned until {ms(until)}.")
+    return g
+
+
+H = timedelta(hours=1)
+
+
+@pytest.mark.parametrize("states,shown", [
+    ([], None), (["không cấm", "không cấm"], None),
+    (["không cấm", T0 + H], {"until": "2026-12-15T02:00:00Z"}),
+    ([T0 + 2 * H, T0 + H], {"until": "2026-12-15T03:00:00Z"}),  # nhiều máy chủ: giờ muộn nhất
+    ([None], {"until": None}),
+    ([T0 + H, None], {"until": None}),  # còn một nơi chưa biết thì không nói giờ
+])
+def test_status_shows_ban_end(sqlite_file_repo, states, shown):  # 0-C20
+    assert T0 == datetime(2026, 12, 15, 1, tzinfo=T0.tzinfo)
+    cfg = load_auth_config({PUBLIC_URL_VAR: URL, PASSWORD_HASH_VAR: HASH})
+    app = create_app(sqlite_file_repo, cfg, binance_env="TESTNET",
+                     guards=[_guard(x) for x in states])
+    c = TestClient(app, base_url=URL, headers={"Origin": URL})
+    assert c.get("/api/status").status_code == 401  # chưa đăng nhập thì không thấy
+    c.post("/api/auth/login", json={"password": PASSWORD})
+    assert c.get("/api/status").json()["ip_ban"] == shown
+
+
+def test_ban_end_goes_from_binance_reply_to_monitors_guards(safety):
+    # 0-C20: phản hồi 418 thật (qua client) → đúng guard mà trang Tổng quan đọc.
+    m = build_monitors(mainnet_env(), BinanceEnv.MAINNET, safety, timedelta(milliseconds=500),
+                       safety._repo)
+    try:
+        src = m.rules._sources[BinanceEnv.MAINNET]
+        until = datetime.now(T0.tzinfo).replace(microsecond=0) + H
+        src._http = httpx.Client(base_url=FAPI, transport=httpx.MockTransport(
+            lambda r: httpx.Response(418, json={
+                "code": -1003, "msg": f"Way too many requests; IP banned until {ms(until)}."})))
+        with pytest.raises(IpBannedError):
+            src.exchange_info()
+        assert [g.banned_until for g in m.guards if g.banned] == [until]
+        assert safety.last().reason_code == "IP_BANNED"
+    finally:
+        m.clock.stop()
 
 
 def test_monitors_share_guard_ban_blocks_key_check(safety):

@@ -5,12 +5,12 @@
 #   3. break-glass HALT từ CLI → khởi động lại backend → vẫn HALTED
 #   4. sao lưu → đổi dữ liệu → khôi phục khi backend chạy phải BỊ TỪ CHỐI → dừng backend →
 #      khôi phục → dữ liệu về đúng bản sao lưu, trigger chỉ-thêm còn, đăng nhập lại được
-#   5. quét log mọi container tìm bí mật
+#   5. quét log mọi container, kể cả phần canh app, tìm bí mật (scan_logs.py)
 # Container có tên cố định ct-*: chạy tay thì gỡ hệ thống đang có trước (docker compose down — giữ volume).
 # Nguồn: gold_trading@72b7dd2 ops/scripts/ci_stack.sh (bỏ Keycloak, MT5, nến mẫu).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-if docker ps -a --format '{{.Names}}' | grep -qE '^ct-(db|backend|backup|frontend)$'; then
+if docker ps -a --format '{{.Names}}' | grep -qE '^ct-(db|backend|backup|frontend|canh-app)$'; then
   echo "Đang có container ct-* (kể cả đã dừng) — gỡ trước: docker compose down (giữ volume)" >&2
   exit 1
 fi
@@ -21,7 +21,16 @@ DB_PW="$(rnd)"
 export CT_E2E_PASSWORD="Dash-$(rnd)"
 PORT="${CT_CI_PORT:-8090}"
 BASE="http://localhost:$PORT"
-mkdir -p "$WORK/backups"
+mkdir -p "$WORK/backups" "$WORK/log"
+# Bí mật GIẢ, đúng dạng thật, để bước 5 có cái mà tìm. TESTNET nên khóa Binance không được dùng tới.
+pick() { python3 -c "import secrets,string,sys; print(''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(int(sys.argv[1]))))" "$1"; }
+digits() { python3 -c "import secrets; print(secrets.randbelow(9 * 10**9) + 10**9)"; }
+TG_TOKEN="$(digits):$(pick 35)"
+TG_CHAT="$(digits)"
+API_KEY="$(pick 64)"
+API_SECRET="$(pick 64)"
+BEAT_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+export CT_E2E_COOKIES_OUT="$WORK/secrets"
 # .env tạm thời đủ biến bắt buộc để compose build / dựng.
 write_env() {
   cat > "$WORK/.env" <<EOT
@@ -32,12 +41,18 @@ CT_DASHBOARD_PASSWORD_HASH=$1
 CT_DASHBOARD_PORT=$PORT
 CT_BACKUP_DIR=$WORK/backups
 CT_BACKUP_START_DELAY_S=86400
+CT_TELEGRAM_BOT_TOKEN=$TG_TOKEN
+CT_TELEGRAM_CHAT_ID=$TG_CHAT
+CT_BINANCE_API_KEY=$API_KEY
+CT_BINANCE_API_SECRET=$API_SECRET
+CT_HEARTBEAT_URL=https://hc-ping.com/$BEAT_ID
 EOT
 }
 write_env "scrypt:1:1:1:x:y"
 DC="docker compose -p $PROJECT --env-file $WORK/.env"
+DCW="docker compose -p ${PROJECT}_canh --env-file $WORK/.env -f docker-compose.canh-app.yml"
 cleanup() {
-  $DC logs --no-color > "$WORK/all.log" 2>&1 || true
+  $DCW down -v >/dev/null 2>&1 || true
   $DC down -v >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -47,6 +62,16 @@ $DC build --quiet
 HASH="$(docker run --rm -e CT_E2E_PASSWORD crypto-trading/backend:latest python -c \
   'import os; from crypto_trading.security.password import hash_password; print(hash_password(os.environ["CT_E2E_PASSWORD"]))')"
 write_env "$HASH"
+cat > "$WORK/secrets" <<EOT
+mật khẩu DB=$DB_PW
+mật khẩu Dashboard=$CT_E2E_PASSWORD
+chuỗi băm=$HASH
+token Telegram=$TG_TOKEN
+chat ID=$TG_CHAT
+khóa Binance=$API_KEY
+khóa bí mật Binance=$API_SECRET
+địa chỉ báo mất điện=$BEAT_ID
+EOT
 $DC up -d --no-build
 
 wait_healthy() {
@@ -62,6 +87,7 @@ wait_healthy() {
   return 1
 }
 wait_healthy
+$DCW up -d
 Q() { $DC exec -T db psql -U ct -d crypto_trading -Atc "$1"; }
 
 echo "== 2. Đầu-cuối: đăng nhập + kill switch"
@@ -104,15 +130,26 @@ fi
 python3 ops/scripts/e2e_smoke.py --base "$BASE" --expect-safety HALTED > /dev/null
 echo "đạt: khôi phục đúng, trigger còn, worker nền chạy, đăng nhập lại được"
 
-echo "== 5. Quét log tìm bí mật"
-$DC logs --no-color > "$WORK/all.log" 2>&1
-leak=0
-for s in "$DB_PW" "$CT_E2E_PASSWORD" "$HASH"; do
-  if grep -qF -- "$s" "$WORK/all.log"; then leak=1; echo "LỖI: một bí mật xuất hiện trong log" >&2; fi
-done
-if grep -qE "__Host-ct_session=[A-Za-z0-9_-]{8,}" "$WORK/all.log"; then
-  leak=1; echo "LỖI: cookie phiên trong log" >&2
+echo "== 5. Quét log tìm bí mật (0-C11)"
+# Buộc các đường dễ lộ phải chạy thật: gửi tin (token nằm trong URL) và hỏi phần canh app. Token giả
+# nên Telegram phải từ chối; chữ in ra màn hình cũng quét như log.
+if $DC exec -T backend ct-telegram test > "$WORK/log/ct-telegram.log" 2>&1; then
+  echo "LỖI: token giả mà gửi được tin" >&2; exit 1
 fi
-if grep -qE "scrypt:[0-9]" "$WORK/all.log"; then leak=1; echo "LỖI: chuỗi băm mật khẩu trong log" >&2; fi
-[ "$leak" = 0 ] && echo "Không có bí mật trong log ($(wc -l < "$WORK/all.log") dòng)"
-exit "$leak"
+$DCW exec -T canh-app ct-watchdog --check > "$WORK/log/ct-watchdog.log" 2>&1 || true
+for s in db backend backup frontend; do
+  $DC logs --no-color --no-log-prefix "$s" > "$WORK/log/$s.log" 2>&1
+done
+$DCW logs --no-color --no-log-prefix canh-app > "$WORK/log/canh-app.log" 2>&1
+SCAN="python3 ops/scripts/scan_logs.py --secrets $WORK/secrets"
+$SCAN "$WORK"/log/*.log
+# Thử lại chính bộ quét: cấy từng bí mật vào log thật thì phải báo lộ (mã 1), không thì nó vô dụng.
+n=0
+while IFS= read -r line; do
+  { cat "$WORK/log/backend.log"; echo "x ${line#*=} y"; } > "$WORK/planted.log"
+  code=0; $SCAN "$WORK/planted.log" > /dev/null 2>&1 || code=$?
+  [ "$code" = 1 ] || { echo "LỖI: cấy ${line%%=*} vào log mà không bị phát hiện (mã $code)" >&2; exit 1; }
+  n=$((n + 1))
+done < "$WORK/secrets"
+[ "$n" -ge 9 ] || { echo "LỖI: chỉ có $n bí mật để tìm" >&2; exit 1; }
+echo "đạt: không có bí mật trong log; cấy thử $n bí mật đều bị phát hiện"

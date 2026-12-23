@@ -7,7 +7,7 @@
 
 ## Trạng thái hiện tại
 
-- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): code xong; một phần: SEC-04 (còn khóa MAINNET thật). **Chạy trên máy Windows từ 23/12**, diễn tập Gate gần đủ. Còn: khóa thật, chạy cùng bot vàng (đang tắt), HALT trên web, 4 case một phần → người dùng xác nhận.
+- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): code xong; một phần: SEC-04 (còn khóa MAINNET thật). **Chạy trên máy Windows từ 23/12**, diễn tập Gate gần đủ. Còn: khóa thật, chạy cùng bot vàng (đang tắt), HALT trên web, 2 case một phần (0-C16 khóa thật, 0-C22 bật LIVE) → người dùng xác nhận.
 - **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (DEC-13): code xong; một phần: ING-11 (cần khóa API, DEC-15). Còn: Gate, đang chạy đủ 5 ngày tới **22:03 ngày 28/12**: hạn chế cập nhật app trên máy Windows.
 - **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (DEC-19): code xong. Lần ra tin mạnh 23/12 trên máy Mac: **đạt** (DEC-62). Còn: Gate (`ct-replay`, chờ GĐ0, GĐ1).
 - **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (DEC-28): code xong. Còn: Gate (≥ 3 ngày).
@@ -43,4 +43,4 @@
 
 `backend/` và `binance_gateway/`: `uv sync && uv run pytest -q && uv run ruff check .` · `frontend/`: `npm install && npm run check && npm run build`. Test trên TimescaleDB thật (bắt buộc trước push nếu sửa DB): `docs/ghi-chu-ky-thuat.md` mục "Test DB".
 
-Kết quả lần cuối (2026-12-23): backend 2923 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 108 passed, frontend 275 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-23): backend 2964 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 138 passed, frontend 279 passed + build đạt, ruff sạch.

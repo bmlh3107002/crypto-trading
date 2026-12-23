@@ -255,7 +255,8 @@ def test_login_flow_cookie_flags_and_status(client, app_repo):
     assert s.pop("entry_blocks")  # chưa nối nguồn nào → chặn (tests/test_entry_gate.py)
     assert s == {"safety": "PAUSED", "mode": "PAPER", "allows_new_orders": False,
                  "allowed_symbols": [],
-                 "binance_env": "TESTNET", "api_key_check": "NOT_RUN", "api_key_reasons": [],
+                 "binance_env": "TESTNET", "ip_ban": None,
+                 "api_key_check": "NOT_RUN", "api_key_reasons": [],
                  "api_key_warnings": [], "market_data": "NONE", "clock": None,
                  "candle_sources": [], "official_sources": []}
     assert [d["name"] for d in disks] == ["docker"]

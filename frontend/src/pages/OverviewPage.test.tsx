@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SafetyView, Status } from "../api/client";
-import { formatShort } from "../lib/format";
+import { formatDateTime, formatShort } from "../lib/format";
 import { OverviewPage } from "./OverviewPage";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -15,6 +15,7 @@ function status(over: Partial<Status> = {}): Status {
     allowed_symbols: [],
     entry_blocks: [],
     binance_env: "TESTNET",
+    ip_ban: null,
     api_key_check: "NOT_APPLICABLE",
     api_key_reasons: [],
     api_key_warnings: [],
@@ -105,6 +106,41 @@ describe("OverviewPage", () => {
     renderPage(status({ binance_env: "MAINNET", api_key_check: "FAILED" }));
     expect(screen.getByText(/MAINNET — tài khoản Binance thật/)).toBeInTheDocument();
     expect(screen.getByText("KHÔNG ĐẠT")).toBeInTheDocument();
+  });
+
+  describe("Binance cấm IP (0-C20)", () => {
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+    it("không bị cấm thì không hiện gì", () => {
+      renderPage(status());
+      expect(screen.queryByTestId("ip-ban")).toBeNull();
+    });
+
+    it("biết giờ hết cấm thì hiện đúng giờ và dặn đừng khởi động lại sớm", () => {
+      const until = at(3_600_000);
+      renderPage(status({ safety: "HALTED", ip_ban: { until } }));
+      const box = screen.getByRole("alert");
+      expect(box).toHaveTextContent("Binance đang cấm địa chỉ mạng (IP) của máy này");
+      expect(box).toHaveTextContent(`hết cấm lúc ${formatDateTime(until)}.`);
+      expect(box).toHaveTextContent("Đừng khởi động lại app khi chưa hết cấm");
+    });
+
+    it("không biết thì nói không biết, không đưa giờ nào", () => {
+      renderPage(status({ safety: "HALTED", ip_ban: { until: null } }));
+      const box = screen.getByTestId("ip-ban");
+      expect(box).toHaveTextContent("Binance không cho biết cấm tới lúc nào");
+      expect(box).not.toHaveTextContent(/\d\d:\d\d/);
+    });
+
+    it("đã qua giờ thì chỉ cách chạy tiếp, không nói là đang bị cấm", () => {
+      const until = at(-60_000);
+      renderPage(status({ safety: "HALTED", ip_ban: { until } }));
+      const box = screen.getByTestId("ip-ban");
+      expect(box).toHaveTextContent("nay đã qua giờ hết cấm");
+      expect(box).toHaveTextContent(formatDateTime(until));
+      expect(box).toHaveTextContent("khởi động lại app, rồi bấm mở lại");
+      expect(box).not.toHaveTextContent("đang cấm");
+    });
   });
 
   it("kiểm khóa không đạt → hiện lý do dễ hiểu và cảnh báo", () => {
