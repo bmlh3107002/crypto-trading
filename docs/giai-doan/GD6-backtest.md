@@ -9,7 +9,7 @@
 | DEC-44 | Năm điều kiện đạt (chốt ở GĐ5) | Đã chốt |
 | DEC-45 | Kiểm luật v1 trước khi làm sổ rủi ro và cổng duyệt. Lý do: luật hỏng thì biết sớm; phần kiểm dùng lại được cho chiến lược khác. Tải dữ liệu từ data.binance.vision về thư mục tạm, không vào repo (người dùng 2026-12-23: *"Cho tải và kiểm"*) | Đã chốt |
 | DEC-51 | Chọn ý A (thu funding hai chân), làm **bước 1** trước: phép tính loại nhanh trên funding của các đồng có cả Spot và Futures (người dùng 2026-12-23: *"Làm bước 1"*). DEC-01, 02, 09, 25 **chưa đổi** | Đã chốt |
-| DEC-52 | Luật và bốn điều kiện đạt của bước 1; mức tin cậy 99 %, tối đa năm lần thử trên dữ liệu 2020 – 11/2026 | **Chờ duyệt** |
+| DEC-52 | Luật và bốn điều kiện đạt của bước 1; mức tin cậy 99 %, tối đa năm lần thử trên dữ liệu 2020 – 11/2026 (người dùng 2026-12-23: *"duyệt luật bước 1"*) | Đã chốt |
 
 ## Việc
 
@@ -22,6 +22,7 @@
 | BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[ ]` | |
 | BTE-06 | Ý tưởng v2, người dùng chọn | `[x]` | [`../thiet-ke/15-y-tuong-v2.md`](../thiet-ke/15-y-tuong-v2.md); chọn bước 1 của ý A |
 | BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`; số đầy đủ ở `docs/ket-qua/carry-1/` |
+| BTE-08 | Ý tưởng v3, người dùng chọn | `[~]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); chờ người dùng chọn |
 
 ## Case
 
@@ -55,6 +56,13 @@ C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`.
 | 6-C24 | Kết quả bị sửa một dòng | Chương trình đối chiếu báo không khớp | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Bản nháp ý tưởng v3, chờ người dùng chọn
+
+- **Chưa có code, chưa tính lời lỗ.** Đọc nghiên cứu bên ngoài, đếm số lần niêm yết từ danh mục kho, đo riêng khoản funding bên bán phải trả sau niêm yết (dữ liệu đã tải ở lần thử 2).
+- **Bán đồng mới lên sàn:** giá giảm thật, nhưng funding bên bán phải trả tăng từ gần 0 (2024) lên trung bình 4,8 % mỗi 30 ngày (2025). Không khuyên thử.
+- **Bán đồng vừa bị báo gỡ:** khuyên làm bước kiểm khả thi trước (hợp đồng còn mở bao lâu sau khi báo), không tính lời lỗ nên không tốn lượt thử.
+- **Theo xu hướng trên nhiều đồng** có bằng chứng mạnh nhất nhưng cùng họ với v1. Chỉ thử nếu người dùng bỏ luật "nguồn lãi khác hẳn".
 
 ### 2026-12-23 — Chạy chính thức bước 1 của ý A: KHÔNG ĐẠT
 
