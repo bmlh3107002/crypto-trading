@@ -109,9 +109,11 @@ def compose(batch: Sequence[Pending], env: str, now: datetime) -> str:
 
 @dataclass(frozen=True)
 class SenderState:
-    """``error``: mã lỗi đang có, ``None`` = lần gửi cuối tốt hoặc chưa gửi lần nào."""
+    """``error``: mã lỗi đang có, ``None`` = lần gửi cuối tốt hoặc chưa gửi lần nào. ``last_error``:
+    lỗi gần nhất kể từ lúc khởi động, giữ lại cả khi đã gửi được."""
     last_sent_at: datetime | None = None
     error: str | None = None
+    last_error: str | None = None
     error_at: datetime | None = None
     waiting: int | None = None  # số tin đang chờ; ``None`` = không đọc được hàng đợi
 
@@ -280,7 +282,7 @@ class TelegramSender:
         now, before = self._clock(), self.state.error
         if got.ok:
             self._failures = 0
-            self._set(last_sent_at=now, error=None, error_at=None)
+            self._set(last_sent_at=now, error=None)
             if before is not None:
                 log.info("gửi Telegram được lại")
             return
@@ -295,7 +297,7 @@ class TelegramSender:
             wait = min(BASE_RETRY * 2 ** min(self._failures - 1, 10),
                        MAX_RETRY_UNSURE if got.uncertain else MAX_RETRY)
         self._retry_at = self._mono() + wait
-        self._set(error=got.error, error_at=now)
+        self._set(error=got.error, last_error=got.error, error_at=now)
         if got.error != before:  # chỉ ghi khi đổi, không lặp mỗi lần thử
             log.log(logging.ERROR if got.error in BROKEN | POISON else logging.WARNING,
                     "gửi Telegram lỗi", extra={"error": got.error, "retry_s": wait})

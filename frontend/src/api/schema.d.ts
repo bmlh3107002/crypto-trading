@@ -1658,6 +1658,7 @@ export interface components {
             /** Official Sources */
             official_sources: components["schemas"]["OfficialSourceView"][];
             safety: components["schemas"]["SafetyState"];
+            telegram: components["schemas"]["TelegramView"];
         };
         /** StrategyPair */
         StrategyPair: {
@@ -1887,6 +1888,32 @@ export interface components {
             timeframe: components["schemas"]["Timeframe"];
             /** Version */
             version: string;
+        };
+        /**
+         * TelegramSetup
+         * @enum {string}
+         */
+        TelegramSetup: "OFF" | "NO_TOKEN" | "NO_CHAT_ID" | "BAD_TOKEN" | "BAD_CHAT_ID" | "READY";
+        /**
+         * TelegramView
+         * @description NTF-06. Không bao giờ chứa token hay chat ID.
+         */
+        TelegramView: {
+            /** Error */
+            error: string | null;
+            /** Error At */
+            error_at: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Sent At */
+            last_sent_at: string | null;
+            /** Order Strategies */
+            order_strategies: string[];
+            setup: components["schemas"]["TelegramSetup"];
+            /** Waiting */
+            waiting: number | null;
+            /** Watching */
+            watching: boolean;
         };
         /**
          * Timeframe

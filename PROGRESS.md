@@ -7,15 +7,15 @@
 
 ## Trạng thái hiện tại
 
-- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): code xong; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). Tiếp: **Gate trên máy Windows** (checklist `deploy/README.md` mục 9) → người dùng xác nhận đóng GĐ0.
-- **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (song song, DEC-13): code xong; một phần: ING-11 (thiếu thông báo bảo trì hẹn trước — cần khóa API, DEC-15). Tiếp: chạy ≥ 5 ngày trên máy thật (Gate).
-- **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (song song, DEC-19): code xong. Còn: Gate trên máy thật (`ct-replay`).
-- **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (song song, DEC-28): code xong. Còn: Gate trên máy thật (≥ 3 ngày).
-- **GĐ4** — [`GD4-nhan-dinh.md`](docs/giai-doan/GD4-nhan-dinh.md) (song song, DEC-30): gộp năm bản thành một nhận định mỗi cặp. **Không nêu hướng mua/bán** (DEC-31). Thiếu kỹ thuật, trạng thái hoặc sự kiện → không có nhận định → không có lệnh mới (DEC-32). Code xong. Còn: Gate trên máy thật (`ct-views`).
-- **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (song song, DEC-33): **xong bước 1–4** (giá thanh lý, khối lượng, đòn bẩy; hồ sơ rủi ro; chiến lược v1; đề xuất lệnh). Chưa duyệt lệnh, chưa gửi lệnh nào. Còn bước 5–6 (sổ rủi ro, cổng duyệt).
+- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): code xong; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). Còn: **Gate trên máy Windows** (`deploy/README.md` mục 9) → người dùng xác nhận.
+- **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (DEC-13): code xong; một phần: ING-11 (cần khóa API, DEC-15). Còn: Gate trên máy thật (≥ 5 ngày).
+- **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (DEC-19): code xong. Còn: Gate (`ct-replay`).
+- **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (DEC-28): code xong. Còn: Gate (≥ 3 ngày).
+- **GĐ4** — [`GD4-nhan-dinh.md`](docs/giai-doan/GD4-nhan-dinh.md) (DEC-30): code xong. **Không nêu hướng mua/bán** (DEC-31); thiếu kỹ thuật, trạng thái hoặc sự kiện → không có nhận định → không có lệnh mới (DEC-32). Còn: Gate (`ct-views`).
+- **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (DEC-33): xong bước 1–4. Chưa duyệt, chưa gửi lệnh nào. Còn bước 5–6 (sổ rủi ro, cổng duyệt).
 - **GĐ6** — [`GD6-backtest.md`](docs/giai-doan/GD6-backtest.md) (mở sớm, DEC-45): `ct-backtest` xong; **chiến lược v1 KHÔNG ĐẠT** (538 lệnh, +0,069 R, khoảng −0,089…+0,228) → bỏ v1. [Kết quả](docs/thiet-ke/13-kiem-chien-luoc.md). Chưa có chiến lược nào dùng được; v2 thử thu funding hai chân, [luật bước 1](docs/thiet-ke/16-thu-funding-buoc-1.md) chờ người dùng duyệt (DEC-51, 52).
-- **GĐ8** — [`GD8-chay-gia-lap.md`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng cảnh báo Telegram, DEC-46..50): thiết kế đã duyệt, đang viết code.
-- Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
+- **GĐ8** — [`GD8-chay-gia-lap.md`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng cảnh báo Telegram, DEC-46..50): **code xong** (NTF-01..06). Còn: người dùng tạo bot, điền token ([`deploy/README.md`](deploy/README.md) mục 10), gửi tin thật đầu tiên. Báo vào lệnh đang tắt.
+- Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions 4 job, có TimescaleDB thật và dựng cả hệ thống — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
 ## Quyết định đã chốt
@@ -42,4 +42,4 @@
 
 `backend/` và `binance_gateway/`: `uv sync && uv run pytest -q && uv run ruff check .` · `frontend/`: `npm install && npm run check && npm run build`. Test trên TimescaleDB thật (bắt buộc trước push nếu sửa DB): `docs/ghi-chu-ky-thuat.md` mục "Test DB".
 
-Kết quả lần cuối (2026-12-23): backend 2060 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 107 passed, frontend 206 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-23): backend 2308 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 108 passed, frontend 222 passed + build đạt, ruff sạch.

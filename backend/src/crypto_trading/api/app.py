@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Literal
 
 from fastapi import Depends, FastAPI, Request
@@ -39,6 +39,7 @@ from crypto_trading.common.enums import (
 )
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.config.auth import AuthConfig
+from crypto_trading.config.telegram import TelegramSetup
 from crypto_trading.contracts.symbol_rules import SymbolRules
 from crypto_trading.ingestion.candle_feed import SYMBOLS, CandleFeed
 from crypto_trading.ingestion.live import LiveFeed
@@ -49,8 +50,8 @@ from crypto_trading.ingestion.spread import SpreadRecorder
 from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.modes.manager import ModeManager
 from crypto_trading.notify.daily import Daily, DailySources
-from crypto_trading.notify.orders import Orders, OrderSources, recent_proposals
-from crypto_trading.notify.sender import TelegramSender
+from crypto_trading.notify.orders import Orders, OrderSources, enabled, recent_proposals
+from crypto_trading.notify.sender import SenderState, TelegramSender
 from crypto_trading.notify.watch import AlertWatcher, Sources
 from crypto_trading.ops.backup_status import BackupInfo, BackupState, backup_info
 from crypto_trading.ops.clock import BinanceClockState, ClockMonitor, HostState
@@ -81,6 +82,7 @@ if TYPE_CHECKING:
     from binance_gateway.ratelimit import RateGuard
 
 SAFETY_POLICY = "safety-1"
+ALERTS_FRESH = timedelta(minutes=2)
 log = logging.getLogger("crypto_trading.api")
 DB_ERROR_DETAIL = "Không đọc/ghi được DB (ổ đĩa đầy hoặc DB lỗi) — thao tác CHƯA có hiệu lực"
 
@@ -162,6 +164,24 @@ class Status(BaseModel):
     candle_sources: list[CandleSourceView]
     #: ING-12: nguồn chính thức. Rỗng = không chạy → coi như chưa biết.
     official_sources: list[official_api.OfficialSourceView]
+    telegram: TelegramView
+
+
+class TelegramView(BaseModel):
+    """NTF-06. Không bao giờ chứa token hay chat ID."""
+    setup: TelegramSetup
+    #: Luồng cảnh báo vừa xét xong trong 2 phút qua. ``False`` = sẽ không có cảnh báo nào.
+    watching: bool
+    last_sent_at: datetime | None
+    #: Lỗi đang có; ``None`` = lần gửi cuối tốt hoặc chưa gửi lần nào.
+    error: str | None
+    #: Lỗi gần nhất từ lúc backend khởi động, kể cả khi đã gửi được lại.
+    last_error: str | None
+    error_at: datetime | None
+    #: Số tin đang chờ gửi; ``None`` = không đọc được hàng đợi.
+    waiting: int | None
+    #: Chiến lược được phép báo vào lệnh. Rỗng = phần này đang tắt (DEC-47).
+    order_strategies: list[str]
 
 
 def create_app(
@@ -185,6 +205,7 @@ def create_app(
     backup_status_dir: str | None = None,
     guards: Sequence[RateGuard] = (),
     telegram: TelegramSender | None = None,
+    telegram_setup: TelegramSetup = TelegramSetup.OFF,
 ) -> FastAPI:
     auth = AuthService(auth_config, repo, clock=clock, verify=verify)
     safety = SafetySupervisor(repo, SAFETY_POLICY, clock=clock)
@@ -292,6 +313,14 @@ def create_app(
                          max_server_skew_ms=c.max_server_skew_ms,
                          binance_signing_allowed=c.signing_allowed)
 
+    def telegram_view() -> TelegramView:
+        s = telegram.state if telegram is not None else SenderState()
+        at = alerts.checked_at if alerts is not None else None
+        return TelegramView(
+            setup=TelegramSetup.READY if telegram is not None else telegram_setup,
+            watching=at is not None and abs(clock() - at) <= ALERTS_FRESH,
+            order_strategies=sorted(enabled()), **vars(s))
+
     @app.get("/api/status", response_model=Status)
     def status() -> Status:
         key = key_snapshot()
@@ -309,7 +338,8 @@ def create_app(
                       official_sources=[official_api.OfficialSourceView(**vars(v))
                                         for v in (official.views() if official else [])],
                       disks=[DiskView(**vars(disk_usage(n, p))) for n, p in disk_paths],
-                      backup=BackupView(**vars(backup_info(backup_status_dir, clock))))
+                      backup=BackupView(**vars(backup_info(backup_status_dir, clock))),
+                      telegram=telegram_view())
 
     app.include_router(auth.router())
     app.include_router(safety_api.router(repo, safety, auth, clock))

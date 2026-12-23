@@ -129,4 +129,5 @@ def test_backup_dir_adds_status_and_disk(pg_url, tmp_path):
         c.post("/api/auth/login", json={"password": PASSWORD})
         s = c.get("/api/status").json()
     assert s["backup"]["state"] == "FAILED"
+    assert s["telegram"]["setup"] == "OFF"
     assert [d["name"] for d in s["disks"]] == ["docker", "backup"]

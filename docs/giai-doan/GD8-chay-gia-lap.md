@@ -24,19 +24,19 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | NTF-03 | `ct-telegram`: lấy chat ID, gửi thử; hướng dẫn trong `deploy/README.md` | `[x]` | `notify/cli.py`, `tests/test_telegram_cli.py`, `deploy/README.md` mục 10. Chưa gửi tin thật nào |
 | NTF-04 | Tin tóm tắt mỗi ngày, nhắc tin sắp ra | `[x]` | `notify/daily.py`, `tests/test_daily.py`; chạy trong nhịp của `ct-alerts` |
 | NTF-05 | Thông báo vào lệnh, để tắt | `[x]` | `notify/orders.py` (`PASSED` rỗng), `tests/test_orders_notice.py`. Tin đã khớp, dời SL, đã đóng, lãi / lỗ: khi GĐ8–GĐ9 có lệnh |
-| NTF-06 | Trạng thái Telegram trên Dashboard | `[ ]` | |
+| NTF-06 | Trạng thái Telegram trên Dashboard | `[x]` | `components/overview/TelegramCard.tsx`; `telegram` trong `/api/status` |
 
 ## Case
 
 | Mã | Tình huống | Hành vi bắt buộc | TT |
 | --- | --- | --- | --- |
-| 8-C01 | Thiếu token hoặc chat ID, sai định dạng, ID của nhóm | Hệ thống vẫn chạy; Dashboard nói rõ; không gửi gì | `[~]` `tests/test_telegram.py`. Dashboard: NTF-06 |
+| 8-C01 | Thiếu token hoặc chat ID, sai định dạng, ID của nhóm | Hệ thống vẫn chạy; Dashboard nói rõ; không gửi gì | `[x]` `tests/test_telegram.py`, `TelegramCard.test.tsx` |
 | 8-C02 | Token lọt vào log, DB, thông báo lỗi, stderr của luồng chết | Không bao giờ | `[x]` như trên |
 | 8-C03 | Telegram chết, chậm, treo | Safety, dữ liệu, cổng chặn không chậm đi; tin được gửi sau | `[x]` như trên |
 | 8-C04 | Telegram trả 429 | Chờ đúng `retry_after` | `[x]` như trên |
 | 8-C05 | Timeout sau khi đã gửi | Gửi lại, ghi "có thể trùng" | `[x]` như trên |
 | 8-C06 | Backend tắt giữa lúc gửi, hoặc khởi động lại | Tin đã gửi không gửi lại; tin dở dang gửi lại có ghi chú | `[x]` như trên |
-| 8-C07 | Sai token, bot bị chặn, sai chat ID | Ngừng gửi, báo trên Dashboard, giữ hàng đợi | `[~]` như trên. Dashboard: NTF-06 |
+| 8-C07 | Sai token, bot bị chặn, sai chat ID | Ngừng gửi, báo trên Dashboard, giữ hàng đợi | `[x]` như trên |
 | 8-C08 | Telegram chê nội dung một tin | Bỏ đúng tin đó, tin sau vẫn đi | `[x]` như trên |
 | 8-C09 | 100 lỗi trong một phút | Gộp; tin nặng vẫn đi | `[x]` như trên |
 | 8-C10 | Tin cũ quá hạn | Không gửi, hoặc ghi rõ gửi trễ | `[x]` như trên |
@@ -48,6 +48,13 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | 8-C16 | Tín hiệu `breakout-1`, đề xuất hết hạn, thiếu hồ sơ rủi ro | Không gửi; không gửi; ghi rõ thiếu gì | `[x]` `tests/test_orders_notice.py` |
 
 ## Nhật ký
+
+### 2026-12-23 — NTF-06: ô trạng thái, thử cả hệ thống
+
+- Ô "Cảnh báo Telegram" trên trang Tổng quan; xem trên trình duyệt ở khổ máy tính và 375×812, không tràn ngang.
+- Bản chạy thử với Telegram **giả**: bấm HALT lúc bot bị chặn (403) → HALT có hiệu lực ngay, tin nằm chờ, Dashboard báo đỏ kèm cách sửa. Giết backend (`kill -9`) rồi chạy lại → tin HALT được gửi bù, tin chào không lặp.
+- Docker thật: migration 0013 áp vào DB đang có dữ liệu, chưa điền token thì ghi `OFF` và chạy bình thường. Soạn thử tin tóm tắt từ dữ liệu thật (không gửi): số liệu đúng.
+- **Chưa kiểm:** gửi tới Telegram thật (chờ người dùng điền token), và mạng của máy Windows tới `api.telegram.org`.
 
 ### 2026-12-23 — NTF-05: thông báo đề xuất lệnh, để tắt
 

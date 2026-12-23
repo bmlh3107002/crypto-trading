@@ -3498,6 +3498,9 @@
           },
           "safety": {
             "$ref": "#/components/schemas/SafetyState"
+          },
+          "telegram": {
+            "$ref": "#/components/schemas/TelegramView"
           }
         },
         "required": [
@@ -3515,7 +3518,8 @@
           "disks",
           "backup",
           "candle_sources",
-          "official_sources"
+          "official_sources",
+          "telegram"
         ],
         "title": "Status",
         "type": "object"
@@ -4101,6 +4105,106 @@
           "timeframe"
         ],
         "title": "TechnicalView",
+        "type": "object"
+      },
+      "TelegramSetup": {
+        "enum": [
+          "OFF",
+          "NO_TOKEN",
+          "NO_CHAT_ID",
+          "BAD_TOKEN",
+          "BAD_CHAT_ID",
+          "READY"
+        ],
+        "title": "TelegramSetup",
+        "type": "string"
+      },
+      "TelegramView": {
+        "description": "NTF-06. Không bao giờ chứa token hay chat ID.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "error_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sent At"
+          },
+          "order_strategies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Order Strategies",
+            "type": "array"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/TelegramSetup"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting"
+          },
+          "watching": {
+            "title": "Watching",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "setup",
+          "watching",
+          "last_sent_at",
+          "error",
+          "last_error",
+          "error_at",
+          "waiting",
+          "order_strategies"
+        ],
+        "title": "TelegramView",
         "type": "object"
       },
       "Timeframe": {

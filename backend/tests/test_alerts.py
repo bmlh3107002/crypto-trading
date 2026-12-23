@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -19,10 +20,10 @@ from crypto_trading.api.app import create_app
 from crypto_trading.common.enums import BinanceEnv, EconomicEvent, OfficialSource, SourceStatus
 from crypto_trading.common.time import utcnow
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
-from crypto_trading.config.telegram import CHAT_VAR, TOKEN_VAR, load_telegram
+from crypto_trading.config.telegram import CHAT_VAR, TOKEN_VAR, TelegramSetup, load_telegram
 from crypto_trading.ingestion.rules_feed import RulesView
 from crypto_trading.notify import texts, watch
-from crypto_trading.notify.sender import TelegramSender
+from crypto_trading.notify.sender import SenderState, TelegramSender
 from crypto_trading.notify.telegram import TelegramClient
 from crypto_trading.notify.watch import RULES, AlertWatcher, Sources
 from crypto_trading.ops.backup_status import BackupInfo
@@ -789,6 +790,12 @@ def test_halt_button_reaches_telegram(db, cfg, monkeypatch):
             r = c.post("/api/safety", json={"action": "HALT"}, headers={"Origin": URL})
             assert r.status_code == 200, r.text
             assert wait_for(lambda: any("DỪNG KHẨN" in t for t in tg.texts))
+            assert wait_for(lambda: app.state.telegram.state.waiting == 0)
+            raw = c.get("/api/status").text
+            v = json.loads(raw)["telegram"]
+            assert (v["setup"], v["watching"], v["error"], v["waiting"]) == ("READY", True, None, 0)
+            assert v["last_sent_at"] is not None and v["order_strategies"] == []
+            assert TOKEN not in raw and CHAT not in raw
         halt = next(g for g in tg.got if "DỪNG KHẨN" in g["text"])
         assert halt["disable_notification"] is False and halt["chat_id"] == int(CHAT)
         # Khởi động lại: không gửi lại tin cũ.
@@ -820,13 +827,37 @@ def test_dead_telegram_does_not_slow_the_dashboard(db, cfg, monkeypatch):
         tg.release.set()
 
 
+def view(c):
+    c.post("/api/auth/login", json={"password": PASSWORD}, headers={"Origin": URL})
+    return c.get("/api/status").json()["telegram"]
+
+
 def test_no_telegram_no_thread_no_rows(db, cfg):
-    app = create_app(db, cfg, binance_env=BinanceEnv.TESTNET, disk_paths=())
+    app = create_app(db, cfg, binance_env=BinanceEnv.TESTNET, disk_paths=(),
+                     telegram_setup=TelegramSetup.BAD_TOKEN)
     with TestClient(app, base_url=URL) as c:
-        assert c.get("/api/health").status_code == 200
+        assert view(c) == {"setup": "BAD_TOKEN", "watching": False, "last_sent_at": None,
+                           "error": None, "last_error": None, "error_at": None, "waiting": None,
+                           "order_strategies": []}
     assert app.state.alerts is None
     with db.engine.connect() as conn:
         assert conn.scalar(select(func.count()).select_from(notices)) == 0
+
+
+def test_dashboard_sees_a_stopped_watcher(db, cfg):
+    at = [T0]
+    out = SimpleNamespace(put=lambda new: None, state=SenderState(), start=lambda: None,
+                          stop=lambda t: None)
+    app = create_app(db, cfg, binance_env=BinanceEnv.TESTNET, disk_paths=(), telegram=out,
+                     clock=lambda: at[0])
+    app.state.alerts.start = lambda: None  # luồng không chạy; test tự gọi từng nhịp
+    with TestClient(app, base_url=URL) as c:
+        assert view(c)["watching"] is False
+        app.state.alerts.run_once()
+        at[0] += 2 * MIN
+        assert view(c)["watching"] is True
+        at[0] += SEC
+        assert view(c)["watching"] is False
 
 
 def test_facts_survive_a_dead_database():

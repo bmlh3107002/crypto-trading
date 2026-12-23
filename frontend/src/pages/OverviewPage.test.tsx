@@ -23,6 +23,16 @@ function status(over: Partial<Status> = {}): Status {
     candle_sources: [],
     official_sources: [],
     backup: { state: "DISABLED", finished_at: null, file: null, count: null, interval_hours: null },
+    telegram: {
+      setup: "OFF",
+      watching: false,
+      last_sent_at: null,
+      error: null,
+      last_error: null,
+      error_at: null,
+      waiting: null,
+      order_strategies: [],
+    },
     ...over,
   };
 }
@@ -46,6 +56,12 @@ function renderPage(s: Status | null, opts: Partial<{ loading: boolean; stale: b
   render(<OverviewPage status={polled(s, opts)} safety={polled(view)} refresh={refresh} />);
   return refresh;
 }
+
+it("có ô Telegram", () => {
+  stubFetch({});
+  renderPage(status());
+  expect(screen.getByTestId("telegram")).toHaveTextContent("Chưa cài Telegram");
+});
 
 it("có thẻ nhận định thị trường", () => {
   stubFetch({});

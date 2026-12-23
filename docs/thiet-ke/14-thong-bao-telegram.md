@@ -188,6 +188,10 @@ Theo luật chặn, bot không mở lệnh mới từ 20:15 tới 20:45.
 
 - Tin ra trong vòng 30 phút sau tin mạnh đầu tiên nằm chung một tin nhắc (lãi suất và họp báo Fed). Tin bị dời giờ → nhắc lại theo giờ mới. Tin chưa rõ giờ không nhắc được, chỉ có trong tin tóm tắt.
 
+## Ô trạng thái trên Dashboard
+
+`GET /api/status` → `telegram`: đã cài chưa (thiếu hay sai biến nào), luồng cảnh báo còn xét không, lần gửi cuối, lỗi đang có, lỗi gần nhất, số tin chờ, chiến lược được báo vào lệnh. Không bao giờ có token hay chat ID. Chỉ tô xanh khi **đã từng gửi được** và không có lỗi.
+
 ## Thông báo vào lệnh
 
 Ba khóa, thiếu một là không gửi:

@@ -388,6 +388,7 @@ def test_broken_setup_stops_and_keeps_the_queue(x, step, code):
     assert (s.error, s.waiting, s.last_sent_at) == (code, 2, None)
     x.step(100)
     assert x.sender.run_once() and x.sender.state.error is None
+    assert (x.sender.state.last_error, x.sender.state.error_at) == (code, s.error_at)
     assert x.sender.state.last_sent_at == x.now and "Gửi trễ 60 phút" in x.server.texts[1]
 
 

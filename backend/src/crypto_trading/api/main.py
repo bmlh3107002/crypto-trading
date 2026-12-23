@@ -135,7 +135,7 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
                       rules_feed=m.rules, spread=m.spread, positioning=m.positioning,
                       official=m.official, volatility=m.volatility, disk_paths=disks,
                       presence=BackendPresence.from_url(url), backup_status_dir=backup_dir,
-                      guards=m.guards, telegram=sender)
+                      guards=m.guards, telegram=sender, telegram_setup=tg.setup)
 
 
 class Monitors(NamedTuple):

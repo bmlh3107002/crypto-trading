@@ -9,6 +9,7 @@ import { MarketViewCard } from "../components/overview/MarketViewCard";
 import { NewsCard } from "../components/overview/NewsCard";
 import { SourcesCard } from "../components/overview/SourcesCard";
 import { StrategyCard } from "../components/overview/StrategyCard";
+import { TelegramCard } from "../components/overview/TelegramCard";
 import { Badge, type BadgeTone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -142,6 +143,7 @@ export function OverviewPage({
             <BackupCard backup={s.backup} />
             <CandleCard sources={s.candle_sources} />
             <SourcesCard sources={s.official_sources} />
+            <TelegramCard telegram={s.telegram} />
           </div>
           <MarketViewCard />
           <StrategyCard />
