@@ -107,7 +107,9 @@ def main(argv: Sequence[str] | None = None, *,
     if args == ["--stdin"]:
         raw = (stdin or sys.stdin.buffer).readline(4096)
         try:
-            pw = raw.decode("utf-8").rstrip("\r\n")
+            # utf-8-sig: PowerShell 5.1 có thể chèn BOM vào đầu stdin. Để lọt thì BOM thành một
+            # phần của mật khẩu: băm vẫn "thành công" nhưng không bao giờ đăng nhập được.
+            pw = raw.decode("utf-8-sig").rstrip("\r\n")
         except UnicodeDecodeError:
             print("Mật khẩu phải là UTF-8.", file=sys.stderr)
             return 1

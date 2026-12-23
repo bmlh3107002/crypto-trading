@@ -132,7 +132,8 @@ def test_hash_cli_mismatch_or_short(answers, code, capsys):
 
 
 @pytest.mark.parametrize("raw", [PASSWORD.encode() + b"\r\n", PASSWORD.encode() + b"\n",
-                                 PASSWORD.encode()])
+                                 PASSWORD.encode(),
+                                 b"\xef\xbb\xbf" + PASSWORD.encode() + b"\r\n"])
 def test_hash_cli_stdin_prints_only_hash(raw, capsys):
     # Script cài đặt Windows: mật khẩu qua stdin (không qua tham số / biến môi trường).
     import io

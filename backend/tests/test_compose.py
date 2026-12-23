@@ -15,6 +15,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from crypto_trading.security.password import hash_password
+
 ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = ROOT / "docker-compose.yml"
 RAW = COMPOSE.read_text(encoding="utf-8")
@@ -248,6 +250,14 @@ def test_windows_script_encoding_and_safety():
     assert "ct-hash-password --stdin" in text
     assert "UTF8Encoding($false)" in text
     assert "Set-Content" not in text and "Out-File" not in text  # 5.1 ghi BOM / UTF-16
+    # Script phải nhận đúng chuỗi băm mà ct-hash-password in ra. Bản đầu chỉ nhận chữ, số, "_", "-",
+    # nên từ chối mọi chuỗi thật (base64 luôn có "=") → không cài được trên máy Windows nào.
+    check = re.search(r"-notmatch '(\^scrypt:[^']+)'", text).group(1)
+    for salt in (b"\xfb\xff" * 8, b"\x00" * 16, os.urandom(16)):
+        assert re.search(check, hash_password("mat-khau-de-thu", n=2**14, salt=salt))
+    for bad in ("", "scrypt:32768:8:1", "scrypt:32768:8:1::", "loi: scrypt:1:1:1:a:b",
+                "scrypt:1:1:1:a:b c"):
+        assert not re.search(check, bad)
     # Thư mục sao lưu tạo trên máy TRƯỚC khi compose chạy (nếu không: nằm trong máy ảo Docker).
     mkdir = text.index("New-Item -ItemType Directory")
     up = text.index("Invoke-Docker compose up -d")

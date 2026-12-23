@@ -297,3 +297,11 @@ Kế hoạch chi tiết + checklist: `docs/ke-hoach/GD0-ke-hoach.md` (viết khi
 - **Đã thử:** compose của `deploy/` build thật từ GitHub theo commit `8b585d6` (CI xanh), dựng với project riêng → e2e đạt + sao lưu đạt; script qua PowerShell 7 (container chính thức của Microsoft): cú pháp, đọc / ghi `.env`, chọn commit CI xanh qua API thật, SHA không có CI xanh → không chọn, tải file theo commit, chữ tiếng Việt.
 - **Giới hạn:** chưa chạy trên Windows PowerShell 5.1 và Docker Desktop Windows thật — các điểm riêng của 5.1 ở trên mới kiểm bằng đọc code + test tĩnh; thuộc Gate (checklist ở `deploy/README.md` mục 9). Tailscale Serve cổng `8443` song song cổng 443 của bot vàng: chưa thử thật.
 - Kết quả: backend 763 passed (TimescaleDB thật + Docker), ruff sạch.
+
+### 2026-12-23 — OPS-02: sửa lỗi không cài được trên Windows
+
+- **Người dùng gặp khi cài lần đầu:** `LỖI: Không băm được mật khẩu.` Lệnh băm chạy đúng, nhưng `cap-nhat.ps1` chỉ nhận chữ, số, `_`, `-`, trong khi chuỗi băm là base64 thường (`+`, `/`, luôn có `=`). **Mọi lần cài mới đều hỏng**, có từ bản đầu 2026-12-17.
+- **Vì sao lọt:** test chỉ soát chữ trong script; lần thử bằng PowerShell 7 hôm 17/12 không có bước mật khẩu. Nay test lấy đúng biểu thức trong script đối chiếu với chuỗi băm thật.
+- **Sửa thêm:** `ct-hash-password --stdin` bỏ BOM ở đầu. PowerShell 5.1 có thể chèn BOM; để lọt thì băm vẫn "thành công" nhưng không bao giờ đăng nhập được.
+- **Đã thử:** chạy cả script trong container PowerShell 7 với lệnh `docker` giả: bản cũ ra đúng lỗi của người dùng, bản mới chạy tới "XONG", `.env` đúng. Trả lại từng lỗi cũ thì test đỏ.
+- **Giới hạn:** vẫn chưa thử trên Windows PowerShell 5.1 thật; chờ người dùng cài lại.

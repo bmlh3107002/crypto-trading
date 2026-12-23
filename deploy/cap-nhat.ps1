@@ -181,7 +181,7 @@ if ($needPassword) {
     $h = ($pa | & docker run --rm -i crypto-trading/backend:latest ct-hash-password --stdin)
     $OutputEncoding = $prevEnc
     $pa = $null; $pb = $null
-    if ($LASTEXITCODE -ne 0 -or "$h" -notmatch '^scrypt:[0-9]+:[0-9]+:[0-9]+:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$') {
+    if ($LASTEXITCODE -ne 0 -or "$h" -notmatch '^scrypt:[0-9]+:[0-9]+:[0-9]+:[A-Za-z0-9+/]+={0,2}:[A-Za-z0-9+/]+={0,2}$') {
         Fail "Không băm được mật khẩu."
     }
     Set-EnvValue "CT_DASHBOARD_PASSWORD_HASH" "$h"
