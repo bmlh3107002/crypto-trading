@@ -8,6 +8,7 @@
 | Mã | Nội dung | Trạng thái |
 | --- | --- | --- |
 | DEC-19 | Bắt đầu GĐ2 khi GĐ0, GĐ1 còn chờ chạy trên máy Windows (người dùng 2026-12-22: *"tối nay t dựng máy Windows, hãy đi tiếp phần sau"*). Gate GĐ2 chỉ đóng sau khi Gate GĐ0, GĐ1 đóng | Đã chốt |
+| DEC-62 | Điều kiện 2 của Gate GĐ2: tính lần Mỹ công bố PCE + GDP lúc 20:30 giờ VN ngày 23/12/2026 trên **máy Mac**, thay cho máy Windows (người dùng 2026-12-23: *"Đồng ý, tính máy Mac"*). Lý do: máy Windows chưa dựng; tin mạnh kế tiếp là NFP 08/01/2027. Chỉ áp dụng cho lần này; các điều kiện khác của Gate không đổi | Đã chốt |
 
 ## Việc
 
@@ -72,12 +73,18 @@
 ## Gate GĐ2
 
 1. Mọi việc `[x]` (trừ việc người dùng hoãn), mọi case có test, CI xanh.
-2. Trên máy chạy thật: qua ít nhất một lần công bố tin mạnh thật, chặn và mở lại đúng giờ.
+2. Trên máy chạy thật: qua ít nhất một lần công bố tin mạnh thật, chặn và mở lại đúng giờ. **Chờ kết quả tối 23/12/2026 trên máy Mac (DEC-62).**
 3. Replay nhật ký thật cho kết quả giống hệt, không nhân đôi.
 4. Gate GĐ0, GĐ1 đã đóng.
 5. Người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-23 — Chọn lần ra tin cho Gate (DEC-62), viết trước khi có kết quả
+
+- **Phải thấy trong `entry_block_log`** (giờ VN): `CALENDAR_HIGH` cho `PCE` bắt đầu 20:15 và hết 20:45, lệch không quá 10 giây; khoảng chặn áp cho mọi cặp.
+- **Không tính là đạt** nếu từ 20:14 tới 20:46 máy ngủ, backend khởi động lại (dòng `START`) hoặc có `GATE_ERROR`. Khi đó chờ lần ra tin sau.
+- **Trước giờ ra tin:** lịch đang có PCE và GDP lúc 20:30, chưa bị dời. Nhật ký chưa từng có lần chặn theo tin mạnh nào.
 
 ### 2026-12-23 — Bỏ FAST-04: giá chạy mạnh không còn chặn lệnh (DEC-53)
 

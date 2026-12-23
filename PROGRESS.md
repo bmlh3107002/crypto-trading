@@ -9,7 +9,7 @@
 
 - **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): code xong; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). Còn: **Gate trên máy Windows** (`deploy/README.md` mục 9) → người dùng xác nhận.
 - **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (DEC-13): code xong; một phần: ING-11 (cần khóa API, DEC-15). Còn: Gate trên máy thật (≥ 5 ngày).
-- **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (DEC-19): code xong. Còn: Gate (`ct-replay`).
+- **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (DEC-19): code xong. Còn: Gate (`ct-replay`; lần ra tin mạnh 23/12 20:30 tính trên máy Mac, DEC-62: **không cập nhật hay khởi động lại app 20:00–21:00**).
 - **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (DEC-28): code xong. Còn: Gate (≥ 3 ngày).
 - **GĐ4** — [`GD4-nhan-dinh.md`](docs/giai-doan/GD4-nhan-dinh.md) (DEC-30): code xong. **Không nêu hướng mua/bán** (DEC-31); thiếu kỹ thuật, trạng thái hoặc sự kiện → không có nhận định → không có lệnh mới (DEC-32). Còn: Gate (`ct-views`).
 - **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (DEC-33): xong bước 1–5, thêm tính thử lệnh (RPF-03). Sổ rủi ro đã có ([`17-so-rui-ro.md`](docs/thiet-ke/17-so-rui-ro.md)) nhưng còn trống: chưa duyệt, chưa gửi lệnh nào. Còn bước 6 (cổng duyệt).
