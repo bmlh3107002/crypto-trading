@@ -49,6 +49,9 @@ services:
       # Khóa Binance: bắt buộc với MAINNET (backend tự kiểm và từ chối khởi động nếu thiếu).
       CT_BINANCE_API_KEY: ${CT_BINANCE_API_KEY:-}
       CT_BINANCE_API_SECRET: ${CT_BINANCE_API_SECRET:-}
+      # Cảnh báo Telegram (tùy chọn). Trống → backend vẫn chạy, chỉ không gửi tin.
+      CT_TELEGRAM_BOT_TOKEN: ${CT_TELEGRAM_BOT_TOKEN:-}
+      CT_TELEGRAM_CHAT_ID: ${CT_TELEGRAM_CHAT_ID:-}
       CT_LOG_LEVEL: ${CT_LOG_LEVEL:-INFO}
       CT_MAX_SERVER_SKEW_MS: ${CT_MAX_SERVER_SKEW_MS:-}
       # Đọc status.json của service backup (chỉ đọc) → Dashboard hiện tình trạng sao lưu.

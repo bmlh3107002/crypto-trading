@@ -24,7 +24,7 @@ trạng thái đang có ──► luồng ct-alerts (10 giây / lần) ──►
 - Hai bảng chỉ-thêm (migration mới), cùng kiểu `job_log`:
   - `notices`: một dòng = một sự việc. Khóa tất định (loại, chủ thể, mốc), nên khởi động lại không sinh thêm.
   - `notice_log`: `SENDING` ghi **trước** khi gọi mạng, rồi `SENT` / `FAILED` / `DROPPED`.
-- Lần chạy đầu tiên lấy mốc hiện tại, không gửi lại lịch sử cũ.
+- Lần chạy đầu tiên lấy mốc hiện tại, không gửi lại lịch sử cũ. Tin đầu tiên là "đã bật cảnh báo", kèm trạng thái Safety lúc đó; mỗi DB chỉ một lần.
 
 **Khi gửi hỏng**
 
@@ -48,7 +48,7 @@ trạng thái đang có ──► luồng ct-alerts (10 giây / lần) ──►
 | Binance cấm IP (418) | `RateGuard.banned` | Ngay. Đọc riêng, vì **đang HALTED sẵn thì 418 không sinh dòng Safety mới** |
 | Khóa API sai quyền | `KeyCheckMonitor.snapshot` = `FAILED` | Ngay, đọc riêng vì cùng lý do trên |
 | Sàn sắp gỡ cặp, cặp ngừng giao dịch | cổng chặn `DELIST`; `RulesFeed` lỗi của cặp | Ngay |
-| Không đọc / ghi được DB | cổng chặn `GATE_ERROR`, lỗi của chính luồng này | Quá 1 phút |
+| Không đọc / ghi được DB | cổng chặn `GATE_ERROR`, lỗi đọc của chính luồng này, nhật ký chặn không ghi được | Quá 1 phút |
 | Ổ đĩa ≥ 95 % | `ops/disk.py` | 2 lần đo liền |
 
 **Vừa**: gửi ngay; 23:00–07:00 giờ VN không chuông (DEC-48).
@@ -56,9 +56,9 @@ trạng thái đang có ──► luồng ct-alerts (10 giây / lần) ──►
 | Tin | Nguồn | Điều kiện |
 | --- | --- | --- |
 | Safety PAUSED, hoặc ACTIVE từ PAUSED | `safety_transitions` | Ngay |
-| Mất dữ liệu Binance: giá đứng, nến trễ, không đọc được nến 5 phút, không biết sàn có bảo trì | cổng chặn `PRICE_STALE`, `CANDLES_BAD`, `VOLATILITY_UNKNOWN`, `MAINTENANCE_UNKNOWN`, `PAIR_UNUSABLE`; `StreamState.error` | 2 phút liền. Gộp **một** tin |
+| Mất dữ liệu Binance: giá đứng, nến trễ, không đọc được bộ lọc, không biết sàn có bảo trì | cổng chặn `PRICE_STALE`, `CANDLES_BAD`, `PAIR_UNUSABLE`, `MAINTENANCE_UNKNOWN` | 2 phút liền. Gộp **một** tin |
 | Binance bảo trì | cổng chặn `MAINTENANCE` | Ngay |
-| Binance trả 429 kéo dài | `RateGuard` (thêm chỗ đọc, chưa có) | 5 phút liền |
+| Binance trả 429 kéo dài | `RateGuard.limited` | 5 phút liền |
 | Đổi bộ lọc sàn | `symbol_rules`, so hai bản liền nhau | Ngay, nêu trường nào đổi |
 | Lệch đồng hồ | `ClockMonitor.snapshot` | 2 lần đo liền |
 | Không kiểm được khóa API (chỉ MAINNET) | `KeyCheckMonitor` = `UNKNOWN` | 15 phút |
@@ -66,19 +66,22 @@ trạng thái đang có ──► luồng ct-alerts (10 giây / lần) ──►
 | Ổ đĩa > 85 % | `ops/disk.py` | 2 lần đo liền |
 | Job phân tích hỏng hẳn, bị treo, vòng job đứng | `job_log` = `DEAD`; `JobRunner.stuck()`; `EventScanner.scanned_at` | Ngay; vòng đứng: 5 phút |
 | Không đọc được lịch tin hoặc tin Fed | cổng chặn `CALENDAR_UNKNOWN`, `FED_NEWS_UNKNOWN` | 30 phút |
-| Máy vừa ngủ hoặc đứng | luồng `ct-alerts` thấy khoảng hở giữa hai nhịp | Hở ≥ 5 phút, báo sau khi chạy lại ổn 2 phút |
-| Bot chạy lại sau khi tắt lâu, hoặc khởi động lại liên tục | giờ ghi cuối trong DB; dòng `START` của `entry_block_log` | Tắt ≥ 5 phút, hoặc ≥ 3 lần trong 30 phút |
+| Máy vừa ngủ hoặc đứng | luồng `ct-alerts` thấy khoảng hở giữa hai nhịp | Hở ≥ 5 phút, báo sau khi chạy lại ổn 2 phút; vừa báo trong 2 giờ thì chờ ổn 15 phút, gộp các lần chợp mắt |
+| Bot chạy lại sau khi tắt lâu, hoặc khởi động lại liên tục | giờ ghi cuối trong DB; dòng `START` của `entry_block_log` | Tắt ≥ 5 phút, hoặc ≥ 3 lần trong 30 phút. Báo hết khi sống đủ 1 giờ |
 
 **Chỉ đếm trong tin tóm tắt**: lần đứt ngắn, job hỏng rồi tự chạy lại được, và các lần chặn **bình thường** (tin mạnh, giá chạy mạnh, funding cao, chênh lệch giãn). Đó là bot làm đúng việc, không phải sự cố.
 
 ## Chống dội tin
 
-- **Sự cố, không phải lần lỗi.** Mỗi sự cố có một tin lúc bắt đầu, một tin lúc hết. Hết = tốt liền 5 phút. Lặp lại trong 30 phút → không nhắn thêm, tin "đã hết" ghi số lần.
+- **Sự cố, không phải lần lỗi.** Mỗi sự cố có một tin lúc bắt đầu, một tin lúc hết. Hết = tốt liền 5 phút; trong lúc đó bị lại thì vẫn là sự cố cũ, tin "đã hết" ghi số lần chập chờn.
+- **Vừa báo hết đã bị lại trong 30 phút** → báo lại ("LẠI MẤT…"), và lần này phải tốt liền 30 phút mới báo hết. Bản thiết kế đầu ghi "không nhắn thêm"; đổi lúc viết code vì im lặng ở đây làm người dùng tưởng dữ liệu còn tốt.
+- **Không xét được thì giữ nguyên**, không coi là đã hết: DB hỏng, chưa đo được giờ, chưa đọc được sàn.
+- Một nguyên nhân, một tin: đang bảo trì hoặc bị 418 thì không nhắn thêm "mất dữ liệu"; DB hỏng thì không nhắn thêm "bộ điều phối đứng".
 - **Đếm bằng số nhịp bot tự thấy**, không bằng đồng hồ: máy ngủ 50 phút không phải "mất giá 50 phút".
 - 3 phút đầu sau khởi động không xét dữ liệu giá (đang nạp).
 - Hơn 3 tin vừa cùng chờ → gộp thành một tin. Tối đa 10 tin vừa trong 10 phút, phần còn lại chờ rồi gộp. Tin nặng và tin có hạn không bị gộp hay giới hạn.
 
-Thử trên nhật ký thật của máy Mac, 20 giờ (22–23/12): 1.128 dòng chặn / hết chặn do thiếu dữ liệu. Báo từng dòng là hơn 1.100 tin. Theo luật trên còn **5 sự cố**, ít nhất 4 trong đó trùng lúc máy Mac ngủ.
+Thử trên nhật ký thật của máy Mac, 20 giờ (22–23/12): 1.128 dòng chặn / hết chặn do thiếu dữ liệu. Báo từng dòng là hơn 1.100 tin. Phát lại đúng nhật ký đó qua code (1.219 dòng, 29 lần khởi động, máy ngủ khoảng 6 giờ): còn **11 tin**, gồm 1 tin chào, 1 lần mất dữ liệu (mở và hết), 5 tin máy ngủ, 3 tin về khởi động lại liên tục do lập trình. Bản đầu cho 25 tin; hai luật gộp máy ngủ và khởi động lại ở trên thêm vào từ kết quả này.
 
 ## Tin cũ
 

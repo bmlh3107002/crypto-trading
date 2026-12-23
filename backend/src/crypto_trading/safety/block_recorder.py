@@ -30,6 +30,11 @@ class BlockRecorder:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
+    @property
+    def unsaved(self) -> int:
+        """Số dòng chưa ghi được vào DB."""
+        return len(self._pending)
+
     def _row(self, kind: str, b: EntryBlock | None = None) -> LogRow:
         if b is None:
             return LogRow(new_id("eb"), self._clock(), kind)

@@ -20,7 +20,7 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | Mã | Việc | TT | Vị trí / ghi chú |
 | --- | --- | --- | --- |
 | NTF-01 | Phần gửi: hàng đợi trong DB, chống trùng, thử lại, che token | `[x]` | `notify/telegram.py`, `notify/sender.py`, `storage/notices.py`, `config/telegram.py`; bảng `notices`, `notice_log` (migration 0013) |
-| NTF-02 | Cảnh báo hệ thống: mở / hết sự cố, chống dội | `[ ]` | |
+| NTF-02 | Cảnh báo hệ thống: mở / hết sự cố, chống dội | `[x]` | `notify/watch.py` (luồng `ct-alerts`), `notify/texts.py`, `storage/alerts.py`; `RateGuard.limited`, `.answered` |
 | NTF-03 | `ct-telegram`: lấy chat ID, gửi thử; hướng dẫn trong `deploy/README.md` | `[ ]` | |
 | NTF-04 | Tin tóm tắt mỗi ngày, nhắc tin sắp ra | `[ ]` | |
 | NTF-05 | Thông báo vào lệnh, để tắt | `[ ]` | |
@@ -40,14 +40,22 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | 8-C08 | Telegram chê nội dung một tin | Bỏ đúng tin đó, tin sau vẫn đi | `[x]` như trên |
 | 8-C09 | 100 lỗi trong một phút | Gộp; tin nặng vẫn đi | `[x]` như trên |
 | 8-C10 | Tin cũ quá hạn | Không gửi, hoặc ghi rõ gửi trễ | `[x]` như trên |
-| 8-C11 | Đang HALTED mà Binance trả 418 hoặc khóa sai quyền | Vẫn báo, dù Safety không có dòng mới | `[ ]` |
-| 8-C12 | Dữ liệu giá đứt vài giây, chập chờn nhiều lần | Không dội tin; một tin mở, một tin hết | `[ ]` |
-| 8-C13 | Máy ngủ rồi thức | Báo "máy vừa ngủ", không báo nhầm mất giá hàng chục phút | `[ ]` |
-| 8-C14 | DB hỏng | Vẫn báo được | `[ ]` |
-| 8-C15 | Lần đầu bật, DB đã có lịch sử cũ | Không gửi lại chuyện cũ | `[ ]` |
+| 8-C11 | Đang HALTED mà Binance trả 418 hoặc khóa sai quyền | Vẫn báo, dù Safety không có dòng mới | `[x]` `tests/test_alerts.py` |
+| 8-C12 | Dữ liệu giá đứt vài giây, chập chờn nhiều lần | Không dội tin; một tin mở, một tin hết | `[x]` như trên |
+| 8-C13 | Máy ngủ rồi thức | Báo "máy vừa ngủ", không báo nhầm mất giá hàng chục phút | `[x]` như trên |
+| 8-C14 | DB hỏng | Vẫn báo được | `[x]` như trên, `tests/test_telegram.py` |
+| 8-C15 | Lần đầu bật, DB đã có lịch sử cũ | Không gửi lại chuyện cũ | `[x]` như trên |
 | 8-C16 | Tín hiệu `breakout-1`, đề xuất hết hạn, thiếu hồ sơ rủi ro | Không gửi; không gửi; ghi rõ thiếu gì | `[ ]` |
 
 ## Nhật ký
+
+### 2026-12-23 — NTF-02: cảnh báo hệ thống
+
+- Luồng `ct-alerts` chỉ đọc; chỉ chạy khi đã điền đủ hai biến. Lỗi ở một nguồn không làm mất cảnh báo từ nguồn khác.
+- Đổi so với thiết kế: sự cố vừa báo hết đã bị lại thì **báo lại**, không im lặng (lý do ở tài liệu 14, mục "Chống dội tin").
+- Phát lại nhật ký thật 21 giờ của máy Mac: 1.219 dòng còn 11 tin. Con số "5 sự cố" ghi ở lần trước là đếm tay, chưa tính tin máy ngủ và khởi động lại.
+- Tự tìm ra khi test: sau khi khởi động lại, tin đã báo bị xếp lại vào hàng đợi (DB vẫn loại trùng, nhưng DB hỏng đúng lúc đó thì gửi lại) → nay bỏ qua từ đầu.
+- 47 đột biến đều bị bắt (8 cái lọt lần đầu). Lần chạy đầu tiên cho kết quả **giả** vì bản sao thiếu file dữ liệu; công cụ nay chạy đối chứng trước.
 
 ### 2026-12-23 — NTF-01: phần gửi
 

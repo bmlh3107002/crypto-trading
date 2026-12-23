@@ -213,6 +213,23 @@ def test_429_backs_off_with_retry_after_or_exponential():
     g.before_request()
 
 
+def test_limited_tells_a_lone_429_from_a_lasting_one():
+    c = Clock()
+    g = RateGuard(c)
+    assert not g.limited and not g.answered
+    g.after_response(429, {"Retry-After": "7"})
+    assert g.limited and not g.answered
+    c.t = T0 + timedelta(seconds=7)
+    assert not g.limited  # lùi xong, chưa hỏi lại: chưa biết là kéo dài
+    g.after_response(429, {"Retry-After": "7"})
+    c.t += timedelta(hours=1)
+    assert g.limited  # hỏi lại vẫn 429, từ đó chưa có câu trả lời tốt nào
+    g.after_response(200, {})
+    assert not g.limited and g.answered
+    g.after_response(418, {})
+    assert g.banned and not g.limited
+
+
 def test_418_bans_forever_and_calls_on_ban():
     # 0-C20
     calls = []

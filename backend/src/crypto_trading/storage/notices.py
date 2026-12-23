@@ -33,6 +33,10 @@ class LogRow:
     message_id: int | None = None
 
 
+def _notice(r) -> Notice:
+    return Notice(r.notice_id, r.kind, r.at, r.body, r.urgent, r.expires_at, r.closes)
+
+
 class NoticeStore:
     def __init__(self, repo: SqlRepository) -> None:
         self._engine = repo.engine
@@ -45,6 +49,29 @@ class NoticeStore:
             got = conn.execute(insert(notices).values([vars(n) for n in new])
                                .on_conflict_do_nothing().returning(notices.c.seq))
             return len(got.all())
+
+    def last_at(self, kind: str) -> datetime | None:
+        """Giờ của sự việc loại này xếp hàng gần nhất."""
+        c = notices.c
+        with self._engine.connect() as conn:
+            at = conn.scalar(select(c.at).where(c.kind == kind).order_by(c.seq.desc()).limit(1))
+        return ensure_utc(at) if at is not None else None
+
+    def known(self, ids: Sequence[str]) -> set[str]:
+        """Những mã đã nằm trong hàng đợi hoặc đã gửi."""
+        c = notices.c
+        with self._engine.connect() as conn:
+            return set(conn.scalars(select(c.notice_id).where(c.notice_id.in_(ids))))
+
+    def still_open(self, kinds: Sequence[str]) -> list[Notice]:
+        """Tin mở sự cố chưa có tin báo hết. ``kinds``: phần trước dấu ``:`` của loại."""
+        n, end = notices.c, notices.alias()
+        q = (select(notices).where(
+                n.closes.is_(None), func.split_part(n.kind, ":", 1).in_(kinds),
+                ~select(end.c.seq).where(end.c.closes == n.notice_id).exists())
+             .order_by(n.seq))
+        with self._engine.connect() as conn:
+            return [_notice(r) for r in conn.execute(q)]
 
     def pending(self) -> list[Pending]:
         """Tin chưa có kết cục, cũ → mới."""
@@ -64,8 +91,7 @@ class NoticeStore:
         q = (select(notices, tries.label("attempts"), or_(lost, doubt).label("unsure"))
              .where(~done).order_by(n.seq))
         with self._engine.connect() as conn:
-            return [Pending(Notice(r.notice_id, r.kind, r.at, r.body, r.urgent, r.expires_at,
-                                   r.closes), r.attempts, r.unsure) for r in conn.execute(q)]
+            return [Pending(_notice(r), r.attempts, r.unsure) for r in conn.execute(q)]
 
     def write(self, rows: Sequence[LogRow]) -> bool:
         """Ghi tất cả hoặc không ghi gì. ``False``: có dòng đã tồn tại (tiến trình khác đang gửi,

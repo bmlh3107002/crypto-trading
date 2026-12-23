@@ -8,10 +8,10 @@ dependency toàn cục). Chỉ chép phần khung; route nghiệp vụ thêm ở
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -47,6 +47,8 @@ from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.spread import SpreadRecorder
 from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.modes.manager import ModeManager
+from crypto_trading.notify.sender import TelegramSender
+from crypto_trading.notify.watch import AlertWatcher, Sources
 from crypto_trading.ops.backup_status import BackupState, backup_info
 from crypto_trading.ops.clock import BinanceClockState, ClockMonitor, HostState
 from crypto_trading.ops.disk import DEFAULT_PATHS, DiskState, disk_usage
@@ -58,17 +60,22 @@ from crypto_trading.orchestrator.scanner import EventScanner
 from crypto_trading.safety.block_recorder import BlockRecorder
 from crypto_trading.safety.entry_gate import BlockReason, EntryGate
 from crypto_trading.safety.supervisor import SafetySupervisor
+from crypto_trading.storage.alerts import AlertFacts
 from crypto_trading.storage.block_log import BlockLogStore
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.event_log import EventLogStore
 from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
+from crypto_trading.storage.notices import NoticeStore
 from crypto_trading.storage.official import CalendarStore, NewsStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.risk_profile import RiskProfileStore
 from crypto_trading.storage.startup import StartupError
+
+if TYPE_CHECKING:
+    from binance_gateway.ratelimit import RateGuard
 
 SAFETY_POLICY = "safety-1"
 log = logging.getLogger("crypto_trading.api")
@@ -173,6 +180,8 @@ def create_app(
     disk_paths: tuple[tuple[str, str], ...] = DEFAULT_PATHS,
     presence: BackendPresence | None = None,
     backup_status_dir: str | None = None,
+    guards: Sequence[RateGuard] = (),
+    telegram: TelegramSender | None = None,
 ) -> FastAPI:
     auth = AuthService(auth_config, repo, clock=clock, verify=verify)
     safety = SafetySupervisor(repo, SAFETY_POLICY, clock=clock)
@@ -186,6 +195,14 @@ def create_app(
     job_log = JobLogStore(repo)
     jobs = JobRunner(job_log, event_log, build_handlers(repo), clock=clock)
     events = EventScanner(event_log, jobs, clock=clock)
+    # Cảnh báo chỉ đọc các phần ở trên; không phần nào biết tới nó. Chưa cài Telegram → không chạy.
+    alerts = AlertWatcher(
+        Sources(gate, rules_feed, guards, key_monitor, clock_monitor,
+                lambda: backup_info(backup_status_dir, clock),
+                lambda: [disk_usage(n, p) for n, p in disk_paths],
+                jobs, job_log, events, recorder, SYMBOLS),
+        AlertFacts(repo), NoticeStore(repo), telegram, BinanceEnv(binance_env),
+        clock=clock) if telegram is not None else None
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -193,7 +210,7 @@ def create_app(
         if presence is not None and not presence.acquire():
             raise StartupError("Đã có backend khác đang chạy trên DB này (khóa có mặt bị giữ)")
         for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread,
-                  positioning, official, volatility, recorder, events):
+                  positioning, official, volatility, recorder, events, alerts, telegram):
             if m is not None:
                 m.start()
         try:
@@ -203,6 +220,9 @@ def create_app(
                       rules_feed, spread, positioning, official, volatility):
                 if m is not None:
                     m.stop()
+            for m in (alerts, telegram):  # sau cùng, và không chờ lâu
+                if m is not None:
+                    m.stop(1.0)
             if presence is not None:
                 presence.release()
 
@@ -218,6 +238,8 @@ def create_app(
     app.state.binance_env = BinanceEnv(binance_env)
     app.state.key_monitor = key_monitor
     app.state.clock_monitor = clock_monitor
+    app.state.alerts = alerts
+    app.state.telegram = telegram
 
     @app.exception_handler(SQLAlchemyError)
     async def db_error(_: Request, e: SQLAlchemyError) -> JSONResponse:

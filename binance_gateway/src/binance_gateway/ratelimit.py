@@ -56,6 +56,18 @@ class RateGuard:
         self._backoff_until: datetime | None = None
         self._consecutive_429 = 0
         self.banned = False
+        #: Đã từng được trả lời bình thường (không phải 429 / 418).
+        self.answered = False
+
+    @property
+    def limited(self) -> bool:
+        """Đang bị 429 (chỉ để báo tin): còn trong thời gian lùi, hoặc lùi rồi thử lại vẫn 429. Một
+        lần 429 lẻ đã lùi xong mà chưa ai hỏi lại thì không tính."""
+        now = self._clock()
+        with self._lock:
+            return self._consecutive_429 >= 2 or (
+                self._consecutive_429 == 1 and self._backoff_until is not None
+                and now < self._backoff_until)
 
     # --- cấu hình từ exchangeInfo ------------------------------------------------------------
 
@@ -117,5 +129,6 @@ class RateGuard:
                 self._backoff_until = now + wait
             else:
                 self._consecutive_429 = 0
+                self.answered = True
         if ban and self._on_ban is not None:
             self._on_ban()

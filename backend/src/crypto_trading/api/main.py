@@ -25,6 +25,8 @@ Trình tự khởi động (mặc định an toàn):
 11. Lịch kinh tế Mỹ (ING-10) từ Fed, BEA mỗi 6 giờ và bảng BLS chép tay. Tin Fed mỗi 10 phút, trạng
     thái hệ thống Binance mỗi phút (ING-11).
 12. Nến 5 phút của MAINNET mỗi 15 giây để canh biến động mạnh (FAST-04).
+13. Cảnh báo Telegram (NTF-02) nếu đã điền ``CT_TELEGRAM_BOT_TOKEN`` và ``CT_TELEGRAM_CHAT_ID``.
+    Thiếu hoặc sai → backend vẫn chạy, chỉ không có tin.
 
 Mỗi host Binance có **một** ``RateGuard`` dùng chung cho mọi client (418 ở đâu cũng HALT, và sau đó
 không client nào gửi tiếp tới host đó).
@@ -51,6 +53,7 @@ from crypto_trading.config.binance import (
     load_binance_env,
     load_credentials,
 )
+from crypto_trading.config.telegram import TelegramSetup, load_telegram
 from crypto_trading.ingestion.candle_feed import MARKET_ENV, SYMBOLS, CandleFeed
 from crypto_trading.ingestion.live import LiveFeed, LivePrices
 from crypto_trading.ingestion.official_feed import OfficialFeed, official_feed
@@ -58,6 +61,8 @@ from crypto_trading.ingestion.positioning import PositioningFeed
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.spread import SpreadRecorder
 from crypto_trading.ingestion.volatility import VolatilityFeed
+from crypto_trading.notify.sender import TelegramSender
+from crypto_trading.notify.telegram import TelegramClient
 from crypto_trading.ops.clock import ClockConfigError, ClockMonitor, load_max_server_skew
 from crypto_trading.ops.disk import DEFAULT_PATHS
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, binance_guard, binance_key_check
@@ -66,6 +71,7 @@ from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
+from crypto_trading.storage.notices import NoticeStore
 from crypto_trading.storage.official import CalendarStore, CheckStore, NewsStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
@@ -120,11 +126,16 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
     m = build_monitors(env, benv, SafetySupervisor(repo, SAFETY_POLICY), max_skew, repo)
     backup_dir = env.get(BACKUP_DIR_VAR) or None
     disks = DEFAULT_PATHS + ((("backup", backup_dir),) if backup_dir else ())
+    tg = load_telegram(env)
+    log.info("Telegram", extra={"setup": tg.setup.value})
+    sender = (TelegramSender(TelegramClient(tg.token, tg.chat_id), NoticeStore(repo), benv.value)
+              if tg.setup is TelegramSetup.READY else None)
     return create_app(repo, auth_cfg, binance_env=benv, key_monitor=m.key,
                       clock_monitor=m.clock, candle_feed=m.candles, live_feed=m.live,
                       rules_feed=m.rules, spread=m.spread, positioning=m.positioning,
                       official=m.official, volatility=m.volatility, disk_paths=disks,
-                      presence=BackendPresence.from_url(url), backup_status_dir=backup_dir)
+                      presence=BackendPresence.from_url(url), backup_status_dir=backup_dir,
+                      guards=m.guards, telegram=sender)
 
 
 class Monitors(NamedTuple):
@@ -137,6 +148,7 @@ class Monitors(NamedTuple):
     positioning: PositioningFeed
     official: OfficialFeed
     volatility: VolatilityFeed
+    guards: tuple[RateGuard, ...]
 
 
 def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySupervisor,
@@ -170,7 +182,8 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
                     candle_feed, live_feed, rules, spread, positioning,
                     official_feed(CalendarStore(repo), NewsStore(repo), CheckStore(repo), system,
                                   system.close),
-                    VolatilityFeed(bars, SYMBOLS, close=bars.close))
+                    VolatilityFeed(bars, SYMBOLS, close=bars.close),
+                    tuple({id(g): g for g in (fapi_guard, sapi_guard, market_guard)}.values()))
 
 
 def binance_time_client(benv: BinanceEnv, guard: RateGuard, max_skew: timedelta,

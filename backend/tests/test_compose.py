@@ -67,7 +67,7 @@ def test_env_example_has_no_secret_values():
     values = dict(line.split("=", 1) for line in text.splitlines()
                   if line and not line.startswith("#"))
     for var in ("CT_DB_PASSWORD", "CT_DASHBOARD_PASSWORD_HASH", "CT_BINANCE_API_KEY",
-                "CT_BINANCE_API_SECRET"):
+                "CT_BINANCE_API_SECRET", "CT_TELEGRAM_BOT_TOKEN", "CT_TELEGRAM_CHAT_ID"):
         assert values[var] == "", var
     assert values["CT_BINANCE_ENV"] == "TESTNET"
     # Mọi biến compose đọc đều có trong file mẫu.
