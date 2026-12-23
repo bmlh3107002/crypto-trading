@@ -1,6 +1,6 @@
 # Chiến lược v1: phá vỡ đỉnh / đáy 20 nến H4 (`breakout-1`)
 
-> **Trạng thái: bản nháp, chờ người dùng duyệt** (STR-01). Chưa có code. Các mục cần duyệt: DEC-40..44 ở cuối.
+> **Trạng thái: người dùng đã duyệt 2026-12-23** (STR-01, DEC-40..44). Code: `strategy/breakout.py`, `contracts/strategy.py`. Luật đã khóa: đổi bất kỳ số nào là chiến lược khác, phải đổi tên `breakout-1` và duyệt lại.
 > Đây là **giả thuyết**, chưa có bằng chứng là có lãi. Mọi con số dưới đây viết ra **trước** khi xem lời lỗ; GĐ6 kiểm đúng các luật này, không chỉnh số cho đẹp.
 
 ## Ý tưởng
@@ -42,6 +42,13 @@ Tín hiệu có hạn **60 phút** từ lúc nến đóng. Trong hạn đó, bot
 - **Đang giữ lệnh mà mất nhận định, mất dữ liệu hoặc cổng chặn đóng:** không đóng lệnh vì lý do đó. SL trên sàn vẫn còn; thiếu nến H4 thì giữ nguyên SL và cảnh báo.
 - **Giữ lệnh qua giờ ra tin:** vẫn giữ. Lúc đó SL có thể khớp xấu hơn mức trượt dự phòng 0,10 %; GĐ6 phải báo riêng các lệnh này.
 - **Không dùng để lọc lệnh:** nhãn có xu hướng / đi ngang, khung D1, funding, open interest, long/short. Đã đo ở GĐ3, GĐ4: chưa số nào báo trước được hướng giá. Mỗi bộ lọc thêm vào là một cơ hội tự khớp với quá khứ. Các nhãn này vẫn được lưu cùng lệnh để GĐ6 xem lại.
+
+## Trong code
+
+- Job `STRATEGY` chạy khi nến H4 đóng, kết quả lưu trong `job_log`, `ct-replay` tính lại được. API `GET /api/strategy`, thẻ ở trang Tổng quan.
+- **Một nến một đề xuất:** mã đề xuất tính từ tên chiến lược, cặp và giờ đóng nến, nên chạy lại hay sàn sửa nến vẫn ra cùng mã. Lịch sử giữ bản tạo đầu tiên.
+- `TradeProposal.entry_problem(giá, giờ)` trả lời còn được vào không; `trail()` tính mức SL mới. Hai hàm này chờ bước 6 và GĐ8 gọi.
+- Làm tròn SL theo bước giá thuộc phần khối lượng (`stop_on_tick`).
 
 ## Vì sao chọn như vậy
 
@@ -85,7 +92,7 @@ H1 tốn phí gần gấp đôi cho cùng mức rủi ro, nên cần lợi thế
 
 Trong giả định có lãi, chuỗi thua dài nhất thường là 11 lệnh liền. 2 % là mức **trần** (DEC-05); mức đang dùng chỉnh ở trang Rủi ro.
 
-**Funding dự phòng phải tăng.** 0,03 % (DEC-38) là ba kỳ, trong khi lệnh H4 thường giữ 2 ngày và có khi tới 2 tuần. Theo funding thật, 13 % (BTC) và 23 % (ETH) số lệnh đã trả quá 0,03 % trước khi SL kịp dời qua giá vào; nhiều nhất là 0,10 %. Đề xuất dự phòng **0,10 %** cho chiến lược này, lệnh nhỏ đi khoảng 2 %.
+**Funding dự phòng phải tăng.** 0,03 % (DEC-38) là ba kỳ, trong khi lệnh H4 thường giữ 2 ngày và có khi tới 2 tuần. Theo funding thật, 13 % (BTC) và 23 % (ETH) số lệnh đã trả quá 0,03 % trước khi SL kịp dời qua giá vào; nhiều nhất là 0,10 %. Vì vậy dự phòng **0,10 %** (DEC-43), lệnh nhỏ đi khoảng 2 %.
 
 ## GĐ6 kiểm thế nào
 
@@ -117,14 +124,14 @@ Viết trước để sau này không tự nới tiêu chuẩn.
 
 Đạt cả năm điều vẫn chưa phải là được dùng tiền thật: còn chạy giả lập (GĐ8), Testnet (GĐ9) và người dùng duyệt LIVE (GĐ10).
 
-## Cần người dùng duyệt
+## Đã duyệt (2026-12-23)
 
-| Mã | Đề xuất | Khác quyết định cũ |
+| Mã | Nội dung | Khác quyết định cũ |
 | --- | --- | --- |
 | DEC-40 | Tín hiệu vào lệnh dùng nến **H4** | DEC-03 (khung chính H1) giữ cho các bản phân tích |
 | DEC-41 | Luật vào, SL, dời SL và khi nào đứng ngoài như trên; đánh cả hai chiều; không chốt lời cố định | mới |
 | DEC-42 | Một lệnh một lúc cho cả hai cặp; cùng lúc thì chọn ETH | chặt hơn DEC-36 |
-| DEC-43 | Funding dự phòng **0,10 %** cho chiến lược này | DEC-38 đang là 0,03 % |
+| DEC-43 | Funding dự phòng **0,10 %** cho chiến lược này | thay mức 0,03 % của DEC-38 |
 | DEC-44 | Năm điều kiện đạt ở GĐ6, gồm sụt vốn tối đa 30 % | mới |
 
 ## Giới hạn

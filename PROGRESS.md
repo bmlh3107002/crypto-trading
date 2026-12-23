@@ -12,7 +12,7 @@
 - **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (song song, DEC-19): code xong. Còn: Gate trên máy thật (`ct-replay`).
 - **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (song song, DEC-28): code xong. Năm bản phân tích chỉ mô tả, chạy mỗi giờ, lưu trong `job_log`. Còn: Gate trên máy thật (≥ 3 ngày).
 - **GĐ4** — [`GD4-nhan-dinh.md`](docs/giai-doan/GD4-nhan-dinh.md) (song song, DEC-30): gộp năm bản thành một nhận định mỗi cặp. **Không nêu hướng mua/bán** (DEC-31). Thiếu kỹ thuật, trạng thái hoặc sự kiện → không có nhận định → không có lệnh mới (DEC-32). Code xong. Còn: Gate trên máy thật (`ct-views`).
-- **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (song song, DEC-33): **xong bước 1–2** (giá thanh lý, khối lượng, đòn bẩy; hồ sơ rủi ro + trang Rủi ro, chưa nối vào duyệt lệnh). Bước 3: [bản nháp chiến lược v1](docs/thiet-ke/12-chien-luoc-v1.md) **chờ người dùng duyệt** (DEC-40..44); chưa duyệt thì không viết code bước 4.
+- **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (song song, DEC-33): **xong bước 1–4** (giá thanh lý, khối lượng, đòn bẩy; hồ sơ rủi ro; [chiến lược v1](docs/thiet-ke/12-chien-luoc-v1.md) đã duyệt; đề xuất lệnh + thẻ ở Tổng quan). Chưa duyệt lệnh, chưa gửi lệnh nào. Tiếp: **kiểm sớm luật v1 trên 2020–2026** (DEC-44, chạy một lần; hỏi người dùng trước khi tải dữ liệu), rồi mới bước 5–6.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -24,6 +24,7 @@
 | Cặp / khung | BTCUSDT + ETHUSDT (DEC-02), khung chính H1 (DEC-03) |
 | Đòn bẩy | Trần mặc định **x30**, chỉnh trên giao diện (DEC-04); SL rộng thì tự hạ đòn bẩy của lệnh (DEC-34) để giá thanh lý xa ≥ 1,5 lần khoảng SL (DEC-35); vị thế một chiều (DEC-37) |
 | Rủi ro | **2 %/lệnh · lỗ ngày 5 % · tuần 10 %**, luật cứng; tính cả phí + trượt giá + funding (DEC-05); **hai cặp cộng lại ≤ 2 %** (DEC-36); mức phí, trượt giá: DEC-38 |
+| Chiến lược v1 | `breakout-1`: phá đỉnh/đáy 20 nến H4, SL 2 ATR, dời theo 10 nến, một lệnh một lúc, trùng thì chọn ETH; **chưa kiểm chứng**; luật đã khóa (DEC-40..44) |
 | Nơi chạy | Docker trên máy Windows, song song bot vàng: project `crypto-trading`, container `ct-*`, cổng `127.0.0.1:8090` (DEC-06) |
 | Người dùng | Một người; **không Keycloak**, đăng nhập **một mật khẩu** (băm trong `.env`) + Tailscale (DEC-07) |
 | Môi trường | Mặc định **TESTNET**; MAINNET + LIVE khóa mặc định (DEC-08) |
@@ -32,8 +33,6 @@
 | Khóa API | Một khóa: đọc + Futures, không quyền rút, có giới hạn IP, tự kiểm lúc khởi động (DEC-09); tắt cả quyền chuyển nội bộ (DEC-11) |
 | Ngôn ngữ / stack | Python + `uv`, FastAPI/Pydantic, SQLAlchemy 2 Core + psycopg 3, Alembic, TimescaleDB; React 18 + TS + Vite, i18next tiếng Việt, theme CutlotDesk, `lightweight-charts@4.2.1` |
 | Cấu trúc | Monorepo: `backend/`, `binance_gateway/`, `frontend/`, `contracts/`, `ops/`, `deploy/` |
-| Contract | Pydantic là nguồn sự thật → `contracts/openapi.json` → type TS |
-| Git | Push `develop`. Không tạo PR nếu chưa được yêu cầu |
 | Tiền tố | Package `crypto_trading`, biến môi trường `CT_` (DEC-10) |
 
 ## Lệnh kiểm tra nhanh
@@ -52,4 +51,4 @@ cd binance_gateway && uv sync && uv run pytest -q && uv run ruff check .
 cd frontend && npm install && npm run check && npm run build
 ```
 
-Kết quả lần cuối (2026-12-23): backend 1886 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 107 passed, frontend 193 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-23): backend 1967 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 107 passed, frontend 206 passed + build đạt, ruff sạch.

@@ -8,6 +8,7 @@ import { EntryBlocks } from "../components/overview/EntryBlocks";
 import { MarketViewCard } from "../components/overview/MarketViewCard";
 import { NewsCard } from "../components/overview/NewsCard";
 import { SourcesCard } from "../components/overview/SourcesCard";
+import { StrategyCard } from "../components/overview/StrategyCard";
 import { Badge, type BadgeTone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -143,6 +144,7 @@ export function OverviewPage({
             <SourcesCard sources={s.official_sources} />
           </div>
           <MarketViewCard />
+          <StrategyCard />
           <CalendarCard />
           <NewsCard />
           <ControlPanel state={s.safety} onChanged={refresh} />

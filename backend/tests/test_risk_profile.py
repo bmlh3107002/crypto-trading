@@ -12,12 +12,12 @@ from pydantic import ValidationError
 from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
 
-from crypto_trading.analysts import technical
 from crypto_trading.api import risk as risk_api
 from crypto_trading.api.app import create_app
 from crypto_trading.common.enums import BinanceEnv, Side
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
 from crypto_trading.contracts.risk_profile import RiskProfile, RiskSettings
+from crypto_trading.contracts.strategy import StrategyResult
 from crypto_trading.risk import policy
 from crypto_trading.risk.sizing import Refusal
 from crypto_trading.storage.repository import StaleStateError
@@ -26,7 +26,7 @@ from crypto_trading.storage.schema import risk_profiles
 from tests.conftest import T0
 from tests.test_auth import HASH, PASSWORD, URL, Clock
 from tests.test_market_facts import rules as real_rules
-from tests.test_market_view import NOW, result
+from tests.test_market_view import NOW
 
 GOOD = {"paper_capital": "1000", "risk_percent": "2", "max_leverage": 30}
 
@@ -41,7 +41,7 @@ def settings(**over) -> RiskSettings:
 def test_policy_is_what_the_user_approved():
     c = policy.COSTS
     assert (c.taker_fee, c.entry_slippage, c.stop_slippage, c.funding) == (
-        D("0.0005"), D("0.0002"), D("0.001"), D("0.0003"))
+        D("0.0005"), D("0.0002"), D("0.001"), D("0.001"))
     assert (policy.MAX_RISK_PERCENT, policy.MAX_OPEN_RISK_PERCENT, policy.DAILY_LOSS_PERCENT,
             policy.WEEKLY_LOSS_PERCENT, policy.MAX_LEVERAGE) == (2, 2, 5, 10, 30)
 
@@ -161,11 +161,11 @@ def test_without_a_profile_nothing_is_made_up(client):  # 5-C15
     v = client.get("/api/risk").json()
     assert (v["profile"], v["history"], v["examples"]) == (None, [], [])
     assert v["limits"] == {
-        "policy_version": "risk-policy-1", "max_leverage": 30, "max_risk_percent": "2",
+        "policy_version": "risk-policy-2", "max_leverage": 30, "max_risk_percent": "2",
         "max_open_risk_percent": "2", "daily_loss_percent": "5", "weekly_loss_percent": "10",
         "liquidation_buffer": "1.5", "costs": {
             "taker_fee": "0.0005", "entry_slippage": "0.0002", "stop_slippage": "0.001",
-            "funding": "0.0003"}}
+            "funding": "0.001"}}
 
 
 def test_every_save_needs_the_password_again(client, repo, clock):  # 5-C16
@@ -248,7 +248,7 @@ class Jobs:
         self.rows = by_symbol
 
     def last_result(self, job_type, version, symbol):
-        assert (job_type, version) == (technical.ANALYST, technical.VERSION)
+        assert (job_type, version) == ("STRATEGY", "breakout-1")
         return self.rows.get(symbol)
 
 
@@ -261,22 +261,27 @@ class Rules:
         return (self.rows[symbol], T0) if symbol in self.rows else None
 
 
-ANALYSIS = result(technical.ANALYST, features={"close": 40000.0, "atr14": 200.0})
+H4_BAR = StrategyResult(
+    strategy="breakout-1", symbol="BTCUSDT", timeframe="4h", as_of=NOW - timedelta(minutes=5),
+    computed_at=NOW - timedelta(minutes=4), expires_at=NOW + timedelta(hours=4), status="HEALTHY",
+    close=D(40000), atr=D(200), channel_high=D(41000), channel_low=D(39000),
+).model_dump(mode="json")
 
 
 def example(side=Side.LONG, *, rules=None, now=NOW, **over):
     rules = {"BTCUSDT": real_rules()} if rules is None else rules
-    return risk_api.example(settings(**over), "BTCUSDT", side, Jobs(BTCUSDT=ANALYSIS),
+    return risk_api.example(settings(**over), "BTCUSDT", side, Jobs(BTCUSDT=H4_BAR),
                             Rules(**rules), now)
 
 
 def test_example_by_hand():
-    # Mua 40.000, SL 2 × 200 → 39.600. Lỗ 1 BTC = 499,3866 (tính tay ở test_sizing).
-    # Được lỗ 20 → 0,040 BTC, lỗ 19,975464.
+    # Mua 40.000, SL 2 × 200 → 39.600. Vào xấu nhất 40.008, ra xấu nhất 39.560,4. Lỗ 1 BTC =
+    # giá 447,6 + phí 0,0005 × 79.568,4 = 39,7842 + funding 0,001 × 40.008 = 40,008 → 527,3922.
+    # Được lỗ 20 → 0,037 BTC, lỗ 19,5135114.
     e = example()
     assert (e.missing, e.refused) == (None, None)
     assert (e.order.stop, e.order.qty, e.order.loss_at_stop, e.order.leverage) == (
-        39600, D("0.04"), D("19.975464"), 30)
+        39600, D("0.037"), D("19.5135114"), 30)
     s = example(Side.SHORT)
     assert (s.side, s.order.stop, s.order.side) == (Side.SHORT, 40400, Side.SHORT)
     assert example(max_leverage=5).order.leverage == 5
@@ -285,7 +290,7 @@ def test_example_by_hand():
 def test_example_says_when_the_capital_is_too_small():  # 5-C18
     e = example(paper_capital="10")
     assert e.order is None and e.refused.reason is Refusal.BUDGET_TOO_SMALL
-    assert e.refused.need == D("0.9987732")  # 0,002 BTC × 499,3866
+    assert e.refused.need == D("1.0547844")  # 0,002 BTC × 527,3922
 
 
 def test_example_without_fresh_data_shows_no_numbers():  # 5-C19

@@ -400,6 +400,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/strategy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Strategy */
+        get: operations["strategy_api_strategy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1367,8 +1384,8 @@ export interface components {
         };
         /**
          * RiskExample
-         * @description Một lệnh **giả định** ở giá đóng nến gần nhất. Đúng một trong ``missing``, ``refused``,
-         *     ``order`` có giá trị.
+         * @description Một lệnh **giả định** ở giá đóng nến H4 gần nhất, SL như chiến lược; không phải tín hiệu.
+         *     Đúng một trong ``missing``, ``refused``, ``order`` có giá trị.
          */
         RiskExample: {
             /** Missing */
@@ -1383,7 +1400,7 @@ export interface components {
         RiskLimits: {
             /** @default {
              *       "entry_slippage": "0.0002",
-             *       "funding": "0.0003",
+             *       "funding": "0.001",
              *       "stop_slippage": "0.001",
              *       "taker_fee": "0.0005"
              *     } */
@@ -1415,7 +1432,7 @@ export interface components {
             max_risk_percent: string;
             /**
              * Policy Version
-             * @default risk-policy-1
+             * @default risk-policy-2
              */
             policy_version: string;
             /**
@@ -1642,6 +1659,91 @@ export interface components {
             official_sources: components["schemas"]["OfficialSourceView"][];
             safety: components["schemas"]["SafetyState"];
         };
+        /** StrategyPair */
+        StrategyPair: {
+            /** Open */
+            open: boolean;
+            result: components["schemas"]["StrategyResult"] | null;
+            status: components["schemas"]["SourceStatus"];
+            /** Symbol */
+            symbol: string;
+        };
+        /**
+         * StrategyResult
+         * @description Kết quả xét một nến của một cặp, kể cả khi không có tín hiệu. Lưu ở ``job_log.result``.
+         */
+        StrategyResult: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Atr */
+            atr?: string | null;
+            /** Channel High */
+            channel_high?: string | null;
+            /** Channel Low */
+            channel_low?: string | null;
+            /** Close */
+            close?: string | null;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Input
+             * @default {}
+             */
+            input: {
+                [key: string]: unknown;
+            };
+            proposal?: components["schemas"]["TradeProposal"] | null;
+            /**
+             * Quality Flags
+             * @default []
+             */
+            quality_flags: string[];
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: string[];
+            signal?: components["schemas"]["Side"] | null;
+            status: components["schemas"]["SourceStatus"];
+            /** Strategy */
+            strategy: string;
+            /** Symbol */
+            symbol: string;
+            timeframe: components["schemas"]["Timeframe"];
+        };
+        /** StrategyView */
+        StrategyView: {
+            /** History */
+            history: components["schemas"]["TradeProposal"][];
+            /**
+             * History Days
+             * @default 14
+             */
+            history_days: number;
+            /** Pairs */
+            pairs: components["schemas"]["StrategyPair"][];
+            /**
+             * Strategy
+             * @default breakout-1
+             */
+            strategy: string;
+            /**
+             * Validated
+             * @default false
+             */
+            validated: boolean;
+        };
         /** SwingOut */
         SwingOut: {
             /**
@@ -1793,6 +1895,41 @@ export interface components {
          * @enum {string}
          */
         Timeframe: "1h" | "4h" | "1d";
+        /** TradeProposal */
+        TradeProposal: {
+            /** Atr */
+            atr: string;
+            /**
+             * Bar Close
+             * Format: date-time
+             */
+            bar_close: string;
+            /** Close */
+            close: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Level */
+            level: string;
+            /** Max Drift */
+            max_drift: string;
+            /** Proposal Id */
+            proposal_id: string;
+            side: components["schemas"]["Side"];
+            /** Stop */
+            stop: string;
+            /** Strategy */
+            strategy: string;
+            /** Symbol */
+            symbol: string;
+        };
         /**
          * TradingMode
          * @description Chế độ chạy. ``LIVE`` khóa mặc định; ``SHADOW`` / ``LIVE`` bị chặn khi dữ liệu là SAMPLE.
@@ -2510,6 +2647,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Status"];
+                };
+            };
+        };
+    };
+    strategy_api_strategy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrategyView"];
                 };
             };
         };

@@ -138,7 +138,7 @@ const vi = {
     noneIn24h: "không có",
     knownAt: "Lúc biết",
     event: "Sự kiện",
-    jobType: { TECHNICAL: "Phân tích kỹ thuật", REGIME: "Trạng thái thị trường", EVENT: "Sự kiện", POSITIONING: "Vị thế", NEWS: "Tin Fed" },
+    jobType: { TECHNICAL: "Phân tích kỹ thuật", REGIME: "Trạng thái thị trường", EVENT: "Sự kiện", POSITIONING: "Vị thế", NEWS: "Tin Fed", STRATEGY: "Chiến lược v1" },
     part: {
       FUNDING_RATE: "Funding",
       FUNDING_MARK_PRICE: "Mark price lúc thu funding",
@@ -343,6 +343,35 @@ const vi = {
       NEWS_TIME_UNKNOWN: "có tin không ghi giờ đăng",
       NEWS_TRUNCATED: "quá nhiều tin, chỉ nêu 30 tin mới nhất",
     },
+  },
+  strategy: {
+    title: "Chiến lược v1 (đang thử)",
+    desc: "Xét mỗi khi nến 4 giờ đóng: vượt đỉnh hoặc thủng đáy của 20 nến trước là có tín hiệu. Chưa kiểm chứng có lãi hay không, bot chưa đặt lệnh theo tín hiệu này, và đây không phải lời khuyên mua bán.",
+    loadError: "Không tải được kết quả chiến lược. Coi như CHƯA XÉT được cặp nào.",
+    none: "Không có tín hiệu",
+    signal: { LONG: "Tín hiệu mua", SHORT: "Tín hiệu bán" },
+    signalOver: { LONG: "Tín hiệu mua, đã hết hạn", SHORT: "Tín hiệu bán, đã hết hạn" },
+    unknown: "CHƯA XÉT ĐƯỢC",
+    reason: {
+      MISSING: "Chưa xét nến 4 giờ nào. Đây là chưa biết, không phải là không có tín hiệu.",
+      STALE: "Kết quả đã cũ: chưa có nến 4 giờ mới. Đây là chưa biết, không phải là không có tín hiệu.",
+      bad: "Nến 4 giờ không dùng được: {{list}}. Đây là chưa biết, không phải là không có tín hiệu.",
+    },
+    close: "Giá đóng nến 4 giờ",
+    closeAt: "lúc {{at}}",
+    high: "Đỉnh 20 nến trước",
+    highNote: "nến đóng cao hơn thì báo mua",
+    low: "Đáy 20 nến trước",
+    lowNote: "nến đóng thấp hơn thì báo bán",
+    stop: "SL đề xuất",
+    until: "Hạn vào lệnh",
+    untilNote: "giá không lệch quá {{drift}} so với giá đóng",
+    late: "Bot biết nến này khi đã quá 60 phút nên không có đề xuất.",
+    odd: "Nến có điểm bất thường: {{list}}.",
+    historyTitle: "Tín hiệu {{days}} ngày qua",
+    historyNote: "Mỗi nến vượt đỉnh hoặc thủng đáy là một dòng. Khi đã có lệnh, bot sẽ bỏ qua các tín hiệu sau.",
+    historyEmpty: "Chưa có tín hiệu nào.",
+    col: { at: "Nến đóng lúc", symbol: "Cặp", side: "Chiều", close: "Giá đóng", stop: "SL đề xuất" },
   },
   marketView: {
     title: "Nhận định thị trường",
@@ -676,7 +705,7 @@ const vi = {
     },
     exampleTitle: "Thử với giá hiện tại",
     exampleDesc:
-      "Lệnh giả định ở giá đóng nến gần nhất, SL cách {{atr}} lần biên độ giá trung bình mỗi giờ. Tiền tính bằng USDT. Chỉ để xem vốn có đủ không, không phải gợi ý mua hay bán.",
+      "Lệnh giả định ở giá đóng nến 4 giờ gần nhất, SL như chiến lược v1: cách {{atr}} lần biên độ trung bình một nến 4 giờ. Tiền tính bằng USDT. Chỉ để xem vốn có đủ không, không phải gợi ý mua hay bán.",
     col: {
       symbol: "Cặp",
       side: "Chiều",
@@ -694,7 +723,7 @@ const vi = {
     noExample: "Chưa tính được",
     refused: "Không đặt được",
     missing: {
-      NO_ANALYSIS: "Chưa có giá và biên độ giá mới.",
+      NO_ANALYSIS: "Chưa có nến mới để tính.",
       NO_RULES: "Chưa đọc được quy định khối lượng của sàn.",
     },
     refusal: {

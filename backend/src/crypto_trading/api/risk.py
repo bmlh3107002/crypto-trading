@@ -14,13 +14,12 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, StrictInt
 
-from crypto_trading.analysts import technical
 from crypto_trading.common.enums import AuditOutcome, BinanceEnv, Side, SourceStatus
 from crypto_trading.common.time import Clock
 from crypto_trading.config.margin_tables import WEB_TABLES
-from crypto_trading.contracts.analyst import AnalystOutput
 from crypto_trading.contracts.records import AuditEntry
 from crypto_trading.contracts.risk_profile import RiskProfile, RiskSettings
+from crypto_trading.contracts.strategy import StrategyResult
 from crypto_trading.ingestion.candle_feed import SYMBOLS
 from crypto_trading.risk import policy
 from crypto_trading.risk.sizing import (
@@ -35,11 +34,9 @@ from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.market_facts import RulesStore
 from crypto_trading.storage.repository import SqlRepository, StaleStateError
 from crypto_trading.storage.risk_profile import RiskProfileStore
+from crypto_trading.strategy.breakout import JOB, STOP_ATR, STRATEGY
 
 log = logging.getLogger("crypto_trading.risk")
-
-#: SL của ví dụ, theo số lần ATR14 H1. Chỉ để minh họa, không phải luật của chiến lược.
-EXAMPLE_STOP_ATR = 2
 
 
 class SaveRisk(RiskSettings):
@@ -59,8 +56,8 @@ class RiskLimits(BaseModel):
 
 
 class RiskExample(BaseModel):
-    """Một lệnh **giả định** ở giá đóng nến gần nhất. Đúng một trong ``missing``, ``refused``,
-    ``order`` có giá trị."""
+    """Một lệnh **giả định** ở giá đóng nến H4 gần nhất, SL như chiến lược; không phải tín hiệu.
+    Đúng một trong ``missing``, ``refused``, ``order`` có giá trị."""
     symbol: str
     side: Side
     missing: Literal["NO_ANALYSIS", "NO_RULES"] | None = None
@@ -73,24 +70,23 @@ class RiskView(BaseModel):
     profile: RiskProfile | None
     history: list[RiskProfile]
     limits: RiskLimits
-    example_stop_atr: int = EXAMPLE_STOP_ATR
+    example_stop_atr: int = int(STOP_ATR)
     examples: list[RiskExample]
 
 
 def example(p: RiskSettings, symbol: str, side: Side, jobs: JobLogStore, rules: RulesStore,
             now: datetime) -> RiskExample:
     base = {"symbol": symbol, "side": side}
-    raw = jobs.last_result(technical.ANALYST, technical.VERSION, symbol)
-    t = AnalystOutput.model_validate(raw) if raw else None
+    raw = jobs.last_result(JOB, STRATEGY, symbol)
+    t = StrategyResult.model_validate(raw) if raw else None
     if t is None or t.status_at(now) is not SourceStatus.HEALTHY:
         return RiskExample(**base, missing="NO_ANALYSIS")
     found = rules.last(BinanceEnv.MAINNET, symbol)
     if found is None:
         return RiskExample(**base, missing="NO_RULES")
-    price, atr = (Decimal(str(t.features[k])) for k in ("close", "atr14"))
     got = size_order(
-        side=side, entry=price, risk_budget=p.risk_budget, available=p.paper_capital,
-        stop=stop_on_tick(side, price - side.sign * EXAMPLE_STOP_ATR * atr, found[0].tick_size),
+        side=side, entry=t.close, risk_budget=p.risk_budget, available=p.paper_capital,
+        stop=stop_on_tick(side, t.close - side.sign * STOP_ATR * t.atr, found[0].tick_size),
         max_leverage=p.max_leverage, costs=policy.COSTS, rules=found[0], table=WEB_TABLES[symbol])
     return RiskExample(**base, **{"order" if isinstance(got, SizedOrder) else "refused": got})
 

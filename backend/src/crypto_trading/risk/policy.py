@@ -8,12 +8,13 @@ from decimal import Decimal
 
 from crypto_trading.risk.sizing import Costs
 
-VERSION = "risk-policy-1"
+VERSION = "risk-policy-2"
 
-#: DEC-38 (người dùng duyệt 2026-12-23). Trượt giá là giả định, hiệu chỉnh khi có lệnh Testnet
-#: (GĐ9).
+#: DEC-38, DEC-43 (người dùng duyệt 2026-12-23). Trượt giá là giả định, hiệu chỉnh khi có lệnh
+#: Testnet (GĐ9). Funding 0,10 %: lệnh của chiến lược v1 giữ nhiều ngày, đo 2 năm trả nhiều nhất
+#: chừng đó trước khi SL qua giá vào.
 COSTS = Costs(taker_fee=Decimal("0.0005"), entry_slippage=Decimal("0.0002"),
-              stop_slippage=Decimal("0.001"), funding=Decimal("0.0003"))
+              stop_slippage=Decimal("0.001"), funding=Decimal("0.001"))
 
 # Phần trăm vốn (DEC-05, DEC-36).
 MAX_RISK_PERCENT = Decimal(2)

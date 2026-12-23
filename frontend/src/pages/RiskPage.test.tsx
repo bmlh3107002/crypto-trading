@@ -49,7 +49,7 @@ function view(p: RiskProfile | null, over: Partial<RiskView> = {}): RiskView {
       daily_loss_percent: "5",
       weekly_loss_percent: "10",
       liquidation_buffer: "1.5",
-      costs: { taker_fee: "0.0005", entry_slippage: "0.0002", stop_slippage: "0.001", funding: "0.0003" },
+      costs: { taker_fee: "0.0005", entry_slippage: "0.0002", stop_slippage: "0.001", funding: "0.001" },
     },
     ...over,
   };
@@ -311,7 +311,7 @@ describe("ví dụ", () => {
     server([view(profile(), { examples: [e] })]);
     render(<RiskPage />);
     const r = await screen.findByRole("row", { name: /ETHUSDT Mua/ });
-    expect(r).toHaveTextContent("Chưa tính được Chưa có giá và biên độ giá mới.");
+    expect(r).toHaveTextContent("Chưa tính được Chưa có nến mới để tính.");
     expect(r.textContent).not.toMatch(/\d/);
   });
 
@@ -335,7 +335,7 @@ it("hiện luật cứng và bốn mức chi phí, không sửa được", async
     ["Phí mỗi chiều", "0,05 %"],
     ["Trượt giá lúc vào", "0,02 %"],
     ["Trượt giá khi chạm SL", "0,10 %"],
-    ["Funding dự phòng", "0,03 %"],
+    ["Funding dự phòng", "0,10 %"],
   ]) {
     expect(screen.getByText(label).nextElementSibling).toHaveTextContent(value);
   }

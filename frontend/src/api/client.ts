@@ -19,6 +19,7 @@ export type PositioningView = components["schemas"]["PositioningView"];
 export type FedNewsView = components["schemas"]["FedNewsView"];
 export type FedNewsOut = components["schemas"]["FedNewsOut"];
 export type MarketView = components["schemas"]["MarketView"];
+export type StrategyView = components["schemas"]["StrategyView"];
 export type RiskView = components["schemas"]["RiskView"];
 export type RiskProfile = components["schemas"]["RiskProfile"];
 export type RiskExample = components["schemas"]["RiskExample"];
@@ -114,6 +115,7 @@ export const api = {
   positioning: (symbol: string) => request<PositioningOut>(`/api/market/positioning?symbol=${symbol}`),
   technical: (symbol: string) => request<TechnicalView>(`/api/analysis/technical?symbol=${symbol}`),
   marketViews: () => request<MarketView[]>("/api/market-views"),
+  strategy: () => request<StrategyView>("/api/strategy"),
   events: () => request<EventView>("/api/analysis/events"),
   fedNews: () => request<FedNewsView>("/api/analysis/news"),
   positions: (symbol: string) => request<PositioningView>(`/api/analysis/positioning?symbol=${symbol}`),

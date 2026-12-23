@@ -12,15 +12,15 @@
 | DEC-35 | Khoảng cách tới giá thanh lý phải **≥ 1,5 lần** khoảng cách tới SL (người dùng 2026-12-23) | Đã chốt |
 | DEC-36 | Tổng rủi ro đang mở của **cả BTC và ETH cộng lại ≤ 2 % vốn** (người dùng 2026-12-23). Lý do: tương quan 24 giờ 0,84; 76 ngày BTC chạy mạnh nhất thì ETH đi cùng chiều cả 76 ngày | Đã chốt, làm ở bước 5 |
 | DEC-37 | Tài khoản dùng chế độ vị thế **một chiều**: mỗi cặp chỉ mua hoặc chỉ bán (người dùng 2026-12-23) | Đã chốt |
-| DEC-38 | Chi phí dùng để tính khối lượng, trên giá trị lệnh (người dùng 2026-12-23): phí **0,05 %** mỗi chiều (biểu phí tài khoản thường), trượt giá lúc vào **0,02 %**, trượt giá khi chạm SL **0,10 %** (cả hai là giả định), funding dự phòng **0,03 %** (ba kỳ ở mức 0,01 %). Nằm trong code, **không sửa được trên giao diện**: hạ một con số là lệnh lớn lên. Hiệu chỉnh khi có lệnh Testnet (GĐ9) | Đã chốt |
+| DEC-38 | Chi phí dùng để tính khối lượng, trên giá trị lệnh (người dùng 2026-12-23): phí **0,05 %** mỗi chiều (biểu phí tài khoản thường), trượt giá lúc vào **0,02 %**, trượt giá khi chạm SL **0,10 %** (cả hai là giả định), funding dự phòng ~~0,03 %~~ **0,10 %** (DEC-43). Nằm trong code, **không sửa được trên giao diện**: hạ một con số là lệnh lớn lên. Hiệu chỉnh khi có lệnh Testnet (GĐ9) | Đã chốt |
 | DEC-39 | Trần đòn bẩy trên giao diện: từ x1 tới **x30**. DEC-04 cho người dùng chỉnh nhưng không nói có được quá x30 không; mọi số đo tới nay chỉ tới x30 nên mặc định chặn ở đó | Mặc định an toàn; người dùng muốn cao hơn thì xét lại |
-| DEC-40 | Tín hiệu vào lệnh dùng nến **H4**; H1 vẫn là khung chính của các bản phân tích (DEC-03) | **Đề xuất, chờ duyệt** |
-| DEC-41 | Chiến lược v1 `breakout-1`: vào khi phá đỉnh / đáy 20 nến H4, SL 2 ATR, dời SL theo 10 nến, không chốt lời cố định | **Đề xuất, chờ duyệt** |
-| DEC-42 | Một lệnh một lúc cho cả hai cặp; cùng lúc thì chọn ETH | **Đề xuất, chờ duyệt** |
-| DEC-43 | Funding dự phòng 0,10 % cho chiến lược v1 (DEC-38 đang là 0,03 %) | **Đề xuất, chờ duyệt** |
-| DEC-44 | Năm điều kiện đạt ở GĐ6, viết trước khi xem lời lỗ | **Đề xuất, chờ duyệt** |
+| DEC-40 | Tín hiệu vào lệnh dùng nến **H4**; H1 vẫn là khung chính của các bản phân tích (DEC-03) | Đã chốt |
+| DEC-41 | Chiến lược v1 `breakout-1`: vào khi phá đỉnh / đáy 20 nến H4, SL 2 ATR, dời SL theo 10 nến, không chốt lời cố định; đánh cả hai chiều | Đã chốt |
+| DEC-42 | Một lệnh một lúc cho cả hai cặp; cùng lúc thì chọn ETH | Đã chốt, làm ở bước 6 |
+| DEC-43 | Funding dự phòng **0,10 %** thay cho 0,03 % của DEC-38, vì lệnh thường giữ 2 ngày, có khi 2 tuần. Áp dụng chung vì hiện chỉ có một chiến lược | Đã chốt (`risk-policy-2`) |
+| DEC-44 | Năm điều kiện đạt ở GĐ6, viết trước khi xem lời lỗ. Không đạt thì bỏ v1, không chỉnh số chạy lại | Đã chốt |
 
-**Chờ chốt:** DEC-40..44, chi tiết ở [`../thiet-ke/12-chien-luoc-v1.md`](../thiet-ke/12-chien-luoc-v1.md).
+DEC-40..44: người dùng duyệt 2026-12-23 (*"Duyệt, làm bước 4"*), chi tiết ở [`../thiet-ke/12-chien-luoc-v1.md`](../thiet-ke/12-chien-luoc-v1.md).
 
 ## Việc
 
@@ -31,8 +31,8 @@
 | RSK-03 | Chọn đòn bẩy (DEC-34, DEC-35), kiểm số dư | `[x]` | như trên |
 | RPF-01 | Hồ sơ rủi ro có phiên bản: vốn giả lập, % rủi ro (≤ 2 %), trần đòn bẩy. Chi phí và ngưỡng cứng ở `risk/policy.py` | `[x]` | `contracts/risk_profile.py`, `storage/risk_profile.py`, bảng chỉ-thêm `risk_profiles` (migration 0012) |
 | RPF-02 | API + trang Rủi ro; **mọi** lần lưu phải nhập lại mật khẩu (DEC-07 chỉ bắt buộc với đòn bẩy) | `[x]` | `api/risk.py`, `pages/RiskPage.tsx` |
-| STR-01 | Văn bản chiến lược v1, người dùng duyệt | `[!]` | Bản nháp: `docs/thiet-ke/12-chien-luoc-v1.md`. Mọi ngưỡng viết ra **trước** khi backtest ở GĐ6 |
-| STR-02 | Contract đề xuất lệnh, sinh từ chiến lược, chống trùng | `[ ]` | |
+| STR-01 | Văn bản chiến lược v1, người dùng duyệt | `[x]` | `docs/thiet-ke/12-chien-luoc-v1.md`, duyệt 2026-12-23. Mọi ngưỡng viết ra **trước** khi backtest ở GĐ6 |
+| STR-02 | Contract đề xuất lệnh, sinh từ chiến lược, chống trùng | `[x]` | `contracts/strategy.py`, `strategy/breakout.py` (job `STRATEGY`), `api/strategy.py`, thẻ `StrategyCard.tsx` ở Tổng quan |
 | LED-01 | Sổ rủi ro: giữ chỗ, trả lại, tổng ≤ 2 % (DEC-36), khôi phục sau khi máy sập | `[ ]` | |
 | LED-02 | Dừng khi lỗ ngày 5 %, tuần 10 % (DEC-05) | `[ ]` | |
 | RSK-04 | Cổng duyệt: Safety, cổng chặn, nhận định còn hạn, khối lượng, sổ rủi ro; lưu nguyên nhận định cùng quyết định | `[ ]` | |
@@ -60,6 +60,14 @@
 | 5-C17 | Lưu xong nhưng mất mạng hoặc không ghi được nhật ký chung | Không báo sai là "chưa lưu"; bảng phiên bản cho thấy sự thật | `[x]` như trên |
 | 5-C18 | Vốn không đủ cho lệnh nhỏ nhất của sàn | Trang nêu số vốn cần, làm tròn lên | `[x]` như trên |
 | 5-C19 | Không có giá mới hoặc bộ lọc sàn | Ví dụ ghi "chưa tính được", không có con số nào | `[x]` như trên |
+| 5-C20 | Nến chạm đỉnh / đáy nhưng giá đóng không vượt, hoặc bằng đúng | Không phải tín hiệu | `[x]` `tests/test_strategy.py` |
+| 5-C21 | Bot biết nến khi đã quá 60 phút (máy tắt, mất mạng) | Ghi là có tín hiệu nhưng **không** tạo đề xuất | `[x]` như trên |
+| 5-C22 | Trong 60 phút, giá quay vào trong kênh hoặc chạy quá 0,5 ATR | Đề xuất trả lời "không được vào" kèm lý do | `[x]` như trên. Nối vào cổng duyệt: bước 6 |
+| 5-C23 | Thiếu nến H4, nến đứng giá, chưa đủ 500 nến | Không có tín hiệu, không có con số; trang ghi "chưa xét được" | `[x]` như trên |
+| 5-C24 | Đề xuất tự mâu thuẫn (SL sai chiều, giá đóng chưa vượt, sai mã) | Không tạo được | `[x]` như trên |
+| 5-C25 | Job chạy lại, máy khởi động lại, hoặc sàn sửa nến | Một nến một mã đề xuất, giữ bản đầu tiên | `[x]` như trên |
+| 5-C26 | Dời SL | Không bao giờ nới; thiếu nến thì giữ nguyên | `[x]` như trên. Người gọi: GĐ8 |
+| 5-C27 | Đề xuất hết hạn, kết quả đã cũ, đồng hồ máy bị lùi, mất kết nối | Trang không hiện như tín hiệu còn dùng được | `[x]` như trên, `StrategyCard.test.tsx` |
 
 Case của các bước sau thêm khi làm tới.
 
@@ -72,7 +80,17 @@ Case của các bước sau thêm khi làm tới.
 
 ## Nhật ký
 
-### 2026-12-23 — Bước 3: bản nháp chiến lược v1, chờ duyệt
+### 2026-12-23 — Bước 4: đề xuất lệnh từ chiến lược v1
+
+- **Phạm vi:** mỗi khi nến H4 đóng, bot xét luật và tạo đề xuất (chiều, SL, khoảng giá được vào, hạn 60 phút). Khối lượng, cổng chặn, nhận định, một lệnh một lúc: bước 5, 6. Không gửi lệnh nào.
+- **Trang Tổng quan** có thẻ "Chiến lược v1 (đang thử)": tín hiệu hiện tại và 14 ngày qua, ghi rõ chưa kiểm chứng.
+- **Trang Rủi ro:** ví dụ nay dùng nến H4 và SL như chiến lược v1 thay cho H1; funding dự phòng 0,10 %.
+- **Nến thật:** 7.774 cửa sổ 500 nến H4 (hai cặp) khớp cách tính viết riêng, sai 0; đường dời SL của 265 lệnh nối tiếp cũng khớp. Chỉ in số đếm, **không tính lời lỗ**.
+- **Sàn sửa nến:** đề xuất giữ cùng mã và giữ bản tạo đầu tiên. Quyết định duyệt ở bước 6 phải duy nhất theo mã này.
+- **Mới bật máy:** chưa có kết quả cho tới khi một nến H4 đóng, chậm nhất 4 giờ. Trang ghi "chưa xét được", không ghi "không có tín hiệu".
+- **Kiểm:** 81 test backend, 13 test giao diện cho phần này. Đột biến: backend 83/83, giao diện 29/29 (lần đầu lọt 2 và 2, đã thêm test).
+
+### 2026-12-23 — Bước 3: văn bản chiến lược v1 (duyệt cùng ngày)
 
 - **Chưa có code.** Khi đo chỉ xem số tín hiệu, thời gian giữ, chi phí; **không tính lời lỗ của luật**, để GĐ6 còn là lần kiểm đầu tiên.
 - **H1 tốn phí gần gấp đôi H4** cho cùng mức rủi ro (BTC 0,21 R so với 0,12 R mỗi lệnh), nên đề xuất H4.
