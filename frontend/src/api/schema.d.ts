@@ -347,6 +347,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_api_risk_get"];
+        put?: never;
+        /** Save */
+        post: operations["save_api_risk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/safety": {
         parameters: {
             query?: never;
@@ -585,6 +603,20 @@ export interface components {
             host_state: "OK" | "WARN" | "UNKNOWN";
             /** Max Server Skew Ms */
             max_server_skew_ms: number;
+        };
+        /**
+         * Costs
+         * @description Tỉ lệ trên giá trị lệnh. Không có mặc định: bên gọi phải nói rõ dùng số nào.
+         */
+        Costs: {
+            /** Entry Slippage */
+            entry_slippage: string;
+            /** Funding */
+            funding: string;
+            /** Stop Slippage */
+            stop_slippage: string;
+            /** Taker Fee */
+            taker_fee: string;
         };
         /** DiskView */
         DiskView: {
@@ -1245,6 +1277,17 @@ export interface components {
             /** Spread Bps */
             spread_bps: string;
         };
+        /**
+         * Refusal
+         * @enum {string}
+         */
+        Refusal: "SYMBOL_BLOCKED" | "FILTERS_CONFLICT" | "STOP_WRONG_SIDE" | "STOP_OFF_TICK" | "PRICE_OUT_OF_RANGE" | "BUDGET_TOO_SMALL" | "ORDER_TOO_LARGE" | "STOP_TOO_FAR" | "MARGIN_TOO_SMALL";
+        /** Refused */
+        Refused: {
+            /** Need */
+            need?: string | null;
+            reason: components["schemas"]["Refusal"];
+        };
         /** RegimeFeatures */
         RegimeFeatures: {
             /** Adx14 */
@@ -1321,6 +1364,97 @@ export interface components {
             timeframe: components["schemas"]["Timeframe"];
             /** Version */
             version: string;
+        };
+        /**
+         * RiskExample
+         * @description Một lệnh **giả định** ở giá đóng nến gần nhất. Đúng một trong ``missing``, ``refused``,
+         *     ``order`` có giá trị.
+         */
+        RiskExample: {
+            /** Missing */
+            missing?: ("NO_ANALYSIS" | "NO_RULES") | null;
+            order?: components["schemas"]["SizedOrder"] | null;
+            refused?: components["schemas"]["Refused"] | null;
+            side: components["schemas"]["Side"];
+            /** Symbol */
+            symbol: string;
+        };
+        /** RiskLimits */
+        RiskLimits: {
+            /** @default {
+             *       "entry_slippage": "0.0002",
+             *       "funding": "0.0003",
+             *       "stop_slippage": "0.001",
+             *       "taker_fee": "0.0005"
+             *     } */
+            costs: components["schemas"]["Costs"];
+            /**
+             * Daily Loss Percent
+             * @default 5
+             */
+            daily_loss_percent: string;
+            /**
+             * Liquidation Buffer
+             * @default 1.5
+             */
+            liquidation_buffer: string;
+            /**
+             * Max Leverage
+             * @default 30
+             */
+            max_leverage: number;
+            /**
+             * Max Open Risk Percent
+             * @default 2
+             */
+            max_open_risk_percent: string;
+            /**
+             * Max Risk Percent
+             * @default 2
+             */
+            max_risk_percent: string;
+            /**
+             * Policy Version
+             * @default risk-policy-1
+             */
+            policy_version: string;
+            /**
+             * Weekly Loss Percent
+             * @default 10
+             */
+            weekly_loss_percent: string;
+        };
+        /** RiskProfile */
+        RiskProfile: {
+            /** Actor */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Max Leverage */
+            max_leverage: number;
+            /** Paper Capital */
+            paper_capital: string;
+            /** Risk Percent */
+            risk_percent: string;
+            /** Version */
+            version: number;
+        };
+        /** RiskView */
+        RiskView: {
+            /**
+             * Example Stop Atr
+             * @default 2
+             */
+            example_stop_atr: number;
+            /** Examples */
+            examples: components["schemas"]["RiskExample"][];
+            /** History */
+            history: components["schemas"]["RiskProfile"][];
+            limits: components["schemas"]["RiskLimits"];
+            profile: components["schemas"]["RiskProfile"] | null;
         };
         /**
          * RulesOut
@@ -1410,6 +1544,45 @@ export interface components {
             /** History */
             history: components["schemas"]["SafetyTransition"][];
             state: components["schemas"]["SafetyState"];
+        };
+        /** SaveRisk */
+        SaveRisk: {
+            /** After */
+            after: number;
+            /** Max Leverage */
+            max_leverage: number;
+            /** Paper Capital */
+            paper_capital: number | string;
+            /** Risk Percent */
+            risk_percent: number | string;
+        };
+        /**
+         * Side
+         * @description Chiều vị thế. Chế độ một chiều (DEC-37): mỗi cặp chỉ có một trong hai.
+         * @enum {string}
+         */
+        Side: "LONG" | "SHORT";
+        /** SizedOrder */
+        SizedOrder: {
+            /** Entry */
+            entry: string;
+            /** Leverage */
+            leverage: number;
+            /** Liquidation */
+            liquidation: string | null;
+            /** Loss At Stop */
+            loss_at_stop: string;
+            /** Margin */
+            margin: string;
+            /** Notional */
+            notional: string;
+            /** Qty */
+            qty: string;
+            side: components["schemas"]["Side"];
+            /** Stop */
+            stop: string;
+            /** Symbol */
+            symbol: string;
         };
         /**
          * SourceStatus
@@ -2211,6 +2384,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrchestratorView"];
+                };
+            };
+        };
+    };
+    get_api_risk_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiskView"];
+                };
+            };
+        };
+    };
+    save_api_risk_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRisk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiskView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

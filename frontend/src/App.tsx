@@ -12,6 +12,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { MarketPage } from "./pages/MarketPage";
 import { OrchestratorPage } from "./pages/OrchestratorPage";
 import { OverviewPage } from "./pages/OverviewPage";
+import { RiskPage } from "./pages/RiskPage";
 
 export default function App() {
   const { t } = useTranslation();
@@ -67,6 +68,7 @@ function AuthedApp({ onLogout }: { onLogout: () => void }) {
         />
         <main>
           {page === "market" && <MarketPage status={status.data} theme={theme} />}
+          {page === "risk" && <RiskPage />}
           {page === "orchestrator" && <OrchestratorPage />}
           {page === "overview" && <OverviewPage status={status} safety={safety} refresh={refresh} />}
         </main>

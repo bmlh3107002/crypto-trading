@@ -336,6 +336,14 @@
   padding-left: 0;
 }
 
+/* Câu dài trong bảng cuộn ngang: xuống dòng trong phần đang nhìn thấy. */
+.table__note {
+  display: block;
+  max-width: min(520px, 38vw);
+  margin-top: 4px;
+  white-space: normal;
+}
+
 /* Key-value list */
 .kv {
   display: grid;
@@ -898,4 +906,25 @@
 }
 .orchestrator-state dd {
   margin: 6px 0 0;
+}
+
+/* ---------- Hồ sơ rủi ro (RPF-02) ---------- */
+.risk-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.risk-form .control-actions {
+  grid-column: 1 / -1;
+}
+.banner + .risk-form,
+.live-strip + .banner,
+.banner + .field {
+  margin-top: 12px;
+}
+@media (max-width: 720px) {
+  .risk-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

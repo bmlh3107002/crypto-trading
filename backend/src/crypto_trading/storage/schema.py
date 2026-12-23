@@ -66,6 +66,7 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "entry_block_log",
     "event_log",
     "job_log",
+    "risk_profiles",
 )
 
 
@@ -373,3 +374,18 @@ Index("uq_job_log_end", job_log.c.job_id, job_log.c.attempt, unique=True,
 Index("uq_job_log_final", job_log.c.job_id, unique=True,
       postgresql_where=text("state IN ('SUCCEEDED', 'DEAD')"),
       sqlite_where=text("state IN ('SUCCEEDED', 'DEAD')"))
+
+# --- Hồ sơ rủi ro (RPF-01) -----------------------------------------------------------------------
+# Giới hạn trên (2 %, x30) nằm ở contract: nới sau này không cần migration.
+risk_profiles = Table(
+    "risk_profiles",
+    metadata,
+    Column("version", Integer, primary_key=True, autoincrement=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("actor", String(64), nullable=False),
+    Column("paper_capital", Numeric(12, 2), nullable=False),
+    Column("risk_percent", Numeric(4, 2), nullable=False),
+    Column("max_leverage", Integer, nullable=False),
+    CheckConstraint("version >= 1 AND paper_capital > 0 AND risk_percent > 0 AND max_leverage >= 1",
+                    name="ck_risk_profiles_values"),
+)

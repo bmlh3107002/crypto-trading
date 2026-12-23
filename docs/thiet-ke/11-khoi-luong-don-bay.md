@@ -25,7 +25,7 @@ Công thức isolated, một chiều, của Binance ([trang hướng dẫn](http
 
 Bậc 1 của cả hai cặp (dưới 300.000 USDT): duy trì 0,40 %, tối đa x150. Chép từ [trang công khai](https://www.binance.com/en/futures/trading-parameters/perpetual/leverage-margin) ngày 2026-12-23 (trang ghi cập nhật 2025-08-19). API đọc bảng này cần khóa, nên bảng chép tay chỉ dùng cho giả lập và backtest; gửi lệnh thật phải đọc từ sàn (GĐ9). Khi nạp, bảng tự kiểm `cum` có liền mạch không để bắt số chép sai.
 
-Phí tài khoản thường ([biểu phí](https://www.binance.com/en/fee/futureFee), cùng ngày): maker 0,02 %, taker 0,05 %. `Costs` **không có số mặc định**; dùng số nào chốt ở bước 2.
+Phí tài khoản thường ([biểu phí](https://www.binance.com/en/fee/futureFee), cùng ngày): maker 0,02 %, taker 0,05 %. `Costs` **không có số mặc định**; mức đang dùng ở `risk/policy.py` (DEC-38), hồ sơ người dùng đặt ở `contracts/risk_profile.py`.
 
 ## Số đo dẫn tới quyết định
 

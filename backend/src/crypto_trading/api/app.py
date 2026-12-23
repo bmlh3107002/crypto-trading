@@ -25,6 +25,7 @@ from crypto_trading.api import market as market_api
 from crypto_trading.api import market_view as market_view_api
 from crypto_trading.api import official as official_api
 from crypto_trading.api import orchestrator as orchestrator_api
+from crypto_trading.api import risk as risk_api
 from crypto_trading.api import safety as safety_api
 from crypto_trading.auth.web import AuthService
 from crypto_trading.common.enums import (
@@ -60,11 +61,12 @@ from crypto_trading.storage.block_log import BlockLogStore
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.event_log import EventLogStore
 from crypto_trading.storage.job_log import JobLogStore
-from crypto_trading.storage.market_facts import SpreadStore
+from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
 from crypto_trading.storage.official import CalendarStore, NewsStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
+from crypto_trading.storage.risk_profile import RiskProfileStore
 from crypto_trading.storage.startup import StartupError
 
 SAFETY_POLICY = "safety-1"
@@ -272,6 +274,8 @@ def create_app(
     app.include_router(orchestrator_api.router(events, jobs, event_log, job_log, clock))
     app.include_router(analysis_api.router(job_log, NewsStore(repo), clock))
     app.include_router(market_view_api.router(job_log, clock))
+    app.include_router(risk_api.router(repo, RiskProfileStore(repo), job_log, RulesStore(repo),
+                                       auth, clock))
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,
                                          SpreadStore(repo), positioning, MetricStore(repo)))
     app.include_router(official_api.router(CalendarStore(repo), official, clock,

@@ -1,0 +1,139 @@
+"""API hồ sơ rủi ro (RPF-02).
+
+- Lưu phải vừa nhập lại mật khẩu (DEC-07), dùng một lần, kể cả khi chỉ đổi vốn hay % rủi ro.
+- Chỉ ảnh hưởng lệnh **mới**. Phần này chưa duyệt hay gửi lệnh nào.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field, StrictInt
+
+from crypto_trading.analysts import technical
+from crypto_trading.common.enums import AuditOutcome, BinanceEnv, Side, SourceStatus
+from crypto_trading.common.time import Clock
+from crypto_trading.config.margin_tables import WEB_TABLES
+from crypto_trading.contracts.analyst import AnalystOutput
+from crypto_trading.contracts.records import AuditEntry
+from crypto_trading.contracts.risk_profile import RiskProfile, RiskSettings
+from crypto_trading.ingestion.candle_feed import SYMBOLS
+from crypto_trading.risk import policy
+from crypto_trading.risk.sizing import (
+    LIQUIDATION_BUFFER,
+    Costs,
+    Refused,
+    SizedOrder,
+    size_order,
+    stop_on_tick,
+)
+from crypto_trading.storage.job_log import JobLogStore
+from crypto_trading.storage.market_facts import RulesStore
+from crypto_trading.storage.repository import SqlRepository, StaleStateError
+from crypto_trading.storage.risk_profile import RiskProfileStore
+
+log = logging.getLogger("crypto_trading.risk")
+
+#: SL của ví dụ, theo số lần ATR14 H1. Chỉ để minh họa, không phải luật của chiến lược.
+EXAMPLE_STOP_ATR = 2
+
+
+class SaveRisk(RiskSettings):
+    #: Phiên bản đang hiện trên màn hình khi bấm lưu; 0 = chưa có bản nào.
+    after: Annotated[StrictInt, Field(ge=0)]
+
+
+class RiskLimits(BaseModel):
+    policy_version: str = policy.VERSION
+    max_leverage: int = policy.MAX_LEVERAGE
+    max_risk_percent: Decimal = policy.MAX_RISK_PERCENT
+    max_open_risk_percent: Decimal = policy.MAX_OPEN_RISK_PERCENT
+    daily_loss_percent: Decimal = policy.DAILY_LOSS_PERCENT
+    weekly_loss_percent: Decimal = policy.WEEKLY_LOSS_PERCENT
+    liquidation_buffer: Decimal = LIQUIDATION_BUFFER
+    costs: Costs = policy.COSTS
+
+
+class RiskExample(BaseModel):
+    """Một lệnh **giả định** ở giá đóng nến gần nhất. Đúng một trong ``missing``, ``refused``,
+    ``order`` có giá trị."""
+    symbol: str
+    side: Side
+    missing: Literal["NO_ANALYSIS", "NO_RULES"] | None = None
+    refused: Refused | None = None
+    order: SizedOrder | None = None
+
+
+class RiskView(BaseModel):
+    #: ``None`` = chưa đặt → chưa được duyệt lệnh nào.
+    profile: RiskProfile | None
+    history: list[RiskProfile]
+    limits: RiskLimits
+    example_stop_atr: int = EXAMPLE_STOP_ATR
+    examples: list[RiskExample]
+
+
+def example(p: RiskSettings, symbol: str, side: Side, jobs: JobLogStore, rules: RulesStore,
+            now: datetime) -> RiskExample:
+    base = {"symbol": symbol, "side": side}
+    raw = jobs.last_result(technical.ANALYST, technical.VERSION, symbol)
+    t = AnalystOutput.model_validate(raw) if raw else None
+    if t is None or t.status_at(now) is not SourceStatus.HEALTHY:
+        return RiskExample(**base, missing="NO_ANALYSIS")
+    found = rules.last(BinanceEnv.MAINNET, symbol)
+    if found is None:
+        return RiskExample(**base, missing="NO_RULES")
+    price, atr = (Decimal(str(t.features[k])) for k in ("close", "atr14"))
+    got = size_order(
+        side=side, entry=price, risk_budget=p.risk_budget, available=p.paper_capital,
+        stop=stop_on_tick(side, price - side.sign * EXAMPLE_STOP_ATR * atr, found[0].tick_size),
+        max_leverage=p.max_leverage, costs=policy.COSTS, rules=found[0], table=WEB_TABLES[symbol])
+    return RiskExample(**base, **{"order" if isinstance(got, SizedOrder) else "refused": got})
+
+
+def router(repo: SqlRepository, store: RiskProfileStore, jobs: JobLogStore, rules: RulesStore,
+           auth, clock: Clock) -> APIRouter:
+    r = APIRouter(prefix="/api/risk", tags=["risk"])
+
+    def view() -> RiskView:
+        history, now = store.history(), clock()
+        p = history[0] if history else None
+        return RiskView(profile=p, history=history, limits=RiskLimits(), examples=[
+            example(p, s, side, jobs, rules, now) for s in SYMBOLS for side in Side] if p else [])
+
+    def audit(outcome: AuditOutcome, payload: dict) -> None:
+        try:
+            repo.append_audit(AuditEntry(at=clock(), actor="user", action="risk.save",
+                                         outcome=outcome, payload=payload))
+        except Exception:
+            # Bản đã lưu tự có người và giờ. Báo lỗi ở đây sẽ nói sai là "chưa có hiệu lực".
+            log.error("không ghi được audit hồ sơ rủi ro", extra={"outcome": outcome.value})
+
+    @r.get("", response_model=RiskView)
+    def get() -> RiskView:
+        return view()
+
+    @r.post("", response_model=RiskView)
+    def save(body: SaveRisk, request: Request) -> RiskView:
+        if not auth.require_reauth(request):
+            audit(AuditOutcome.REJECTED, {"reason": "REAUTH_REQUIRED"})
+            raise HTTPException(403, "Phải nhập lại mật khẩu để đổi hồ sơ rủi ro")
+        new = RiskSettings(**body.model_dump(exclude={"after"}))
+        last = next(iter(store.history(limit=1)), None)
+        if last and last.version == body.after and new.model_dump().items() <= \
+                last.model_dump().items():
+            audit(AuditOutcome.NOOP, {"version": last.version})
+            return view()
+        try:
+            saved = store.save(new, after=body.after, at=clock(), actor="user")
+        except StaleStateError:
+            audit(AuditOutcome.REJECTED, {"reason": "STALE_VERSION", "after": body.after})
+            raise HTTPException(409, "Hồ sơ vừa đổi ở nơi khác — tải lại rồi thử lại") from None
+        audit(AuditOutcome.ACCEPTED, new.model_dump(mode="json") | {"version": saved.version})
+        return view()
+
+    return r

@@ -9,11 +9,11 @@ import { Logo } from "./Logo";
 const PAGES = [
   { key: "overview", icon: LayoutDashboard },
   { key: "market", icon: CandlestickChart },
+  { key: "risk", icon: ShieldAlert },
   { key: "orchestrator", icon: Workflow },
 ] as const;
 const SOON = [
   { key: "orders", icon: ListOrdered },
-  { key: "risk", icon: ShieldAlert },
   { key: "journal", icon: BookOpenText },
 ] as const;
 

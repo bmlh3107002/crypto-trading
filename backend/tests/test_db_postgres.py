@@ -13,6 +13,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.pool import NullPool
 
 from crypto_trading.common.enums import BinanceEnv, Metric, OfficialSource
+from crypto_trading.contracts.risk_profile import RiskSettings
 from crypto_trading.ingestion.sources.fed_news import NewsItem
 from crypto_trading.orchestrator.events import Event, EventType
 from crypto_trading.orchestrator.jobs import JobRow, JobState
@@ -23,6 +24,7 @@ from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
 from crypto_trading.storage.official import CalendarStore, CheckStore, NewsStore
 from crypto_trading.storage.repository import SqlRepository, StaleStateError
+from crypto_trading.storage.risk_profile import RiskProfileStore
 from crypto_trading.storage.schema import (
     APPEND_ONLY_TABLES,
     event_log,
@@ -59,6 +61,9 @@ def seed(repo: SqlRepository) -> None:
             event_id=event.event_id, event_type="X", subject="s", version="v", occurred_at=T0,
             known_at=T0, recorded_at=T0, payload={}))
     JobLogStore(repo).write(JobRow("j", event.event_id, "X", "1", JobState.RUNNING, 1, T0))
+    RiskProfileStore(repo).save(
+        RiskSettings(paper_capital=1000, risk_percent=2, max_leverage=30), after=0, at=T0,
+        actor="user")
 
 
 def test_lost_network_to_db_is_an_error_not_a_hang(pg_repo):

@@ -12,8 +12,10 @@
 | DEC-35 | Khoảng cách tới giá thanh lý phải **≥ 1,5 lần** khoảng cách tới SL (người dùng 2026-12-23) | Đã chốt |
 | DEC-36 | Tổng rủi ro đang mở của **cả BTC và ETH cộng lại ≤ 2 % vốn** (người dùng 2026-12-23). Lý do: tương quan 24 giờ 0,84; 76 ngày BTC chạy mạnh nhất thì ETH đi cùng chiều cả 76 ngày | Đã chốt, làm ở bước 5 |
 | DEC-37 | Tài khoản dùng chế độ vị thế **một chiều**: mỗi cặp chỉ mua hoặc chỉ bán (người dùng 2026-12-23) | Đã chốt |
+| DEC-38 | Chi phí dùng để tính khối lượng, trên giá trị lệnh (người dùng 2026-12-23): phí **0,05 %** mỗi chiều (biểu phí tài khoản thường), trượt giá lúc vào **0,02 %**, trượt giá khi chạm SL **0,10 %** (cả hai là giả định), funding dự phòng **0,03 %** (ba kỳ ở mức 0,01 %). Nằm trong code, **không sửa được trên giao diện**: hạ một con số là lệnh lớn lên. Hiệu chỉnh khi có lệnh Testnet (GĐ9) | Đã chốt |
+| DEC-39 | Trần đòn bẩy trên giao diện: từ x1 tới **x30**. DEC-04 cho người dùng chỉnh nhưng không nói có được quá x30 không; mọi số đo tới nay chỉ tới x30 nên mặc định chặn ở đó | Mặc định an toàn; người dùng muốn cao hơn thì xét lại |
 
-**Chờ chốt:** vốn dự kiến, phí, trượt giá, funding dự phòng (bước 2) · văn bản chiến lược v1 (bước 3).
+**Chờ chốt:** văn bản chiến lược v1 (bước 3).
 
 ## Việc
 
@@ -22,8 +24,8 @@
 | RSK-01 | Giá thanh lý isolated theo bậc ký quỹ | `[x]` | `risk/liquidation.py`, `contracts/margin.py`, `config/margin_tables.py` (bảng chép từ web; bảng đọc bằng khóa API: GĐ9) |
 | RSK-02 | Khối lượng từ số tiền được phép lỗ, gồm phí, trượt giá, funding; đủ bộ lọc sàn; làm tròn xuống | `[x]` | `risk/sizing.py` |
 | RSK-03 | Chọn đòn bẩy (DEC-34, DEC-35), kiểm số dư | `[x]` | như trên |
-| RPF-01 | Hồ sơ rủi ro có phiên bản: vốn giả lập, % rủi ro, trần đòn bẩy, phí, trượt giá | `[ ]` | |
-| RPF-02 | API + trang Rủi ro; đổi đòn bẩy phải nhập lại mật khẩu (DEC-07) | `[ ]` | |
+| RPF-01 | Hồ sơ rủi ro có phiên bản: vốn giả lập, % rủi ro (≤ 2 %), trần đòn bẩy. Chi phí và ngưỡng cứng ở `risk/policy.py` | `[x]` | `contracts/risk_profile.py`, `storage/risk_profile.py`, bảng chỉ-thêm `risk_profiles` (migration 0012) |
+| RPF-02 | API + trang Rủi ro; **mọi** lần lưu phải nhập lại mật khẩu (DEC-07 chỉ bắt buộc với đòn bẩy) | `[x]` | `api/risk.py`, `pages/RiskPage.tsx` |
 | STR-01 | Văn bản chiến lược v1, người dùng duyệt | `[ ]` | Mọi ngưỡng viết ra **trước** khi backtest ở GĐ6 |
 | STR-02 | Contract đề xuất lệnh, sinh từ chiến lược, chống trùng | `[ ]` | |
 | LED-01 | Sổ rủi ro: giữ chỗ, trả lại, tổng ≤ 2 % (DEC-36), khôi phục sau khi máy sập | `[ ]` | |
@@ -46,6 +48,13 @@
 | 5-C10 | Hai bộ lọc khối lượng của sàn khác nhau hoặc mâu thuẫn | Lấy cái chặt hơn; mâu thuẫn thì từ chối | `[x]` như trên |
 | 5-C11 | Sàn tạm dừng hoặc sắp gỡ cặp | Từ chối | `[~]` trạng thái cặp: có; lịch gỡ: bước 6 |
 | 5-C12 | Giá, tiền là số thực (float) | Ném lỗi | `[x]` như trên |
+| 5-C13 | Nhập vốn, % rủi ro, đòn bẩy ngoài giới hạn, hoặc "1.000" (một nghìn hay một?) | Không lưu, báo rõ | `[x]` `tests/test_risk_profile.py`, `RiskPage.test.tsx` |
+| 5-C14 | Hai nơi cùng sửa hồ sơ | Chỉ một bản được ghi; bên kia bị báo và phải xem lại số mới | `[x]` như trên |
+| 5-C15 | Chưa có hồ sơ | Không dùng số mặc định thay thế; trang nói rõ chưa được duyệt lệnh | `[x]` như trên. Cổng duyệt từ chối: bước 6 |
+| 5-C16 | Lưu mà không nhập lại mật khẩu, hoặc nhập đã quá 5 phút | Từ chối, ghi nhật ký | `[x]` như trên |
+| 5-C17 | Lưu xong nhưng mất mạng hoặc không ghi được nhật ký chung | Không báo sai là "chưa lưu"; bảng phiên bản cho thấy sự thật | `[x]` như trên |
+| 5-C18 | Vốn không đủ cho lệnh nhỏ nhất của sàn | Trang nêu số vốn cần, làm tròn lên | `[x]` như trên |
+| 5-C19 | Không có giá mới hoặc bộ lọc sàn | Ví dụ ghi "chưa tính được", không có con số nào | `[x]` như trên |
 
 Case của các bước sau thêm khi làm tới.
 
@@ -57,6 +66,14 @@ Case của các bước sau thêm khi làm tới.
 4. Gate GĐ0–GĐ4 đã đóng; người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-23 — Bước 2: hồ sơ rủi ro và trang Rủi ro
+
+- **Trang Rủi ro:** nhập vốn giả lập, % rủi ro, trần đòn bẩy; xem luật cứng, chi phí và các phiên bản. Chưa nối vào việc duyệt lệnh (bước 6).
+- **Ví dụ với giá hiện tại:** chạy phép tính của bước 1 trên giá, ATR và bộ lọc sàn thật, để người dùng thấy vốn có đủ không. SL 2 ATR chỉ là số minh họa, không phải luật chiến lược.
+- **Kiểm trên bản chạy thử (giá thật 09:00):** cả bốn dòng ví dụ khớp cách tính viết riêng. Vốn 100 USDT: BTC không đặt được, trang báo cần 144 USDT; lưu đúng 144 thì đặt được.
+- **Sửa khi xem giao diện:** câu từ chối bị cắt ở mép bảng; giá thanh lý hiện 5 số lẻ.
+- **Kiểm:** 74 test backend, 41 test giao diện cho phần này. Đột biến: backend 48/49 (cái còn lại không đổi kết quả vì khóa chính của DB vẫn chặn), giao diện 49/49 (lần đầu lọt 5, đã thêm test).
 
 ### 2026-12-23 — Bước 1: giá thanh lý, khối lượng, đòn bẩy
 
