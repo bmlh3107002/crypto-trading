@@ -31,7 +31,7 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | NTF-06 | Trạng thái Telegram trên Dashboard | `[x]` | `components/overview/TelegramCard.tsx`; `telegram` trong `/api/status` |
 | NTF-07 | Canh app từ bên ngoài, app dừng thì nhắn | `[x]` | `notify/watchdog.py` (`ct-watchdog`), `docker-compose.canh-app.yml`, `tests/test_watchdog.py`, `deploy/README.md` mục 11 |
 | NTF-08 | Mẫu tin mới; app chết thì nhắc lại mỗi 15 phút | `[x]` | `notify/texts.py` (khung, chữ), `tests/wording.py` (quét mọi tin), `notify/watchdog.py`. Mẫu tin đặt lệnh đã duyệt, nằm ở tài liệu 14, code khi GĐ9 có lệnh |
-| NTF-09 | Báo ra dịch vụ bên ngoài để biết máy mất điện | `[x]` | `notify/heartbeat.py`, `tests/test_heartbeat.py`, `deploy/README.md` mục 12. Người dùng còn phải dán địa chỉ |
+| NTF-09 | Báo ra dịch vụ bên ngoài để biết máy mất điện | `[x]` | `notify/heartbeat.py`, `tests/test_heartbeat.py`, `deploy/README.md` mục 12. Đã bật trên máy Mac |
 
 ## Case
 
@@ -72,7 +72,8 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 - Mẫu tin đổi ở một chỗ (`texts.message`). Mọi tin sinh ra trong test đều qua bộ quét khung và chữ kỹ thuật.
 - **Thử bằng Docker thật** trên bản sao của app, Telegram giả và dịch vụ ngoài giả (khoảng nhắc rút còn 25 giây): tắt backend, tắt cả nhóm, nhắc lại, khởi động lại phần canh lúc app đang tắt, bật lại. Đủ tin, không dồn; phần canh tắt thì hết gọi ra ngoài; token và địa chỉ không có trong log.
 - Đột biến: 75 cái, 67 bị bắt ngay; 8 cái lọt, đã thêm test cho 7 (đáng kể nhất: chưa test nào bắt tin nặng phải mở đầu bằng 🚨), cái còn lại không đổi hành vi.
-- **Chưa kiểm:** gọi healthchecks.io thật (chờ người dùng dán địa chỉ); tin của họ khi máy mất điện thật.
+- **Thử với healthchecks.io thật** trên máy Mac: người dùng tự tạo tài khoản, nối Telegram, dán địa chỉ; họ ghi nhận lần gọi đầu lúc 15:10. Tắt phần canh lúc 15:11 để giả mất điện → khoảng 15 phút sau người dùng nhận tin DOWN trên Telegram. Bật lại lúc 15:27, họ ghi nhận ngay.
+- **Chưa kiểm:** mất điện, mất mạng, máy ngủ **thật** (mới giả bằng cách tắt phần canh); tin nhắc 15 phút trên Telegram thật.
 
 ### 2026-12-23 — NTF-07: canh app
 
