@@ -1,7 +1,7 @@
 """Enum dùng chung (CORE-03). Không dùng chuỗi tự do cho trạng thái an toàn.
 
 Nguồn: gold_trading@72b7dd2 ``backend/src/gold_trading/common/enums.py`` (chỉ các enum GĐ0 cần;
-enum khác — Side, Bias, Regime, RiskOutcome, OrderState... — thêm ở giai đoạn dùng tới).
+enum khác — Bias, Regime, RiskOutcome, OrderState... — thêm ở giai đoạn dùng tới).
 Thêm mới: ``BinanceEnv`` (DEC-08).
 
 Giá trị = tên, chữ hoa, không khoảng trắng. Pydantic chỉ nhận đúng giá trị
@@ -51,6 +51,18 @@ class BinanceEnv(StrEnum):
 
     TESTNET = "TESTNET"
     MAINNET = "MAINNET"
+
+
+@unique
+class Side(StrEnum):
+    """Chiều vị thế. Chế độ một chiều (DEC-37): mỗi cặp chỉ có một trong hai."""
+
+    LONG = "LONG"
+    SHORT = "SHORT"
+
+    @property
+    def sign(self) -> int:
+        return 1 if self is Side.LONG else -1
 
 
 #: Chế độ có thể dẫn tới lệnh thật hoặc ảnh hưởng quyết định thật → bị chặn khi dữ liệu SAMPLE.

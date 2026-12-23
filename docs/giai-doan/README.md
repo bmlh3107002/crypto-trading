@@ -36,7 +36,7 @@ Mã **không bao giờ đổi hoặc dùng lại**. Việc bị bỏ giữ dòng
 - Dữ liệu `SAMPLE` không bao giờ dẫn tới SHADOW/LIVE.
 - Thiếu dữ liệu → "không đủ dữ liệu" (không đoán, không nội suy). Không gọi là "xác suất" khi chưa hiệu chỉnh.
 - **Không SL trên sàn → không giữ vị thế** (Safety đóng vị thế + khóa).
-- **Giá thanh lý phải nằm xa hơn SL** một khoảng đệm; không thì Risk từ chối (DEC-04).
+- **Giá thanh lý phải cách giá vào ≥ 1,5 lần khoảng SL** (DEC-35); không đủ thì hạ đòn bẩy của lệnh, x1 vẫn không đủ thì từ chối (DEC-34).
 - Khóa API **không có quyền rút tiền** và **có giới hạn IP**; sai → không gửi lệnh (DEC-09).
 - Ngưỡng lỗ ngày/tuần là luật cứng (DEC-05).
 
@@ -49,7 +49,7 @@ Mã **không bao giờ đổi hoặc dùng lại**. Việc bị bỏ giữ dòng
 | 2 | Event Orchestrator + làn nhanh (biến động mạnh, spread giãn, funding bất thường, sàn bảo trì, WS đóng băng); chặn lệnh theo tin: [DEC-16..23](../thiet-ke/01-chan-lenh-theo-tin.md) | `[~]` |
 | 3 | Analyst bản luật: kỹ thuật, regime, sự kiện, vị thế (funding/OI/LS), tin tức | `[~]` (code xong 2026-12-23) |
 | 4 | Nhận định thị trường: gộp các bản phân tích, không nêu hướng (DEC-31) | `[~]` (code xong 2026-12-23) |
-| 5 | Kế hoạch giao dịch: hồ sơ rủi ro (DEC-05), chiến lược v1, Risk Engine (giá thanh lý, funding, phí, tổng rủi ro 2 cặp), Ledger, sizing theo bộ lọc sàn, chỉnh đòn bẩy | `[ ]` |
+| 5 | Kế hoạch giao dịch: hồ sơ rủi ro (DEC-05), chiến lược v1, Risk Engine (giá thanh lý, funding, phí, tổng rủi ro 2 cặp), Ledger, sizing theo bộ lọc sàn, chỉnh đòn bẩy | `[~]` |
 | 6 | Backtest có phí / trượt giá / funding thật, DB backtest riêng, giao thức đánh giá đăng ký trước | `[ ]` |
 | 7 | Training + AI + kiểm soát mô hình | `[ ]` |
 | 8 | Paper trading bằng giá sống, Safety tự động, quản lý vị thế, hiệu suất, cảnh báo Telegram | `[ ]` |
@@ -63,5 +63,6 @@ Mã **không bao giờ đổi hoặc dùng lại**. Việc bị bỏ giữ dòng
 - [GD2-dieu-phoi-lan-nhanh.md](GD2-dieu-phoi-lan-nhanh.md)
 - [GD3-analyst.md](GD3-analyst.md)
 - [GD4-nhan-dinh.md](GD4-nhan-dinh.md)
+- [GD5-ke-hoach-giao-dich.md](GD5-ke-hoach-giao-dich.md)
 
 (File GĐ sau tạo khi bắt đầu giai đoạn đó.)

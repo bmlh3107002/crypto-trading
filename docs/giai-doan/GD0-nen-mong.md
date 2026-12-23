@@ -17,7 +17,7 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 | DEC-01 | Thị trường: **Binance Futures USDⓈ-M** ngay từ đầu (không qua Spot), margin **isolated** | Người dùng chọn. Hệ quả: GĐ1 phải có mark price, funding, OI; GĐ5 phải tính giá thanh lý + funding vào rủi ro |
 | DEC-02 | Cặp: **BTCUSDT + ETHUSDT** | Người dùng chọn. Hai cặp tương quan cao → Risk giới hạn **tổng rủi ro đang mở** cho cả hai, không chỉ từng cặp (làm ở GĐ5) |
 | DEC-03 | Khung chính: **H1** | Phí Futures tính theo % giá trị lệnh; khung lớn hơn → phí + trượt giá chiếm tỉ lệ nhỏ hơn biên độ mỗi lệnh. Chiến lược v1 chốt ở GĐ5 |
-| DEC-04 | Đòn bẩy mặc định **x30**, người dùng chỉnh được trên giao diện | Người dùng chọn. **Luật cứng kèm theo (làm ở GĐ5):** Risk tự tính giá thanh lý theo bậc margin thật của sàn và **từ chối** lệnh nếu giá thanh lý không nằm xa hơn SL một khoảng đệm. Ở x30 isolated, giá ngược ~3 % là bị thanh lý (1/30 ≈ 3,3 %, trừ margin duy trì — con số ước lượng, phải tính bằng dữ liệu sàn) |
+| DEC-04 | Đòn bẩy mặc định **x30**, người dùng chỉnh được trên giao diện | Người dùng chọn. **(Sửa bởi DEC-34, 2026-12-23: SL rộng thì tự hạ đòn bẩy của lệnh thay vì từ chối.)** **Luật cứng kèm theo (làm ở GĐ5):** Risk tự tính giá thanh lý theo bậc margin thật của sàn và **từ chối** lệnh nếu giá thanh lý không nằm xa hơn SL một khoảng đệm. Ở x30 isolated, giá ngược ~3 % là bị thanh lý (1/30 ≈ 3,3 %, trừ margin duy trì — con số ước lượng, phải tính bằng dữ liệu sàn) |
 | DEC-05 | Rủi ro **2 %/lệnh · lỗ tối đa ngày 5 % · tuần 10 %**, là **luật cứng** | Người dùng chủ động chọn cao hơn bot vàng (0,25–0,5 %/lệnh) vì muốn lợi nhuận cao hơn. Đã báo: 10 lệnh thua liên tiếp ở 2 %/lệnh ≈ mất 18 % vốn. Rủi ro 2 % tính trên **khoảng SL + phí taker + trượt giá + funding** (bài học KN-02 bot vàng). Chạm ngưỡng ngày/tuần → chặn lệnh mới tới kỳ sau, mở lại phải bấm tay |
 | DEC-06 | Chạy bằng **Docker trên máy Windows**, **song song bot vàng** | Tách hẳn: tên project compose `crypto-trading`, tiền tố container `ct-`, volume riêng, cổng Dashboard `127.0.0.1:8090` (bot vàng dùng 8080), DB riêng |
 | DEC-07 | **Không Keycloak, không tài khoản, không phân quyền** — chỉ một người dùng; web bảo vệ bằng **một mật khẩu** + Tailscale | Người dùng chọn. Thao tác nguy hiểm (bật LIVE, đổi đòn bẩy, mở lại sau HALT) phải **nhập lại mật khẩu**. Kill switch HALT vẫn có lối CLI khi web hỏng |
@@ -27,7 +27,7 @@ Dựng khung chạy được và an toàn cho bot giao dịch Binance Futures US
 
 | DEC-11 | Khóa API phải **tắt** `enableInternalTransfer` và `permitsUniversalTransfer` (ngoài rút tiền); quyền khác bot không cần (spot/margin, options, portfolio margin) bật thì **cảnh báo** | Quyền tối thiểu: hai quyền chuyển nội bộ cho phép di chuyển tiền mà bot không cần. Claude đề xuất, **người dùng đồng ý 2026-12-15** |
 
-**Chờ chốt (không chặn GĐ0):** chế độ vị thế one-way hay hedge (đề xuất **one-way**, chốt ở GĐ5); repo GitHub và tên repo (cần để bật CI — OPS-05).
+**Chờ chốt (không chặn GĐ0):** ~~chế độ vị thế one-way hay hedge~~ (đã chốt một chiều, DEC-37); repo GitHub và tên repo (cần để bật CI — OPS-05).
 
 ## Việc
 

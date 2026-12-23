@@ -1,0 +1,68 @@
+# GĐ5 — Kế hoạch giao dịch
+
+> Làm song song khi Gate GĐ0–GĐ4 còn chờ máy Windows (DEC-33). **Năm Gate đó vẫn mở.** Kế hoạch: [`../ke-hoach/GD5-ke-hoach.md`](../ke-hoach/GD5-ke-hoach.md). Thiết kế: [`../thiet-ke/11-khoi-luong-don-bay.md`](../thiet-ke/11-khoi-luong-don-bay.md).
+> GĐ5 chỉ ra **đề xuất lệnh và quyết định duyệt / từ chối**. Không gửi lệnh nào: giả lập là GĐ8, Testnet là GĐ9.
+
+## Quyết định
+
+| Mã | Nội dung | Trạng thái |
+| --- | --- | --- |
+| DEC-33 | Bắt đầu GĐ5 khi GĐ0–GĐ4 còn chờ chạy trên máy Windows (người dùng 2026-12-23: *"Làm GĐ5 song song"*). Gate GĐ5 chỉ đóng sau khi năm Gate trước đóng | Đã chốt |
+| DEC-34 | Đòn bẩy người dùng đặt (mặc định x30) là **mức trần**. SL rộng thì bot **tự hạ đòn bẩy của riêng lệnh đó** cho đủ khoảng đệm, không bao giờ tăng (người dùng 2026-12-23). **Sửa DEC-04**, vốn quy định từ chối lệnh. Mức lỗ khi chạm SL không đổi vì khối lượng tính từ rủi ro, không từ đòn bẩy | Đã chốt |
+| DEC-35 | Khoảng cách tới giá thanh lý phải **≥ 1,5 lần** khoảng cách tới SL (người dùng 2026-12-23) | Đã chốt |
+| DEC-36 | Tổng rủi ro đang mở của **cả BTC và ETH cộng lại ≤ 2 % vốn** (người dùng 2026-12-23). Lý do: tương quan 24 giờ 0,84; 76 ngày BTC chạy mạnh nhất thì ETH đi cùng chiều cả 76 ngày | Đã chốt, làm ở bước 5 |
+| DEC-37 | Tài khoản dùng chế độ vị thế **một chiều**: mỗi cặp chỉ mua hoặc chỉ bán (người dùng 2026-12-23) | Đã chốt |
+
+**Chờ chốt:** vốn dự kiến, phí, trượt giá, funding dự phòng (bước 2) · văn bản chiến lược v1 (bước 3).
+
+## Việc
+
+| Mã | Việc | TT | Vị trí / ghi chú |
+| --- | --- | --- | --- |
+| RSK-01 | Giá thanh lý isolated theo bậc ký quỹ | `[x]` | `risk/liquidation.py`, `contracts/margin.py`, `config/margin_tables.py` (bảng chép từ web; bảng đọc bằng khóa API: GĐ9) |
+| RSK-02 | Khối lượng từ số tiền được phép lỗ, gồm phí, trượt giá, funding; đủ bộ lọc sàn; làm tròn xuống | `[x]` | `risk/sizing.py` |
+| RSK-03 | Chọn đòn bẩy (DEC-34, DEC-35), kiểm số dư | `[x]` | như trên |
+| RPF-01 | Hồ sơ rủi ro có phiên bản: vốn giả lập, % rủi ro, trần đòn bẩy, phí, trượt giá | `[ ]` | |
+| RPF-02 | API + trang Rủi ro; đổi đòn bẩy phải nhập lại mật khẩu (DEC-07) | `[ ]` | |
+| STR-01 | Văn bản chiến lược v1, người dùng duyệt | `[ ]` | Mọi ngưỡng viết ra **trước** khi backtest ở GĐ6 |
+| STR-02 | Contract đề xuất lệnh, sinh từ chiến lược, chống trùng | `[ ]` | |
+| LED-01 | Sổ rủi ro: giữ chỗ, trả lại, tổng ≤ 2 % (DEC-36), khôi phục sau khi máy sập | `[ ]` | |
+| LED-02 | Dừng khi lỗ ngày 5 %, tuần 10 % (DEC-05) | `[ ]` | |
+| RSK-04 | Cổng duyệt: Safety, cổng chặn, nhận định còn hạn, khối lượng, sổ rủi ro; lưu nguyên nhận định cùng quyết định | `[ ]` | |
+
+## Case
+
+| Mã | Tình huống | Hành vi bắt buộc | TT |
+| --- | --- | --- | --- |
+| 5-C01 | Vốn nhỏ: lệnh nhỏ nhất của sàn vẫn lỗ quá mức cho phép | Từ chối, nêu số tiền cần; không làm tròn lên | `[x]` `tests/test_sizing.py` |
+| 5-C02 | SL rộng, giá thanh lý x30 quá gần | Hạ đòn bẩy vừa đủ; x1 vẫn không đủ thì từ chối | `[x]` như trên |
+| 5-C03 | Vị thế đổi bậc ký quỹ trên đường tới giá thanh lý | Dùng đúng bậc lúc bị thanh lý | `[x]` như trên |
+| 5-C04 | Vượt bảng bậc ký quỹ | Từ chối, không ngoại suy | `[x]` như trên |
+| 5-C05 | Bảng bậc chép sai một số | Không nạp được | `[x]` như trên |
+| 5-C06 | SL sai chiều, sai bước giá, ngoài khoảng giá của sàn | Từ chối | `[x]` như trên |
+| 5-C07 | Phí, trượt giá, funding làm lỗ thật vượt mức cho phép | Đã tính vào khối lượng | `[x]` như trên |
+| 5-C08 | Funding ăn hết ký quỹ isolated | Trừ khỏi ký quỹ khi tính giá thanh lý | `[x]` như trên |
+| 5-C09 | Số dư không đủ ký quỹ và phí vào | Từ chối, nêu số cần | `[x]` như trên |
+| 5-C10 | Hai bộ lọc khối lượng của sàn khác nhau hoặc mâu thuẫn | Lấy cái chặt hơn; mâu thuẫn thì từ chối | `[x]` như trên |
+| 5-C11 | Sàn tạm dừng hoặc sắp gỡ cặp | Từ chối | `[~]` trạng thái cặp: có; lịch gỡ: bước 6 |
+| 5-C12 | Giá, tiền là số thực (float) | Ném lỗi | `[x]` như trên |
+
+Case của các bước sau thêm khi làm tới.
+
+## Gate GĐ5
+
+1. Mọi việc `[x]` (trừ việc người dùng hoãn), mọi case có test, CI xanh.
+2. Người dùng duyệt hồ sơ rủi ro và văn bản chiến lược v1.
+3. Trên máy chạy thật: mọi đề xuất trong ≥ 3 ngày đều có quyết định kèm lý do, tính lại ra y hệt.
+4. Gate GĐ0–GĐ4 đã đóng; người dùng xác nhận.
+
+## Nhật ký
+
+### 2026-12-23 — Bước 1: giá thanh lý, khối lượng, đòn bẩy
+
+- **Nguồn:** công thức, bậc ký quỹ, biểu phí đọc trên trang chính thức của Binance ngày 2026-12-23 (link trong thiết kế). Không chép code từ bot vàng: bên đó tính theo lot và không có giá thanh lý.
+- **Khớp chuẩn:** hai ví dụ có đáp số của Binance (ETH 1.153,26; BTC 26.316,89).
+- **Trên nến thật:** 69.768 tình huống trong 2 năm (hai cặp, hai chiều, vốn 100 / 1.000 / 20.000 USDT, SL 2 ATR), kiểm lại bằng cách tính viết riêng: sai 0.
+- **Lỗi tự tìm ra:** funding dự phòng lớn hơn ký quỹ thì ném lỗi thay vì hạ đòn bẩy; số dư kiểu số thực lọt qua; mới dùng một trong hai bộ lọc khối lượng. Đã sửa cả ba.
+- **Bẫy bước giá:** `quantize` với bước giá `0.10` của BTC cho ra SL hai số lẻ, sàn sẽ từ chối → thêm `stop_on_tick`.
+- **Kiểm:** 67 test. Đột biến 82/82 (lần đầu lọt 4, đã thêm test).
