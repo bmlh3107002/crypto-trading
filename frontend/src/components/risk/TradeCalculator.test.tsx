@@ -74,7 +74,7 @@ const result = () => screen.getByTestId("calc-result");
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
 
 async function byMargin() {
-  await press("Ký quỹ bỏ ra");
+  await press("Ký quỹ (margin)");
   await type(/^Giá vào/, "40000");
   await type(/^Ký quỹ/, "100");
   await type(/^Đòn bẩy/, "20");
