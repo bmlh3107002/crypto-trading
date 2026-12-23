@@ -14,8 +14,13 @@
 | DEC-37 | Tài khoản dùng chế độ vị thế **một chiều**: mỗi cặp chỉ mua hoặc chỉ bán (người dùng 2026-12-23) | Đã chốt |
 | DEC-38 | Chi phí dùng để tính khối lượng, trên giá trị lệnh (người dùng 2026-12-23): phí **0,05 %** mỗi chiều (biểu phí tài khoản thường), trượt giá lúc vào **0,02 %**, trượt giá khi chạm SL **0,10 %** (cả hai là giả định), funding dự phòng **0,03 %** (ba kỳ ở mức 0,01 %). Nằm trong code, **không sửa được trên giao diện**: hạ một con số là lệnh lớn lên. Hiệu chỉnh khi có lệnh Testnet (GĐ9) | Đã chốt |
 | DEC-39 | Trần đòn bẩy trên giao diện: từ x1 tới **x30**. DEC-04 cho người dùng chỉnh nhưng không nói có được quá x30 không; mọi số đo tới nay chỉ tới x30 nên mặc định chặn ở đó | Mặc định an toàn; người dùng muốn cao hơn thì xét lại |
+| DEC-40 | Tín hiệu vào lệnh dùng nến **H4**; H1 vẫn là khung chính của các bản phân tích (DEC-03) | **Đề xuất, chờ duyệt** |
+| DEC-41 | Chiến lược v1 `breakout-1`: vào khi phá đỉnh / đáy 20 nến H4, SL 2 ATR, dời SL theo 10 nến, không chốt lời cố định | **Đề xuất, chờ duyệt** |
+| DEC-42 | Một lệnh một lúc cho cả hai cặp; cùng lúc thì chọn ETH | **Đề xuất, chờ duyệt** |
+| DEC-43 | Funding dự phòng 0,10 % cho chiến lược v1 (DEC-38 đang là 0,03 %) | **Đề xuất, chờ duyệt** |
+| DEC-44 | Năm điều kiện đạt ở GĐ6, viết trước khi xem lời lỗ | **Đề xuất, chờ duyệt** |
 
-**Chờ chốt:** văn bản chiến lược v1 (bước 3).
+**Chờ chốt:** DEC-40..44, chi tiết ở [`../thiet-ke/12-chien-luoc-v1.md`](../thiet-ke/12-chien-luoc-v1.md).
 
 ## Việc
 
@@ -26,7 +31,7 @@
 | RSK-03 | Chọn đòn bẩy (DEC-34, DEC-35), kiểm số dư | `[x]` | như trên |
 | RPF-01 | Hồ sơ rủi ro có phiên bản: vốn giả lập, % rủi ro (≤ 2 %), trần đòn bẩy. Chi phí và ngưỡng cứng ở `risk/policy.py` | `[x]` | `contracts/risk_profile.py`, `storage/risk_profile.py`, bảng chỉ-thêm `risk_profiles` (migration 0012) |
 | RPF-02 | API + trang Rủi ro; **mọi** lần lưu phải nhập lại mật khẩu (DEC-07 chỉ bắt buộc với đòn bẩy) | `[x]` | `api/risk.py`, `pages/RiskPage.tsx` |
-| STR-01 | Văn bản chiến lược v1, người dùng duyệt | `[ ]` | Mọi ngưỡng viết ra **trước** khi backtest ở GĐ6 |
+| STR-01 | Văn bản chiến lược v1, người dùng duyệt | `[!]` | Bản nháp: `docs/thiet-ke/12-chien-luoc-v1.md`. Mọi ngưỡng viết ra **trước** khi backtest ở GĐ6 |
 | STR-02 | Contract đề xuất lệnh, sinh từ chiến lược, chống trùng | `[ ]` | |
 | LED-01 | Sổ rủi ro: giữ chỗ, trả lại, tổng ≤ 2 % (DEC-36), khôi phục sau khi máy sập | `[ ]` | |
 | LED-02 | Dừng khi lỗ ngày 5 %, tuần 10 % (DEC-05) | `[ ]` | |
@@ -66,6 +71,14 @@ Case của các bước sau thêm khi làm tới.
 4. Gate GĐ0–GĐ4 đã đóng; người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-23 — Bước 3: bản nháp chiến lược v1, chờ duyệt
+
+- **Chưa có code.** Khi đo chỉ xem số tín hiệu, thời gian giữ, chi phí; **không tính lời lỗ của luật**, để GĐ6 còn là lần kiểm đầu tiên.
+- **H1 tốn phí gần gấp đôi H4** cho cùng mức rủi ro (BTC 0,21 R so với 0,12 R mỗi lệnh), nên đề xuất H4.
+- **Funding dự phòng 0,03 % không đủ** cho lệnh giữ nhiều ngày: 13–23 % số lệnh trả quá mức đó trước khi SL dời qua giá vào.
+- **Rủi ro 2 % mỗi lệnh làm vốn sụt sâu:** mô phỏng với lợi thế giả định +0,2 R thì sụt sâu nhất thường gặp là 38 % trong 5 năm; ở mức 1 % là 21 %.
+- **Soát:** đếm lại bằng script viết riêng trên nến H4 trong DB, khớp. DB có hai bản của nến H4 04:00 ngày 22/12 (sàn sửa nến); phải lấy bản sửa mới nhất.
 
 ### 2026-12-23 — Bước 2: hồ sơ rủi ro và trang Rủi ro
 

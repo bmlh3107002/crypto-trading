@@ -12,7 +12,7 @@
 - **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (song song, DEC-19): code xong. Còn: Gate trên máy thật (`ct-replay`).
 - **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (song song, DEC-28): code xong. Năm bản phân tích chỉ mô tả, chạy mỗi giờ, lưu trong `job_log`. Còn: Gate trên máy thật (≥ 3 ngày).
 - **GĐ4** — [`GD4-nhan-dinh.md`](docs/giai-doan/GD4-nhan-dinh.md) (song song, DEC-30): gộp năm bản thành một nhận định mỗi cặp. **Không nêu hướng mua/bán** (DEC-31). Thiếu kỹ thuật, trạng thái hoặc sự kiện → không có nhận định → không có lệnh mới (DEC-32). Code xong. Còn: Gate trên máy thật (`ct-views`).
-- **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (song song, DEC-33): **xong bước 1–2** (giá thanh lý, khối lượng, đòn bẩy; hồ sơ rủi ro + trang Rủi ro, chưa nối vào duyệt lệnh). Tiếp: bước 3, văn bản chiến lược v1 để người dùng duyệt.
+- **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (song song, DEC-33): **xong bước 1–2** (giá thanh lý, khối lượng, đòn bẩy; hồ sơ rủi ro + trang Rủi ro, chưa nối vào duyệt lệnh). Bước 3: [bản nháp chiến lược v1](docs/thiet-ke/12-chien-luoc-v1.md) **chờ người dùng duyệt** (DEC-40..44); chưa duyệt thì không viết code bước 4.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
