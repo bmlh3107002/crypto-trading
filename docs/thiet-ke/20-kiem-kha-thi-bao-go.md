@@ -37,7 +37,7 @@ Báo kèm, không dùng để xét: số ngày báo khác nhau (nhiều đồng 
 **Ba điều làm ý này kém hấp dẫn hơn lúc đầu**
 
 1. **Chỉ với tới được một phần mức giảm.** Con số −51,5 % tính tới lúc giao dịch cuối cùng. Hợp đồng thường đóng trước Spot, khi mới đi được khoảng 44 % quãng thời gian đó. Phần còn lại không giao dịch được bằng Futures.
-2. **Ít lần độc lập.** Với 26 ngày báo, lãi thật phải từ khoảng 17 % mỗi lần (độ phân tán giả định 25 %) tới 24 % (phân tán 35 %) thì mới có 80 % cơ hội chứng minh ở mức 99 %.
+2. **Ít lần độc lập.** (Ước thô; mô phỏng kỹ hơn có SL ở [`21`](21-ban-dong-bi-bao-go.md) ra khoảng 15–20 %.) Với 26 ngày báo, lãi thật phải từ khoảng 17 % mỗi lần (độ phân tán giả định 25 %) tới 24 % (phân tán 35 %) thì mới có 80 % cơ hội chứng minh ở mức 99 %.
 3. **Funding có lần rất đắt.** Trên 53 hợp đồng đóng trong 15 ngày sau báo, giữ từ 24 giờ sau báo tới lúc đóng: trung vị −0,5 %, trung bình **−3,6 %**, lần xấu nhất ALPACA **−95 %** giá trị vị thế.
 
 **Tiền kiếm được nếu mọi thứ đúng:** giữ tổng rủi ro 2 % (DEC-36) và SL giả định ở +40 % thì tổng vị thế mỗi lần chỉ bằng 5 % vốn. Lãi thật 17–24 % mỗi lần và 6–10 ngày báo mỗi năm cho khoảng **5–12 %/năm trên vốn**. Lãi thật nhỏ hơn thì vừa không đáng, vừa không chứng minh được.
@@ -50,5 +50,6 @@ Báo kèm, không dùng để xét: số ngày báo khác nhau (nhiều đồng 
 ## Giới hạn
 
 - Binance trả 429 sau 119 bài nên dừng tải. 17 bài thiếu đều ở 2022; theo tiêu đề thì không đồng Spot nào trong đó có hợp đồng, nên nhóm A không đổi. Nhóm B thiếu các bài đó.
+- Bộ lọc tiêu đề còn bỏ nhầm hai bài về đồng ALPHA; đã tải bù lúc lập [danh sách lệnh](21-ban-dong-bi-bao-go.md), số đếm không đổi. Lúc đó cũng sửa vài giờ đóng bị tách nhầm.
 - Chưa xem thanh khoản, chênh lệch giá hay giới hạn vị thế trong những ngày này. Sàn ghi rõ có thể đổi đòn bẩy, ký quỹ và funding **không báo trước**, và quỹ bảo hiểm không hỗ trợ trong giờ cuối.
 - XMR được tính vì đúng luật đếm, dù hợp đồng của nó tới nay vẫn còn.

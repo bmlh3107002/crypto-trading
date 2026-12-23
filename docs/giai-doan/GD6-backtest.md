@@ -22,7 +22,8 @@
 | BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[ ]` | |
 | BTE-06 | Ý tưởng v2, người dùng chọn | `[x]` | [`../thiet-ke/15-y-tuong-v2.md`](../thiet-ke/15-y-tuong-v2.md); chọn bước 1 của ý A |
 | BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`; số đầy đủ ở `docs/ket-qua/carry-1/` |
-| BTE-08 | Ý tưởng v3, người dùng chọn | `[~]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); ý G qua [bước khả thi](../thiet-ke/20-kiem-kha-thi-bao-go.md), chờ người dùng cho viết luật |
+| BTE-08 | Ý tưởng v3, người dùng chọn | `[~]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); ý G qua [bước khả thi](../thiet-ke/20-kiem-kha-thi-bao-go.md) |
+| BTE-09 | Chiến lược `delist-1`: luật, code, kiểm chính thức | `[~]` | Luật và điều kiện đạt: [`../thiet-ke/21-ban-dong-bi-bao-go.md`](../thiet-ke/21-ban-dong-bi-bao-go.md), **chờ người dùng duyệt** |
 
 ## Case
 
@@ -56,6 +57,11 @@ C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`.
 | 6-C24 | Kết quả bị sửa một dòng | Chương trình đối chiếu báo không khớp | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Viết luật `delist-1` (ý G), chờ duyệt
+
+- Người dùng: *"Viết luật ý G"*. Khóa danh sách 68 lệnh, 26 đợt trước khi tải giá: `docs/ket-qua/delist-1/su-kien.csv`.
+- Bảy điều kiện đạt. Mô phỏng trên số giả: không có lãi thì gần như không đạt nhầm; lãi thật khoảng 15–20 % mỗi đợt thì thường nhận ra.
 
 ### 2026-12-23 — Kiểm khả thi ý G (bán đồng vừa bị báo gỡ): qua mốc
 
