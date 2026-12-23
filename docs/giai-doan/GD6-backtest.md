@@ -12,6 +12,7 @@
 | DEC-52 | Luật và bốn điều kiện đạt của bước 1; mức tin cậy 99 %, tối đa năm lần thử trên dữ liệu 2020 – 11/2026 (người dùng 2026-12-23: *"duyệt luật bước 1"*) | Đã chốt |
 | DEC-65 | Luật `delist-1` (bán đồng vừa bị báo gỡ) và danh sách 68 lệnh khóa trước khi xem giá (người dùng 2026-12-23: *"Duyệt luật"*) | Đã chốt |
 | DEC-66 | Bảy điều kiện đạt của `delist-1`, gồm mức 5 %/năm trên vốn cho 2025 – 11/2026; là lần thử thứ ba trên năm. Cho tải khoảng 21.000 file, gần 100 MB từ data.binance.vision sau khi khóa code | Đã chốt |
+| DEC-67 | Bỏ luật "nguồn lãi phải khác hẳn v1" **cho riêng ý F** (theo xu hướng trên 20 đồng). Trượt thì bỏ hẳn họ xu hướng (người dùng 2026-12-23: *"Bỏ luật, viết ý F"*) | Đã chốt |
 
 ## Việc
 
@@ -26,6 +27,7 @@
 | BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`; số đầy đủ ở `docs/ket-qua/carry-1/` |
 | BTE-08 | Ý tưởng v3, người dùng chọn | `[x]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); chọn ý G, qua [bước khả thi](../thiet-ke/20-kiem-kha-thi-bao-go.md) |
 | BTE-09 | Chiến lược `delist-1`: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả: [`../thiet-ke/21-ban-dong-bi-bao-go.md`](../thiet-ke/21-ban-dong-bi-bao-go.md). `backtest/delist.py`, `ct-delist`, `scripts/fetch_delist.py`, `scripts/check_delist.py`. Số đầy đủ ở `docs/ket-qua/delist-1/` |
+| BTE-10 | Chiến lược `trend-1`: luật, code, chạy chính thức một lần | `[~]` | Luật và điều kiện đạt: [`../thiet-ke/22-xu-huong-20-dong.md`](../thiet-ke/22-xu-huong-20-dong.md), **chờ người dùng duyệt** |
 
 ## Case
 
@@ -69,6 +71,13 @@ C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`; C25
 | 6-C34 | Giá giả không có xu hướng; giảm mạnh và đều; kết quả bị sửa một dòng | Không đạt; đạt; chương trình đối chiếu báo lệch | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Viết luật `trend-1` (ý F), chờ duyệt
+
+- Người dùng: *"Bỏ luật, viết ý F"* (DEC-67). Bộ số lấy nguyên từ bản gốc bài Zarattini và cộng sự; khóa danh sách 616 hợp đồng: `docs/ket-qua/trend-1/hop-dong.csv`.
+- **Đọc bản gốc thấy khác tài liệu 19:** bản mua lẫn bán chỉ có Sharpe 1,24 (1,57 là bản chỉ mua), và bài không tính funding.
+- Giữ trần rủi ro 2 % của DEC-36, nên lãi kỳ vọng chỉ khoảng 7 %/năm nếu bài báo đúng.
+- Mô phỏng số giả: nếu bài báo đúng thì cơ hội qua hai điều kiện chính khoảng một nửa. Vốn từ 3.000 USDT mới bám sát luật.
 
 ### 2026-12-23 — Chạy chính thức `delist-1`: KHÔNG ĐẠT
 
