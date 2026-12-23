@@ -93,6 +93,7 @@ Giờ Việt Nam, từ `entry_block_log` trên máy Mac:
 - **Không có gì làm hỏng lần kiểm:** từ 20:14 tới 20:46 máy không ngủ, không có dòng `START` hay `GATE_ERROR`; lịch không bị dời. Ngoài hai tin này không có lý do chặn nào khác.
 - **`ct-replay` chạy sau đó: ĐẠT** (537 sự kiện, 211 job tính lại). Cũng trên máy Mac; DEC-62 chỉ nói điều kiện 2 nên điều kiện 3 **chưa** đánh dấu xong.
 - **Chưa kiểm được:** từ chối một lệnh thật giữa lúc chặn, vì chưa có chiến lược nào nên không có đề xuất lệnh. Mới một lần ra tin.
+- **Chênh lệch mua/bán (DEC-27), 20:15–21:15, đủ 61 phút, sàn thật:** trung vị vẫn như ngày thường (BTC 0,021 và ETH 0,066 phần vạn), mẫu rộng nhất 0,43 (BTC, 20:32) và 0,53 (ETH, 20:30), chưa tới ngưỡng 1 phần vạn (0,01 %) nên cổng không chặn, đúng. Giá BTC giảm khoảng 0,9 % trong 3 phút đầu. Không có gì trái với ngưỡng, nhưng cũng **chưa thử được** ngưỡng vì chênh lệch không giãn thật; giữ nguyên.
 - **Gate GĐ2 vẫn mở:** còn chờ Gate GĐ0, GĐ1 và người dùng xác nhận.
 
 ### 2026-12-23 — Chọn lần ra tin cho Gate (DEC-62), viết trước khi có kết quả
