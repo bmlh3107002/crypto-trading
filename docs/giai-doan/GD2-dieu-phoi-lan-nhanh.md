@@ -73,12 +73,27 @@
 ## Gate GĐ2
 
 1. Mọi việc `[x]` (trừ việc người dùng hoãn), mọi case có test, CI xanh.
-2. Trên máy chạy thật: qua ít nhất một lần công bố tin mạnh thật, chặn và mở lại đúng giờ. **Chờ kết quả tối 23/12/2026 trên máy Mac (DEC-62).**
+2. Trên máy chạy thật: qua ít nhất một lần công bố tin mạnh thật, chặn và mở lại đúng giờ. **ĐẠT tối 23/12/2026 trên máy Mac (DEC-62).**
 3. Replay nhật ký thật cho kết quả giống hệt, không nhân đôi.
 4. Gate GĐ0, GĐ1 đã đóng.
 5. Người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-23 — Kết quả lần ra tin PCE + GDP 20:30: ĐẠT (điều kiện 2 của Gate, DEC-62)
+
+Giờ Việt Nam, từ `entry_block_log` trên máy Mac:
+
+| Tin | Bắt đầu chặn | Mong đợi | Mở lại | Mong đợi |
+| --- | --- | --- | --- | --- |
+| PCE (tin mạnh) | 20:15:00,86 | 20:15:00 | 20:45:01,15 | 20:45:00 |
+| GDP (tin vừa) | 20:25:01,53 | 20:25:00 | 20:40:00,82 | 20:40:00 |
+
+- **Trễ nhiều nhất 1,53 giây**, trong mức 10 giây đã viết trước; vòng ghi nhật ký chạy mỗi 2 giây. Chặn mọi cặp. GDP hết chặn lúc 20:40 nhưng cổng vẫn đóng tới 20:45 vì còn PCE.
+- **Không có gì làm hỏng lần kiểm:** từ 20:14 tới 20:46 máy không ngủ, không có dòng `START` hay `GATE_ERROR`; lịch không bị dời. Ngoài hai tin này không có lý do chặn nào khác.
+- **`ct-replay` chạy sau đó: ĐẠT** (537 sự kiện, 211 job tính lại). Cũng trên máy Mac; DEC-62 chỉ nói điều kiện 2 nên điều kiện 3 **chưa** đánh dấu xong.
+- **Chưa kiểm được:** từ chối một lệnh thật giữa lúc chặn, vì chưa có chiến lược nào nên không có đề xuất lệnh. Mới một lần ra tin.
+- **Gate GĐ2 vẫn mở:** còn chờ Gate GĐ0, GĐ1 và người dùng xác nhận.
 
 ### 2026-12-23 — Chọn lần ra tin cho Gate (DEC-62), viết trước khi có kết quả
 
