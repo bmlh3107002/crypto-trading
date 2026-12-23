@@ -10,6 +10,8 @@
 | DEC-45 | Kiểm luật v1 trước khi làm sổ rủi ro và cổng duyệt. Lý do: luật hỏng thì biết sớm; phần kiểm dùng lại được cho chiến lược khác. Tải dữ liệu từ data.binance.vision về thư mục tạm, không vào repo (người dùng 2026-12-23: *"Cho tải và kiểm"*) | Đã chốt |
 | DEC-51 | Chọn ý A (thu funding hai chân), làm **bước 1** trước: phép tính loại nhanh trên funding của các đồng có cả Spot và Futures (người dùng 2026-12-23: *"Làm bước 1"*). DEC-01, 02, 09, 25 **chưa đổi** | Đã chốt |
 | DEC-52 | Luật và bốn điều kiện đạt của bước 1; mức tin cậy 99 %, tối đa năm lần thử trên dữ liệu 2020 – 11/2026 (người dùng 2026-12-23: *"duyệt luật bước 1"*) | Đã chốt |
+| DEC-65 | Luật `delist-1` (bán đồng vừa bị báo gỡ) và danh sách 68 lệnh khóa trước khi xem giá (người dùng 2026-12-23: *"Duyệt luật"*) | Đã chốt |
+| DEC-66 | Bảy điều kiện đạt của `delist-1`, gồm mức 5 %/năm trên vốn cho 2025 – 11/2026; là lần thử thứ ba trên năm. Cho tải khoảng 21.000 file, gần 100 MB từ data.binance.vision sau khi khóa code | Đã chốt |
 
 ## Việc
 
@@ -22,12 +24,12 @@
 | BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[ ]` | |
 | BTE-06 | Ý tưởng v2, người dùng chọn | `[x]` | [`../thiet-ke/15-y-tuong-v2.md`](../thiet-ke/15-y-tuong-v2.md); chọn bước 1 của ý A |
 | BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`; số đầy đủ ở `docs/ket-qua/carry-1/` |
-| BTE-08 | Ý tưởng v3, người dùng chọn | `[~]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); ý G qua [bước khả thi](../thiet-ke/20-kiem-kha-thi-bao-go.md) |
-| BTE-09 | Chiến lược `delist-1`: luật, code, kiểm chính thức | `[~]` | Luật và điều kiện đạt: [`../thiet-ke/21-ban-dong-bi-bao-go.md`](../thiet-ke/21-ban-dong-bi-bao-go.md), **chờ người dùng duyệt** |
+| BTE-08 | Ý tưởng v3, người dùng chọn | `[x]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); chọn ý G, qua [bước khả thi](../thiet-ke/20-kiem-kha-thi-bao-go.md) |
+| BTE-09 | Chiến lược `delist-1`: luật, code, kiểm chính thức | `[~]` | Luật và điều kiện đạt: [`../thiet-ke/21-ban-dong-bi-bao-go.md`](../thiet-ke/21-ban-dong-bi-bao-go.md). `backtest/delist.py`, `ct-delist`, `scripts/fetch_delist.py`, `scripts/check_delist.py`. **Code đã khóa, chưa chạy chính thức** |
 
 ## Case
 
-C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`.
+C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`; C25–C34 ở `tests/test_delist.py`.
 
 | Mã | Tình huống | Hành vi bắt buộc | TT |
 | --- | --- | --- | --- |
@@ -55,8 +57,25 @@ C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`.
 | 6-C22 | Funding giả luôn thấp; luôn cao; chỉ đạt với phí 0,38 % | Không đạt; đạt; không đạt, ghi là sát ngưỡng | `[x]` |
 | 6-C23 | Trùng giờ, lệch giờ, số lạ, thiếu hoặc thừa file | Lấy số thấp, bỏ và đếm, dừng | `[x]` |
 | 6-C24 | Kết quả bị sửa một dòng | Chương trình đối chiếu báo không khớp | `[x]` |
+| 6-C25 | Bán: vào, ra theo hợp đồng, theo Spot, chạm SL, giá nhảy qua SL | Khớp số tính tay; chạm SL thì cả đợt lỗ đúng 2 % vốn | `[x]` |
+| 6-C26 | Phải trả funding; được nhận; trả rồi nhận lại; một kỳ quá lớn | SL siết ngay; không nới; giữ mức đã siết; đóng lệnh | `[x]` |
+| 6-C27 | Nến đứng yên sau khi hợp đồng đóng; không có giao dịch lúc vào hoặc ra | Không khớp; chờ tối đa 60 phút rồi ghi là không tính được | `[x]` |
+| 6-C28 | Mất nến quá 60 phút; mất kỳ funding khi đang giữ | Không tính lệnh đó, ghi lại lý do | `[x]` |
+| 6-C29 | SL và giờ ra cùng một phút | Chỉ xét giá mở của phút đó | `[x]` |
+| 6-C30 | Đổi giá, funding sau lúc ra; đổi giá trị giao dịch từ ngày báo trở đi | Kết quả và nhóm so sánh không đổi | `[x]` |
+| 6-C31 | Đồng so sánh vừa bị báo gỡ, thiếu ngày giao dịch, không có Spot, thiếu file | Không chọn, hoặc bỏ riêng đồng đó | `[x]` |
+| 6-C32 | Từng điều kiện trong bảy điều kiện hỏng một mình | Cả bài kiểm không đạt | `[x]` |
+| 6-C33 | Danh sách sai giờ, trùng, hai đợt chồng nhau, khác bản đã khóa; thừa hoặc thiếu file | Dừng | `[x]` |
+| 6-C34 | Giá giả không có xu hướng; giảm mạnh và đều; kết quả bị sửa một dòng | Không đạt; đạt; chương trình đối chiếu báo lệch | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Code `delist-1`, khóa trước khi tải giá
+
+- **Người dùng duyệt luật** (DEC-65, DEC-66), không đổi số nào. Các chỗ luật chưa nói rõ được chốt trước khi tải: mục "Quy ước chi tiết" trong file luật.
+- Khóa thêm lịch báo gỡ `docs/ket-qua/delist-1/bao-go.csv` (161 dòng) để loại đồng vừa bị báo gỡ khỏi nhóm so sánh. `ct-delist` từ chối chạy nếu hai bảng khác bản đã khóa.
+- **Đối chiếu:** chương trình viết riêng khớp cả 4.200 tình huống **giả** (mất nến, nến đứng yên, funding rất lớn) và ba lượt chạy trọn đường từ tải tới kết quả.
+- **Đột biến:** 114/114. Lần đầu 14 chỗ sống → thêm test cho từng chỗ.
 
 ### 2026-12-23 — Viết luật `delist-1` (ý G), chờ duyệt
 

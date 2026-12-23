@@ -134,6 +134,25 @@ def load_minutes(paths: Sequence[Path], symbol: str) -> Minutes:
     return m
 
 
+def load_bars(path: Path, symbol: str, interval: str) -> dict[int, tuple[float, ...]]:
+    """Một file nến 1 giờ hoặc 1 ngày: ``{phút mở: (mở, cao, thấp, đóng, giá trị giao dịch)}``."""
+    step, (a, b), out = {"1h": 60, "1d": 1440}[interval], period(path), {}
+    last = a - 1
+    for r in _rows(path, f"{symbol}-{interval}-"):
+        try:
+            t, rest = divmod(int(r[0]), 60_000)
+            o, h, lo, c, quote = map(float, (*r[1:5], r[7]))
+        except (ValueError, IndexError):
+            raise DataError(f"{path.name}: dòng không đọc được {r[:8]}") from None
+        if rest or t % step or not last < t < b:
+            raise DataError(f"{path.name}: giờ sai, trùng hoặc lộn xộn ở {r[0]}")
+        if not (0 < lo <= o <= h < inf and lo <= c <= h and 0 <= quote < inf):
+            raise DataError(f"{path.name}: giá sai ở {r[:8]}")
+        last = t
+        out[t] = (o, h, lo, c, quote)
+    return out
+
+
 def load_funding(paths: Sequence[Path], symbol: str) -> list[tuple[int, float]]:
     """``(phút thu, tỉ lệ)``. Sàn ghi giờ thu lệch vài mili-giây so với giờ tròn."""
     out: list[tuple[int, float]] = []

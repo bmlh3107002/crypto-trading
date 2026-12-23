@@ -1,8 +1,8 @@
 # Chiến lược `delist-1`: bán đồng vừa bị báo gỡ
 
-> **Chờ người dùng duyệt** (2026-12-23). Chưa viết code chiến lược, **chưa tải hay xem giá** của bất kỳ đồng nào trong danh sách.
+> **Người dùng đã duyệt** ngày 2026-12-23 (*"Duyệt luật"*), không đổi số nào: DEC-65, DEC-66. Code được khóa **trước khi tải hay xem giá** của bất kỳ đồng nào trong danh sách.
 > Ý tưởng: [`19`](19-y-tuong-v3.md) mục G. Bước khả thi: [`20`](20-kiem-kha-thi-bao-go.md).
-> Đây là **lần thử thứ ba** trong tối đa năm lần. Lượt thử chỉ tính khi chạy chính thức.
+> Đây là **lần thử thứ ba** trong tối đa năm lần. Lượt thử tính khi chạy chính thức.
 
 ## Tóm tắt
 
@@ -67,7 +67,7 @@ Người đang giữ phải bán trước khi Spot đóng, bên tạo thanh kho�
 | 1 | Chạy được từ **60 lệnh** và **24 đợt** | Thiếu dữ liệu thì không kết luận, tức là không đạt |
 | 2 | Lãi trung bình mỗi đợt có cận dưới khoảng tin cậy **99 % trên 0** | Lần thử thứ ba, giữ mức chặt của lần hai |
 | 3 | Hơn nhóm so sánh: chênh trung bình có cận dưới **95 % trên 0** | Không hơn thì lãi chỉ do đồng nhỏ nói chung giảm giá |
-| 4 | Riêng 2025 – 11/2026 (18 đợt): từ **5 %/năm trên vốn** | Bằng mức lãi gửi USDC đã dùng ở lần hai. Tương đương khoảng 11 % mỗi đợt. **Mức này do người dùng quyết** |
+| 4 | Riêng 2025 – 11/2026 (18 đợt): từ **5 %/năm trên vốn** | Bằng mức lãi gửi USDC đã dùng ở lần hai. Tương đương khoảng 11 % mỗi đợt. Người dùng đã duyệt mức này |
 | 5 | Bỏ **hai đợt tốt nhất**, và riêng rẽ bỏ **đồng tốt nhất**: vẫn dương | V1 chỉ dương nhờ ba lệnh |
 | 6 | Trượt giá **gấp đôi** (0,60 % và 2,00 %): vẫn dương | Trượt giá là giả định, chưa đo |
 | 7 | Đợt lỗ nặng nhất không quá **3 % vốn**, và vốn sụt sâu nhất ≤ **30 %** | Mức 2 % phải giữ được cả khi giá nhảy qua SL |
@@ -95,7 +95,7 @@ Tức là khó đạt nhầm, nhưng lãi thật cỡ 7–10 % thì nhiều kh�
 - Tin tức chung cho biết ALPACA từng tăng rất mạnh sau khi bị báo gỡ. Đồng này vẫn nằm trong danh sách.
 - Chưa xem giá của 68 lệnh này, cũng chưa xem giá nhóm B (chỉ gỡ hợp đồng). Nhóm B không dùng ở bài kiểm này.
 
-## Dữ liệu cần tải (chờ duyệt)
+## Dữ liệu cần tải (đã duyệt)
 
 Từ kho công khai data.binance.vision, đối chiếu mã SHA-256, để ở thư mục tạm, không vào repo.
 
@@ -107,6 +107,28 @@ Từ kho công khai data.binance.vision, đối chiếu mã SHA-256, để ở t
 | Funding | đã có | 0 |
 
 Tải sau khi khóa code.
+
+## Quy ước chi tiết
+
+Chốt lúc viết code, **trước khi tải giá**. Chỗ nào văn bản trên chưa nói rõ thì chọn cách bất lợi hơn cho kết quả.
+
+- **Vào:** giá mở của phút đầu tiên có giao dịch từ 00:05. Sau 60 phút vẫn không có giao dịch thì bỏ lệnh. **Ra** cũng vậy, tính từ giờ ra.
+- **Nến đứng yên** (không có giao dịch) không cho vào, không cho ra, không chạm SL. Vì vậy nến kho ghi tiếp sau khi hợp đồng đóng không được tính.
+- **Mất nến:** quá 60 phút liền trong lúc đang giữ thì không tính được lệnh đó. **Mất funding:** hai kỳ, hoặc lúc vào, lúc ra với kỳ gần nhất, cách nhau quá 8 giờ thì cũng không tính được. Ít hơn 60 lệnh tính được là trượt điều kiện 1.
+- **Funding** nhân với giá lúc thu. Kỳ rơi đúng phút ra vẫn tính. Hai số khác nhau cho cùng một giờ thì lấy số thấp hơn.
+- **SL xét từ ngay phút vào.** Trong một phút: thu funding, siết SL, rồi mới xét giá. Ở phút ra chỉ xét giá mở.
+- **Nhóm so sánh:**
+  - Chọn trong 481 đồng đã có funding ở lần thử hai, phải có Spot trong tháng báo gỡ.
+  - "Gần nhất" là theo tỉ lệ giữa hai tổng giá trị giao dịch của 30 ngày trước ngày báo. Đồng có ngày không giao dịch thì loại.
+  - Lịch báo gỡ gồm cả thông báo gỡ Spot và gỡ hợp đồng, khóa ở [`bao-go.csv`](../ket-qua/delist-1/bao-go.csv) (161 dòng).
+  - Trên nến 1 giờ: vào ở giá mở nến 00:00, không nhận funding 00:00. Đồng thiếu file hoặc mất nến thì bỏ riêng đồng đó và ghi lại.
+  - Đồng bị gỡ mà không tính được thì nhóm so sánh của nó cũng bỏ.
+- **Điều kiện 2 và 3:** khoảng tin cậy hai phía, tức cận dưới là mức 0,5 % và 2,5 % thấp nhất.
+- **Điều kiện 4:** cộng đơn lãi các đợt vào lệnh từ 01/01/2025, chia cho 699 ngày tới hết 11/2026, một năm 365 ngày.
+- **Điều kiện 5:** "đồng tốt nhất" là lệnh mà thiếu nó thì trung bình mỗi đợt thấp nhất.
+- **Điều kiện 7:** vốn cộng dồn kép từng đợt theo thứ tự.
+
+Code: `backtest/delist.py`, lệnh `ct-delist`. Tải dữ liệu: `scripts/fetch_delist.py`. Chương trình đối chiếu viết riêng: `scripts/check_delist.py`.
 
 ## Kiểm code trước khi khóa
 
@@ -142,7 +164,7 @@ Từng năm, từng đợt, số lần chạm SL, funding, lãi khi SL ở 25 % 
 | DEC-38, 43 | Một mức trượt giá, funding dự phòng | Mức riêng cho đồng ít thanh khoản |
 | DEC-42 | Một lệnh một lúc | Một **đợt** một lúc, tối đa sáu đồng |
 
-## Khi duyệt sẽ ghi
+## Quyết định
 
 | Mã | Nội dung |
 | --- | --- |
