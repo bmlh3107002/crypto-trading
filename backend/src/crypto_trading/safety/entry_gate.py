@@ -80,6 +80,15 @@ class EntryBlock:
     until: datetime | None = None
 
 
+@dataclass(frozen=True)
+class ComingBlock:
+    """Lần chặn theo lịch chưa bắt đầu."""
+    reason: BlockReason
+    event: EconomicEvent
+    start: datetime
+    end: datetime
+
+
 class SafetySwitch(Protocol):
     def allows_new_orders(self) -> bool: ...
 
@@ -155,6 +164,20 @@ class EntryGate:
         except Exception as e:  # noqa: BLE001 — mặc định an toàn
             log.error("không xét được cổng mở lệnh", extra={"error_type": type(e).__name__})
             return [EntryBlock(BlockReason.GATE_ERROR)]
+
+    def coming(self, within: timedelta) -> list[ComingBlock] | None:
+        """Các lần chặn theo lịch bắt đầu trong ``within`` tới, sớm trước. ``None`` = không đọc được
+        lịch. Rỗng chỉ có nghĩa là không có khi ``blocks`` không báo ``CALENDAR_UNKNOWN``."""
+        try:
+            now = self._clock()
+            rows = self._calendar.read(as_of=now, start=now, end=now + within + HIGH[0] + _MIN)
+            windows = [(*block_window(r), r.event) for r in rows if not r.removed]
+            return sorted((ComingBlock(reason, event, start, end)
+                           for reason, start, end, event in windows if now < start <= now + within),
+                          key=lambda c: c.start)
+        except Exception as e:  # noqa: BLE001 — mặc định an toàn, như ``blocks``
+            log.error("không đọc được lịch sắp tới", extra={"error_type": type(e).__name__})
+            return None
 
     def _blocks(self, now: datetime) -> list[EntryBlock]:
         R = BlockReason

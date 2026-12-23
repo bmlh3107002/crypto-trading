@@ -81,7 +81,7 @@ function server(views: RiskView[], post: Record<string, number | "offline"> = {}
   return calls;
 }
 
-const capital = () => screen.findByLabelText(/^Vốn giả lập/);
+const capital = () => screen.findByLabelText(/^Vốn ở ví Futures/);
 const risk = () => screen.getByLabelText(/^Rủi ro mỗi lệnh/);
 const leverage = () => screen.getByLabelText(/^Trần đòn bẩy/);
 const save = () => screen.getByRole("button", { name: "Lưu" });

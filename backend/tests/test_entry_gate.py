@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal as D
 from types import SimpleNamespace
 
 import pytest
@@ -14,6 +15,7 @@ from crypto_trading.api.app import create_app
 from crypto_trading.common.enums import BinanceEnv, EconomicEvent, OfficialSource, Timeframe
 from crypto_trading.common.time import to_epoch_ms
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
+from crypto_trading.contracts.risk_profile import RiskSettings
 from crypto_trading.ingestion.candle_feed import (
     ALL_SERIES,
     CandleFeed,
@@ -39,6 +41,7 @@ from crypto_trading.safety.entry_gate import (
 )
 from crypto_trading.storage.market_facts import RulesStore
 from crypto_trading.storage.official import CalendarRow, CalendarStore, NewsStore
+from crypto_trading.storage.risk_profile import RiskProfileStore
 from tests.test_auth import HASH, PASSWORD, URL
 from tests.test_calendar import DATES, ICS
 from tests.test_live import DEPTH, MARK, put
@@ -506,3 +509,184 @@ def test_api_status_explains_why(w):
     assert s["safety"] == "ACTIVE" and s["allows_new_orders"] is False and not s["allowed_symbols"]
     assert {"reason": "CALENDAR_HIGH", "symbol": None, "event": "CPI",
             "until": "2026-12-23T13:45:00Z"} in s["entry_blocks"]
+
+
+# --- MAN-01: lần chặn sắp tới, kiểm lệnh tự đánh --------------------------------------------------
+
+def test_coming_blocks_start_within_the_window(w):
+    w.calendar.sync(S.BLS_CALENDAR, [CalendarEntry("CPI:x", E.CPI, AT)], w.now)
+    w.calendar.sync(S.FED_CALENDAR, [CalendarEntry("m", E.FOMC_MINUTES, AT + H)], w.now)
+    start = AT - 15 * MIN
+
+    def seen():
+        return [(c.reason, c.event, c.start, c.end) for c in w.gate.coming(4 * H)]
+    cpi = (R.CALENDAR_HIGH, E.CPI, start, AT + 15 * MIN)
+    minutes = (R.CALENDAR_MEDIUM, E.FOMC_MINUTES, AT + 55 * MIN, AT + 70 * MIN)
+    w.now = start - 4 * H - SEC
+    assert seen() == []
+    w.now = start - 4 * H
+    assert seen() == [cpi]
+    w.now = start - SEC
+    assert seen() == [cpi, minutes]
+    w.now = start  # đã bắt đầu: ``blocks`` nêu, không còn là sắp tới
+    assert seen() == [minutes]
+
+
+def test_coming_whole_day_and_removed_events(w):
+    midnight = datetime(2026, 12, 24, 5, tzinfo=UTC)
+    w.now = midnight - 3 * H
+    w.calendar.sync(S.FED_CALENDAR, [CalendarEntry("f", E.FOMC_STATEMENT, midnight, True)], w.now)
+    assert [(c.reason, c.start, c.end) for c in w.gate.coming(4 * H)] == [
+        (R.CALENDAR_WHOLE_DAY, midnight, midnight + 24 * H)]
+    w.now += SEC
+    w.calendar.sync(S.FED_CALENDAR, [], w.now)
+    assert w.gate.coming(4 * H) == []
+
+
+def test_unreadable_calendar_is_not_an_empty_calendar(w, monkeypatch, caplog):
+    def boom(**_):
+        raise RuntimeError("postgresql://user:SECRET@db")
+    monkeypatch.setattr(w.calendar, "read", boom)
+    assert w.gate.coming(4 * H) is None
+    assert "SECRET" not in str([vars(r) for r in caplog.records])
+
+
+@pytest.fixture
+def ask(w):
+    """``ask(**thay đổi)`` → kết quả kiểm một lệnh mua BTC qua API, giá đang chạy 45.816,4."""
+    cfg = load_auth_config({PASSWORD_HASH_VAR: HASH, PUBLIC_URL_VAR: URL})
+    app = create_app(w.repo, cfg, binance_env=BinanceEnv.TESTNET, official=w.feed,
+                     rules_feed=w.rules, clock=lambda: w.now, disk_paths=(),
+                     live_feed=SimpleNamespace(prices=w.live), candle_feed=w.candles)
+    c = TestClient(app, base_url=URL, headers={"Origin": URL})
+    body = {"symbol": BTC, "side": "LONG", "entry": "45800", "stop": "45000", "open_risk": "0",
+            "lost_today": "0", "lost_week": "0"}
+    assert c.post("/api/risk/check", json=body).status_code == 401
+
+    def send(**over):
+        # Phiên hết hạn theo đồng hồ giả: đăng nhập lại mỗi lần.
+        c.post("/api/auth/login", json={"password": PASSWORD})
+        return c.post("/api/risk/check", json=body | over)
+    send.client = c
+    return send
+
+
+def check_codes(r):
+    c = r.json()["check"]
+    return c["verdict"], [x["code"] for x in c["blocked"]], [x["code"] for x in c["unchecked"]]
+
+
+def capital(w, amount="1000"):
+    RiskProfileStore(w.repo).save(
+        RiskSettings(paper_capital=amount, risk_percent="2", max_leverage=30),
+        after=0, at=w.now, actor="user")
+
+
+def test_check_api_without_a_profile(ask):
+    r = ask()
+    assert check_codes(r) == ("INCOMPLETE", [], ["NO_PROFILE"])
+    assert r.json()["check"]["order"] is None
+
+
+def test_check_api_end_to_end(w, ask):
+    capital(w)
+    # Khớp xấu nhất 45.809,16; SL khớp 44.955. Lỗ 1 BTC: 854,16 + 0,0005 × 90.764,16 + 45,80916 =
+    #   945,35124 → 0,021 BTC, lỗ 19,85237604.
+    r = ask()
+    assert r.status_code == 200 and check_codes(r) == ("CLEAR", [], [])
+    v = r.json()
+    assert v["check"]["order"]["qty"] == "0.021"
+    assert D(v["check"]["order"]["loss_at_stop"]) == D("19.85237604")
+    assert v["check"]["at"] == "2026-12-23T03:30:00Z"
+    assert v["check"]["expires_at"] == "2026-12-23T03:31:00Z"
+    # Nhận định thiếu không phải là vướng luật, công tắc Safety đang PAUSED cũng vậy (CL-C14).
+    assert v["market"]["usable"] is False
+    assert ask.client.get("/api/status").json()["safety"] == "PAUSED"
+    # Chỉ tính: không để lại gì trong sổ rủi ro hay nhật ký thao tác.
+    risk = ask.client.get("/api/risk").json()
+    assert risk["trades"] == [] and risk["profile"]["version"] == 1
+    assert [a for a in w.repo.audit() if a.action.startswith("risk")] == []
+
+
+def test_check_api_refuses_what_it_should(w, ask):
+    capital(w)
+    for bad in ({"symbol": "DOGEUSDT"}, {"entry": "NaN"}, {"stop": None}, {"lost_today": "-1"},
+                {"qty": "1"}):
+        assert ask(**bad).status_code == 422
+    evil = ask.client.post("/api/risk/check", json={}, headers={"Origin": "https://evil.test"})
+    assert evil.status_code == 403
+
+
+def test_check_api_uses_the_latest_profile(w, ask):
+    capital(w)
+    RiskProfileStore(w.repo).save(
+        RiskSettings(paper_capital="2000", risk_percent="1", max_leverage=5),
+        after=1, at=w.now, actor="user")
+    c = ask().json()["check"]
+    assert (c["capital"], c["order"]["leverage"], D(c["room"])) == ("2000.00", 5, 20)
+
+
+def test_check_api_news_now_and_soon(w, ask):  # CL-C07
+    capital(w)
+    w.calendar.sync(S.BLS_CALENDAR, [CalendarEntry("CPI:x", E.CPI, AT)], w.now)
+    w.at(AT - 20 * MIN)  # còn 5 phút tới giờ chặn
+    r = ask()
+    assert check_codes(r) == ("CLEAR", [], [])
+    assert r.json()["check"]["coming"] == [{
+        "code": "CALENDAR_HIGH", "event": "CPI", "start": "2026-12-23T13:15:00Z",
+        "end": "2026-12-23T13:45:00Z"}]
+    w.at(AT)
+    r = ask()
+    assert check_codes(r) == ("BLOCKED", ["CALENDAR_HIGH"], []) and not r.json()["check"]["coming"]
+    assert r.json()["check"]["blocked"][0]["until"] == "2026-12-23T13:45:00Z"
+
+
+def test_check_api_silent_price(w, ask):  # CL-C05
+    capital(w)
+    w.silent = {(BTC, "mark")}
+    w.now += 11 * SEC
+    w.tick()
+    assert check_codes(ask()) == ("INCOMPLETE", [], ["PRICE_STALE"])
+    # Giá đã đứng thì không đem ra so: không kết luận gõ nhầm theo số cũ.
+    assert check_codes(ask(entry="60000")) == ("INCOMPLETE", [], ["PRICE_STALE"])
+
+
+def test_check_api_looks_at_the_real_exchange_only(w, ask):  # CL-C14
+    capital(w)
+    # Testnet gỡ cặp, ngừng cặp, nến trễ: không liên quan tới lệnh người dùng đặt ở sàn thật.
+    w.info[TEST] = change(INFO[TEST], lambda s: s.update(status="SETTLING",
+                                                        deliveryDate=1798620600000))
+    w.bad_series = {(BTC, Timeframe.H1): SeriesState()}
+    assert w.at(w.now + H) == {(R.PAIR_UNUSABLE, BTC, None), (R.DELIST, BTC, None),
+                               (R.CANDLES_BAD, BTC, None)}
+    assert check_codes(ask()) == ("CLEAR", [], [])
+
+
+@pytest.mark.parametrize(("change_to", "want"), [
+    ({"status": "SETTLING"}, ("BLOCKED", ["SYMBOL_BLOCKED"], [])),
+    ({"deliveryDate": 1798620600000}, ("BLOCKED", ["DELIST"], [])),
+    # Trang trả nội dung lạ: vẫn còn bộ lọc cũ nhưng không được tin.
+    ({"filters": []}, ("INCOMPLETE", [], ["RULES_OLD"]))])
+def test_check_api_when_the_real_exchange_changes(w, ask, change_to, want):
+    capital(w)
+    w.info[MAIN] = change(INFO[MAIN], lambda s: s.update(change_to))
+    w.at(w.now + H)
+    assert check_codes(ask()) == want
+    w.info = {MAIN: None, TEST: None}  # rồi mất hẳn
+    w.at(w.now + 2 * H + SEC)
+    assert "RULES_OLD" in check_codes(ask())[2]
+
+
+def test_check_api_with_nothing_wired(w):
+    capital(w)
+    cfg = load_auth_config({PASSWORD_HASH_VAR: HASH, PUBLIC_URL_VAR: URL})
+    app = create_app(w.repo, cfg, binance_env=BinanceEnv.TESTNET, clock=lambda: w.now,
+                     disk_paths=())
+    c = TestClient(app, base_url=URL, headers={"Origin": URL})
+    c.post("/api/auth/login", json={"password": PASSWORD})
+    verdict, blocked, unchecked = check_codes(c.post("/api/risk/check", json={
+        "symbol": BTC, "side": "LONG", "entry": "45800", "stop": "45000"}))
+    assert (verdict, blocked) == ("INCOMPLETE", [])
+    assert set(unchecked) == {
+        "PRICE_STALE", "CALENDAR_UNKNOWN", "FED_NEWS_UNKNOWN", "MAINTENANCE_UNKNOWN", "NO_RULES",
+        "NO_OPEN_RISK", "NO_LOST_TODAY", "NO_LOST_WEEK"}

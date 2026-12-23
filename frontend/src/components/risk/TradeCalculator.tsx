@@ -6,6 +6,7 @@ import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Choice } from "../ui/Choice";
 import { Field } from "../ui/Field";
+import { livePrice } from "./livePrice";
 
 const SYMBOLS = ["BTCUSDT", "ETHUSDT"] as const;
 const SIDES = ["LONG", "SHORT"] as const;
@@ -46,15 +47,7 @@ export function TradeCalculator({ view }: { view: RiskView }) {
   const set = (key: Key) => (e: { target: { value: string } }) => setV((old) => ({ ...old, [key]: e.target.value }));
 
   async function fetchPrice(replace: boolean, alive: () => boolean = () => true) {
-    let found: { value: string; at: string } | null = null;
-    try {
-      const x = await api.live(symbol, "1h");
-      if (x.mark && x.mark_status === "HEALTHY") {
-        found = { value: String(Number(Number(x.mark.mark).toFixed(2))), at: x.mark.at };
-      }
-    } catch {
-      // Không có giá thì để trống cho người dùng tự nhập.
-    }
+    const found = await livePrice(symbol);
     if (!alive()) return;
     setLive(found ?? "none");
     if (found) setV((old) => (replace || old.entry === "" ? { ...old, entry: found.value } : old));

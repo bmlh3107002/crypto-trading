@@ -28,6 +28,7 @@ from crypto_trading.api import orchestrator as orchestrator_api
 from crypto_trading.api import risk as risk_api
 from crypto_trading.api import safety as safety_api
 from crypto_trading.api import strategy as strategy_api
+from crypto_trading.api import trade_check as trade_check_api
 from crypto_trading.auth.web import AuthService
 from crypto_trading.common.enums import (
     BinanceEnv,
@@ -366,6 +367,9 @@ def create_app(
     app.include_router(strategy_api.router(job_log, DecisionStore(repo), clock))
     app.include_router(risk_api.router(repo, RiskProfileStore(repo), ledger, job_log,
                                        RulesStore(repo), auth, clock))
+    app.include_router(trade_check_api.router(
+        RiskProfileStore(repo), gate, rules_feed,
+        live_feed.prices if live_feed is not None else None, job_log, clock))
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,
                                          SpreadStore(repo), positioning, MetricStore(repo)))
     app.include_router(official_api.router(CalendarStore(repo), official, clock,

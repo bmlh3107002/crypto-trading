@@ -947,6 +947,16 @@
 .risk-form .control-actions {
   grid-column: 1 / -1;
 }
+.check-list {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.risk-calc__result .banner + .banner,
+.risk-calc__result .banner + .live-strip {
+  margin-top: 12px;
+}
 .banner + .risk-form,
 .live-strip + .banner,
 .banner + .field {

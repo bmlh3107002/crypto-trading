@@ -385,6 +385,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/risk/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run */
+        post: operations["run_api_risk_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/safety": {
         parameters: {
             query?: never;
@@ -641,6 +658,11 @@ export interface components {
          * @enum {string}
          */
         Cap: "PER_TRADE" | "OPEN" | "DAY" | "WEEK";
+        /** CheckView */
+        CheckView: {
+            check: components["schemas"]["TradeCheck"];
+            market: components["schemas"]["MarketView"];
+        };
         /**
          * ClockView
          * @description OPS-07. ``binance_signing_allowed`` = được ký request (GĐ9 dùng); ``False`` khi chưa đo.
@@ -672,6 +694,25 @@ export interface components {
             host_state: "OK" | "WARN" | "UNKNOWN";
             /** Max Server Skew Ms */
             max_server_skew_ms: number;
+        };
+        /**
+         * Coming
+         * @description Lần chặn theo lịch sắp bắt đầu. Chỉ để biết trước, không tính là vướng luật.
+         */
+        Coming: {
+            /** Code */
+            code: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            event: components["schemas"]["EconomicEvent"];
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
         };
         /**
          * Costs
@@ -915,6 +956,24 @@ export interface components {
             status: components["schemas"]["SourceStatus"];
             /** Version */
             version: string;
+        };
+        /**
+         * Finding
+         * @description Một điều đang vướng hoặc chưa kiểm được. ``code``: mã của ``BlockReason``, ``Refusal``,
+         *     ``CAP_<mức>``, hoặc mã riêng của phần này.
+         */
+        Finding: {
+            /** Code */
+            code: string;
+            event?: components["schemas"]["EconomicEvent"] | null;
+            /** Left */
+            left?: string | null;
+            /** Limit */
+            limit?: string | null;
+            /** Need */
+            need?: string | null;
+            /** Until */
+            until?: string | null;
         };
         /**
          * Group
@@ -2094,6 +2153,34 @@ export interface components {
          * @enum {string}
          */
         Timeframe: "1h" | "4h" | "1d";
+        /** TradeCheck */
+        TradeCheck: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Blocked */
+            blocked: components["schemas"]["Finding"][];
+            /** Capital */
+            capital: string | null;
+            /** Coming */
+            coming: components["schemas"]["Coming"][];
+            /** Costs At Stop */
+            costs_at_stop: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            limited_by: components["schemas"]["Cap"] | null;
+            order: components["schemas"]["SizedOrder"] | null;
+            /** Room */
+            room: string | null;
+            /** Unchecked */
+            unchecked: components["schemas"]["Finding"][];
+            verdict: components["schemas"]["Verdict"];
+        };
         /** TradeIdea */
         TradeIdea: {
             /** Capital */
@@ -2184,6 +2271,22 @@ export interface components {
             /** Symbol */
             symbol: string;
         };
+        /** TradeToCheck */
+        TradeToCheck: {
+            /** Entry */
+            entry: number | string;
+            /** Lost Today */
+            lost_today?: number | string | null;
+            /** Lost Week */
+            lost_week?: number | string | null;
+            /** Open Risk */
+            open_risk?: number | string | null;
+            side: components["schemas"]["Side"];
+            /** Stop */
+            stop: number | string;
+            /** Symbol */
+            symbol: string;
+        };
         /**
          * TradingMode
          * @description Chế độ chạy. ``LIVE`` khóa mặc định; ``SHADOW`` / ``LIVE`` bị chặn khi dữ liệu là SAMPLE.
@@ -2203,6 +2306,11 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * Verdict
+         * @enum {string}
+         */
+        Verdict: "BLOCKED" | "INCOMPLETE" | "CLEAR";
         /**
          * ViewInput
          * @description Một bản phân tích đã xét, đủ để tìm lại trong ``job_log``.
@@ -2852,6 +2960,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalcView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_api_risk_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeToCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckView"];
                 };
             };
             /** @description Validation Error */

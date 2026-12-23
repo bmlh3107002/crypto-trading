@@ -1,6 +1,6 @@
 # Kế hoạch: bot canh lệnh tự đánh
 
-> 2026-12-23. **Chờ người dùng duyệt. Chưa có code.**
+> 2026-12-23. **Người dùng đã duyệt** (DEC-71..76). Bước 1 xong code; bước 2–5 chưa làm. Theo dõi: [`../giai-doan/CL-canh-lenh.md`](../giai-doan/CL-canh-lenh.md).
 > Người dùng tự quyết hướng và tự đặt lệnh trên Binance. Bot tính toán, kiểm luật, cảnh báo. Bot **không** gửi, sửa, hủy lệnh nào và **không** nêu hướng mua / bán.
 > Vì sao có việc này: đã dừng tìm chiến lược tự động (DEC-70).
 
@@ -131,7 +131,7 @@ Công tắc Safety đang `PAUSED` **không** tính là vướng luật với l�
 
 Mỗi bước theo đúng quy trình: code → test cả trường hợp xấu → thử đột biến trên bản sao → xem trên trình duyệt cả khổ điện thoại → tài liệu → commit, push, CI. Phép tính tiền có chương trình viết riêng để đối chiếu. Xong bước nào thì bạn cập nhật máy Windows và dùng luôn bước đó.
 
-### Bước 1. Kiểm lệnh trước khi vào
+### Bước 1. Kiểm lệnh trước khi vào ✅ 2026-12-23
 
 - **Làm:** thẻ "Kiểm lệnh" trên trang Rủi ro, dùng vốn và trần đòn bẩy trong hồ sơ. Không rõ vốn đã trừ phần lỗ hôm nay chưa thì tính theo cách ra lệnh **nhỏ hơn**. Thẻ "Tính thử" cũ giữ nguyên.
 - **Kiểm:** số tính tay mua và bán; hàng nghìn lệnh ngẫu nhiên so với chương trình riêng; từng luật vướng một mình và vướng cùng lúc; quét chữ để không có câu nào giống lời khuyên mua / bán.
@@ -173,9 +173,9 @@ Mỗi bước theo đúng quy trình: code → test cả trường hợp xấu �
 - Trượt giá đang là số giả định. Bảng bậc ký quỹ chép từ web, tới bước 2 mới đọc được từ sàn.
 - Tin Telegram có khối lượng và số tiền của bạn, đi qua máy chủ Telegram.
 
-## Chờ bạn duyệt
+## Đã duyệt 2026-12-23
 
-Mỗi dòng đã ghi mức khuyên dùng. Duyệt kế hoạch là duyệt cả bảng; không đồng ý dòng nào thì nêu số dòng. Duyệt xong mới đánh số DEC và mã việc.
+Dòng 1–6 thành DEC-71..76.
 
 | # | Quyết định | Cần cho bước |
 | --- | --- | --- |

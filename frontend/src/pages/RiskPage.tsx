@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError, api, type ApiErrorKind, type RiskExample, type RiskProfile, type RiskView } from "../api/client";
 import { LedgerCard } from "../components/risk/LedgerCard";
 import { TradeCalculator } from "../components/risk/TradeCalculator";
+import { TradeCheckCard } from "../components/risk/TradeCheckCard";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -44,6 +45,7 @@ export function RiskPage() {
               <span className="banner__body">{t("risk.none")}</span>
             </div>
           )}
+          <TradeCheckCard view={d} />
           <ProfileForm view={d} refresh={refresh} />
           {d.budget && <LedgerCard budget={d.budget} trades={d.trades} />}
           <TradeCalculator view={d} />

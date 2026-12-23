@@ -1,0 +1,359 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CheckFinding, CheckView, RiskView } from "../../api/client";
+import checkSource from "../../../../backend/src/crypto_trading/risk/check.py?raw";
+import openapi from "../../../../contracts/openapi.json?raw";
+import vi_ from "../../i18n/vi";
+import { TradeCheckCard } from "./TradeCheckCard";
+
+const START = new Date("2026-12-23T06:30:00Z");
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(START);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const riskView = (version: number | null = 1) =>
+  ({ profile: version === null ? null : { version, paper_capital: "1000.00", max_leverage: 30 } }) as unknown as RiskView;
+
+const order = {
+  symbol: "ETHUSDT",
+  side: "LONG",
+  qty: "0.364",
+  entry: "1550",
+  stop: "1500",
+  leverage: 18,
+  notional: "564.31284",
+  margin: "31.3507",
+  liquidation: "1471.6184",
+  loss_at_stop: "19.97803626",
+};
+const find = (code: string, over: Partial<CheckFinding> = {}): CheckFinding => ({
+  code,
+  event: null,
+  until: null,
+  limit: null,
+  left: null,
+  need: null,
+  ...over,
+});
+
+function answer(over: Record<string, unknown> = {}, market: Record<string, unknown> = {}): CheckView {
+  return {
+    check: {
+      at: "2026-12-23T06:30:00Z",
+      expires_at: "2026-12-23T06:31:00Z",
+      verdict: "CLEAR",
+      capital: "1000.00",
+      room: "20",
+      limited_by: "PER_TRADE",
+      order,
+      costs_at_stop: "1.77803626",
+      blocked: [],
+      unchecked: [],
+      coming: [],
+      ...over,
+    },
+    market: { state: { regime: "RANGE" }, risk_flags: [], ...market },
+  } as unknown as CheckView;
+}
+const blocked = (rows: CheckFinding[], over: Record<string, unknown> = {}) =>
+  answer({ verdict: "BLOCKED", blocked: rows, ...over });
+const unchecked = (rows: CheckFinding[], over: Record<string, unknown> = {}) =>
+  answer({ verdict: "INCOMPLETE", unchecked: rows, ...over });
+
+type Answer = CheckView | "offline" | Promise<CheckView>;
+function server(answers: Answer[], mark?: string) {
+  const sent: Record<string, unknown>[] = [];
+  const queue = [...answers];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("/api/market/live")) {
+        const body = { mark: mark ? { mark, at: "2026-12-23T06:30:00Z" } : null, mark_status: "HEALTHY" };
+        return new Response(JSON.stringify(body));
+      }
+      expect(url).toBe("/api/risk/check");
+      sent.push(JSON.parse(String(init!.body)));
+      const a = queue.length > 1 ? queue.shift()! : queue[0];
+      if (a === "offline") throw new TypeError("offline");
+      return new Response(JSON.stringify(await a));
+    }),
+  );
+  return { sent, ...render(<TradeCheckCard view={riskView()} />) };
+}
+const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+const box = (name: RegExp) => screen.getByLabelText(name);
+async function type(name: RegExp, text: string) {
+  await user.clear(box(name));
+  if (text) await user.type(box(name), text);
+}
+const result = () => screen.getByTestId("check-result");
+const button = () => screen.getByRole("button", { name: "Kiểm lệnh" });
+async function fill() {
+  await user.click(screen.getByRole("button", { name: "ETHUSDT" }));
+  await type(/^Giá vào/, "1550");
+  await type(/^SL/, "1500");
+}
+async function ask() {
+  await fill();
+  await user.click(button());
+}
+
+it("gửi đúng số; ô để trống gửi là chưa biết chứ không phải 0", async () => {
+  const { sent } = server([answer()]);
+  expect(button()).toBeDisabled();
+  expect(result()).toHaveTextContent("Nhập giá vào và SL");
+  await user.click(screen.getByRole("button", { name: "Bán (Short)" }));
+  await fill();
+  await type(/^Đã lỗ hôm nay/, "0");
+  await type(/^Đã lỗ tuần này/, "12,5");
+  expect(sent).toEqual([]); // chỉ kiểm khi bấm
+  expect(result()).toHaveTextContent("Bấm Kiểm lệnh");
+  await user.click(button());
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toEqual({
+    symbol: "ETHUSDT",
+    side: "SHORT",
+    entry: "1550",
+    stop: "1500",
+    open_risk: null,
+    lost_today: "0",
+    lost_week: "12.5",
+  });
+});
+
+it("không vướng luật: hiện đủ số, không tô xanh, nói rõ giới hạn", async () => {
+  server([answer()]);
+  await ask();
+  await waitFor(() => expect(result()).toHaveTextContent("Không vướng luật nào bot kiểm được"));
+  for (const text of ["0,364 ETH", "564,31 USDT", "x18", "31,35 USDT", "1.471,62", "19,98 USDT", "gồm 1,78 USDT phí",
+    "được lỗ tối đa 20,00 USDT, tính trên vốn 1.000,00 USDT", "Bot không biết lệnh này sẽ lãi hay lỗ",
+    "có thể bị thanh lý trước khi SL khớp", "chỉ để xem: Đi ngang."])
+    expect(result()).toHaveTextContent(text);
+  expect(result().querySelector(".banner--info")).not.toBeNull();
+  expect(result().innerHTML).not.toMatch(/profit|success/);
+  expect(result()).not.toHaveTextContent(/thu nhỏ|Đã trừ phần|Sắp chặn|Chưa kiểm được|risk\.check/);
+});
+
+it("vướng nhiều luật: báo đỏ, nêu đủ, kèm phần chưa kiểm được", async () => {
+  server([
+    blocked(
+      [
+        find("STOP_PASSED"),
+        find("CAP_DAY", { limit: "50", left: "0", until: "2026-12-24T00:00:00Z" }),
+        find("CALENDAR_HIGH", { event: "CPI", until: "2026-12-23T13:45:00Z" }),
+        find("FUNDING_HIGH"),
+      ],
+      { order: null, costs_at_stop: null, room: "0", limited_by: "DAY", unchecked: [find("NO_LOST_WEEK")] },
+    ),
+  ]);
+  await ask();
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveClass("banner--error");
+  expect(alert).toHaveTextContent("Vướng luật");
+  expect([...alert.querySelectorAll("li")].map((x) => x.textContent)).toEqual([
+    "Giá đang chạy đã chạm hoặc qua SL: vào bây giờ là SL khớp ngay.",
+    expect.stringMatching(/dùng hết mức 50,00 USDT trong ngày\. Tính lại từ \d\d:\d\d \d\d\/12/),
+    expect.stringMatching(/^Sắp hoặc vừa ra tin mạnh: Lạm phát CPI \(tới \d\d:45 23\/12\)$/),
+    "Funding dự kiến từ 0,03% mỗi kỳ trở lên (dương hoặc âm)",
+    "Ô đã lỗ tuần này để trống: số liệu tính như tuần này chưa lỗ gì trước hôm nay.",
+  ]);
+  expect(alert).toHaveTextContent("Chưa kiểm được");
+  expect(result()).not.toHaveTextContent("Khối lượng tối đa");
+  expect(result()).toHaveTextContent("Đã thu nhỏ vì gần mức lỗ trong ngày");
+});
+
+it.each([
+  [find("CAP_OPEN", { limit: "20", left: "0.5", need: "0.713501295" }), "chỉ còn chừa 0,50 USDT, lệnh nhỏ nhất cần 0,72 USDT"],
+  [find("CAP_OPEN", { limit: "20", left: "0" }), "đã dùng hết mức lỗ tổng 20,00 USDT"],
+  [find("CAP_WEEK", { limit: "100", left: "0.1", need: "0.5", until: "2026-12-28T00:00:00Z" }), "Tuần này chỉ còn được lỗ 0,10 USDT"],
+  [find("CAP_PER_TRADE", { limit: "0.6", left: "0.6", need: "0.7135" }), "mỗi lệnh chỉ được lỗ 0,60 USDT"],
+  [find("CAP_PER_TRADE", { limit: "0", left: "0", need: "0.7135" }), "Số đã lỗ bằng hoặc hơn vốn"],
+  [find("MARGIN_TOO_SMALL", { need: "120.001" }), "cần 120,01 USDT"],
+  [find("STOP_OFF_TICK"), "SL không đúng bước giá của sàn"],
+  [find("LA_LAM"), "LA_LAM"],
+])("lý do %# nói bằng số thật", async (row, text) => {
+  server([blocked([row], { order: null })]);
+  await ask();
+  expect(await screen.findByRole("alert")).toHaveTextContent(text);
+});
+
+it("chưa kiểm đủ: báo vàng, gộp các tin cùng lý do", async () => {
+  server([
+    unchecked([find("CALENDAR_UNKNOWN", { event: "CPI" }), find("CALENDAR_UNKNOWN", { event: "NFP" }), find("ENTRY_FAR")]),
+  ]);
+  await ask();
+  await waitFor(() => expect(result()).toHaveTextContent("Chưa kiểm đủ"));
+  const box_ = result().querySelector(".banner--warn")!;
+  expect([...box_.querySelectorAll("li")].map((x) => x.textContent)).toEqual([
+    "Chưa biết lịch tin: Lạm phát CPI, Việc làm phi nông nghiệp (NFP)",
+    expect.stringContaining("Kiểm lại có gõ nhầm số không"),
+  ]);
+  expect(result()).not.toHaveTextContent("Không vướng luật");
+  expect(result()).toHaveTextContent("Khối lượng tối đa");
+});
+
+it("sắp chặn trong 4 giờ tới, lệnh đã thu nhỏ, có cờ rủi ro", async () => {
+  server([
+    answer(
+      {
+        limited_by: "OPEN",
+        coming: [{ code: "CALENDAR_HIGH", event: "CPI", start: "2026-12-23T13:15:00Z", end: "2026-12-23T13:45:00Z" }],
+      },
+      { risk_flags: ["OI_UP_PRICE_DOWN"] },
+    ),
+  ]);
+  await ask();
+  await waitFor(() => expect(result()).toHaveTextContent("Sắp chặn trong 4 giờ tới"));
+  expect(result()).toHaveTextContent(/Lạm phát CPI: không vào lệnh mới từ \d\d:15 23\/12 tới \d\d:45 23\/12/);
+  expect(result()).toHaveTextContent("Đã trừ phần các lệnh đang mở");
+  expect(result()).toHaveTextContent("Đi ngang; OI tăng, giá giảm");
+});
+
+it("không có nhận định thị trường, không bị thanh lý, chưa có hồ sơ", async () => {
+  server([
+    answer({ order: { ...order, leverage: 1, liquidation: null } }, { state: null }),
+    unchecked([find("NO_PROFILE")], { order: null, capital: null, room: null, limited_by: null, costs_at_stop: null }),
+  ]);
+  await ask();
+  await waitFor(() => expect(result()).toHaveTextContent("chưa có nhận định"));
+  expect(result()).toHaveTextContent("Giá thanh lýKhông có");
+  await user.click(button());
+  await waitFor(() => expect(result()).toHaveTextContent("Chưa có hồ sơ rủi ro"));
+  expect(result()).not.toHaveTextContent(/được lỗ tối đa|Khối lượng tối đa/);
+});
+
+describe("kết quả cũ không được ở lại màn hình", () => {
+  it("quá 1 phút thì mất, kể cả khi máy vừa ngủ dậy", async () => {
+    server([answer()]);
+    await ask();
+    await waitFor(() => expect(result()).toHaveTextContent("Khối lượng tối đa"));
+    act(() => vi.advanceTimersByTime(57_000));
+    expect(result()).toHaveTextContent("Khối lượng tối đa");
+    // Máy ngủ: giờ nhảy tới, bộ hẹn giờ chỉ chạy tiếp một nhịp.
+    vi.setSystemTime(new Date(START.getTime() + 3_600_000));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(result()).toHaveTextContent("đã quá 1 phút");
+    expect(result()).not.toHaveTextContent(/Khối lượng tối đa|Không vướng/);
+    await user.click(button());
+    await waitFor(() => expect(result()).toHaveTextContent("Khối lượng tối đa"));
+  });
+
+  it("máy chủ trả lời chậm thì hạn vẫn tính từ lúc bấm", async () => {
+    let reply!: (v: CheckView) => void;
+    server([new Promise<CheckView>((r) => (reply = r))]);
+    await ask();
+    expect(result()).toHaveTextContent("Đang kiểm");
+    act(() => vi.advanceTimersByTime(61_000));
+    await act(async () => reply(answer()));
+    await waitFor(() => expect(result()).toHaveTextContent("đã quá 1 phút"));
+  });
+
+  it.each([
+    ["đổi SL", () => type(/^SL/, "1400")],
+    ["đổi chiều", () => user.click(screen.getByRole("button", { name: "Bán (Short)" }))],
+    ["đổi số đã lỗ", () => type(/^Đã lỗ hôm nay/, "5")],
+  ])("%s thì mất ngay", async (_, change) => {
+    server([answer()]);
+    await ask();
+    await waitFor(() => expect(result()).toHaveTextContent("Khối lượng tối đa"));
+    await change();
+    expect(result()).not.toHaveTextContent("Khối lượng tối đa");
+    expect(result()).toHaveTextContent("Bấm Kiểm lệnh");
+  });
+
+  it("lưu hồ sơ mới (vốn đổi) thì mất", async () => {
+    const { rerender } = server([answer()]);
+    await ask();
+    await waitFor(() => expect(result()).toHaveTextContent("Khối lượng tối đa"));
+    rerender(<TradeCheckCard view={riskView(2)} />);
+    expect(result()).not.toHaveTextContent("Khối lượng tối đa");
+  });
+
+  it("câu trả lời của bộ số cũ về muộn không hiện cho bộ số mới", async () => {
+    let reply!: (v: CheckView) => void;
+    server([new Promise<CheckView>((r) => (reply = r)), answer({ room: "7" })]);
+    await ask();
+    await type(/^SL/, "1400");
+    expect(button()).toBeEnabled(); // không phải chờ câu trả lời của bộ số cũ
+    await act(async () => reply(answer()));
+    expect(result()).not.toHaveTextContent("Khối lượng tối đa");
+    await user.click(button());
+    await waitFor(() => expect(result()).toHaveTextContent("được lỗ tối đa 7,00 USDT"));
+  });
+});
+
+it("mất kết nối: nói là chưa biết, bấm lại được", async () => {
+  server(["offline", answer()]);
+  await ask();
+  await waitFor(() => expect(result()).toHaveTextContent("Đây là chưa biết"));
+  expect(result().querySelector(".banner--error")).not.toBeNull();
+  await user.click(button());
+  await waitFor(() => expect(result()).toHaveTextContent("Khối lượng tối đa"));
+});
+
+it("số viết sai: báo ở ô đó, không cho kiểm", async () => {
+  const { sent } = server([answer()]);
+  await fill();
+  await type(/^Lệnh đang mở/, "1.000");
+  expect(screen.getByRole("alert")).toHaveTextContent("Nhập 0 hoặc số lớn hơn");
+  expect(button()).toBeDisabled();
+  await type(/^Lệnh đang mở/, "");
+  await type(/^SL/, "0");
+  expect(screen.getByRole("alert")).toHaveTextContent("Nhập số lớn hơn 0");
+  fireEvent.submit(button().closest("form")!);
+  expect(sent).toEqual([]);
+});
+
+it("lấy giá hiện tại; đổi cặp thì xóa giá cũ nhưng giữ số đã lỗ", async () => {
+  server([answer()], "87512.34567");
+  await user.click(screen.getByRole("button", { name: "Lấy giá hiện tại" }));
+  await waitFor(() => expect(box(/^Giá vào/)).toHaveValue("87512.35"));
+  await type(/^SL/, "87000");
+  await type(/^Đã lỗ hôm nay/, "5");
+  await user.click(screen.getByRole("button", { name: "ETHUSDT" }));
+  expect(box(/^Giá vào/)).toHaveValue("");
+  expect(box(/^SL/)).toHaveValue("");
+  expect(box(/^Đã lỗ hôm nay/)).toHaveValue("5");
+});
+
+it("không có giá hiện tại thì nói ra và không xóa số đang nhập", async () => {
+  server([answer()]);
+  await type(/^Giá vào/, "1550");
+  await user.click(screen.getByRole("button", { name: "Lấy giá hiện tại" }));
+  expect(await screen.findByText(/Chưa có giá hiện tại/)).toBeInTheDocument();
+  expect(box(/^Giá vào/)).toHaveValue("1550");
+});
+
+it("mọi mã máy chủ có thể trả đều có chữ tiếng Việt", async () => {
+  const enums = JSON.parse(openapi).components.schemas as Record<string, { enum: string[] }>;
+  // Mã riêng của phần này nằm trong check.py: code="X" và danh sách ("X", điều kiện).
+  const own = [...checkSource.matchAll(/code="([A-Z_]+)"|\("([A-Z_]+)", /g)].map((m) => m[1] ?? m[2]);
+  expect(own).toEqual(expect.arrayContaining(["ENTRY_REJECTED", "STOP_PASSED", "NO_PROFILE", "NO_LOST_WEEK"]));
+  const caps = enums.Cap.enum.flatMap((c) =>
+    ["0", "0.5"].map((left, i) => find(`CAP_${c}`, { limit: "20", left, need: "1", until: `2026-12-2${4 + i}T00:00:00Z` })),
+  );
+  // BUDGET_TOO_SMALL: máy chủ luôn đổi thành CAP_* để nói rõ vướng mức nào.
+  const refusals = enums.Refusal.enum.filter((c) => c !== "BUDGET_TOO_SMALL");
+  const rows = [...enums.BlockReason.enum, ...refusals, ...own].map((c) => find(c, { need: "1" }));
+  server([blocked([...rows, ...caps], { order: null })]);
+  await ask();
+  const lines = [...(await screen.findByRole("alert")).querySelectorAll("li")].map((x) => x.textContent!);
+  expect(lines).toHaveLength(rows.length + caps.length);
+  for (const line of lines) expect(line).not.toMatch(/[A-Z]{2,}_[A-Z]|^[A-Z]{4,}$|\{\{/);
+  expect(new Set(lines).size).toBe(lines.length);
+});
+
+it("không câu nào giống lời khuyên mua bán hay lời bảo đảm", () => {
+  const all: string[] = [];
+  const walk = (x: unknown) => (typeof x === "string" ? all.push(x) : Object.values(x as object).forEach(walk));
+  walk(vi_.risk.check);
+  expect(all.length).toBeGreaterThan(50);
+  for (const text of all)
+    expect(text).not.toMatch(/nên (vào|mua|bán|đặt|giữ|đóng)|an toàn|yên tâm|(?<!không )đạt|đáng vào|cơ hội|khuyên|xác suất|chắc chắn|\bAPI\b|mark price/i);
+});

@@ -29,6 +29,9 @@ export type SaveRisk = components["schemas"]["SaveRisk"];
 export type TradeIdea = components["schemas"]["TradeIdea"];
 export type TradeMath = components["schemas"]["TradeMath"];
 export type CalcView = components["schemas"]["CalcView"];
+export type TradeToCheck = components["schemas"]["TradeToCheck"];
+export type CheckView = components["schemas"]["CheckView"];
+export type CheckFinding = components["schemas"]["Finding"];
 export type EventView = components["schemas"]["EventView"];
 export type EconomicEventOut = components["schemas"]["EconomicEventOut"];
 export type TechnicalLevel = components["schemas"]["LevelOut"];
@@ -134,6 +137,7 @@ export const api = {
   risk: () => request<RiskView>("/api/risk"),
   saveRisk: (body: SaveRisk) => request<RiskView>("/api/risk", post(body)),
   calcTrade: (body: TradeIdea) => request<CalcView>("/api/risk/calc", post(body)),
+  checkTrade: (body: TradeToCheck) => request<CheckView>("/api/risk/check", post(body)),
   safety: () => request<SafetyView>("/api/safety"),
   safetyCommand: (action: SafetyCommand["action"]) => request<SafetyView>("/api/safety", post({ action })),
 };

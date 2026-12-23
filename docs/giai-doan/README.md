@@ -66,5 +66,6 @@ Mã **không bao giờ đổi hoặc dùng lại**. Việc bị bỏ giữ dòng
 - [GD5-ke-hoach-giao-dich.md](GD5-ke-hoach-giao-dich.md)
 - [GD6-backtest.md](GD6-backtest.md)
 - [GD8-chay-gia-lap.md](GD8-chay-gia-lap.md)
+- [CL-canh-lenh.md](CL-canh-lenh.md): nhánh canh lệnh người dùng tự đánh, ngoài lộ trình GĐ0–GĐ10 (DEC-71)
 
 (File GĐ sau tạo khi bắt đầu giai đoạn đó.)
