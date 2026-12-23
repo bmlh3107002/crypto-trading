@@ -49,12 +49,17 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 
 ## Nhật ký
 
+### 2026-12-23 — Bật Telegram thật trên máy Mac
+
+- Người dùng tự tạo bot, tự điền token và chat ID vào `.env`. Tin chào gửi lúc 13:31 giờ VN, thành công ngay lần đầu; người dùng xác nhận đã nhận, nội dung đúng.
+- **Chưa thấy trên Telegram thật:** tin cảnh báo sự cố, tin báo hết, tin nhắc trước tin Mỹ, tin tóm tắt 07:00.
+
 ### 2026-12-23 — NTF-06: ô trạng thái, thử cả hệ thống
 
 - Ô "Cảnh báo Telegram" trên trang Tổng quan; xem trên trình duyệt ở khổ máy tính và 375×812, không tràn ngang.
 - Bản chạy thử với Telegram **giả**: bấm HALT lúc bot bị chặn (403) → HALT có hiệu lực ngay, tin nằm chờ, Dashboard báo đỏ kèm cách sửa. Giết backend (`kill -9`) rồi chạy lại → tin HALT được gửi bù, tin chào không lặp.
 - Docker thật: migration 0013 áp vào DB đang có dữ liệu, chưa điền token thì ghi `OFF` và chạy bình thường. Soạn thử tin tóm tắt từ dữ liệu thật (không gửi): số liệu đúng.
-- **Chưa kiểm:** gửi tới Telegram thật (chờ người dùng điền token), và mạng của máy Windows tới `api.telegram.org`.
+- **Chưa kiểm:** mạng của máy Windows tới `api.telegram.org`. (Gửi tới Telegram thật: xem mục ngay trên.)
 
 ### 2026-12-23 — NTF-05: thông báo đề xuất lệnh, để tắt
 

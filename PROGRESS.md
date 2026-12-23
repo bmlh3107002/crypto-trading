@@ -14,7 +14,7 @@
 - **GĐ4** — [`GD4-nhan-dinh.md`](docs/giai-doan/GD4-nhan-dinh.md) (DEC-30): code xong. **Không nêu hướng mua/bán** (DEC-31); thiếu kỹ thuật, trạng thái hoặc sự kiện → không có nhận định → không có lệnh mới (DEC-32). Còn: Gate (`ct-views`).
 - **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (DEC-33): xong bước 1–4. Chưa duyệt, chưa gửi lệnh nào. Còn bước 5–6 (sổ rủi ro, cổng duyệt).
 - **GĐ6** — [`GD6-backtest.md`](docs/giai-doan/GD6-backtest.md) (mở sớm, DEC-45): `ct-backtest` xong; **chiến lược v1 KHÔNG ĐẠT** (538 lệnh, +0,069 R, khoảng −0,089…+0,228) → bỏ v1. [Kết quả](docs/thiet-ke/13-kiem-chien-luoc.md). Chưa có chiến lược nào dùng được; v2 thử thu funding hai chân, [luật bước 1](docs/thiet-ke/16-thu-funding-buoc-1.md) chờ người dùng duyệt (DEC-51, 52).
-- **GĐ8** — [`GD8-chay-gia-lap.md`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng cảnh báo Telegram, DEC-46..50): **code xong** (NTF-01..06). Còn: người dùng tạo bot, điền token ([`deploy/README.md`](deploy/README.md) mục 10), gửi tin thật đầu tiên. Báo vào lệnh đang tắt.
+- **GĐ8** — [`GD8-chay-gia-lap.md`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng cảnh báo Telegram, DEC-46..50): **code xong** (NTF-01..06), đang chạy thật trên máy Mac từ 23/12. Còn: thử mạng máy Windows; chuyển máy thì tắt Telegram trên Mac trước ([`deploy/README.md`](deploy/README.md) mục 10). Báo vào lệnh đang tắt.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions 4 job, có TimescaleDB thật và dựng cả hệ thống — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
