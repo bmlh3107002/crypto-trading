@@ -31,7 +31,6 @@ from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.sources import bea
 from crypto_trading.ingestion.sources.base import CalendarEntry, SourceError
 from crypto_trading.ingestion.sources.fed_news import SITE, NewsItem, is_policy
-from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.safety.entry_gate import (
     BlockReason,
     EntryGate,
@@ -123,10 +122,8 @@ class World:
         self.bad_series: dict = {}
         self.asks: dict[str, str] = {}  # cặp → giá bán khác thường (giá mua 45795.40)
         self.funding = {BTC: "0.0001", ETH: "0.0001"}
-        self.swing: dict[str, tuple[str, int]] = {}  # cặp → (giá cao, mấy nến trước)
-        self.volatility = VolatilityFeed(self, (BTC, ETH), clock=clock)
         self.gate = EntryGate(self, self.calendar, self.news, self.feed, self.rules, self.live,
-                              self.candles, self.volatility, (BTC, ETH), clock=clock)
+                              self.candles, (BTC, ETH), clock=clock)
         self.refresh()
 
     def allows_new_orders(self):  # công tắc Safety
@@ -142,13 +139,6 @@ class World:
             raise self.maintenance
         return self.maintenance
 
-    def klines(self, symbol, interval, *, start_ms, end_ms, limit):
-        assert interval == "5m"
-        high, ago = self.swing.get(symbol, ("100", 0))
-        n = (end_ms - start_ms) // 300_000
-        return [[t := start_ms + i * 300_000, "100", high if i == n - ago else "100", "100", "100",
-                 "1", t + 299_999] for i in range(n + 1)]
-
     def refresh(self):
         for s in (S.FED_CALENDAR, S.BEA_CALENDAR, S.BLS_CALENDAR, S.FED_NEWS,
                   S.BINANCE_STATUS):
@@ -156,7 +146,6 @@ class World:
             self.feed.run_due(s)
         self.rules._next.clear()
         self.rules.run_due()
-        self.volatility.run_due()
         self.tick()
         for s in ALL_SERIES:
             good = SeriesState(expected_open(self.now, s.timeframe))
@@ -303,7 +292,6 @@ def test_candle_two_minutes_after_close(w):
     w.now += H + 2 * MIN - SEC  # nến 1 giờ vừa đóng chưa về
     w.feed.run_due(S.BINANCE_STATUS)
     w.feed.run_due(S.FED_NEWS)
-    w.volatility.run_due()
     w.tick()
     assert w.gate.blocks() == []
     w.now += SEC
@@ -312,37 +300,31 @@ def test_candle_two_minutes_after_close(w):
                                                                (R.CANDLES_BAD, ETH)}
 
 
-# --- FAST-04, FAST-05: biến động mạnh, funding ---------------------------------------------------
+# --- DEC-53 (bỏ FAST-04), FAST-05: biến động mạnh, funding ---------------------------------------
 
-@pytest.mark.parametrize("symbol,below,at", [(BTC, "101.49", "101.5"), (ETH, "101.99", "102")])
-def test_strong_move_blocks_only_that_pair_at_the_threshold(w, symbol, below, at):
-    w.swing = {symbol: (below, 0)}
+@pytest.mark.parametrize("symbol,bid,ask,mark", [
+    (BTC, "48085.10", "48085.20", "48085.15"), (BTC, "43505.60", "43505.70", "43505.65"),
+    (ETH, "48085.10", "48085.20", "48085.15")])
+def test_strong_move_no_longer_blocks(w, symbol, bid, ask, mark):
+    """DEC-53: giá chạy 5 % trong một phút mà chênh lệch vẫn hẹp, dữ liệu vẫn khỏe → vẫn mở."""
     assert w.at(w.now) == set()
-    w.swing = {symbol: (at, 0)}
-    assert w.at(w.now) == {(R.VOLATILITY, symbol, None)}
-    assert [b.until for b in w.gate.blocks()] == [None]  # vẫn đang mạnh: chưa biết hết lúc nào
-    assert w.allowed() == [s for s in (BTC, ETH) if s != symbol]
-
-
-def test_strong_move_seen_later_says_until_when(w):
-    # Nến cao cách 3 nến: cửa sổ 15 phút cuối còn chứa nó đóng cách đây 1 nến (đúng 5 phút).
-    w.swing = {BTC: ("105", 3)}
-    w.at(AT - 10 * H)
-    assert [(b.reason, b.until) for b in w.gate.blocks()] == [(R.VOLATILITY, w.now + 30 * MIN)]
-
-
-def test_five_minute_bars_unreadable_is_unknown_not_calm(w, monkeypatch):
-    def down(*a, **k):
-        raise GatewayError("TIMEOUT")
-    monkeypatch.setattr(w, "klines", down)
     w.now += MIN
-    w.volatility.run_due()
     w.tick()
-    assert w.gate.blocks() == []
-    w.now += SEC
-    w.tick()
-    assert [(b.reason, b.symbol) for b in w.gate.blocks()] == [(R.VOLATILITY_UNKNOWN, BTC),
-                                                               (R.VOLATILITY_UNKNOWN, ETH)]
+    m = put(put(put(DEPTH, ["E"], to_epoch_ms(w.now)), ["b", 0, 0], bid), ["a", 0, 0], ask)
+    w.live.handle(f"{symbol.lower()}@depth5@500ms", m | {"s": symbol})
+    m = put(put(MARK, ["E"], to_epoch_ms(w.now)), ["p"], mark)
+    w.live.handle(f"{symbol.lower()}@markPrice@1s", m | {"s": symbol, "r": "0.0001"})
+    assert str(w.live.quote(symbol)[0].bid) == bid  # giá mới đã vào thật
+    assert w.gate.blocks() == [] and w.allowed() == [BTC, ETH]
+
+
+def test_reasons_are_exactly_these():
+    """Thêm hay bớt một lý do chặn là đổi chính sách: phải sửa cả test này và tài liệu."""
+    assert {r.value for r in R} == {
+        "CALENDAR_HIGH", "CALENDAR_MEDIUM", "CALENDAR_WHOLE_DAY", "CALENDAR_UNKNOWN",
+        "FED_UNSCHEDULED", "FED_NEWS_UNKNOWN", "MAINTENANCE", "MAINTENANCE_UNKNOWN", "DELIST",
+        "PAIR_UNUSABLE", "PRICE_STALE", "SPREAD_WIDE", "CANDLES_BAD", "FUNDING_HIGH",
+        "GATE_ERROR"}
 
 
 @pytest.mark.parametrize("rate,blocked", [
@@ -461,11 +443,11 @@ def test_fed_news_unreadable_for_an_hour_is_unknown_and_known_release_still_bloc
 
 
 def test_nothing_wired_blocks_everything(w):
-    g = EntryGate(w, w.calendar, w.news, None, None, None, None, None, (BTC, ETH),
+    g = EntryGate(w, w.calendar, w.news, None, None, None, None, (BTC, ETH),
                   clock=lambda: w.now)
     assert {b.reason for b in g.blocks()} == {R.CALENDAR_UNKNOWN, R.MAINTENANCE_UNKNOWN,
                                               R.PAIR_UNUSABLE, R.PRICE_STALE, R.CANDLES_BAD,
-                                              R.VOLATILITY_UNKNOWN, R.FED_NEWS_UNKNOWN}
+                                              R.FED_NEWS_UNKNOWN}
     assert {b.event for b in g.blocks() if b.event} == set(E)
     assert not g.allows_new_orders(BTC)
 
@@ -503,8 +485,7 @@ def test_api_status_explains_why(w):
     cfg = load_auth_config({PASSWORD_HASH_VAR: HASH, PUBLIC_URL_VAR: URL})
     app = create_app(w.repo, cfg, binance_env=BinanceEnv.TESTNET, official=w.feed,
                      rules_feed=w.rules, clock=lambda: w.now, disk_paths=(),
-                     live_feed=SimpleNamespace(prices=w.live), candle_feed=w.candles,
-                     volatility=w.volatility)
+                     live_feed=SimpleNamespace(prices=w.live), candle_feed=w.candles)
 
     def status():
         c = TestClient(app, base_url=URL, headers={"Origin": URL})

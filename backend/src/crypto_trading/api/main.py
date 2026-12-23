@@ -60,7 +60,6 @@ from crypto_trading.ingestion.official_feed import OfficialFeed, official_feed
 from crypto_trading.ingestion.positioning import PositioningFeed
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.spread import SpreadRecorder
-from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.notify.sender import TelegramSender
 from crypto_trading.notify.telegram import TelegramClient
 from crypto_trading.ops.clock import ClockConfigError, ClockMonitor, load_max_server_skew
@@ -133,7 +132,7 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
     return create_app(repo, auth_cfg, binance_env=benv, key_monitor=m.key,
                       clock_monitor=m.clock, candle_feed=m.candles, live_feed=m.live,
                       rules_feed=m.rules, spread=m.spread, positioning=m.positioning,
-                      official=m.official, volatility=m.volatility, disk_paths=disks,
+                      official=m.official, disk_paths=disks,
                       presence=BackendPresence.from_url(url), backup_status_dir=backup_dir,
                       guards=m.guards, telegram=sender, telegram_setup=tg.setup)
 
@@ -147,7 +146,6 @@ class Monitors(NamedTuple):
     spread: SpreadRecorder
     positioning: PositioningFeed
     official: OfficialFeed
-    volatility: VolatilityFeed
     guards: tuple[RateGuard, ...]
 
 
@@ -177,12 +175,10 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
                                   close=stats.close)
     # Trạng thái hệ thống: sàn thật (testnet không có /sapi), công khai, chung guard với kiểm khóa.
     system = public_client(endpoints_for(MARKET_ENV).sapi_rest or "", sapi_guard, max_skew)
-    bars = binance_time_client(MARKET_ENV, market_guard, max_skew)
     return Monitors(key_monitor, ClockMonitor(binance_time_client(benv, fapi_guard, max_skew)),
                     candle_feed, live_feed, rules, spread, positioning,
                     official_feed(CalendarStore(repo), NewsStore(repo), CheckStore(repo), system,
                                   system.close),
-                    VolatilityFeed(bars, SYMBOLS, close=bars.close),
                     tuple({id(g): g for g in (fapi_guard, sapi_guard, market_guard)}.values()))
 
 

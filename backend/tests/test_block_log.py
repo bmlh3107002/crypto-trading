@@ -71,6 +71,15 @@ def test_same_reason_again_is_a_new_span(rig):
     assert second.ended_at is None and not second.interrupted
 
 
+def test_old_rows_of_a_dropped_rule_still_read(rig):
+    """DEC-53: nhật ký chỉ-thêm còn dòng của luật đã bỏ; đọc ra nguyên văn, không lỗi."""
+    g, store, _ = rig
+    store.write([LogRow("eb_cu1", T0, "BLOCKED", "VOLATILITY", "BTCUSDT"),
+                 LogRow("eb_cu2", T0 + SEC, "CLEARED", "VOLATILITY", "BTCUSDT")])
+    g.now = T0 + 5 * SEC
+    assert history(rig) == [BlockSpan("VOLATILITY", "BTCUSDT", None, None, T0, T0 + SEC)]
+
+
 def test_restart_never_invents_an_end_time(rig):
     g, store, _ = rig
     step(rig, BTC)

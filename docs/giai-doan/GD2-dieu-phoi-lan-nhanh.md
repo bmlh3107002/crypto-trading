@@ -16,7 +16,7 @@
 | FAST-01 | Chặn mở lệnh mới theo lịch kinh tế, nguồn lịch chết, bảo trì sàn, lịch gỡ cặp | `[x]` | `safety/entry_gate.py::EntryGate` (tính lại mỗi lần đọc, theo từng cặp); `/api/status` có `entry_blocks`, `allowed_symbols`; băng "Đang chặn mở lệnh mới" ở Tổng quan. `tests/test_entry_gate.py` |
 | FAST-02 | Chặn khi giá sống mất / đóng băng, nến cũ hoặc thiếu | `[x]` | `EntryGate`: `PRICE_STALE` (mua/bán hoặc mark price quá 10 giây không có tin mới), `CANDLES_BAD` (bất kỳ khung nào không `HEALTHY`), theo từng cặp. Ngưỡng dùng lại của ING-04, ING-07 |
 | FAST-03 | Chặn khi chênh lệch mua/bán giãn mạnh | `[x]` | DEC-27. `ingestion/spread_guard.py::SpreadGuard` trong `LivePrices`; lý do `SPREAD_WIDE`. `tests/test_spread_guard.py`, `test_entry_gate.py` |
-| FAST-04 | Chặn khi giá biến động mạnh bất thường | `[x]` | DEC-24. `ingestion/volatility.py::VolatilityFeed` (10 nến 5 phút mỗi 15 giây, gồm nến đang chạy); lý do `VOLATILITY`, `VOLATILITY_UNKNOWN`. `tests/test_volatility.py` |
+| FAST-04 | ~~Chặn khi giá biến động mạnh bất thường~~ | **bỏ** | Người dùng bỏ ngày 2026-12-23 (DEC-53). Hai mã `VOLATILITY`, `VOLATILITY_UNKNOWN` chỉ còn trong nhật ký cũ |
 | FAST-05 | Funding bất thường | `[x]` | DEC-25. Funding dự kiến lấy từ luồng mark price; lý do `FUNDING_HIGH`. `tests/test_entry_gate.py` |
 | FAST-06 | Thông cáo chính sách tiền tệ Fed ngoài lịch | `[x]` | DEC-26. `entry_gate.py::policy_block`; lý do `FED_UNSCHEDULED`, `FED_NEWS_UNKNOWN`. `tests/test_entry_gate.py` |
 | FAST-07 | Nhật ký chỉ-thêm các lần chặn / mở lại, để giải thích và kiểm lại sau | `[x]` | `safety/block_recorder.py` (luồng nền 2 giây, chỉ ghi khi đổi), bảng `entry_block_log`, `GET /api/blocks/history`, thẻ Lịch sử chặn. `tests/test_block_log.py` |
@@ -41,9 +41,9 @@
 | 2-C10 | Backend tắt giữa lúc đang chặn | Nhật ký ghi "không rõ hết lúc nào", không bịa giờ | `[x]` `tests/test_block_log.py` |
 | 2-C11 | DB lỗi lúc ghi nhật ký | Giữ lại, ghi sau với đúng giờ đã thấy, không nhân đôi | `[x]` như trên; ngắt mạng thật 25 giây |
 | 2-C12 | Mất mạng tới DB (truy vấn treo) | Thành lỗi sau vài giây → chặn; câu trả lời mất hơn 5 giây thì bỏ | `[x]` `tests/test_entry_gate.py`, `test_db_postgres.py`; ngắt mạng thật: chặn sau 7 giây |
-| 2-C13 | Giá chạy mạnh, cả lên lẫn xuống | Chặn đúng cặp đó từ đúng ngưỡng, không chờ nến đóng; mở sau 30 phút yên; đợt mới thì tính lại | `[x]` `tests/test_volatility.py`, `test_entry_gate.py` |
-| 2-C14 | Khởi động lại ngay sau đợt giá mạnh | Vẫn chặn tới đúng giờ cũ | `[x]` `tests/test_volatility.py` |
-| 2-C15 | Nến 5 phút thiếu, hỏng, hoặc quá 60 giây không đọc được | "Chưa biết" → chặn, không coi là yên | `[x]` như trên |
+| 2-C13 | Giá chạy mạnh, cả lên lẫn xuống | Chặn đúng cặp đó từ đúng ngưỡng, không chờ nến đóng; mở sau 30 phút yên; đợt mới thì tính lại | **bỏ** (DEC-53). Nay: **không** chặn, `test_strong_move_no_longer_blocks` |
+| 2-C14 | Khởi động lại ngay sau đợt giá mạnh | Vẫn chặn tới đúng giờ cũ | **bỏ** (DEC-53) |
+| 2-C15 | Nến 5 phút thiếu, hỏng, hoặc quá 60 giây không đọc được | "Chưa biết" → chặn, không coi là yên | **bỏ** (DEC-53): không còn đọc nến 5 phút |
 | 2-C16 | Funding dự kiến chạm ngưỡng, dương hoặc âm | Chặn đúng cặp đó | `[x]` `tests/test_entry_gate.py` |
 | 2-C17 | Fed ra thông cáo chính sách ngoài lịch, kể cả nhiều bài hoặc bài không ghi giờ | Chặn mọi cặp 60 phút từ giờ đăng (không ghi giờ: từ lúc nhận); đúng lịch hoặc phát biểu thì không | `[x]` như trên |
 | 2-C18 | Không đọc được tin Fed quá 1 giờ | "Chưa biết" → chặn mọi cặp; thông cáo đã biết vẫn chặn đủ giờ | `[x]` như trên |
@@ -78,6 +78,15 @@
 5. Người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-23 — Bỏ FAST-04: giá chạy mạnh không còn chặn lệnh (DEC-53)
+
+- **Người dùng quyết**, chấp nhận rủi ro. Mất gì, còn gì: [`../thiet-ke/01-chan-lenh-theo-tin.md`](../thiet-ke/01-chan-lenh-theo-tin.md).
+- **Gỡ hẳn** luồng đọc nến 5 phút và hai lý do chặn, không để công tắc tắt: code không chạy thì không ai kiểm. Muốn có lại thì lấy từ git (`3b289a5`).
+- **Nhật ký cũ** giữ nguyên (chỉ-thêm); lịch sử chặn trên trang vẫn đọc được, ghi rõ là luật cũ.
+- **Test:** thêm test giá chạy 5 % trong một phút mà cổng vẫn mở, và test khóa đúng danh sách lý do chặn.
+- **Kiểm:** `ct-backtest` chạy lại trên cùng dữ liệu vẫn ra đúng 538 lệnh và kết luận đã công bố của v1; `ct-replay` ĐẠT (163 job).
+- **Đột biến:** 25/25. Lần đầu 2 sống: bỏ khởi động luồng giá hoặc luồng ghi nhật ký chặn mà không test nào trong nhóm đã chọn báo → `test_app_startup.py` nay khóa đủ danh sách luồng lúc chạy và lúc tắt.
 
 ### 2026-12-22 — Mở GĐ2; FAST-01: cổng mở lệnh mới
 

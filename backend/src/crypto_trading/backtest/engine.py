@@ -13,10 +13,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from crypto_trading.backtest.data import H4, MISSING, TRADED, Minutes, minute_of, time_of
+from crypto_trading.backtest.volatility import BAR, COUNT, HOLD, THRESHOLDS, Bar, last_burst
 from crypto_trading.common.enums import Side
 from crypto_trading.contracts.candle import Candle
 from crypto_trading.contracts.strategy import TradeProposal
-from crypto_trading.ingestion.volatility import BAR, COUNT, HOLD, THRESHOLDS, Bar, last_burst
 from crypto_trading.risk.sizing import Costs, stop_on_tick
 from crypto_trading.safety.entry_gate import FUNDING_LIMIT
 
@@ -118,7 +118,7 @@ class Engine:
 
     @staticmethod
     def _volatility(m: Minutes, minute: int) -> str | None:
-        """Như ``VolatilityFeed.read``: nến 5 phút gồm cả nến đang chạy, tới hết phút trước."""
+        """DEC-24, chỉ còn cho v1: nến 5 phút gồm cả nến đang chạy, tới hết phút trước."""
         first, bars = minute // _BAR * _BAR - (COUNT - 1) * _BAR, []
         for a in range(first, minute, _BAR):
             i, j = a - m.start, min(a + _BAR, minute) - m.start

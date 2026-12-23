@@ -15,7 +15,7 @@
 - Tín hiệu do đúng hàm `evaluate` đang chạy thật, trên từng nến H4.
 - Bot biết nến sau **1 phút** (đo thật: 27–46 giây). Từ phút đó tới hết phút thứ 59, mỗi phút xét lại một lần; đủ điều kiện thì vào ở **giá mở của phút đó** cộng trượt giá. Quyết định chỉ dùng giá của các phút trước.
 - Phút không có giao dịch thì không vào.
-- Cổng chặn dùng lại được: giá chạy mạnh (DEC-24, cùng hàm với bản chạy thật) và funding (DEC-25).
+- Cổng chặn dùng lại được: giá chạy mạnh (DEC-24, cùng hàm với bản chạy thật lúc kiểm; luật này bỏ sau đó, DEC-53) và funding (DEC-25).
 - Funding dự kiến của quá khứ không có. Thay bằng **mức vừa thu gần nhất**, là số đã biết lúc đó.
 - Hai cặp cùng có tín hiệu ở một nến thì chọn ETH và bỏ hẳn BTC của nến đó, kể cả khi ETH rồi không vào được.
 - Lúc bot biết nến mà lệnh cũ chưa ra thì bỏ hẳn tín hiệu của nến đó.

@@ -47,7 +47,6 @@ from crypto_trading.ingestion.official_feed import OfficialFeed
 from crypto_trading.ingestion.positioning import PositioningFeed
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.spread import SpreadRecorder
-from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.modes.manager import ModeManager
 from crypto_trading.notify.daily import Daily, DailySources
 from crypto_trading.notify.orders import Orders, OrderSources, enabled, recent_proposals
@@ -199,7 +198,6 @@ def create_app(
     spread: SpreadRecorder | None = None,
     positioning: PositioningFeed | None = None,
     official: OfficialFeed | None = None,
-    volatility: VolatilityFeed | None = None,
     disk_paths: tuple[tuple[str, str], ...] = DEFAULT_PATHS,
     presence: BackendPresence | None = None,
     backup_status_dir: str | None = None,
@@ -211,7 +209,7 @@ def create_app(
     safety = SafetySupervisor(repo, SAFETY_POLICY, clock=clock)
     modes = ModeManager(repo, clock=clock)
     gate = EntryGate(safety, CalendarStore(repo), NewsStore(repo), official, rules_feed,
-                     live_feed.prices if live_feed is not None else None, candle_feed, volatility,
+                     live_feed.prices if live_feed is not None else None, candle_feed,
                      SYMBOLS, clock=clock)
     block_log = BlockLogStore(repo)
     recorder = BlockRecorder(gate, block_log, clock=clock)
@@ -251,14 +249,14 @@ def create_app(
         if presence is not None and not presence.acquire():
             raise StartupError("Đã có backend khác đang chạy trên DB này (khóa có mặt bị giữ)")
         for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread,
-                  positioning, official, volatility, recorder, events, alerts, telegram):
+                  positioning, official, recorder, events, alerts, telegram):
             if m is not None:
                 m.start()
         try:
             yield
         finally:
             for m in (events, recorder, key_monitor, clock_monitor, candle_feed, live_feed,
-                      rules_feed, spread, positioning, official, volatility):
+                      rules_feed, spread, positioning, official):
                 if m is not None:
                     m.stop()
             for m in (alerts, telegram):  # sau cùng, và không chờ lâu

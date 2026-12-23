@@ -99,9 +99,9 @@ Khi giá rơi nhanh và nhiều vị thế bị sàn đóng cưỡng bức, lệ
 
 **Bằng chứng chống lại**
 
-- **100 % số cú xảy ra lúc cổng chặn đang đóng** (DEC-24), và cổng còn đóng thêm ít nhất 30 phút. Phần hồi nhanh nhất đã qua khi bot được phép vào.
+- **100 % số cú xảy ra lúc cổng chặn đang đóng** (DEC-24), và cổng còn đóng thêm ít nhất 30 phút. Phần hồi nhanh nhất đã qua khi bot được phép vào. *(Từ 2026-12-23 luật này đã bỏ, DEC-53, nên lý do này không còn. Ba lý do dưới vẫn đứng.)*
 - Đo ở [`08-vi-the.md`](08-vi-the.md): sau khi open interest giảm từ 3 % trong 24 giờ, giá 24 giờ sau chỉ chênh +0,07 % (BTC), +0,08 % (ETH), không khác 0.
-- Muốn đạt mức 99 % với khoảng 350 lệnh, giá phải hồi trung bình cỡ **0,5–0,7 %** sau khi đã chờ 30 phút, gấp nhiều lần số vừa nêu.
+- Muốn đạt mức 99 % với khoảng 350 lệnh, giá phải hồi trung bình cỡ **0,5–0,7 %** tính từ lúc vào, gấp nhiều lần số vừa nêu.
 - Caporale và Plastun: đi ngược cú giá quá đà trên crypto không có lãi ([CESifo 6861](https://cesifo.org/DocDL/cesifo1_wp6861.pdf)); bài sau của họ thấy giá thường **đi tiếp** ([2020](https://link.springer.com/10.1007/s11408-020-00357-1)). Mới đọc phần tóm tắt.
 
 **Cái gì chứng tỏ nó sai:** lãi sau phí không tách khỏi 0, hoặc không hơn vào lệnh ở giờ ngẫu nhiên cùng cách ra.

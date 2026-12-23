@@ -18,7 +18,6 @@ from crypto_trading.ingestion.live import LiveFeed
 from crypto_trading.ingestion.official_feed import OfficialFeed
 from crypto_trading.ingestion.positioning import PositioningFeed
 from crypto_trading.ingestion.rules_feed import RulesFeed
-from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.ops.clock import ClockMonitor
 from crypto_trading.ops.logging import _clear_registered_secrets_for_tests
 from crypto_trading.safety.block_recorder import BlockRecorder
@@ -41,7 +40,6 @@ def _clean(monkeypatch):
     monkeypatch.setattr(RulesFeed, "run_due", lambda self: 0)
     monkeypatch.setattr(PositioningFeed, "run_due", lambda self: 0)
     monkeypatch.setattr(OfficialFeed, "run_due", lambda self, source: False)
-    monkeypatch.setattr(VolatilityFeed, "run_due", lambda self: 0)
     monkeypatch.setattr(BlockRecorder, "run_once", lambda self: 0)
     yield
     _clear_registered_secrets_for_tests()
@@ -68,9 +66,25 @@ def test_missing_config_refuses_to_start(missing):
         create_app_from_env(env_for("postgresql+psycopg://x:y@127.0.0.1:1/z", **{missing: ""}))
 
 
-def test_fresh_db_migrated_and_app_works(pg_template):
+#: Đủ các luồng nền khi chưa có khóa API và chưa cài Telegram; luồng giá (``LiveFeed``) kiểm riêng.
+#: Thêm hay bỏ một luồng thì sửa ở đây: thiếu một luồng là bot chạy mà không có số liệu đó.
+THREADS = {"ct-clock", "ct-candle-feed", "ct-rules", "ct-spread", "ct-positioning", "ct-block-log",
+           "ct-events", "ct-bls_calendar", "ct-bea_calendar", "ct-fed_calendar", "ct-fed_news",
+           "ct-binance_status"}
+
+
+def ct_threads() -> set[str]:
+    """Luồng nền của bot đang chạy; bỏ luồng của từng job vì chỉ sống vài giây."""
+    return {t.name for t in threading.enumerate()
+            if t.name.startswith("ct-") and not t.name.startswith("ct-job-")}
+
+
+def test_fresh_db_migrated_and_app_works(pg_template, monkeypatch):
     from tests.conftest import drop_database, fresh_database
 
+    live: list[str] = []
+    monkeypatch.setattr(LiveFeed, "start", lambda self: live.append("start"))
+    monkeypatch.setattr(LiveFeed, "stop", lambda self, *a: live.append("stop"))
     url = fresh_database(pg_template, template=None)  # DB rỗng, chưa migrate
     try:
         app = create_app_from_env(env_for(url))
@@ -82,10 +96,10 @@ def test_fresh_db_migrated_and_app_works(pg_template):
             assert s["backup"]["state"] == "DISABLED"  # chưa đặt CT_BACKUP_STATUS_DIR
             # DB-04: backend chạy thật giữ kết nối "có mặt" → lệnh khôi phục sẽ thấy.
             assert client_count(url) == 1
-            assert {"ct-volatility", "ct-events"} <= {t.name for t in threading.enumerate()}
+            assert ct_threads() == THREADS and live == ["start"]
             assert not BackendPresence.from_url(url).acquire()  # backend thứ hai không chạy được
         assert client_count(url) == 0
-        assert not {"ct-volatility", "ct-events"} & {t.name for t in threading.enumerate()}
+        assert ct_threads() == set() and live == ["start", "stop"]
         repo = SqlRepository.from_url(url)
         with repo.engine.connect() as conn:
             assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0013"

@@ -467,7 +467,7 @@ export interface components {
          * BlockReason
          * @enum {string}
          */
-        BlockReason: "CALENDAR_HIGH" | "CALENDAR_MEDIUM" | "CALENDAR_WHOLE_DAY" | "CALENDAR_UNKNOWN" | "FED_UNSCHEDULED" | "FED_NEWS_UNKNOWN" | "MAINTENANCE" | "MAINTENANCE_UNKNOWN" | "DELIST" | "PAIR_UNUSABLE" | "PRICE_STALE" | "SPREAD_WIDE" | "CANDLES_BAD" | "VOLATILITY" | "VOLATILITY_UNKNOWN" | "FUNDING_HIGH" | "GATE_ERROR";
+        BlockReason: "CALENDAR_HIGH" | "CALENDAR_MEDIUM" | "CALENDAR_WHOLE_DAY" | "CALENDAR_UNKNOWN" | "FED_UNSCHEDULED" | "FED_NEWS_UNKNOWN" | "MAINTENANCE" | "MAINTENANCE_UNKNOWN" | "DELIST" | "PAIR_UNUSABLE" | "PRICE_STALE" | "SPREAD_WIDE" | "CANDLES_BAD" | "FUNDING_HIGH" | "GATE_ERROR";
         /**
          * BlockSpanOut
          * @description ``ended_at`` = ``None``: đang chặn; nếu ``interrupted`` thì backend đã dừng giữa chừng, không

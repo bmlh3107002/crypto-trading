@@ -2,8 +2,10 @@
 
 Lệnh mới chỉ được phép khi Safety ``ACTIVE`` **và** không có lý do chặn nào đang hiệu lực. Lý do
 chặn được **tính lại mỗi lần đọc** từ lịch, trạng thái nguồn, bộ lọc sàn, giá sống, chênh lệch,
-nến, biến động giá và funding: tự hết khi hết nguyên nhân, không đổi công tắc Safety. Không đọc
-được → chặn. Không ảnh hưởng thao tác bảo vệ (hủy lệnh chờ, đóng vị thế).
+nến và funding: tự hết khi hết nguyên nhân, không đổi công tắc Safety. Không đọc được → chặn. Không
+ảnh hưởng thao tác bảo vệ (hủy lệnh chờ, đóng vị thế).
+
+Giá chạy mạnh **không** còn là lý do chặn (DEC-24 bỏ ngày 2026-12-23, DEC-53).
 """
 
 from __future__ import annotations
@@ -24,7 +26,6 @@ from crypto_trading.ingestion.live import LivePrices
 from crypto_trading.ingestion.official_feed import OfficialFeed, maintenance_state, unknown_events
 from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.sources.fed_news import is_policy
-from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.storage.official import CalendarRow, CalendarStore, NewsRow, NewsStore
 
 log = logging.getLogger("crypto_trading.entry_gate")
@@ -65,10 +66,6 @@ class BlockReason(StrEnum):
     SPREAD_WIDE = "SPREAD_WIDE"
     #: Có khung nến chưa có dữ liệu, trễ quá 2 phút sau giờ đóng, hoặc thiếu nến.
     CANDLES_BAD = "CANDLES_BAD"
-    #: DEC-24: giá chạy mạnh trong 15 phút, tới khi 30 phút liền không còn vượt ngưỡng.
-    VOLATILITY = "VOLATILITY"
-    #: Quá 1 phút không đọc được nến 5 phút → không biết giá có đang chạy mạnh hay không.
-    VOLATILITY_UNKNOWN = "VOLATILITY_UNKNOWN"
     FUNDING_HIGH = "FUNDING_HIGH"
     #: Không xét được các lý do trên (DB lỗi…).
     GATE_ERROR = "GATE_ERROR"
@@ -141,12 +138,10 @@ class EntryGate:
     def __init__(self, safety: SafetySwitch, calendar: CalendarStore, news: NewsStore,
                  official: OfficialFeed | None, rules: RulesFeed | None,
                  live: LivePrices | None, candles: CandleFeed | None,
-                 volatility: VolatilityFeed | None, symbols: tuple[str, ...], *,
-                 clock: Clock = utcnow) -> None:
+                 symbols: tuple[str, ...], *, clock: Clock = utcnow) -> None:
         self._safety, self._calendar, self._news = safety, calendar, news
         self._official, self._rules, self._symbols = official, rules, symbols
         self._live, self._candles, self._clock = live, candles, clock
-        self._volatility = volatility
 
     def blocks(self) -> list[EntryBlock]:
         """Mọi lý do đang chặn (ngoài công tắc Safety). Không ném lỗi: không xét được → chặn, và
@@ -194,12 +189,6 @@ class EntryGate:
             # Số cũ thì đã chặn bằng PRICE_STALE; vẫn nêu funding nếu số cuối cùng thấy là cao.
             if mark is not None and abs(mark.funding_rate) >= FUNDING_LIMIT:
                 out.append(EntryBlock(R.FUNDING_HIGH, s))
-            burst, known = self._volatility.read(s) if self._volatility is not None \
-                else (None, None)
-            if known is not ok:
-                out.append(EntryBlock(R.VOLATILITY_UNKNOWN, s))
-            elif burst is not None:
-                out.append(EntryBlock(R.VOLATILITY, s, until=burst.until))
             mine = [c.status for c in series if c.symbol == s]
             if not mine or any(c is not ok for c in mine):
                 out.append(EntryBlock(R.CANDLES_BAD, s))

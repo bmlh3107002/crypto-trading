@@ -194,8 +194,9 @@ const vi = {
       PRICE_STALE: "giá sống đứng hoặc mất (quá 10 giây không có tin mới)",
       CANDLES_BAD: "nến chưa có, trễ hoặc thiếu",
       SPREAD_WIDE: "chênh lệch mua/bán giãn từ 0,01% giá trở lên",
-      VOLATILITY: "giá vừa chạy mạnh trong 15 phút (BTC từ 1,5%, ETH từ 2%)",
-      VOLATILITY_UNKNOWN: "chưa biết giá có đang chạy mạnh hay không",
+      // Luật đã bỏ (DEC-53); hai dòng này chỉ để đọc lịch sử chặn cũ.
+      VOLATILITY: "giá chạy mạnh trong 15 phút (luật cũ, đã bỏ)",
+      VOLATILITY_UNKNOWN: "không biết giá có chạy mạnh hay không (luật cũ, đã bỏ)",
       FUNDING_HIGH: "funding dự kiến từ 0,03% mỗi kỳ trở lên (dương hoặc âm)",
       GATE_ERROR: "lỗi khi kiểm điều kiện mở lệnh",
     },

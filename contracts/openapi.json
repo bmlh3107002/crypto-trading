@@ -130,8 +130,6 @@
           "PRICE_STALE",
           "SPREAD_WIDE",
           "CANDLES_BAD",
-          "VOLATILITY",
-          "VOLATILITY_UNKNOWN",
           "FUNDING_HIGH",
           "GATE_ERROR"
         ],

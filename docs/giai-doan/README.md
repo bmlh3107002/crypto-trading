@@ -46,7 +46,7 @@ Mã **không bao giờ đổi hoặc dùng lại**. Việc bị bỏ giữ dòng
 | --- | --- | --- |
 | 0 | Nền móng: monorepo, contract, DB TimescaleDB + Alembic, Docker song song bot vàng, CI TimescaleDB thật, đăng nhập một mật khẩu, khóa API, Safety/Mode/kill switch, sao lưu | `[~]` (code xong 2026-12-17, còn Gate trên máy Windows) |
 | 1 | Dữ liệu vào: kline REST + WS (BTCUSDT, ETHUSDT), mark price, order book/spread, funding, open interest, long/short ratio, `exchangeInfo` (bộ lọc), lịch kinh tế Mỹ, tin tức; trạng thái nguồn; point-in-time; bảo trì sàn | `[~]` |
-| 2 | Event Orchestrator + làn nhanh (biến động mạnh, spread giãn, funding bất thường, sàn bảo trì, WS đóng băng); chặn lệnh theo tin: [DEC-16..23](../thiet-ke/01-chan-lenh-theo-tin.md) | `[~]` |
+| 2 | Event Orchestrator + làn nhanh (spread giãn, funding bất thường, sàn bảo trì, WS đóng băng); chặn lệnh theo tin: [DEC-16..23](../thiet-ke/01-chan-lenh-theo-tin.md) | `[~]` |
 | 3 | Analyst bản luật: kỹ thuật, regime, sự kiện, vị thế (funding/OI/LS), tin tức | `[~]` (code xong 2026-12-23) |
 | 4 | Nhận định thị trường: gộp các bản phân tích, không nêu hướng (DEC-31) | `[~]` (code xong 2026-12-23) |
 | 5 | Kế hoạch giao dịch: hồ sơ rủi ro (DEC-05), chiến lược v1, Risk Engine (giá thanh lý, funding, phí, tổng rủi ro 2 cặp), Ledger, sizing theo bộ lọc sàn, chỉnh đòn bẩy | `[~]` |
