@@ -777,7 +777,10 @@ def test_check_prints_what_to_compare_with_the_app():
     (lambda x: x.algos.clear(), 0, "KHÔNG có SL trên sàn"),
     (lambda x: x.answers.update({"/fapi/v3/account": error(401, -2015)}), 1,
      "CHƯA ĐỌC ĐƯỢC: KEY_REJECTED"),
-    (lambda x: x.risks.__setitem__(0, risk("SOLUSDT")), 0, "không so được"),
+    (lambda x: x.risks.__setitem__(0, risk("SOLUSDT")), 0,
+     "Thanh lý: sàn 1469.75 (bot không so được"),
+    (lambda x: x.risks.__setitem__(0, risk("SOLUSDT", liquidationPrice="0")), 0,
+     "Thanh lý: sàn không có (bot không so được"),
     (lambda x: x.config.update(dualSidePosition=True), 0, "HAI CHIỀU"),
 ])
 def test_check_other_answers(change, code, words):

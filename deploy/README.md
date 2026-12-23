@@ -311,7 +311,7 @@ Trang **Lệnh & vị thế** hiện số dư, vị thế và SL đang có trên
 | --- | --- |
 | Đọc | **Bật** |
 | Giới hạn IP | **Bật**, chỉ điền IP của mạng đang chạy bot |
-| Futures, Spot, Margin | Tắt. Chỉ bật Futures nếu để tắt mà bot không đọc được |
+| Futures, Spot, Margin | Tắt (đã thử thật: bot vẫn đọc được) |
 | Rút tiền, chuyển tiền | **Tắt**. Bật thì bot không dùng khóa này |
 
 Nhà mạng đổi IP thì khóa ngừng chạy: trang sẽ báo Binance từ chối khóa, bạn vào sửa IP của khóa.

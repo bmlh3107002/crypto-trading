@@ -49,11 +49,12 @@ def plain(d: Decimal | None) -> str:
 
 def liquidation_line(p: AccountPosition) -> str:
     if p.margin is None or p.symbol not in WEB_TABLES:
-        return "không so được (chỉ có công thức cho BTC, ETH isolated)"
+        return (f"sàn {plain(p.liquidation)} "
+                "(bot không so được: chỉ có công thức cho BTC, ETH isolated)")
     try:
         ours = liquidation_price(p.side, p.qty, p.entry, p.margin, WEB_TABLES[p.symbol])
     except (OutOfTable, ValueError):
-        return "không tính được"
+        return f"sàn {plain(p.liquidation)} (bot không tính được)"
     if ours is None or p.liquidation is None:
         return f"bot tính {plain(ours)}, sàn {plain(p.liquidation)}"
     gap = abs(ours - p.liquidation) / p.liquidation * 100

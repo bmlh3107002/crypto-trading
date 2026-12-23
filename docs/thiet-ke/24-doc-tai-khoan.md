@@ -81,9 +81,13 @@ Lệnh bán BTCUSDT 0,8306, x10, isolated, đặt từ trang demo của Binance:
 - Khối lượng ở hai đường đọc giống nhau; không gặp lần lệch nào.
 - Trang Binance hiện lãi lỗ +6,85 khi tính theo giá đánh dấu là +32,87: trang dùng giá khác, nhiều khả năng là giá khớp gần nhất. Dashboard ghi rõ bot dùng giá đánh dấu.
 
-## Chưa biết, phải xem bằng khóa thật
+## Đã xem trên tài khoản thật (23/12/2026)
 
-- Khóa chỉ có quyền đọc (không Futures) trên sàn thật trả gì: đủ số, danh sách rỗng, hay báo lỗi.
+- Khóa chỉ có quyền đọc, **tắt quyền Futures**, vẫn đọc đủ số dư và vị thế. Không cần bật Futures.
+- Khóa không giới hạn IP bị từ chối đúng như thiết kế.
+
+## Chưa biết
+
 - SL đặt từ **app điện thoại** có cùng dạng như đặt từ trang không.
 - `quantity` là gì khi `closePosition=true` (chưa gặp; bot coi là đóng hết).
 - Lệnh trailing thật trả gì.

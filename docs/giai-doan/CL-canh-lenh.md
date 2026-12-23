@@ -22,7 +22,7 @@ DEC-71..76: người dùng duyệt cả bảng ngày 2026-12-23, lý do ở kế
 | --- | --- | --- | --- |
 | MAN-01 | Kiểm lệnh trước khi vào: phép tính và luật | `[x]` | `risk/check.py`, `api/trade_check.py`, `EntryGate.coming`; thiết kế [23](../thiet-ke/23-kiem-lenh.md) |
 | MAN-02 | Thẻ "Kiểm lệnh" trên trang Rủi ro | `[x]` | `TradeCheckCard.tsx` |
-| MAN-03 | Đọc tài khoản bằng khóa chỉ để xem (bước 2) | `[~]` | Code xong: `binance_gateway/client.py` (6 đường GET), `account/`, `config/account.py`, `api/account.py`, `AccountPage.tsx`, lệnh `ct-account check`; thiết kế [24](../thiet-ke/24-doc-tai-khoan.md). Đã thử khóa Testnet 23/12. **Còn:** thử khóa thật, người dùng đối chiếu với app Binance |
+| MAN-03 | Đọc tài khoản bằng khóa chỉ để xem (bước 2) | `[~]` | Code xong: `binance_gateway/client.py` (6 đường GET), `account/`, `config/account.py`, `api/account.py`, `AccountPage.tsx`, lệnh `ct-account check`; thiết kế [24](../thiet-ke/24-doc-tai-khoan.md). Đã thử khóa Testnet và khóa thật 23/12. **Còn:** người dùng đối chiếu với app Binance |
 | MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[ ]` | |
 | MAN-05 | Sổ lãi lỗ ngày / tuần lấy từ sàn (bước 4) | `[ ]` | |
 | MAN-06 | Nhìn lại: tin tóm tắt, thống kê (bước 5) | `[ ]` | |
@@ -72,8 +72,8 @@ Test: `tests/test_account.py` (sàn giả: `tests/account_exchange.py`), `binanc
 ## Việc tiếp theo
 
 1. Người dùng dùng thử bước 1 trên máy Windows, báo chỗ nào khó hiểu hoặc sai.
-2. Bước 2 (MAN-03): làm lại phép thử với khóa thật chỉ có quyền đọc ([cách làm](../../deploy/README.md), mục 13).
-3. **Cài bước 2 lên máy Windows sau 22:56 ngày 28/12**, để không cắt ngang 5 ngày của Gate GĐ1.
+2. Bước 2 (MAN-03): người dùng so số trên trang Lệnh & vị thế với app Binance, nhất là SL đặt từ app điện thoại.
+3. **Không cập nhật máy Windows trước 23:47 ngày 28/12**, để không cắt ngang 5 ngày của Gate GĐ1.
 
 ## Nhật ký
 
@@ -86,7 +86,11 @@ Test: `tests/test_account.py` (sàn giả: `tests/account_exchange.py`), `binanc
 - **Chạy đủ test:** backend 3.199 (TimescaleDB thật, có Docker), phần đọc Binance 165, giao diện 298, đều đạt. Đã xem trên trình duyệt với sàn giả, cả khổ 375 px.
 - **Thử khóa Testnet của người dùng, đạt cả ba lúc:** không có lệnh; lệnh chỉ có chốt lời (bot báo không có SL); lệnh có SL (bot báo che hết). Khối lượng, giá vào, ký quỹ, giá thanh lý khớp ảnh chụp trang demo. Dữ liệu này đã đưa vào test.
 - **Lần thử lộ ra:** (1) số 0 in thành `0E-8`, đã sửa; (2) lãi lỗ trên trang Binance khác của bot vì dùng giá khác, đã ghi chú trên Dashboard; (3) người dùng tưởng lệnh chốt lời dưới giá vào là SL của lệnh bán: bước 3 phải báo rõ trường hợp này.
-- **Chưa thử khóa của tài khoản thật.** Những điều chưa biết ghi ở cuối thiết kế 24.
+- **Lên máy Windows 23:46 cùng tối**, bản `80e7887`: 5 container chạy, đồng hồ lệch 126 ms. Người dùng chọn cập nhật ngay, 5 ngày của Gate GĐ1 đếm lại từ lúc này.
+- **Khóa thật của người dùng:** lần đầu chưa giới hạn IP, bot từ chối và không đọc gì (`IPRESTRICT_OFF`). Sửa xong thì đọc được, **không cần bật quyền Futures**. Lãi lỗ và số dùng được khớp khi tính tay từ các số khác.
+- **Người dùng đối chiếu:** bot báo lệnh thật đang không có SL, app Binance cũng không có. Chưa có dịp thử SL đặt từ app điện thoại.
+- **Lộ ra thêm:** cặp ngoài BTC, ETH thì `ct-account check` giấu luôn giá thanh lý của sàn; đã sửa (trang Dashboard vẫn hiện đủ).
+- Những điều chưa biết còn lại ghi ở cuối thiết kế 24.
 
 ### 2026-12-23 — Bước 1: kiểm lệnh trước khi vào (MAN-01, MAN-02, DEC-71..76)
 
