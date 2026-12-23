@@ -153,13 +153,35 @@ Chưa có hồ sơ rủi ro thì bốn dòng khối lượng, đòn bẩy, thanh
 ```
 ⚪ TÓM TẮT 24 GIỜ · TESTNET
 07:00 23/12 (giờ VN)
-Safety: HALTED từ 16/12. Chế độ: PAPER. Không có lệnh nào.
-Dữ liệu: đủ, mới. Hôm qua mất 1 lần, 28 phút.
-Sao lưu: xong 03:10. Ổ đĩa: 41 %. Khóa API: không áp dụng (Testnet).
+Safety: HALTED từ 09:12 16/12, lý do: bấm HALT trên Dashboard.
+Chế độ: PAPER. Bot chưa có phần đặt lệnh nên không có lệnh nào.
 Chiến lược: chưa có bản nào đạt bài kiểm.
-Tin sắp ra: 20:30 hôm nay, GDP quý 3 (lần 3) và PCE tháng 11.
+Cảnh báo 24 giờ qua: 3 tin, không có tin nặng.
+CHƯA HẾT: Ổ ĐĨA GẦN ĐẦY, báo lúc 22:14 22/12.
+Dữ liệu Binance: đang đủ. 24 giờ qua đứt 2 lần.
+Chặn mở lệnh theo luật: funding cao 1 lần.
+Phân tích: 139 lượt xong.
+Sao lưu: xong lúc 03:10.
+Ổ Docker (chứa DB): đã dùng 86 %.
+Khóa API: không dùng (Testnet).
+Tin Mỹ 48 giờ tới:
+20:30 hôm nay: GDP quý 3/2026 (ước tính lần 3); PCE tháng 11/2026.
 #e220
 ```
+
+- Một nguồn hỏng thì dòng đó ghi "không đọc được", tin vẫn đi: đây là dấu hiệu duy nhất cho biết bot còn sống (DEC-50).
+- "Đứt N lần" đếm **số lần**, không cộng số phút: máy ngủ giữa chừng thì không biết đứt bao lâu. Hai cặp cùng đứt là một lần; lúc bot đang nạp giá sau khi khởi động (3 phút đầu) thì không tính. Thử trên nhật ký thật 21 giờ: 255 dòng còn 12 lần.
+- Câu "chưa có phần đặt lệnh" phải sửa khi GĐ8–GĐ9 có lệnh.
+
+```
+⚪ SẮP CÓ TIN KINH TẾ MỸ · TESTNET
+20:00 23/12 (giờ VN)
+20:30 hôm nay: GDP quý 3/2026 (ước tính lần 3); PCE tháng 11/2026.
+Theo luật chặn, bot không mở lệnh mới từ 20:15 tới 20:45.
+#77ab
+```
+
+- Tin ra trong vòng 30 phút sau tin mạnh đầu tiên nằm chung một tin nhắc (lãi suất và họp báo Fed). Tin bị dời giờ → nhắc lại theo giờ mới. Tin chưa rõ giờ không nhắc được, chỉ có trong tin tóm tắt.
 
 ## Thông báo vào lệnh
 

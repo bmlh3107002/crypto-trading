@@ -69,6 +69,10 @@ class MemStore:
     def known(self, ids):
         return {n.notice_id for n in self.all} & set(ids)
 
+    def opened_since(self, since, *, exclude):
+        got = [n for n in self.all if n.at >= since and n.closes is None and n.kind not in exclude]
+        return len(got), sum(n.urgent for n in got)
+
     def still_open(self, bases):
         over = {n.closes for n in self.all}
         return [n for n in self.all if n.closes is None and n.kind.partition(":")[0] in bases

@@ -47,11 +47,12 @@ from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.spread import SpreadRecorder
 from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.modes.manager import ModeManager
+from crypto_trading.notify.daily import Daily, DailySources
 from crypto_trading.notify.sender import TelegramSender
 from crypto_trading.notify.watch import AlertWatcher, Sources
-from crypto_trading.ops.backup_status import BackupState, backup_info
+from crypto_trading.ops.backup_status import BackupInfo, BackupState, backup_info
 from crypto_trading.ops.clock import BinanceClockState, ClockMonitor, HostState
-from crypto_trading.ops.disk import DEFAULT_PATHS, DiskState, disk_usage
+from crypto_trading.ops.disk import DEFAULT_PATHS, DiskState, DiskUsage, disk_usage
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, KeyCheckSnapshot, KeyCheckView
 from crypto_trading.ops.logging import CorrelationMiddleware
 from crypto_trading.orchestrator.handlers import build_handlers
@@ -196,13 +197,20 @@ def create_app(
     jobs = JobRunner(job_log, event_log, build_handlers(repo), clock=clock)
     events = EventScanner(event_log, jobs, clock=clock)
     # Cảnh báo chỉ đọc các phần ở trên; không phần nào biết tới nó. Chưa cài Telegram → không chạy.
-    alerts = AlertWatcher(
-        Sources(gate, rules_feed, guards, key_monitor, clock_monitor,
-                lambda: backup_info(backup_status_dir, clock),
-                lambda: [disk_usage(n, p) for n, p in disk_paths],
-                jobs, job_log, events, recorder, SYMBOLS),
-        AlertFacts(repo), NoticeStore(repo), telegram, BinanceEnv(binance_env),
-        clock=clock) if telegram is not None else None
+    alerts = None
+    if telegram is not None:
+        def backup() -> BackupInfo:
+            return backup_info(backup_status_dir, clock)
+
+        def disks() -> list[DiskUsage]:
+            return [disk_usage(n, p) for n, p in disk_paths]
+        facts, notice_store, env = AlertFacts(repo), NoticeStore(repo), BinanceEnv(binance_env)
+        alerts = AlertWatcher(
+            Sources(gate, rules_feed, guards, key_monitor, clock_monitor, backup, disks,
+                    jobs, job_log, events, recorder, SYMBOLS),
+            facts, notice_store, telegram, env, clock=clock,
+            daily=Daily(DailySources(gate, CalendarStore(repo), facts, notice_store, job_log,
+                                     lambda: modes.mode, backup, disks, key_monitor), env.value))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

@@ -8,6 +8,7 @@ này; nó chết thì chỉ mất tin nhắn.
   bằng đồng hồ: máy ngủ 50 phút không phải mất giá 50 phút. Không xét được → giữ nguyên, không coi
   là hết.
 - *Sự việc* (Safety đổi trạng thái, sàn đổi bộ lọc, máy ngủ, bot tắt lâu): mỗi việc một tin.
+- Tin tóm tắt mỗi sáng và nhắc trước tin mạnh: ``daily.py``, chạy trong cùng nhịp.
 - Mã tin tất định và nằm trong DB: khởi động lại không gửi lại, sự cố đang mở vẫn được báo hết.
 """
 
@@ -25,6 +26,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from crypto_trading.common.enums import BinanceEnv, SafetyState, SourceStatus
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.notify import texts
+from crypto_trading.notify.daily import Daily
 from crypto_trading.notify.notice import Notice, notice_id
 from crypto_trading.ops.backup_status import BackupInfo
 from crypto_trading.ops.clock import ClockMonitor
@@ -149,8 +151,9 @@ class _Memory:
 
 class AlertWatcher:
     def __init__(self, src: Sources, facts: AlertFacts, store: NoticeStore, out: Outbox,
-                 env: BinanceEnv, *, clock: Clock = utcnow) -> None:
+                 env: BinanceEnv, *, daily: Daily | None = None, clock: Clock = utcnow) -> None:
         self._src, self._facts, self._store, self._out = src, facts, store, out
+        self._daily = daily
         self._env, self._clock = env.value, clock
         self._started = clock()
         self._tracks: dict[str, _Track] = {}
@@ -190,6 +193,11 @@ class AlertWatcher:
             seen["LOOP_STOPPED"] = UNKNOWN  # cùng một nguyên nhân, một tin là đủ
         for key, s in (seen | {"DB_ERROR": db}).items():
             new += self._step(key, s, now)
+        if self._daily is not None:
+            new += self._try("remind", self._daily.reminders, now) or []
+            if not self._warm:
+                open_ = {k: t.open for k, t in self._tracks.items() if t.open is not None}
+                new += self._try("summary", lambda t: self._daily.summary(t, open_), now) or []
         self._warm = max(self._warm - 1, 0)
         self._last = now
         self._out.put(new)

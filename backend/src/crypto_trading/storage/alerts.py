@@ -11,7 +11,7 @@ from crypto_trading.common.enums import BinanceEnv
 from crypto_trading.common.time import ensure_utc
 from crypto_trading.contracts.records import SafetyTransition
 from crypto_trading.contracts.symbol_rules import SymbolRules
-from crypto_trading.storage.block_log import START
+from crypto_trading.storage.block_log import START, LogRow
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.schema import (
     entry_block_log,
@@ -92,6 +92,14 @@ class AlertFacts:
                                c.at < ensure_utc(before)).order_by(c.at)
         with self._engine.connect() as conn:
             return [ensure_utc(t) for t in conn.scalars(q)]
+
+    def blocks_since(self, since: datetime) -> list[LogRow]:
+        """Nhật ký chặn từ ``since``, cũ → mới."""
+        c = entry_block_log.c
+        q = select(entry_block_log).where(c.at >= ensure_utc(since)).order_by(c.seq)
+        with self._engine.connect() as conn:
+            return [LogRow(r.log_id, ensure_utc(r.at), r.kind, r.reason, r.symbol, r.event,
+                           ensure_utc(r.until) if r.until else None) for r in conn.execute(q)]
 
     def last_trace(self, before: datetime) -> datetime | None:
         """Lần ghi cuối cùng của backend trước ``before``. Khi đang chạy, có giá thì mỗi phút một

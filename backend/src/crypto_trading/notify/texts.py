@@ -9,12 +9,14 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 from decimal import Decimal
+from itertools import groupby
 from typing import Any
 
 from crypto_trading.common.enums import BinanceEnv, SafetyState
 from crypto_trading.contracts.symbol_rules import PERPETUAL_END, SymbolRules
 from crypto_trading.notify.notice import VN
 from crypto_trading.storage.alerts import SafetyRow
+from crypto_trading.storage.official import CalendarRow
 
 BAD, WARN, GOOD, INFO = "🔴", "🟡", "🟢", "⚪"
 
@@ -187,6 +189,45 @@ EVENT = {"FOMC_STATEMENT": "quyết định lãi suất Fed", "FOMC_PRESS_CONFER
          "FOMC_MINUTES": "biên bản họp Fed", "CPI": "CPI", "NFP": "việc làm Mỹ (NFP)",
          "PCE": "PCE", "GDP": "GDP"}
 DISK = {"docker": "Ổ Docker (chứa DB)", "backup": "Ổ chứa bản sao lưu"}
+
+
+#: Bot làm đúng luật, không phải sự cố: chỉ đếm trong tin tóm tắt.
+BLOCK_RULE = {
+    "CALENDAR_HIGH": "tin mạnh", "CALENDAR_MEDIUM": "tin vừa",
+    "CALENDAR_WHOLE_DAY": "tin chưa rõ giờ", "FED_UNSCHEDULED": "thông cáo Fed ngoài lịch",
+    "SPREAD_WIDE": "chênh lệch mua/bán giãn", "FUNDING_HIGH": "funding cao",
+    "VOLATILITY": "giá chạy mạnh",
+}
+
+
+# --- lịch tin ------------------------------------------------------------------------------------
+
+ESTIMATE = {"ADVANCE": "ước tính lần 1", "SECOND": "ước tính lần 2", "THIRD": "ước tính lần 3"}
+
+
+def _release(r: CalendarRow) -> str:
+    """vd. ``GDP quý 3/2026 (ước tính lần 3)``. Kỳ lạ thì chép nguyên, không đoán."""
+    period, about = str(r.detail.get("period") or ""), ""
+    year, sep, part = period.partition("Q" if "Q" in period else "-")
+    if sep and year.isdigit() and part.isdigit():
+        about = f" {'quý' if sep == 'Q' else 'tháng'} {int(part)}/{year}"
+    elif period:
+        about = f" {period}"
+    est = r.detail.get("estimate")
+    return EVENT.get(r.event, r.event) + about + (f" ({ESTIMATE.get(est, est)})" if est else "")
+
+
+def releases(rows: Sequence[CalendarRow], now: datetime) -> list[str]:
+    """Mỗi giờ ra tin một dòng, giờ VN. Chưa rõ giờ thì nói rõ là ngày bên Mỹ."""
+    out, today = [], now.astimezone(VN).date()
+    for (at, all_day), same in groupby(sorted(rows, key=lambda r: (r.event_at, r.key)),
+                                       key=lambda r: (r.event_at, r.all_day)):
+        t = at.astimezone(VN)
+        gap = (t.date() - today).days
+        day = {0: "hôm nay", 1: "ngày mai"}.get(gap, f"{t:%d/%m}")
+        when = f"Ngày {t:%d/%m} bên Mỹ, chưa rõ giờ" if all_day else f"{t:%H:%M} {day}"
+        out.append(f"{when}: {'; '.join(_release(r) for r in same)}.")
+    return out
 
 
 def opened(kind: str, env: str, now: datetime, lines: Sequence[str], about: str, *, urgent: bool,

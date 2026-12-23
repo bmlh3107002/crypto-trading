@@ -63,6 +63,14 @@ class NoticeStore:
         with self._engine.connect() as conn:
             return set(conn.scalars(select(c.notice_id).where(c.notice_id.in_(ids))))
 
+    def opened_since(self, since: datetime, *, exclude: Sequence[str]) -> tuple[int, int]:
+        """(số tin cảnh báo, số tin nặng trong đó) từ ``since``; không tính tin báo hết."""
+        c = notices.c
+        q = select(func.count(), func.count().filter(c.urgent)).where(
+            c.at >= ensure_utc(since), c.closes.is_(None), c.kind.not_in(exclude))
+        with self._engine.connect() as conn:
+            return tuple(conn.execute(q).one())
+
     def still_open(self, kinds: Sequence[str]) -> list[Notice]:
         """Tin mở sự cố chưa có tin báo hết. ``kinds``: phần trước dấu ``:`` của loại."""
         n, end = notices.c, notices.alias()

@@ -22,7 +22,7 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | NTF-01 | Phần gửi: hàng đợi trong DB, chống trùng, thử lại, che token | `[x]` | `notify/telegram.py`, `notify/sender.py`, `storage/notices.py`, `config/telegram.py`; bảng `notices`, `notice_log` (migration 0013) |
 | NTF-02 | Cảnh báo hệ thống: mở / hết sự cố, chống dội | `[x]` | `notify/watch.py` (luồng `ct-alerts`), `notify/texts.py`, `storage/alerts.py`; `RateGuard.limited`, `.answered` |
 | NTF-03 | `ct-telegram`: lấy chat ID, gửi thử; hướng dẫn trong `deploy/README.md` | `[x]` | `notify/cli.py`, `tests/test_telegram_cli.py`, `deploy/README.md` mục 10. Chưa gửi tin thật nào |
-| NTF-04 | Tin tóm tắt mỗi ngày, nhắc tin sắp ra | `[ ]` | |
+| NTF-04 | Tin tóm tắt mỗi ngày, nhắc tin sắp ra | `[x]` | `notify/daily.py`, `tests/test_daily.py`; chạy trong nhịp của `ct-alerts` |
 | NTF-05 | Thông báo vào lệnh, để tắt | `[ ]` | |
 | NTF-06 | Trạng thái Telegram trên Dashboard | `[ ]` | |
 
@@ -48,6 +48,12 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | 8-C16 | Tín hiệu `breakout-1`, đề xuất hết hạn, thiếu hồ sơ rủi ro | Không gửi; không gửi; ghi rõ thiếu gì | `[ ]` |
 
 ## Nhật ký
+
+### 2026-12-23 — NTF-04: tin tóm tắt và nhắc tin
+
+- Tóm tắt 07:00, bỏ nếu trễ quá 3 giờ; máy vừa thức thì đợi 3 phút nạp giá rồi mới nói về dữ liệu. Nguồn nào hỏng chỉ mất dòng của nguồn đó.
+- Nhắc 30 phút trước tin mạnh; tin nhắc có hạn là giờ ra tin nên không bao giờ tới sau khi tin đã ra.
+- 43 đột biến: 42 bị bắt (5 cái lọt lần đầu, đã bổ sung test); 1 cái chỉ thêm một lần đọc DB, kết quả không đổi.
 
 ### 2026-12-23 — NTF-03: lệnh cài và gửi thử
 
