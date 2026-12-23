@@ -24,6 +24,8 @@ class FakeTelegram:
         self.paths: list[str] = []
         self.url = ""
         self.release = threading.Event()
+        #: Tin người dùng gửi cho bot, cho ``ct-telegram chat-id``.
+        self.updates: list[dict] = []
 
     @property
     def texts(self) -> list[str]:
@@ -34,6 +36,13 @@ class FakeTelegram:
         self.got.append(body)
         self.paths.append(h.path)
         step = self.script.pop(0) if self.script else "ok"
+        if step == "ok" and h.path.endswith("/getMe"):
+            step = {"status": 200, "json": {"ok": True, "result": {"username": "thu_bot"}}}
+        elif step == "ok" and h.path.endswith("/getUpdates"):
+            new = [u for u in self.updates if u["update_id"] >= body.get("offset", 0)]
+            if not new:
+                self.release.wait(0.02)
+            step = {"status": 200, "json": {"ok": True, "result": new[:100]}}
         if step == "hang":  # đã nhận tin nhưng không trả lời
             self.release.wait(5)
             return

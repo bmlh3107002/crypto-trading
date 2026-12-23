@@ -183,6 +183,7 @@ Không chạy `docker compose down -v` ở thư mục bot crypto khi chưa chắ
 | Kiểm kết nối Binance (giờ server, cặp BTC/ETH) | `docker exec ct-backend ct-gateway check` |
 | Chạy lại nhật ký, so với dữ liệu gốc (chỉ đọc) | `docker exec ct-backend ct-replay` |
 | Lúc nào có / không có nhận định thị trường, 72 giờ qua (chỉ đọc) | `docker exec ct-backend ct-views` |
+| Gửi một tin thử tới Telegram của bạn (mục 10) | `docker exec ct-backend ct-telegram test` |
 | Dừng (giữ dữ liệu) | `docker compose down` |
 | Chạy lại đúng bản đang cài | `docker compose up -d` |
 | Dọn image cũ sau nhiều lần cập nhật | `docker image prune -f` |
@@ -200,3 +201,46 @@ Trên máy Windows, bạn tự kiểm từng mục dưới đây rồi báo lạ
 7. [ ] Mở thư mục `CT_BACKUP_DIR` trong File Explorer, thấy file `crypto_trading-....dump` + `.sha256`. Diễn tập khôi phục (mục 6): sao lưu ngay → khôi phục khi backend **đang chạy** (phải bị từ chối) → dừng backend → khôi phục → chạy lại → đăng nhập được.
 8. [ ] `docker exec ct-backend ct-gateway check` với TESTNET: các dòng **ĐẠT**.
 9. [ ] (Khi có khóa MAINNET chỉ đọc + Futures, **không quyền rút**, **có giới hạn IP** theo IP máy này) đặt vào `.env` cùng `CT_BINANCE_ENV=MAINNET` → Dashboard "Kiểm quyền khóa: Đạt" → **đặt lại TESTNET** ngay sau đó. Khóa chỉ nằm trong `.env`; không dán vào chat.
+
+## 10. Cảnh báo Telegram (tùy chọn)
+
+Bot nhắn cho bạn khi Safety đổi trạng thái, mất dữ liệu Binance, sao lưu lỗi, ổ đĩa gần đầy... và một tin tóm tắt lúc 7 giờ sáng. Bot **chỉ gửi**: nhắn gì cho nó cũng không điều khiển được hệ thống. Không cài thì mọi thứ khác vẫn chạy như thường.
+
+> **Chỉ cài trên một máy.** Hai máy cùng giữ token thì tin của hai bên lẫn vào nhau, và bạn không biết tin nào của máy nào.
+>
+> **Token giống như mật khẩu của bot.** Chỉ dán vào `.env`. Không gửi cho ai, không dán vào chat, không chụp màn hình. Lỡ lộ thì nhắn `/revoke` cho @BotFather để đổi.
+
+**Bước 1. Tạo bot.** Trong Telegram, mở [@BotFather](https://t.me/BotFather) (có dấu tích xanh), gửi `/newbot`. Đặt tên hiển thị tùy ý, rồi đặt tên tài khoản kết thúc bằng `bot`. BotFather trả lại token dạng `123456789:AAE...`. Dùng bot **mới**, không dùng chung với việc khác.
+
+**Bước 2. Ghi token vào `.env`.** Mở `.env` bằng Notepad, thêm dòng này (chép nguyên token, không thêm dấu cách hay dấu nháy), rồi lưu:
+
+```
+CT_TELEGRAM_BOT_TOKEN=<token của bạn>
+```
+
+```powershell
+docker compose up -d
+```
+
+**Bước 3. Lấy chat ID.** Chạy lệnh dưới. Nó hiện tên bot và một mã 6 số. Mở bot trong Telegram, bấm **Start**, gửi đúng mã đó. Lệnh sẽ in ra dòng `CT_TELEGRAM_CHAT_ID=...`.
+
+```powershell
+docker exec ct-backend ct-telegram chat-id
+```
+
+**Bước 4. Ghi dòng đó vào `.env`** rồi chạy lại lệnh dưới. Vài giây sau bạn nhận tin "ĐÃ BẬT CẢNH BÁO TELEGRAM" (chỉ gửi một lần duy nhất).
+
+```powershell
+docker compose up -d
+```
+
+**Bước 5. Thử lại bất cứ lúc nào:**
+
+```powershell
+docker exec ct-backend ct-telegram test
+```
+
+- **Không nhận được tin?** Lệnh thử nói rõ vì sao: sai token, chưa bấm Start, sai chat ID, hoặc máy không vào được `api.telegram.org`.
+- **Tắt cảnh báo:** xóa giá trị của hai dòng trên trong `.env`, chạy `docker compose up -d`.
+- **7 giờ sáng không thấy tin tóm tắt** nghĩa là máy tắt, ngủ, mất mạng, hoặc bot đã dừng. Bot không tự báo được các trường hợp này.
+- Từ 23 giờ đến 7 giờ, tin thường không kêu chuông. Tin nặng (dừng khẩn, Binance cấm IP, khóa sai quyền, cơ sở dữ liệu lỗi, ổ đĩa sắp hết chỗ) luôn kêu. Muốn nghe được ban đêm thì cho phép chat này vượt chế độ Không làm phiền của điện thoại.
