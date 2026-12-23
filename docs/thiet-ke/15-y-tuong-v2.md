@@ -1,6 +1,7 @@
 # Ý tưởng cho chiến lược v2
 
 > Người dùng chọn **bước 1 của ý A** ngày 2026-12-23 (DEC-51); luật ở [`16-thu-funding-buoc-1.md`](16-thu-funding-buoc-1.md). Lúc viết trang này chưa có luật nào được duyệt, chưa viết code, **chưa chạy thử lời lỗ** của ý tưởng nào. Các số dưới đây chỉ là số lần xảy ra, chi phí, dung lượng và số của người khác công bố.
+> **Kết quả: ý A không đạt ngay ở bước 1, bỏ** ([số liệu](16-thu-funding-buoc-1.md)). Còn ý B và C, trang này không khuyên thử ý nào.
 > V1 và lý do bỏ: [`13-kiem-chien-luoc.md`](13-kiem-chien-luoc.md).
 
 ## Kết luận trước

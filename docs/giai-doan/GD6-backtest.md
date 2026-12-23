@@ -21,7 +21,7 @@
 | BTE-04 | Lệnh `ct-backtest`, chạy chính thức một lần | `[x]` | `backtest/run.py`; kết quả ở `docs/ket-qua/breakout-1/` |
 | BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[ ]` | |
 | BTE-06 | Ý tưởng v2, người dùng chọn | `[x]` | [`../thiet-ke/15-y-tuong-v2.md`](../thiet-ke/15-y-tuong-v2.md); chọn bước 1 của ý A |
-| BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[~]` | Luật đã duyệt [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`. Còn: chạy chính thức |
+| BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`; số đầy đủ ở `docs/ket-qua/carry-1/` |
 
 ## Case
 
@@ -55,6 +55,12 @@ C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`.
 | 6-C24 | Kết quả bị sửa một dòng | Chương trình đối chiếu báo không khớp | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Chạy chính thức bước 1 của ý A: KHÔNG ĐẠT
+
+- **3,9 %/năm** trên toàn bộ vốn (2022 – 11/2026, sau phí 0,70 %), cần 8 %. Trượt ba trong bốn điều kiện; với phí 0,38 % vẫn trượt hai. Bỏ ý A, không sang bước 2.
+- Chương trình đối chiếu trùng cả 288 lần mở. Chạy đúng một lần, không đổi code hay luật sau khi có dữ liệu.
+- Đã dùng **hai trong tối đa năm lần thử** trên dữ liệu 2020 – 11/2026.
 
 ### 2026-12-23 — Code bước 1 của ý A, khóa trước khi tải dữ liệu
 

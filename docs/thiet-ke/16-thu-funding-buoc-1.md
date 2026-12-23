@@ -3,6 +3,27 @@
 > **Người dùng duyệt 2026-12-23** (DEC-52), giữ nguyên mọi con số. Viết **trước** khi tải và xem funding của các đồng. Ý tưởng, nguồn lãi, điểm yếu: [`15-y-tuong-v2.md`](15-y-tuong-v2.md), ý A.
 > Trình tự: duyệt → viết code và test bằng dữ liệu giả → commit để khóa → tải dữ liệu → chạy chính thức **một lần**.
 
+## Kết quả chính thức: KHÔNG ĐẠT, bỏ ý A
+
+Chạy một lần ngày 2026-12-23, code khóa ở commit `db8c38a`, trước khi tải dữ liệu. Số đầy đủ: [`../ket-qua/carry-1/`](../ket-qua/carry-1/).
+
+| | Cần | Phí 0,70 % (dùng để xét) | Phí 0,38 % (chỉ để đọc) |
+| --- | --- | --- | --- |
+| 1. 2022 – 11/2026 | ≥ 8 %/năm | **3,9 %** ✗ | 5,7 % ✗ |
+| 2. 2025 – 11/2026 | ≥ 5 %/năm | **3,7 %** ✗ | 7,1 % ✓ |
+| 3. Cận dưới 99 % | > 0 | 1,4 % ✓ | 2,9 % ✓ |
+| 4. Bỏ đồng tốt nhất và 1 % lần mở tốt nhất | ≥ 5 %/năm | **2,3 %** ✗ | 4,0 % ✗ |
+
+- **Kết luận chắc, không phải sát ngưỡng:** với phí 0,38 % vẫn trượt điều kiện 1 và 4. Coi phí bằng 0 thì cũng chỉ được khoảng 7,7 %/năm, chưa tới 8 %.
+- **Tiền funding có lớn hơn phí, nhưng quá mỏng:** khoảng 99 % nằm trên 0, song chỉ cỡ lãi gửi USDC, đổi lại phải chịu rủi ro sàn, ADL và đồng nhỏ bị gỡ. Con số này còn chưa tính chênh giá giữa hai chân.
+- **Vì sao mỏng:** hơn nửa số vốn (56 %) nằm chờ, và **57 % số lần mở bị lỗ** vì funding tắt trước khi hòa phí. Một nửa số lần giữ không quá 6 ngày, trong khi cần khoảng 8 ngày để hòa phí ở mức 0,03 %.
+- **Tiền kiếm được phần lớn đã thuộc quá khứ:** 2020: 16 %, 2021: 27 %, 2022: −0,2 %, 2023: 3,8 %, 2024: 8,5 %, 2025: 5,0 %, 2026 (11 tháng): 2,4 %.
+- **Gần hai phần ba phần lãi (2,5 trên 3,9 điểm) đến từ các đồng về sau bị gỡ khỏi Futures**, là nơi khó giao dịch thật nhất.
+- **Các số lân cận cũng không cứu được:** cả tám biến thể đều dưới 5,2 %/năm. Không biến thể nào được dùng để chọn lại số.
+- **Đã kiểm:** chương trình viết riêng ra trùng cả 288 lần mở và mọi con số. Dữ liệu 481 đồng, 18.036 file, đúng mã SHA-256, không có dòng lạ. Trong 27 lần đóng vì funding đứt, 26 lần là hợp đồng ngừng hẳn; nối liền mọi chỗ đứt trong kho thì kết quả không đổi.
+
+Danh mục có 481 đồng chứ không phải 482: MONUSDT không có tháng Spot nào nên không bao giờ được mở.
+
 ## Bước này trả lời câu gì
 
 Mua đồng coin ở Spot và bán đúng lượng đó ở Futures lúc funding cao, thì **tiền funding thu được có đủ bù phí và đáng công không?**
