@@ -4,7 +4,7 @@ Tính bằng cách khác: giữ số tiền mặt và số đồng của từng 
 tiền mặt cộng giá trị số đồng. Rồi so từng ngày, từng lượt giữ, danh sách đồng mỗi tháng và các con
 số xét đạt.
 
-    python3 -I scripts/check_trend.py DỮ_LIỆU HOP_DONG.csv KẾT_QUẢ [số lần dời tín hiệu tính lại]
+    uv run python -I scripts/check_trend.py DỮ_LIỆU HOP_DONG.csv KẾT_QUẢ [số lần dời tính lại]
 """
 
 import bisect

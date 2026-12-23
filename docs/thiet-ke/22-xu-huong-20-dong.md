@@ -1,5 +1,7 @@
 # Chiến lược `trend-1`: theo xu hướng trên 20 đồng lớn
 
+> **KẾT QUẢ: KHÔNG ĐẠT, bỏ** (chạy chính thức một lần ngày 2026-12-23). Theo DEC-67 và DEC-69, **bỏ hẳn họ xu hướng**. Xem mục [Kết quả](#kết-quả).
+
 > **Người dùng đã duyệt** ngày 2026-12-23 (*"Duyệt luật ý F"*), không đổi số nào: DEC-68, DEC-69. Code khóa trước khi tải thêm dữ liệu và trước khi tính lời lỗ.
 > Ý tưởng: [`19`](19-y-tuong-v3.md) mục F. Người dùng đã bỏ luật "nguồn lãi phải khác hẳn v1" cho riêng ý này (DEC-67).
 > Đây là **lần thử thứ tư** trong tối đa năm lần. **Trượt thì bỏ hẳn họ xu hướng**, không thử bản khác.
@@ -11,6 +13,34 @@
 - **Giữ nguyên mức rủi ro 2 % vốn** cho tất cả vị thế cộng lại (DEC-36). Vì vậy lãi kỳ vọng cũng nhỏ: nếu bài báo đúng thì khoảng **7 %/năm trên vốn, chưa trừ funding**.
 - Kiểm trên 68 tháng, 4/2021 – 11/2026. Phải đủ cả tám điều kiện mới đạt.
 - **Khả năng đạt khoảng một nửa nếu bài báo đúng hoàn toàn**, thấp hơn nếu lãi thật đã giảm.
+
+## Kết quả
+
+Chạy một lần lúc 20:52 ngày 2026-12-23, code `8a96841`, 23.489 file đúng mã SHA-256. Số đầy đủ: [`docs/ket-qua/trend-1/`](../ket-qua/trend-1/).
+
+| | Điều kiện | Kết quả | |
+| --- | --- | --- | --- |
+| 1 | 68 tháng, bỏ vì thiếu dữ liệu ≤ 1 % | 68 tháng, 0,74 % | đạt, nhưng xem ghi chú dưới |
+| 2 | Cận dưới 99 % của lãi trung bình tháng > 0 | trung bình +0,04 %, cận dưới −0,46 % | **trượt** |
+| 3 | Lãi không giải thích được bằng mua giữ, cận dưới 95 % > 0 | +0,04 % mỗi tháng, cận dưới −0,33 % | **trượt** |
+| 4 | Hơn 99 % số lần dời tín hiệu | hơn 95,1 % | **trượt** |
+| 5 | 4/2025 – 11/2026 từ 5 %/năm trên vốn | 1,4 % | **trượt** |
+| 6 | Bỏ đồng tốt nhất; bỏ 1 % lượt giữ tốt nhất: vẫn dương | cả đoạn còn +1,1 %; −14,5 % | **trượt** ở vế sau |
+| 7 | Trượt giá gấp đôi vẫn dương | −0,4 %/năm | **trượt** |
+| 8 | Ngày ≤ 5 %, tuần ≤ 10 %, sụt ≤ 20 % | 2,0 %; 1,7 %; 11,1 % | đạt |
+
+**Lãi 0,4 % mỗi năm trên vốn**, trong khi vốn dao động 5,9 %/năm. Mua giữ cùng cách chia cỡ thì lỗ 0,7 %/năm.
+
+- **Tín hiệu có chút giá trị nhưng quá nhỏ.** Trước chi phí được khoảng 2,0 %/năm; phí và trượt giá lấy mất 1,1 %, funding 0,4 %.
+- **Lãi dồn vào vài lượt:** 2.472 lượt giữ, chỉ 23 % có lãi. 25 lượt tốt nhất góp +17,3 % vốn; bỏ chúng thì cả đoạn lỗ 14,5 %.
+- **Từng năm:** 2021 (9 tháng) −2,0 %; 2022 +3,4 %; 2023 −0,2 %; 2024 −1,5 %; 2025 −1,3 %; 2026 (11 tháng) +3,4 %.
+- **Không giống bài báo** (16 %/năm, Sharpe 1,24): ở đây Sharpe khoảng 0,1. Bài có 2015–2020, dùng giá Spot, không tính funding và không có trần 2 %. Bỏ SL được 1,4 %/năm; nâng trần lên 5 % thì lỗ 0,6 %/năm. Vậy SL và trần rủi ro không phải lý do chính.
+
+**Các bản chỉ để đọc:** chỉ mua 0,0 %/năm; 10 đồng 0,7 %. Từng khung một: từ −4,0 % (250 ngày) tới +3,5 % (30 ngày). Không khung nào tới 5 %/năm, và chọn khung 30 ngày sau khi đã xem kết quả là tự lừa mình, nên không làm.
+
+**Ghi chú về điều 1, lỗi trong quy ước của tôi.** Kho Binance thiếu nến 26–28/02/2022 ở 48 hợp đồng và 01–02/04/2022 ở 49 hợp đồng. Quy ước "mất nến thì tính lại một năm tuổi" làm các đồng này, gồm SOL và XRP, vắng mặt tới 4/2023: 101 trên 1.360 tháng-đồng (7,4 %) bị thay bằng đồng đứng sau, mà không được đếm vào điều 1. Tính cả chỗ này thì điều 1 không đạt. Tôi lấp các quãng thiếu tối đa 7 ngày bằng giá đóng trước đó rồi tính lại, **chỉ để đo ảnh hưởng**: lãi 0,8 %/năm, cận dưới 99 % là −0,42 % mỗi tháng, hơn 96,4 % số lần dời tín hiệu, vẫn trượt đúng sáu điều trên. Kết luận không đổi.
+
+**Đối chiếu:** chương trình viết riêng khớp cả 2.070 ngày, 2.472 lượt giữ, danh sách đồng của 68 tháng, 40 lần dời tín hiệu tính lại và cả tám điều kiện.
 
 ## Bằng chứng, đọc từ bản gốc
 

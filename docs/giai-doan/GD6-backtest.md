@@ -29,7 +29,7 @@
 | BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`; số đầy đủ ở `docs/ket-qua/carry-1/` |
 | BTE-08 | Ý tưởng v3, người dùng chọn | `[x]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); chọn ý G, qua [bước khả thi](../thiet-ke/20-kiem-kha-thi-bao-go.md) |
 | BTE-09 | Chiến lược `delist-1`: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả: [`../thiet-ke/21-ban-dong-bi-bao-go.md`](../thiet-ke/21-ban-dong-bi-bao-go.md). `backtest/delist.py`, `ct-delist`, `scripts/fetch_delist.py`, `scripts/check_delist.py`. Số đầy đủ ở `docs/ket-qua/delist-1/` |
-| BTE-10 | Chiến lược `trend-1`: luật, code, chạy chính thức một lần | `[~]` | Luật và điều kiện đạt: [`../thiet-ke/22-xu-huong-20-dong.md`](../thiet-ke/22-xu-huong-20-dong.md), đã duyệt (DEC-68, 69). Code đã khóa: `backtest/trend.py`, `ct-trend`, `scripts/fetch_trend.py`, `scripts/check_trend.py` |
+| BTE-10 | Chiến lược `trend-1`: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ hẳn họ xu hướng.** Luật và kết quả: [`../thiet-ke/22-xu-huong-20-dong.md`](../thiet-ke/22-xu-huong-20-dong.md). `backtest/trend.py`, `ct-trend`, `scripts/fetch_trend.py`, `scripts/check_trend.py`. Số đầy đủ ở `docs/ket-qua/trend-1/` |
 
 ## Case
 
@@ -71,8 +71,21 @@ C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`; C25
 | 6-C32 | Từng điều kiện trong bảy điều kiện hỏng một mình | Cả bài kiểm không đạt | `[x]` |
 | 6-C33 | Danh sách sai giờ, trùng, hai đợt chồng nhau, khác bản đã khóa; thừa hoặc thiếu file | Dừng | `[x]` |
 | 6-C34 | Giá giả không có xu hướng; giảm mạnh và đều; kết quả bị sửa một dòng | Không đạt; đạt; chương trình đối chiếu báo lệch | `[x]` |
+| 6-C35 | Chín khung, mức chặn chỉ dời theo hướng có lợi, chạm đúng mức chặn, giá đứng yên | Đúng số tính tay | `[x]` |
+| 6-C36 | Cỡ vị thế, trần 2 %, ngưỡng 20 %, SL hai chiều, funding hai chiều và ngày chạm SL, đổi chiều | Đúng số tính tay | `[x]` |
+| 6-C37 | Hợp đồng đóng giữa tháng, đóng đúng cuối tháng, tên dùng lại, mất nến, mất funding, chưa đủ một năm | Đóng ở nến cuối; không chọn; tính lại từ đầu; bỏ và có đếm | `[x]` |
+| 6-C38 | Đổi mọi giá từ một ngày trở đi | Các ngày trước đó không đổi | `[x]` |
+| 6-C39 | Từng điều kiện trong tám điều kiện hỏng một mình; có số không hợp lệ | Không đạt; dừng | `[x]` |
+| 6-C40 | Giá giả không có xu hướng; có xu hướng mạnh; kết quả bị sửa một số | Không đạt; đạt; chương trình đối chiếu báo lệch | `[x]` |
+| 6-C41 | Thư mục thừa hoặc thiếu file, danh sách khác bản khóa, thư mục kết quả đã có | Dừng | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Chạy chính thức `trend-1`: KHÔNG ĐẠT
+
+- Chạy một lần trên code `8a96841` (CI xanh 4 phần). Lãi 0,4 %/năm trên vốn, trượt sáu trong tám điều kiện. Chương trình viết riêng khớp hoàn toàn.
+- **Đã dùng 4 / 5 lần thử. Bỏ hẳn họ xu hướng** (DEC-67, DEC-69).
+- **Bài học về dữ liệu:** kho Binance thiếu nến 26–28/02 và 01–02/04/2022 ở gần 50 hợp đồng. Quy ước tính lại tuổi khi mất nến làm 7,4 % tháng-đồng bị thay mà không được đếm. Đã đo: kết luận không đổi. Lần sau phải kiểm quãng thiếu trên **toàn bộ** hợp đồng trước khi khóa quy ước; lần này mới kiểm trên phần đã tải.
 
 ### 2026-12-23 — Code `trend-1`, khóa trước khi chạy
 

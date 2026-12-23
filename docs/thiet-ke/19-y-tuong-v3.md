@@ -80,7 +80,7 @@ Mỗi ngày xét từng đồng trong 20 đồng giao dịch nhiều nhất **l�
 
 **Khác v1 ở đâu.** Cùng ý "giá đang chạy thì chạy tiếp", nên **là họ hàng của v1**, không phải nguồn lãi khác. Khác ở ba chỗ: khoảng 20 đồng thay vì 2, trung bình nhiều khung thay vì một bộ số, nến ngày thay vì H4. V1 không chứng minh được gì một phần vì chỉ có hai đồng: khoảng tin cậy của nó còn chứa cả mức lãi khá.
 
-> **Cập nhật 2026-12-23:** người dùng đã bỏ luật "nguồn lãi khác hẳn" cho ý này (DEC-67), luật đầy đủ ở [`22`](22-xu-huong-20-dong.md). Đọc bản gốc thấy hai chỗ dưới đây ghi chưa đủ: Sharpe trên 1,5 là của bản **chỉ mua**, bản mua lẫn bán là 1,24; và bài **không tính funding**.
+> **Cập nhật 2026-12-23:** người dùng đã bỏ luật "nguồn lãi khác hẳn" cho ý này (DEC-67), luật đầy đủ ở [`22`](22-xu-huong-20-dong.md). **Đã kiểm: KHÔNG ĐẠT, bỏ hẳn họ xu hướng.** Đọc bản gốc thấy hai chỗ dưới đây ghi chưa đủ: Sharpe trên 1,5 là của bản **chỉ mua**, bản mua lẫn bán là 1,24; và bài **không tính funding**.
 
 **Bằng chứng ủng hộ**
 
