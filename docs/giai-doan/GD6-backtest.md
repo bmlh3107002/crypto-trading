@@ -1,0 +1,50 @@
+# GĐ6 — Kiểm trên dữ liệu quá khứ
+
+> Mở sớm, **trước** GĐ5 bước 5–6 (DEC-45), chỉ để biết chiến lược v1 có đáng làm tiếp không. Năm Gate GĐ0–GĐ4 vẫn mở. Thiết kế và kết quả: [`../thiet-ke/13-kiem-chien-luoc.md`](../thiet-ke/13-kiem-chien-luoc.md).
+
+## Quyết định
+
+| Mã | Nội dung | Trạng thái |
+| --- | --- | --- |
+| DEC-44 | Năm điều kiện đạt (chốt ở GĐ5) | Đã chốt |
+| DEC-45 | Kiểm luật v1 trước khi làm sổ rủi ro và cổng duyệt. Lý do: luật hỏng thì biết sớm; phần kiểm dùng lại được cho chiến lược khác. Tải dữ liệu từ data.binance.vision về thư mục tạm, không vào repo (người dùng 2026-12-23: *"Cho tải và kiểm"*) | Đã chốt |
+
+## Việc
+
+| Mã | Việc | TT | Vị trí / ghi chú |
+| --- | --- | --- | --- |
+| BTE-01 | Đọc nến 1 phút, funding từ kho Binance; ghép H4 | `[x]` | `backtest/data.py` |
+| BTE-02 | Chạy lệnh trên nến 1 phút: vào, dời SL, ra, phí, funding, cổng chặn | `[x]` | `backtest/engine.py` |
+| BTE-03 | Thống kê, vốn, năm điều kiện | `[x]` | `backtest/stats.py` |
+| BTE-04 | Lệnh `ct-backtest`, chạy chính thức một lần | `[ ]` | `backtest/run.py` |
+| BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[ ]` | |
+
+## Case
+
+Tất cả ở `tests/test_backtest.py`.
+
+| Mã | Tình huống | Hành vi bắt buộc | TT |
+| --- | --- | --- | --- |
+| 6-C01 | Thiếu phút, phút không giao dịch | Để thiếu; không nội suy, không vào lệnh | `[x]` |
+| 6-C02 | Dòng trùng, sai giờ, giá vô lý, `nan`; thiếu file; file hỏng; nến và funding không cùng đoạn | Dừng | `[x]` |
+| 6-C03 | Lệnh mua / bán chạm SL | Khớp số tính tay, đủ phí và trượt giá | `[x]` |
+| 6-C04 | Giá nhảy qua SL | Khớp ở giá mở, xấu hơn SL | `[x]` |
+| 6-C05 | Chạm SL ngay phút vào | Tính là lỗ | `[x]` |
+| 6-C06 | Dời SL; SL mới đã bị giá vượt | Hiệu lực sau 1 phút; đóng theo giá thị trường | `[x]` |
+| 6-C07 | Thiếu nến H4 khi đang giữ | Giữ SL cũ | `[x]` |
+| 6-C08 | Funding dương, âm, cả hai chiều | Trả / nhận đúng kỳ đang giữ | `[x]` |
+| 6-C09 | Giá quay vào, chạy quá xa, không có giá | Chờ, xét lại từng phút | `[x]` |
+| 6-C10 | Hết 60 phút | Bỏ tín hiệu | `[x]` |
+| 6-C11 | Funding cao; chưa biết funding kỳ này | Không vào; không dùng số của tương lai | `[x]` |
+| 6-C12 | Giá chạy mạnh | Chờ tới khi yên 30 phút | `[x]` |
+| 6-C13 | Hai cặp cùng có tín hiệu | Chọn ETH | `[x]` |
+| 6-C14 | Có tín hiệu khi đang giữ lệnh | Bỏ hẳn | `[x]` |
+| 6-C15 | Đổi giá sau lúc ra lệnh | Kết quả lệnh không đổi | `[x]` |
+| 6-C16 | Từng điều kiện đạt hỏng một mình | Cả bài kiểm không đạt | `[x]` |
+
+## Nhật ký
+
+### 2026-12-23 — Viết code kiểm, trước khi tải dữ liệu
+
+- Quy ước tính ghi ở thiết kế và commit trước khi tải đoạn A, B.
+- Không chép code từ bot vàng: bên đó chạy theo nến M15 và lot MT5.

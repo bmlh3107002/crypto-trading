@@ -87,7 +87,7 @@ Case của các bước sau thêm khi làm tới.
 - **Trang Rủi ro:** ví dụ nay dùng nến H4 và SL như chiến lược v1 thay cho H1; funding dự phòng 0,10 %.
 - **Nến thật:** 7.774 cửa sổ 500 nến H4 (hai cặp) khớp cách tính viết riêng, sai 0; đường dời SL của 265 lệnh nối tiếp cũng khớp. Chỉ in số đếm, **không tính lời lỗ**.
 - **Sàn sửa nến:** đề xuất giữ cùng mã và giữ bản tạo đầu tiên. Quyết định duyệt ở bước 6 phải duy nhất theo mã này.
-- **Mới bật máy:** chưa có kết quả cho tới khi một nến H4 đóng, chậm nhất 4 giờ. Trang ghi "chưa xét được", không ghi "không có tín hiệu".
+- **Mới cài máy:** chưa có kết quả cho tới khi một nến H4 đóng, chậm nhất 4 giờ; trang ghi "chưa xét được". Máy đã chạy từ trước thì xét ngay nến gần nhất lúc khởi động (thấy thật trên Docker dev lúc 09:26: BTC có tín hiệu mua ở nến 07:00, đã quá 60 phút nên không có đề xuất, đúng case 5-C21).
 - **Kiểm:** 81 test backend, 13 test giao diện cho phần này. Đột biến: backend 83/83, giao diện 29/29 (lần đầu lọt 2 và 2, đã thêm test).
 
 ### 2026-12-23 — Bước 3: văn bản chiến lược v1 (duyệt cùng ngày)
