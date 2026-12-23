@@ -67,6 +67,8 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "event_log",
     "job_log",
     "risk_profiles",
+    "notices",
+    "notice_log",
 )
 
 
@@ -389,3 +391,47 @@ risk_profiles = Table(
     CheckConstraint("version >= 1 AND paper_capital > 0 AND risk_percent > 0 AND max_leverage >= 1",
                     name="ck_risk_profiles_values"),
 )
+
+# --- Tin gửi Telegram (NTF-01) -------------------------------------------------------------------
+# ``notices``: một dòng = một sự việc, ``notice_id`` tất định nên không có hai tin cho một sự việc.
+# ``notice_log``: ``SENDING`` ghi **trước** khi gọi mạng. Lần thử cuối là ``SENDING`` mà không có
+# kết quả = backend tắt giữa chừng, không biết tin đã tới chưa.
+notices = Table(
+    "notices",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    Column("notice_id", String(40), nullable=False, unique=True),
+    Column("kind", String(32), nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("body", String(3000), nullable=False),
+    Column("urgent", Boolean, nullable=False),
+    Column("expires_at", DateTime(timezone=True)),
+    Column("closes", String(40)),
+    CheckConstraint("expires_at IS NULL OR expires_at > at", name="ck_notices_expiry"),
+)
+
+notice_log = Table(
+    "notice_log",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    Column("notice_id", String(40), nullable=False),
+    Column("attempt", Integer, nullable=False),
+    Column("state", String(16), nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("error_code", String(64)),
+    Column("uncertain", Boolean, nullable=False),
+    Column("message_id", BigInteger),
+    CheckConstraint("state IN ('SENDING', 'SENT', 'FAILED', 'DROPPED')",
+                    name="ck_notice_log_state"),
+    CheckConstraint("attempt >= 1", name="ck_notice_log_attempt"),
+    CheckConstraint("(state IN ('FAILED', 'DROPPED')) = (error_code IS NOT NULL)",
+                    name="ck_notice_log_error"),
+    CheckConstraint("(state = 'SENT') = (message_id IS NOT NULL)", name="ck_notice_log_sent"),
+)
+Index("uq_notice_log_start", notice_log.c.notice_id, notice_log.c.attempt, unique=True,
+      postgresql_where=text("state = 'SENDING'"), sqlite_where=text("state = 'SENDING'"))
+Index("uq_notice_log_end", notice_log.c.notice_id, notice_log.c.attempt, unique=True,
+      postgresql_where=text("state <> 'SENDING'"), sqlite_where=text("state <> 'SENDING'"))
+Index("uq_notice_log_final", notice_log.c.notice_id, unique=True,
+      postgresql_where=text("state IN ('SENT', 'DROPPED')"),
+      sqlite_where=text("state IN ('SENT', 'DROPPED')"))

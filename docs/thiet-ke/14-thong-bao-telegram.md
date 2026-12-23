@@ -32,9 +32,8 @@ trạng thái đang có ──► luồng ct-alerts (10 giây / lần) ──►
 | --- | --- |
 | Không nối được | Thử lại 5 giây, nhân đôi, trần 5 phút |
 | 429 | Chờ đúng `retry_after` của Telegram |
-| Timeout sau khi đã gửi, hoặc backend tắt giữa chừng | Không biết tới chưa → gửi lại, ghi "có thể trùng"; mã tin (`#…`) giống tin trước |
-| Sai token (401, 404) | Dừng gửi, Dashboard báo đỏ; giữ hàng đợi |
-| Bot bị chặn, sai chat ID (403, 400 "chat not found") | Như trên, thử lại mỗi giờ |
+| Timeout sau khi đã gửi, hoặc backend tắt giữa chừng | Không biết tới chưa → gửi lại, ghi "có thể trùng"; mã tin (`#…`) giống tin trước. Chờ tối đa 15 phút giữa hai lần, vì mỗi lần thử có thể là một tin trùng |
+| Sai token (401, 404), bot bị chặn (403), sai chat ID (400 "chat not found") | Dashboard báo đỏ, giữ hàng đợi, thử lại mỗi giờ |
 | Telegram chê nội dung một tin (400 khác) | Bỏ đúng tin đó, tin sau vẫn đi |
 | DB hỏng nên không ghi được hàng đợi | Tin "không ghi được DB" gửi thẳng từ bộ nhớ; khởi động lại thì có thể trùng |
 
@@ -77,7 +76,7 @@ trạng thái đang có ──► luồng ct-alerts (10 giây / lần) ──►
 - **Sự cố, không phải lần lỗi.** Mỗi sự cố có một tin lúc bắt đầu, một tin lúc hết. Hết = tốt liền 5 phút. Lặp lại trong 30 phút → không nhắn thêm, tin "đã hết" ghi số lần.
 - **Đếm bằng số nhịp bot tự thấy**, không bằng đồng hồ: máy ngủ 50 phút không phải "mất giá 50 phút".
 - 3 phút đầu sau khởi động không xét dữ liệu giá (đang nạp).
-- Tối đa 10 tin vừa trong 10 phút, quá thì gộp phần còn lại thành một tin. Tin nặng không bị giới hạn này.
+- Hơn 3 tin vừa cùng chờ → gộp thành một tin. Tối đa 10 tin vừa trong 10 phút, phần còn lại chờ rồi gộp. Tin nặng và tin có hạn không bị gộp hay giới hạn.
 
 Thử trên nhật ký thật của máy Mac, 20 giờ (22–23/12): 1.128 dòng chặn / hết chặn do thiếu dữ liệu. Báo từng dòng là hơn 1.100 tin. Theo luật trên còn **5 sự cố**, ít nhất 4 trong đó trùng lúc máy Mac ngủ.
 
@@ -85,6 +84,7 @@ Thử trên nhật ký thật của máy Mac, 20 giờ (22–23/12): 1.128 dòng
 
 - Gửi trễ quá 5 phút → ghi giờ xảy ra và "gửi trễ N phút".
 - Sự cố đã hết trước khi tin đầu đi được → gửi một tin "đã xảy ra và đã hết".
+- Tin vừa cũ hơn 24 giờ → bỏ. Tin nặng không bao giờ bị bỏ vì cũ.
 - Đề xuất lệnh hết hạn → không gửi. Nhắc tin sắp ra quá giờ → không gửi. Tóm tắt trễ quá 3 giờ → bỏ.
 
 ## Giữ kín token

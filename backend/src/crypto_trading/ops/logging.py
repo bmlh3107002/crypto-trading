@@ -56,6 +56,8 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(wss?://[^\s/]+(?:/[A-Za-z0-9_-]+)*/ws/)[A-Za-z0-9]{20,}"), r"\1***"),
     # Mật khẩu trong URL database.
     (re.compile(r"(?i)(postgres(?:ql)?(?:\+\w+)?://[^:/\s@]+:)[^@\s]+@"), r"\1***@"),
+    # Token bot Telegram: nằm trong đường dẫn URL, không đứng sau tên tham số nào.
+    (re.compile(r"(?<!\d)\d{6,12}(?::|%3[Aa])[A-Za-z0-9_-]{30,}"), "***"),
     # Chuỗi băm mật khẩu scrypt (SEC-01) đứng một mình.
     (re.compile(r"\bscrypt:[A-Za-z0-9:=+/._-]+"), "scrypt:***"),
 ]
@@ -124,6 +126,16 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(out, ensure_ascii=False)
 
 
+def _thread_error(args: threading.ExceptHookArgs) -> None:
+    """Lỗi thoát ra khỏi một luồng: mặc định Python in thẳng thông điệp gốc ra stderr, đi vòng qua
+    bộ che (thử 2026-12-23: URL kèm token lộ nguyên). Ghi qua log để được che."""
+    if args.exc_type is SystemExit:
+        return
+    logging.getLogger("crypto_trading.thread").critical(
+        "luồng nền chết", extra={"thread_name": args.thread.name if args.thread else None},
+        exc_info=(args.exc_type, args.exc_value, args.exc_traceback))
+
+
 def configure_logging(level: str = "INFO", stream=None) -> logging.Handler:
     """Một handler JSON duy nhất ở root; mọi logger (kể cả thư viện) đi qua bộ che.
 
@@ -131,6 +143,7 @@ def configure_logging(level: str = "INFO", stream=None) -> logging.Handler:
     args gốc** ra stderr (``Handler.handleError``) — đi vòng qua bộ che → tắt (soát SEC-03).
     """
     logging.raiseExceptions = False
+    threading.excepthook = _thread_error
     handler = logging.StreamHandler(stream or sys.stdout)
     handler.setFormatter(JsonFormatter())
     root = logging.getLogger()

@@ -15,13 +15,16 @@ from sqlalchemy.pool import NullPool
 from crypto_trading.common.enums import BinanceEnv, Metric, OfficialSource
 from crypto_trading.contracts.risk_profile import RiskSettings
 from crypto_trading.ingestion.sources.fed_news import NewsItem
+from crypto_trading.notify.notice import Notice
 from crypto_trading.orchestrator.events import Event, EventType
 from crypto_trading.orchestrator.jobs import JobRow, JobState
+from crypto_trading.storage import notices as notices_store
 from crypto_trading.storage.block_log import BlockLogStore, LogRow
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
+from crypto_trading.storage.notices import NoticeStore
 from crypto_trading.storage.official import CalendarStore, CheckStore, NewsStore
 from crypto_trading.storage.repository import SqlRepository, StaleStateError
 from crypto_trading.storage.risk_profile import RiskProfileStore
@@ -64,6 +67,9 @@ def seed(repo: SqlRepository) -> None:
     RiskProfileStore(repo).save(
         RiskSettings(paper_capital=1000, risk_percent=2, max_leverage=30), after=0, at=T0,
         actor="user")
+    n = Notice("n", "X", T0, "x")
+    NoticeStore(repo).add([n])
+    NoticeStore(repo).write([notices_store.LogRow(n.notice_id, 1, notices_store.SENDING, T0)])
 
 
 def test_lost_network_to_db_is_an_error_not_a_hang(pg_repo):
