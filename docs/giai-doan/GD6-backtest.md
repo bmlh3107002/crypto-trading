@@ -13,6 +13,8 @@
 | DEC-65 | Luật `delist-1` (bán đồng vừa bị báo gỡ) và danh sách 68 lệnh khóa trước khi xem giá (người dùng 2026-12-23: *"Duyệt luật"*) | Đã chốt |
 | DEC-66 | Bảy điều kiện đạt của `delist-1`, gồm mức 5 %/năm trên vốn cho 2025 – 11/2026; là lần thử thứ ba trên năm. Cho tải khoảng 21.000 file, gần 100 MB từ data.binance.vision sau khi khóa code | Đã chốt |
 | DEC-67 | Bỏ luật "nguồn lãi phải khác hẳn v1" **cho riêng ý F** (theo xu hướng trên 20 đồng). Trượt thì bỏ hẳn họ xu hướng (người dùng 2026-12-23: *"Bỏ luật, viết ý F"*) | Đã chốt |
+| DEC-68 | Luật `trend-1` (theo xu hướng trên 20 đồng lớn) và danh sách 616 hợp đồng khóa trước khi chạy; giữ trần rủi ro 2 % vốn (người dùng 2026-12-23: *"Duyệt luật ý F"*) | Đã chốt |
+| DEC-69 | Tám điều kiện đạt của `trend-1`, gồm mức 5 %/năm trên vốn cho 4/2025 – 11/2026; là lần thử thứ tư; trượt thì bỏ hẳn họ xu hướng | Đã chốt |
 
 ## Việc
 
@@ -27,7 +29,7 @@
 | BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`; số đầy đủ ở `docs/ket-qua/carry-1/` |
 | BTE-08 | Ý tưởng v3, người dùng chọn | `[x]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); chọn ý G, qua [bước khả thi](../thiet-ke/20-kiem-kha-thi-bao-go.md) |
 | BTE-09 | Chiến lược `delist-1`: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả: [`../thiet-ke/21-ban-dong-bi-bao-go.md`](../thiet-ke/21-ban-dong-bi-bao-go.md). `backtest/delist.py`, `ct-delist`, `scripts/fetch_delist.py`, `scripts/check_delist.py`. Số đầy đủ ở `docs/ket-qua/delist-1/` |
-| BTE-10 | Chiến lược `trend-1`: luật, code, chạy chính thức một lần | `[~]` | Luật và điều kiện đạt: [`../thiet-ke/22-xu-huong-20-dong.md`](../thiet-ke/22-xu-huong-20-dong.md), **chờ người dùng duyệt** |
+| BTE-10 | Chiến lược `trend-1`: luật, code, chạy chính thức một lần | `[~]` | Luật và điều kiện đạt: [`../thiet-ke/22-xu-huong-20-dong.md`](../thiet-ke/22-xu-huong-20-dong.md), đã duyệt (DEC-68, 69). Code đã khóa: `backtest/trend.py`, `ct-trend`, `scripts/fetch_trend.py`, `scripts/check_trend.py` |
 
 ## Case
 
@@ -71,6 +73,12 @@ C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`; C25
 | 6-C34 | Giá giả không có xu hướng; giảm mạnh và đều; kết quả bị sửa một dòng | Không đạt; đạt; chương trình đối chiếu báo lệch | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Code `trend-1`, khóa trước khi chạy
+
+- **Người dùng duyệt luật** (DEC-68, DEC-69), không đổi số nào. Các chỗ luật chưa nói rõ được ghi ở mục "Quy ước chi tiết" của tài liệu 22 trước khi tính lời lỗ.
+- Trước khi viết code chỉ đọc ngày và cờ có giao dịch của nến đã tải ở lần ba, không đọc giá: thấy hai đồng mất nến giữa chừng (TLM 29 ngày, MDT 8 ngày) và năm tên hợp đồng có từ 294 tới 848 ngày không giao dịch rồi chạy lại, nên luật một năm tuổi phải tính lại từ đầu.
+- 59 test. Thử làm hỏng code ở 152 chỗ: test bắt được 151, chỗ còn lại không làm đổi kết quả. Chương trình viết riêng khớp cả 15 kho dữ liệu giả ngẫu nhiên.
 
 ### 2026-12-23 — Viết luật `trend-1` (ý F), chờ duyệt
 

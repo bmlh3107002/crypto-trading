@@ -24,6 +24,7 @@ ct-views = "crypto_trading.fusion.coverage:main"
 ct-backtest = "crypto_trading.backtest.run:main"
 ct-carry = "crypto_trading.backtest.carry_run:main"
 ct-delist = "crypto_trading.backtest.delist_run:main"
+ct-trend = "crypto_trading.backtest.trend_run:main"
 ct-telegram = "crypto_trading.notify.cli:main"
 ct-watchdog = "crypto_trading.notify.watchdog:main"
 

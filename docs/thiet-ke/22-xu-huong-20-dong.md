@@ -1,6 +1,6 @@
 # Chiến lược `trend-1`: theo xu hướng trên 20 đồng lớn
 
-> **Chờ người dùng duyệt** (2026-12-23). Chưa viết code chiến lược, chưa chạy thử lời lỗ.
+> **Người dùng đã duyệt** ngày 2026-12-23 (*"Duyệt luật ý F"*), không đổi số nào: DEC-68, DEC-69. Code khóa trước khi tải thêm dữ liệu và trước khi tính lời lỗ.
 > Ý tưởng: [`19`](19-y-tuong-v3.md) mục F. Người dùng đã bỏ luật "nguồn lãi phải khác hẳn v1" cho riêng ý này (DEC-67).
 > Đây là **lần thử thứ tư** trong tối đa năm lần. **Trượt thì bỏ hẳn họ xu hướng**, không thử bản khác.
 
@@ -71,6 +71,23 @@
 | **Thiếu dữ liệu** | Đồng nào thiếu nến hoặc funding trong tháng thì tháng đó không chọn, có đếm lại |
 | **Khoảng tin cậy** | Theo tháng. Tính hai cách, lấy cận thấp hơn: bốc lại 100.000 lần, và khoảng t |
 
+### Quy ước chi tiết, chốt khi viết code, trước khi tính lời lỗ
+
+Luật ở trên chưa nói rõ những chỗ này. Không chỗ nào chọn theo kết quả.
+
+- **Đủ một năm tuổi** = 365 ngày giao dịch liền nhau, tính lại từ đầu nếu có ngày mất nến hoặc không có giao dịch. Vài tên hợp đồng đã được sàn dùng lại sau khi đóng, nên không nối hai đời với nhau.
+- **Hợp đồng đóng đúng lúc sang tháng** thì không xét, đồng kế tiếp vào thay. **Đồng được chọn mà thiếu dữ liệu** thì bỏ và **không thay**, phần đó để tiền mặt, có đếm vào điều 1.
+- **Thiếu funding** = có quãng quá 8 giờ không có kỳ nào trong tháng. Hai số khác nhau cho cùng một giờ thì lấy số thấp hơn, có đếm.
+- **Đỉnh hoặc đáy khung mà cả khung chỉ có một giá** thì không có tín hiệu.
+- **Rủi ro của một vị thế** = khoảng SL + phí và trượt giá lúc vào + lúc chạm SL. Kiểm trần sau khi đã giữ nguyên các vị thế chưa lệch quá 20 %: nếu tổng vẫn vượt 2 % thì cắt phần thừa của những vị thế lớn hơn cỡ cần có.
+- **Trượt giá gấp đôi** chỉ làm đắt hơn, không đổi cỡ vị thế.
+- **Mua giữ để so sánh** (điều 3): chín khung luôn là mua, mọi thứ khác y hệt, gồm SL và trần 2 %.
+- **Dời tín hiệu** (điều 4): mỗi lần chọn ngẫu nhiên một số ngày từ 180 tới 1.800, dời tín hiệu của mọi đồng đi bấy nhiêu ngày, hết thì xoay vòng trong quãng đời của chính đồng đó. Giá, dao động, funding và danh sách đồng giữ nguyên.
+- **Lãi mỗi năm** = lãi trung bình tháng × 12, không cộng dồn lãi kép.
+- **Lãi của một lượt giữ hay một đồng** = tổng phần nó góp vào lãi từng ngày của cả danh mục.
+
+Code: `backtest/trend.py`, lệnh `ct-trend`. Tải dữ liệu: `scripts/fetch_trend.py`. Chương trình đối chiếu viết riêng: `scripts/check_trend.py`.
+
 ## Đạt khi đủ cả tám điều
 
 | | Điều kiện | Vì sao |
@@ -122,7 +139,7 @@ Sàn đòi mỗi lệnh tối thiểu 5 USDT, riêng BTC 50, và ETH, BCH, LTC, 
 - Bài báo đã xem đoạn tới 3/2025 bằng gần đúng bộ luật này. **Chỉ 20 tháng cuối là chưa bài nào xem.**
 - Tin tức chung: 2022 giảm mạnh, 2023–2024 tăng, 10/2025 có một phiên sập lớn.
 
-## Dữ liệu cần tải (chờ duyệt)
+## Dữ liệu cần tải (đã duyệt)
 
 Từ kho công khai data.binance.vision, đối chiếu mã SHA-256, để ở thư mục tạm, không vào repo.
 
@@ -165,7 +182,7 @@ Từng năm; riêng phần mua và phần bán; riêng funding; bản chỉ mua;
 | DEC-38, 43 | Một mức trượt giá, funding dự phòng | Mức riêng cho chiến lược này |
 | DEC-42 | Một lệnh một lúc | Tối đa 20 vị thế một lúc |
 
-## Khi duyệt sẽ ghi
+## Quyết định đã ghi
 
 | Mã | Nội dung |
 | --- | --- |
