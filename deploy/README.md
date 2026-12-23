@@ -73,6 +73,8 @@ Không tự sửa `CT_BACKUP_DIR` rồi chỉ chạy `docker compose up -d`. N�
 
 - Trước khi cập nhật, script **sao lưu DB**. Nếu sao lưu lỗi thì script dừng, không cập nhật. Nếu chấp nhận rủi ro, thêm `-BoQuaSaoLuu`.
 - Script in commit đang chạy và lệnh để quay về bản đó.
+- Báo *running scripts is disabled* (đã gặp thật): thêm `powershell -ExecutionPolicy Bypass -File` trước `.\cap-nhat.ps1`, các tham số sau đó giữ nguyên.
+- Báo *Không đọc được trạng thái CI trên GitHub* dù mạng vẫn tốt (đã gặp thật): GitHub chỉ cho 60 lượt gọi mỗi giờ, tính chung mọi máy trong nhà. Đợi tối đa một giờ rồi chạy lại; chưa có gì bị thay đổi.
 - **Quay về** một commit cũ (commit đó cũng phải có CI xanh):
 
 ```powershell

@@ -51,8 +51,8 @@ Test: `tests/test_trade_check.py`, `tests/test_entry_gate.py`, `TradeCheckCard.t
 
 ## Việc tiếp theo
 
-1. Người dùng cập nhật máy Windows và dùng thử bước 1. **Cập nhật cắt ngang 5 ngày chạy liên tục của Gate GĐ1** (tới 22:03 ngày 28/12), nên người dùng chọn lúc.
-2. Bước 2 (MAN-03): gọi thử các đường đọc tài khoản còn chưa rõ, cần người dùng tạo khóa riêng chỉ để xem.
+1. Người dùng dùng thử bước 1 trên máy Windows, báo chỗ nào khó hiểu hoặc sai.
+2. Bước 2 (MAN-03): gọi thử các đường đọc tài khoản còn chưa rõ, cần người dùng tạo khóa riêng chỉ để xem. **Cài lên máy Windows sau 22:56 ngày 28/12**, để không cắt ngang 5 ngày của Gate GĐ1.
 
 ## Nhật ký
 
@@ -63,3 +63,4 @@ Test: `tests/test_trade_check.py`, `tests/test_entry_gate.py`, `TradeCheckCard.t
 - **Lỗi tự tìm ra:** cặp bị sàn ngừng thì ban đầu báo thêm "đang dùng bộ lọc cũ", sai lý do.
 - **Đổi chữ:** ô vốn trong hồ sơ từ "Vốn giả lập" thành "Vốn ở ví Futures", vì giờ dùng cho lệnh thật.
 - **Đột biến:** backend 101/101 (lần đầu lọt 9), giao diện 34/34 (lần đầu lọt 5). Chỗ lọt vì thừa code thì bỏ code thừa, còn lại thêm test.
+- **Lên máy Windows 22:55 cùng tối**, bản `5a7a736` (có cả phần của GĐ0): 5 container chạy, đồng hồ lệch 99 ms, hai cặp `TRADING`. Người dùng chọn cập nhật ngay, 5 ngày của Gate GĐ1 đếm lại từ lúc này.
