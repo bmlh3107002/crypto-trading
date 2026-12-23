@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, type ApiErrorKind, type RiskExample, type RiskProfile, type RiskView } from "../api/client";
+import { TradeCalculator } from "../components/risk/TradeCalculator";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -8,16 +9,10 @@ import { Dialog } from "../components/ui/Dialog";
 import { Field } from "../components/ui/Field";
 import { ErrorState, LoadingState } from "../components/ui/StateView";
 import { usePolling } from "../hooks/usePolling";
-import { formatDateTime, formatMoney, formatNumber, formatPrice } from "../lib/format";
+import { formatDateTime, formatMoney, formatNumber, formatPrice, parseAmount } from "../lib/format";
 
 const usdt = (v: number | string) => formatMoney(Number(v), "USDT");
 const percent = (v: number | string) => `${formatNumber(Number(v))} %`;
-
-/** "1000", "1000,5", "1000.50". Từ chối dấu ngăn nghìn: "1.000" là một nghìn hay là một? */
-export function parseAmount(text: string): number | null {
-  const s = text.trim();
-  return /^\d{1,9}([.,]\d{1,2})?$/.test(s) ? Number(s.replace(",", ".")) : null;
-}
 
 /** RPF-02: hồ sơ rủi ro. Mỗi lần lưu là một phiên bản mới và phải nhập lại mật khẩu. */
 export function RiskPage() {
@@ -49,6 +44,7 @@ export function RiskPage() {
             </div>
           )}
           <ProfileForm view={d} refresh={refresh} />
+          <TradeCalculator view={d} />
           {d.profile && <Examples view={d} profile={d.profile} />}
           <Limits limits={d.limits} />
           <History rows={d.history} />

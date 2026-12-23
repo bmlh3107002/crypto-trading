@@ -5,6 +5,7 @@ import { CandleChart } from "../components/chart/CandleChart";
 import { toSlots } from "../components/chart/chartData";
 import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
+import { Choice } from "../components/ui/Choice";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/StateView";
 import { EventCard } from "../components/market/EventCard";
 import { FedNewsCard } from "../components/market/FedNewsCard";
@@ -181,29 +182,5 @@ function LiveStrip({ live, stale }: { live: LiveView | null; stale: boolean }) {
         )}
       </dl>
     </>
-  );
-}
-
-function Choice<T extends string>({
-  label,
-  value,
-  options,
-  text,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: readonly T[];
-  text: (v: T) => string;
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div className="segmented" role="group" aria-label={label}>
-      {options.map((o) => (
-        <button key={o} type="button" className="segmented__item" aria-pressed={o === value} onClick={() => onChange(o)}>
-          {text(o)}
-        </button>
-      ))}
-    </div>
   );
 }

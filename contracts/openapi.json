@@ -211,6 +211,95 @@
         "title": "BlockSpanOut",
         "type": "object"
       },
+      "CalcRefusal": {
+        "enum": [
+          "SYMBOL_BLOCKED",
+          "FILTERS_CONFLICT",
+          "PRICE_OUT_OF_RANGE",
+          "STOP_WRONG_SIDE",
+          "TARGET_WRONG_SIDE",
+          "ORDER_TOO_SMALL",
+          "ORDER_TOO_LARGE",
+          "LEVERAGE_TOO_HIGH"
+        ],
+        "title": "CalcRefusal",
+        "type": "string"
+      },
+      "CalcRefused": {
+        "additionalProperties": false,
+        "properties": {
+          "need": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Need"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/CalcRefusal"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "CalcRefused",
+        "type": "object"
+      },
+      "CalcView": {
+        "description": "Đúng một trong ba có giá trị.",
+        "properties": {
+          "missing": {
+            "anyOf": [
+              {
+                "const": "NO_RULES",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing"
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalcRefused"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradeMath"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "CalcView",
+        "type": "object"
+      },
+      "CalcWarning": {
+        "enum": [
+          "LIQUIDATED_FIRST",
+          "LIQUIDATION_NEAR",
+          "NO_STOP",
+          "OVER_CAPITAL",
+          "OVER_RISK",
+          "OVER_LEVERAGE"
+        ],
+        "title": "CalcWarning",
+        "type": "string"
+      },
       "CalendarEventOut": {
         "description": "``all_day``: chưa chắc giờ, ``event_at`` = 0:00 giờ New York. ``removed``: đã biến mất khỏi\nlịch của nguồn (hoãn / hủy).",
         "properties": {
@@ -4215,6 +4304,274 @@
         "title": "Timeframe",
         "type": "string"
       },
+      "TradeIdea": {
+        "additionalProperties": false,
+        "properties": {
+          "capital": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capital"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Entry"
+          },
+          "leverage": {
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Leverage",
+            "type": "integer"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin"
+          },
+          "risk_percent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Percent"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side"
+          },
+          "stop": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop"
+          },
+          "symbol": {
+            "pattern": "^[A-Z0-9]{2,20}$",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1000000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "symbol",
+          "side",
+          "entry",
+          "leverage"
+        ],
+        "title": "TradeIdea",
+        "type": "object"
+      },
+      "TradeMath": {
+        "additionalProperties": false,
+        "properties": {
+          "breakeven": {
+            "title": "Breakeven",
+            "type": "string"
+          },
+          "breakeven_after_funding": {
+            "title": "Breakeven After Funding",
+            "type": "string"
+          },
+          "entry_fee": {
+            "title": "Entry Fee",
+            "type": "string"
+          },
+          "liquidation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Liquidation"
+          },
+          "liquidation_after_funding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Liquidation After Funding"
+          },
+          "liquidation_distance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Liquidation Distance"
+          },
+          "loss_at_stop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss At Stop"
+          },
+          "loss_if_liquidated": {
+            "title": "Loss If Liquidated",
+            "type": "string"
+          },
+          "loss_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Percent"
+          },
+          "margin": {
+            "title": "Margin",
+            "type": "string"
+          },
+          "notional": {
+            "title": "Notional",
+            "type": "string"
+          },
+          "profit_at_target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit At Target"
+          },
+          "qty": {
+            "title": "Qty",
+            "type": "string"
+          },
+          "reward_ratio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reward Ratio"
+          },
+          "safe_leverage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safe Leverage"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/CalcWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "qty",
+          "notional",
+          "margin",
+          "entry_fee",
+          "liquidation",
+          "liquidation_distance",
+          "liquidation_after_funding",
+          "breakeven",
+          "breakeven_after_funding",
+          "loss_at_stop",
+          "loss_if_liquidated",
+          "loss_percent",
+          "profit_at_target",
+          "reward_ratio",
+          "safe_leverage",
+          "warnings"
+        ],
+        "title": "TradeMath",
+        "type": "object"
+      },
       "TradeProposal": {
         "additionalProperties": false,
         "properties": {
@@ -5226,6 +5583,48 @@
           }
         },
         "summary": "Save",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/risk/calc": {
+      "post": {
+        "description": "Tính thử (RPF-03): không lưu gì nên không cần nhập lại mật khẩu.",
+        "operationId": "calc_api_risk_calc_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TradeIdea"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalcView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Calc",
         "tags": [
           "risk"
         ]

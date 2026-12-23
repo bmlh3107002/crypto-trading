@@ -42,4 +42,4 @@
 
 `backend/` và `binance_gateway/`: `uv sync && uv run pytest -q && uv run ruff check .` · `frontend/`: `npm install && npm run check && npm run build`. Test trên TimescaleDB thật (bắt buộc trước push nếu sửa DB): `docs/ghi-chu-ky-thuat.md` mục "Test DB".
 
-Kết quả lần cuối (2026-12-23): backend 2280 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 108 passed, frontend 222 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-23): backend 2334 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 108 passed, frontend 236 passed + build đạt, ruff sạch.

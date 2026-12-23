@@ -365,6 +365,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/risk/calc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calc
+         * @description Tính thử (RPF-03): không lưu gì nên không cần nhập lại mật khẩu.
+         */
+        post: operations["calc_api_risk_calc_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/safety": {
         parameters: {
             query?: never;
@@ -492,6 +512,32 @@ export interface components {
             /** Until */
             until: string | null;
         };
+        /**
+         * CalcRefusal
+         * @enum {string}
+         */
+        CalcRefusal: "SYMBOL_BLOCKED" | "FILTERS_CONFLICT" | "PRICE_OUT_OF_RANGE" | "STOP_WRONG_SIDE" | "TARGET_WRONG_SIDE" | "ORDER_TOO_SMALL" | "ORDER_TOO_LARGE" | "LEVERAGE_TOO_HIGH";
+        /** CalcRefused */
+        CalcRefused: {
+            /** Need */
+            need?: string | null;
+            reason: components["schemas"]["CalcRefusal"];
+        };
+        /**
+         * CalcView
+         * @description Đúng một trong ba có giá trị.
+         */
+        CalcView: {
+            /** Missing */
+            missing?: "NO_RULES" | null;
+            refused?: components["schemas"]["CalcRefused"] | null;
+            result?: components["schemas"]["TradeMath"] | null;
+        };
+        /**
+         * CalcWarning
+         * @enum {string}
+         */
+        CalcWarning: "LIQUIDATED_FIRST" | "LIQUIDATION_NEAR" | "NO_STOP" | "OVER_CAPITAL" | "OVER_RISK" | "OVER_LEVERAGE";
         /**
          * CalendarEventOut
          * @description ``all_day``: chưa chắc giờ, ``event_at`` = 0:00 giờ New York. ``removed``: đã biến mất khỏi
@@ -1922,6 +1968,61 @@ export interface components {
          * @enum {string}
          */
         Timeframe: "1h" | "4h" | "1d";
+        /** TradeIdea */
+        TradeIdea: {
+            /** Capital */
+            capital?: number | string | null;
+            /** Entry */
+            entry: number | string;
+            /** Leverage */
+            leverage: number;
+            /** Margin */
+            margin?: number | string | null;
+            /** Risk Percent */
+            risk_percent?: number | string | null;
+            side: components["schemas"]["Side"];
+            /** Stop */
+            stop?: number | string | null;
+            /** Symbol */
+            symbol: string;
+            /** Target */
+            target?: number | string | null;
+        };
+        /** TradeMath */
+        TradeMath: {
+            /** Breakeven */
+            breakeven: string;
+            /** Breakeven After Funding */
+            breakeven_after_funding: string;
+            /** Entry Fee */
+            entry_fee: string;
+            /** Liquidation */
+            liquidation: string | null;
+            /** Liquidation After Funding */
+            liquidation_after_funding: string | null;
+            /** Liquidation Distance */
+            liquidation_distance: string | null;
+            /** Loss At Stop */
+            loss_at_stop: string | null;
+            /** Loss If Liquidated */
+            loss_if_liquidated: string;
+            /** Loss Percent */
+            loss_percent: string | null;
+            /** Margin */
+            margin: string;
+            /** Notional */
+            notional: string;
+            /** Profit At Target */
+            profit_at_target: string | null;
+            /** Qty */
+            qty: string;
+            /** Reward Ratio */
+            reward_ratio: string | null;
+            /** Safe Leverage */
+            safe_leverage: number | null;
+            /** Warnings */
+            warnings: components["schemas"]["CalcWarning"][];
+        };
         /** TradeProposal */
         TradeProposal: {
             /** Atr */
@@ -2592,6 +2693,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RiskView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calc_api_risk_calc_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TradeIdea"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalcView"];
                 };
             };
             /** @description Validation Error */

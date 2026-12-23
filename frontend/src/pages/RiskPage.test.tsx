@@ -2,7 +2,8 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RiskExample, RiskProfile, RiskView } from "../api/client";
-import { RiskPage, parseAmount } from "./RiskPage";
+import { parseAmount } from "../lib/format";
+import { RiskPage } from "./RiskPage";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -62,6 +63,8 @@ function server(views: RiskView[], post: Record<string, number | "offline"> = {}
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
+      // Giá hiện tại của thẻ tính thử: không lấy mất lượt của danh sách hồ sơ.
+      if (url.startsWith("/api/market/live")) return Promise.resolve(new Response("{}", { status: 500 }));
       if (init?.method !== "POST") {
         const v = queue.length > 1 ? queue.shift() : queue[0];
         return Promise.resolve(new Response(JSON.stringify(v), { status: v ? 200 : 500 }));
@@ -339,7 +342,8 @@ it("hiện luật cứng và bốn mức chi phí, không sửa được", async
   ]) {
     expect(screen.getByText(label).nextElementSibling).toHaveTextContent(value);
   }
-  expect(screen.getAllByRole("textbox")).toHaveLength(3);
+  const card = screen.getByText("Luật cứng và chi phí").closest(".card") as HTMLElement;
+  expect(within(card).queryAllByRole("textbox")).toHaveLength(0);
 });
 
 it("các phiên bản: chỉ bản đầu bảng là đang dùng", async () => {

@@ -31,6 +31,7 @@ DEC-40..44: người dùng duyệt 2026-12-23 (*"Duyệt, làm bước 4"*), chi
 | RSK-03 | Chọn đòn bẩy (DEC-34, DEC-35), kiểm số dư | `[x]` | như trên |
 | RPF-01 | Hồ sơ rủi ro có phiên bản: vốn giả lập, % rủi ro (≤ 2 %), trần đòn bẩy. Chi phí và ngưỡng cứng ở `risk/policy.py` | `[x]` | `contracts/risk_profile.py`, `storage/risk_profile.py`, bảng chỉ-thêm `risk_profiles` (migration 0012) |
 | RPF-02 | API + trang Rủi ro; **mọi** lần lưu phải nhập lại mật khẩu (DEC-07 chỉ bắt buộc với đòn bẩy) | `[x]` | `api/risk.py`, `pages/RiskPage.tsx` |
+| RPF-03 | Tính thử một lệnh tự nhập trên trang Rủi ro: giá thanh lý, giá hòa vốn, lãi, lỗ, khối lượng. Chỉ để xem | `[x]` | `risk/calculator.py`, `POST /api/risk/calc`, `components/risk/TradeCalculator.tsx` |
 | STR-01 | Văn bản chiến lược v1, người dùng duyệt | `[x]` | `docs/thiet-ke/12-chien-luoc-v1.md`, duyệt 2026-12-23. Mọi ngưỡng viết ra **trước** khi backtest ở GĐ6 |
 | STR-02 | Contract đề xuất lệnh, sinh từ chiến lược, chống trùng | `[x]` | `contracts/strategy.py`, `strategy/breakout.py` (job `STRATEGY`), `api/strategy.py`, thẻ `StrategyCard.tsx` ở Tổng quan |
 | LED-01 | Sổ rủi ro: giữ chỗ, trả lại, tổng ≤ 2 % (DEC-36), khôi phục sau khi máy sập | `[ ]` | |
@@ -68,6 +69,10 @@ DEC-40..44: người dùng duyệt 2026-12-23 (*"Duyệt, làm bước 4"*), chi
 | 5-C25 | Job chạy lại, máy khởi động lại, hoặc sàn sửa nến | Một nến một mã đề xuất, giữ bản đầu tiên | `[x]` như trên |
 | 5-C26 | Dời SL | Không bao giờ nới; thiếu nến thì giữ nguyên | `[x]` như trên. Người gọi: GĐ8 |
 | 5-C27 | Đề xuất hết hạn, kết quả đã cũ, đồng hồ máy bị lùi, mất kết nối | Trang không hiện như tín hiệu còn dùng được | `[x]` như trên, `StrategyCard.test.tsx` |
+| 5-C28 | Tính thử vượt luật của bot (quá 2 %, quá x30) | Vẫn tính, kèm cảnh báo; luật của bot và hồ sơ không đổi | `[x]` `tests/test_calculator.py` |
+| 5-C29 | Tính thử: giá thanh lý tới trước SL | Báo đỏ, không hiện "lỗ khi chạm SL" vì SL không bao giờ khớp | `[x]` như trên, `TradeCalculator.test.tsx` |
+| 5-C30 | Tính thử: SL/TP sai phía, lệnh nhỏ hoặc lớn quá mức sàn, đòn bẩy quá mức sàn | Không hiện số nào, nói lý do và số cần có | `[x]` như trên |
+| 5-C31 | Tính thử: số viết sai, đổi một ô khi đang tính, mất kết nối | Không tính; kết quả cũ biến mất ngay, không hiện nhầm | `[x]` như trên |
 
 Case của các bước sau thêm khi làm tới.
 
@@ -79,6 +84,12 @@ Case của các bước sau thêm khi làm tới.
 4. Gate GĐ0–GĐ4 đã đóng; người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-23 — RPF-03: tính thử một lệnh
+
+- Người dùng muốn nhập số tùy ý trên trang Rủi ro và thấy ngay giá thanh lý, giá hòa vốn. Làm thành thẻ riêng, **không nới** giới hạn 2 % và x30 của hồ sơ (DEC-04, DEC-05).
+- Mọi con số do máy chủ tính bằng đúng hàm giá thanh lý và mức chi phí của bot; giao diện không có công thức nào. Cách tính: `docs/thiet-ke/11-khoi-luong-don-bay.md` mục "Tính thử".
+- Kiểm: số tính tay cho mua và bán, 600 lệnh ngẫu nhiên, 41/41 đột biến bị bắt, xem trên trình duyệt ở khổ máy tính và 375×812 với giá thật.
 
 ### 2026-12-23 — Bước 4: đề xuất lệnh từ chiến lược v1
 

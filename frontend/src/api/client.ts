@@ -24,6 +24,9 @@ export type RiskView = components["schemas"]["RiskView"];
 export type RiskProfile = components["schemas"]["RiskProfile"];
 export type RiskExample = components["schemas"]["RiskExample"];
 export type SaveRisk = components["schemas"]["SaveRisk"];
+export type TradeIdea = components["schemas"]["TradeIdea"];
+export type TradeMath = components["schemas"]["TradeMath"];
+export type CalcView = components["schemas"]["CalcView"];
 export type EventView = components["schemas"]["EventView"];
 export type EconomicEventOut = components["schemas"]["EconomicEventOut"];
 export type TechnicalLevel = components["schemas"]["LevelOut"];
@@ -128,6 +131,7 @@ export const api = {
   orchestrator: () => request<OrchestratorView>("/api/orchestrator"),
   risk: () => request<RiskView>("/api/risk"),
   saveRisk: (body: SaveRisk) => request<RiskView>("/api/risk", post(body)),
+  calcTrade: (body: TradeIdea) => request<CalcView>("/api/risk/calc", post(body)),
   safety: () => request<SafetyView>("/api/safety"),
   safetyCommand: (action: SafetyCommand["action"]) => request<SafetyView>("/api/safety", post({ action })),
 };

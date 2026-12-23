@@ -41,6 +41,16 @@ Phí tài khoản thường ([biểu phí](https://www.binance.com/en/fee/future
 - Tự hạ đòn bẩy gần như không tốn thêm: ký quỹ mỗi lệnh thường 3–5 % vốn, cao nhất khoảng 15 %.
 - Vốn 100 USDT: 9,9 % số lệnh BTC bị từ chối vì lệnh nhỏ nhất đã quá 2 %, và lệnh còn lại chỉ dùng trung vị 1,47 %. ETH gần như không bị. Từ 1.000 USDT thì cả hai cặp dùng được gần đủ 2 %.
 
+## Tính thử (RPF-03)
+
+`risk/calculator.py`, chỉ để xem. Khác cách tính của bot ở ba điểm: giá vào coi như **đã khớp** nên không cộng trượt giá lúc vào; đòn bẩy giữ đúng số nhập, không tự hạ; vượt luật thì cảnh báo chứ không từ chối.
+
+- **Khối lượng:** theo ký quỹ (`ký quỹ × đòn bẩy ÷ giá vào`) hoặc theo số tiền chịu lỗ (`vốn × % ÷ lỗ của 1 coin`), làm tròn **xuống** theo bước của sàn.
+- **Giá thanh lý:** đủ ký quỹ, giống máy tính của Binance. Kèm giá sau khi trả hết funding dự phòng; giá này mới dùng để xét luật 1,5 lần (DEC-35), như bot.
+- **Giá hòa vốn:** mua `giá vào × (1 + phí) ÷ (1 − phí − funding)`, bán `giá vào × (1 − phí − funding) ÷ (1 + phí)`. Số chính lấy funding = 0, số kèm theo lấy funding dự phòng.
+- **Lãi, lỗ:** cùng một công thức chi phí: phí hai đầu, trượt giá lúc đóng, funding dự phòng.
+- Giá hiện ra làm tròn theo bước giá về phía **bất lợi**: hòa vốn xa hơn, thanh lý gần hơn.
+
 ## Giới hạn
 
 - SL trên sàn là lệnh thị trường: giá nhảy quá mức trượt dự phòng thì lỗ **hơn** số đã tính. Không công thức nào chặn được điều đó.

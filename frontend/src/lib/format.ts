@@ -113,3 +113,9 @@ export function formatNewYorkDay(value: string | Date | null | undefined): strin
   const d = toDate(value);
   return d ? newYorkDay.format(d) : EMPTY;
 }
+
+/** "1000", "1000,5", "1000.50". Từ chối dấu ngăn nghìn: "1.000" là một nghìn hay là một? */
+export function parseAmount(text: string): number | null {
+  const s = text.trim();
+  return /^\d{1,9}([.,]\d{1,2})?$/.test(s) ? Number(s.replace(",", ".")) : null;
+}

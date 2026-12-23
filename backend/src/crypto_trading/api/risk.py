@@ -22,6 +22,7 @@ from crypto_trading.contracts.risk_profile import RiskProfile, RiskSettings
 from crypto_trading.contracts.strategy import StrategyResult
 from crypto_trading.ingestion.candle_feed import SYMBOLS
 from crypto_trading.risk import policy
+from crypto_trading.risk.calculator import CalcRefused, TradeIdea, TradeMath, calculate
 from crypto_trading.risk.sizing import (
     LIQUIDATION_BUFFER,
     Costs,
@@ -74,6 +75,13 @@ class RiskView(BaseModel):
     examples: list[RiskExample]
 
 
+class CalcView(BaseModel):
+    """Đúng một trong ba có giá trị."""
+    missing: Literal["NO_RULES"] | None = None
+    refused: CalcRefused | None = None
+    result: TradeMath | None = None
+
+
 def example(p: RiskSettings, symbol: str, side: Side, jobs: JobLogStore, rules: RulesStore,
             now: datetime) -> RiskExample:
     base = {"symbol": symbol, "side": side}
@@ -112,6 +120,17 @@ def router(repo: SqlRepository, store: RiskProfileStore, jobs: JobLogStore, rule
     @r.get("", response_model=RiskView)
     def get() -> RiskView:
         return view()
+
+    @r.post("/calc", response_model=CalcView)
+    def calc(body: TradeIdea) -> CalcView:
+        """Tính thử (RPF-03): không lưu gì nên không cần nhập lại mật khẩu."""
+        if body.symbol not in SYMBOLS:
+            raise HTTPException(422, "Cặp không được hỗ trợ")
+        found = rules.last(BinanceEnv.MAINNET, body.symbol)
+        if found is None:
+            return CalcView(missing="NO_RULES")
+        got = calculate(body, costs=policy.COSTS, rules=found[0], table=WEB_TABLES[body.symbol])
+        return CalcView(**{"result" if isinstance(got, TradeMath) else "refused": got})
 
     @r.post("", response_model=RiskView)
     def save(body: SaveRisk, request: Request) -> RiskView:
