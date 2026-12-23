@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import App from "./App";
 
+vi.mock("./pages/AccountPage", () => ({ AccountPage: () => <h1>TRANG LỆNH</h1> }));
 vi.mock("./pages/MarketPage", () => ({ MarketPage: () => <h1>TRANG THỊ TRƯỜNG</h1> }));
 vi.mock("./pages/OrchestratorPage", () => ({ OrchestratorPage: () => <h1>TRANG ĐIỀU PHỐI</h1> }));
 vi.mock("./pages/OverviewPage", () => ({ OverviewPage: () => <h1>TRANG TỔNG QUAN</h1> }));
@@ -36,6 +37,9 @@ it("chuyển trang theo thanh bên; địa chỉ lạ về Tổng quan; chưa đ
   await go("#orchestrator");
   expect(screen.getByText("TRANG ĐIỀU PHỐI")).toBeInTheDocument();
   expect(screen.queryByText("TRANG THỊ TRƯỜNG")).not.toBeInTheDocument();
+  await go("#orders");
+  expect(screen.getByText("TRANG LỆNH")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Lệnh & vị thế" })).toHaveAttribute("aria-current", "page");
   await go("#la");
   expect(screen.getByText("TRANG TỔNG QUAN")).toBeInTheDocument();
   r.unmount();

@@ -41,6 +41,19 @@ export function formatPrice(value: number | null | undefined): string {
   return price.format(value);
 }
 
+const anyPrice = new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 8 });
+const anyQty = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 10 });
+
+/** Giá của cặp bất kỳ: đồng vài phần triệu USDT vẫn đủ chữ số, không thành 0,00. */
+export function formatAnyPrice(value: string): string {
+  return anyPrice.format(Number(value));
+}
+
+/** Khối lượng đúng như sàn trả, không làm tròn. */
+export function formatQty(value: string): string {
+  return anyQty.format(Number(value));
+}
+
 /** value là tỷ lệ 0..1 */
 export function formatPercent(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return EMPTY;

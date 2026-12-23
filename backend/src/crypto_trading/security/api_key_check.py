@@ -92,6 +92,22 @@ def evaluate_restrictions(data: Any) -> KeyCheckResult:
     return KeyCheckResult(KeyCheckStatus.OK, (), warnings)
 
 
+def evaluate_view_key(data: Any) -> KeyCheckResult:
+    """Khóa riêng chỉ để xem (MAN-03, DEC-74): đòi quyền đọc, cấm rút tiền, cấm chuyển nội bộ, phải
+    giới hạn IP. **Không** đòi quyền Futures; bật thì cảnh báo, vì khóa đó đặt được lệnh."""
+    if not isinstance(data, Mapping):
+        return KeyCheckResult(KeyCheckStatus.UNKNOWN, ("BAD_RESPONSE",))
+    want = {"enableReading": True} | {n: v for n, v in REQUIRED.items() if n in DANGEROUS}
+    wrong = tuple(f"{n.upper()}_{'ON' if data[n] else 'OFF'}" for n, v in want.items()
+                  if isinstance(data.get(n), bool) and data[n] is not v)
+    missing = tuple(f"{n.upper()}_MISSING" for n in want if not isinstance(data.get(n), bool))
+    warnings = tuple(f"{n.upper()}_ON" for n in ("enableFutures", *UNNEEDED)
+                     if data.get(n) is True)
+    status = (KeyCheckStatus.FAILED if wrong else KeyCheckStatus.UNKNOWN if missing
+              else KeyCheckStatus.OK)
+    return KeyCheckResult(status, wrong + missing, warnings)
+
+
 def check_api_key(
     env: BinanceEnv,
     sapi_client: BinanceReadClient | None,

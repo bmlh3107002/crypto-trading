@@ -1,0 +1,124 @@
+"""``ct-account check`` (MAN-03): thử khóa chỉ để xem, in đúng những gì bot đọc được để người dùng
+đối chiếu với app Binance. Chỉ đọc; không cần backend, không cần DB, không in khóa.
+
+In thêm số liệu gốc của từng lệnh chờ (không có mã lệnh) và giá thanh lý theo công thức của bot để
+so với số của sàn.
+
+Mã thoát: 0 đọc được · 1 không đọc được hoặc khóa có quyền không được phép · 2 cấu hình sai.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import time
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any, TextIO
+
+import httpx
+from binance_gateway.client import BinanceReadClient
+from binance_gateway.clock import ServerClock
+from binance_gateway.errors import GatewayError
+from binance_gateway.ratelimit import RateGuard
+
+from crypto_trading.account.feed import AccountFeed, AccountStatus
+from crypto_trading.common.enums import BinanceEnv
+from crypto_trading.common.time import Clock, utcnow
+from crypto_trading.config.account import AccountConfig, AccountSetup, load_account
+from crypto_trading.config.binance import endpoints_for
+from crypto_trading.config.margin_tables import WEB_TABLES
+from crypto_trading.contracts.account import AccountPosition, Protection
+from crypto_trading.ops.logging import configure_logging
+from crypto_trading.risk.liquidation import OutOfTable, liquidation_price
+
+RAW_FIELDS = ("algoType", "orderType", "type", "side", "positionSide", "triggerPrice", "stopPrice",
+              "price", "quantity", "origQty", "closePosition", "reduceOnly", "priceProtect",
+              "algoStatus", "status", "workingType")
+COVER = {Protection.FULL: "SL trên sàn che hết", Protection.PARTIAL: "SL chỉ che một phần",
+         Protection.NONE: "KHÔNG có SL trên sàn"}
+
+
+def liquidation_line(p: AccountPosition) -> str:
+    if p.margin is None or p.symbol not in WEB_TABLES:
+        return "không so được (chỉ có công thức cho BTC, ETH isolated)"
+    try:
+        ours = liquidation_price(p.side, p.qty, p.entry, p.margin, WEB_TABLES[p.symbol])
+    except (OutOfTable, ValueError):
+        return "không tính được"
+    if ours is None or p.liquidation is None:
+        return f"bot tính {ours}, sàn {p.liquidation}"
+    gap = abs(ours - p.liquidation) / p.liquidation * 100
+    return f"bot tính {ours:.2f}, sàn {p.liquidation}, lệch {gap:.3f} %"
+
+
+def run_check(cfg: AccountConfig, out: TextIO, *, transport: httpx.BaseTransport | None = None,
+              clock: Clock = utcnow, pause: Callable[[float], Any] = time.sleep) -> int:
+    def say(text: str) -> None:
+        print(text, file=out)
+
+    if cfg.setup is not AccountSetup.READY or cfg.env is None or cfg.credentials is None:
+        say(f"Chưa dùng được cấu hình: {cfg.setup.value} (xem CT_ACCOUNT_* trong .env)")
+        return 2
+    ep, keys = endpoints_for(cfg.env), cfg.credentials
+    sc = ServerClock(clock)
+
+    def client(url: str) -> BinanceReadClient:
+        return BinanceReadClient(url, guard=RateGuard(clock), server_clock=sc, clock=clock,
+                                 transport=transport)
+
+    fapi = client(ep.futures_rest)
+    feed = AccountFeed(cfg.env, keys, fapi, client(ep.sapi_rest) if ep.sapi_rest else None,
+                       clock=clock, pause=pause)
+    try:
+        feed.run_once()
+        view = feed.view()
+        real = cfg.env is BinanceEnv.MAINNET
+        say(f"Tài khoản: {'THẬT (MAINNET)' if real else 'TESTNET, tiền thử'}")
+        for w in view.key_warnings:
+            say(f"Khóa thừa quyền: {w}")
+        if view.status is AccountStatus.KEY_UNSAFE:
+            say(f"KHÔNG ĐỌC, khóa có quyền không được phép: {', '.join(view.key_reasons)}")
+            return 1
+        if (a := view.account) is None:
+            say(f"CHƯA ĐỌC ĐƯỢC: {view.problem} ({view.detail})")
+            return 1
+        if view.status is AccountStatus.EMPTY:
+            say("Số dư 0 và không có vị thế. Có thể tài khoản trống, có thể khóa thiếu quyền.")
+        say(f"Số dư USDT: {a.wallet} · dùng được: {a.available} · đang lãi lỗ: {a.unrealized}")
+        for b in a.other_assets:
+            say(f"Tài sản khác: {b.wallet} {b.asset}")
+        say(f"Chế độ: {'HAI CHIỀU' if a.hedge_mode else 'một chiều'}"
+            f"{', NHIỀU LOẠI TÀI SẢN ký quỹ' if a.multi_assets else ''}")
+        if not a.positions:
+            say("Không có vị thế nào.")
+        for p in a.positions:
+            say(f"{p.symbol} {p.side.value} {p.qty} · vào {p.entry} · giá {p.mark} · x{p.leverage} "
+                f"{'isolated' if p.isolated else 'CROSS'} · ký quỹ {p.margin} · "
+                f"lãi lỗ {p.unrealized} {p.margin_asset}")
+            say(f"  Thanh lý: {liquidation_line(p)}")
+            say(f"  {COVER[p.protection]} ({p.covered} / {p.qty}); lệnh chờ khác: {p.other_orders}")
+            for name, call in (("SL/TP", fapi.open_algo_orders), ("thường", fapi.open_orders)):
+                try:
+                    found = call(p.symbol, keys.api_key, keys.api_secret)
+                except GatewayError as e:
+                    say(f"  sàn trả ({name}): không đọc lại được ({e.code})")
+                    continue
+                for o in found:
+                    raw = " ".join(f"{k}={o[k]}" for k in RAW_FIELDS if k in o)
+                    say(f"  sàn trả ({name}): {raw}")
+        return 0
+    finally:
+        feed.stop()
+
+
+def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args != ["check"]:
+        print("Cách dùng: ct-account check", file=sys.stderr)
+        return 2
+    configure_logging("WARNING", stream=sys.stderr)
+    return run_check(load_account(os.environ if env is None else env), sys.stdout)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

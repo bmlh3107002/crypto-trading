@@ -92,7 +92,7 @@ class BinanceCredentials:
 
 # Không ép định dạng chính xác của Binance (đoán sai thì chặn nhầm khóa đúng); chỉ chặn chắc chắn
 # sai: khoảng trắng, dấu nháy, ký tự lạ, quá ngắn / quá dài.
-_KEY_RE = re.compile(r"^[A-Za-z0-9]{32,128}$")
+KEY_SHAPE = re.compile(r"^[A-Za-z0-9]{32,128}$")
 
 
 def load_credentials(env: Mapping[str, str]) -> BinanceCredentials:
@@ -105,7 +105,7 @@ def load_credentials(env: Mapping[str, str]) -> BinanceCredentials:
             register_secret(raw)  # khóa thật dán thừa ký tự vẫn phải được che
         if not raw:
             raise ConfigError(f"Thiếu {var}")
-        if not _KEY_RE.fullmatch(raw):
+        if not KEY_SHAPE.fullmatch(raw):
             raise ConfigError(
                 f"{var} sai định dạng (chỉ chữ và số, không khoảng trắng / dấu nháy)"
             )

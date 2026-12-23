@@ -7,6 +7,8 @@ from __future__ import annotations
 BINANCE_CODES: dict[int, str] = {
     -1021: "TIMESTAMP_OUT_OF_WINDOW",  # "Timestamp for this request is outside of the recvWindow."
     -1022: "INVALID_SIGNATURE",  # "Signature for this request is not valid."
+    -2008: "KEY_REJECTED",  # "Invalid Api-Key ID."
+    -2014: "KEY_REJECTED",  # "API-key format invalid." (gọi thật 2026-12-23)
     -2015: "KEY_REJECTED",  # "Invalid API-key, IP, or permissions for action."
 }
 

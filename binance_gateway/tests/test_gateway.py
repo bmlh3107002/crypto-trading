@@ -516,7 +516,93 @@ def test_allowed_paths_are_exactly_read_only():
                                     "/futures/data/openInterestHist",
                                     "/futures/data/globalLongShortAccountRatio",
                                     "/futures/data/topLongShortAccountRatio",
-                                    "/futures/data/topLongShortPositionRatio"}
+                                    "/futures/data/topLongShortPositionRatio",
+                                    # Tài khoản (MAN-03): cả sáu đường đều chỉ có GET để xem.
+                                    "/fapi/v3/account", "/fapi/v3/positionRisk",
+                                    "/fapi/v1/accountConfig", "/fapi/v1/symbolConfig",
+                                    "/fapi/v1/openOrders", "/fapi/v1/openAlgoOrders"}
+
+
+# --- tài khoản (MAN-03) --------------------------------------------------------------------------
+
+K, S = Key("K" * 64), Key("S" * 64)
+ACCOUNT_CALLS = [  # (tên hàm, tham số trước khóa, đường, kiểu trả về đúng)
+    ("account", (), "/fapi/v3/account", {}),
+    ("positions", (), "/fapi/v3/positionRisk", []),
+    ("account_config", (), "/fapi/v1/accountConfig", {}),
+    ("symbol_config", ("BTCUSDT",), "/fapi/v1/symbolConfig", []),
+    ("open_orders", ("BTCUSDT",), "/fapi/v1/openOrders", []),
+    ("open_algo_orders", ("BTCUSDT",), "/fapi/v1/openAlgoOrders", []),
+]
+
+
+def account_client(answer, status=200):
+    seen = []
+
+    def h(req: httpx.Request):
+        if req.url.path == "/fapi/v1/time":
+            return httpx.Response(200, json={"serverTime": ms(T0)})
+        seen.append(req)
+        return httpx.Response(status, json=answer)
+
+    cl, g, *_ = make(h)
+    cl.sync_time()
+    return cl, g, seen
+
+
+@pytest.mark.parametrize("name,args,path,good", ACCOUNT_CALLS)
+def test_account_calls_are_signed_gets_for_one_symbol(name, args, path, good):
+    cl, _, seen = account_client(good)
+    assert getattr(cl, name)(*args, K, S) == good
+    (req,) = seen
+    assert (req.method, req.url.path, req.headers["X-MBX-APIKEY"]) == ("GET", path, "K" * 64)
+    body, sig = req.url.query.decode().rsplit("&signature=", 1)
+    assert sign(body, "S" * 64) == sig
+    assert dict(parse_qsl(body)).get("symbol") == (args[0] if args else None)
+
+
+@pytest.mark.parametrize("name,args,path,good", ACCOUNT_CALLS)
+def test_account_answer_of_the_wrong_shape_is_an_error(name, args, path, good):
+    cl, *_ = account_client([] if good == {} else {})
+    with pytest.raises(GatewayError, match="BAD_ACCOUNT_DATA"):
+        getattr(cl, name)(*args, K, S)
+
+
+@pytest.mark.parametrize("symbol", ["BTCUSDT_260327", "币安人生USDT", "1000SHIBUSDT"])
+def test_any_symbol_the_exchange_names_can_be_asked(symbol):
+    cl, _, seen = account_client([])
+    cl.open_algo_orders(symbol, K, S)
+    assert dict(parse_qsl(seen[0].url.query.decode()))["symbol"] == symbol
+
+
+@pytest.mark.parametrize("symbol", ["", "A", "BTC USDT", "BTCUSDT&side=BUY", "A=B", "../x", None,
+                                    5])
+def test_strange_symbol_sends_nothing(symbol):
+    cl, _, seen = account_client([])
+    for name in ("symbol_config", "open_orders", "open_algo_orders"):
+        with pytest.raises(ValueError):
+            getattr(cl, name)(symbol, K, S)
+    assert seen == []
+
+
+@pytest.mark.parametrize("bcode", [-2008, -2014, -2015])
+def test_rejected_key_has_one_code(bcode):
+    cl, *_ = account_client({"code": bcode, "msg": "IP 1.2.3.4"}, status=401)
+    with pytest.raises(GatewayError) as e:
+        cl.account(K, S)
+    assert (e.value.code, e.value.binance_code) == ("KEY_REJECTED", bcode)
+
+
+def test_frequent_calls_log_only_failures(caplog):
+    caplog.set_level("INFO", logger="binance_gateway")
+    cl, *_ = account_client({})
+    cl.account(K, S)
+    assert "/fapi/v3/account" not in caplog.text
+    cl, *_ = account_client({"code": -2015}, status=401)
+    with pytest.raises(GatewayError):
+        cl.account(K, S)
+    assert "/fapi/v3/account 401" in caplog.text
+    assert "KKKK" not in caplog.text and "signature" not in caplog.text
 
 
 # --- nến (BNG-03) --------------------------------------------------------------------------------

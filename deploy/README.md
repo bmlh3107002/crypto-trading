@@ -298,3 +298,46 @@ docker exec ct-canh-app ct-watchdog --check
 - **Máy ngủ cũng bị báo**, vì từ bên ngoài không phân biệt được ngủ với mất điện. Máy chạy bot thì nên tắt chế độ ngủ.
 - **Muốn tắt máy mà không bị nhắn:** bấm **Pause** ở mục đó trên healthchecks.io. Máy chạy lại thì nó tự canh tiếp.
 - **Chuyển máy:** mỗi máy một mục riêng, hoặc xóa giá trị dòng trên ở máy cũ. Hai máy dùng chung một địa chỉ thì một máy chết sẽ không ai báo.
+
+## 13. Xem tài khoản của bạn trên Dashboard (tùy chọn)
+
+Trang **Lệnh & vị thế** hiện số dư, vị thế và SL đang có trên sàn. Bot **chỉ xem**: không gửi, sửa hay đóng lệnh. Phần này dùng một khóa API **riêng**, không đổi `CT_BINANCE_ENV`.
+
+> **Khóa giống như mật khẩu.** Chỉ dán vào `.env`. Không gửi cho ai, không dán vào chat, không chụp màn hình. Lỡ lộ thì xóa khóa trên Binance ngay.
+
+**Bước 1. Tạo khóa.** Trên Binance, vào phần quản lý API, tạo khóa mới kiểu do hệ thống sinh:
+
+| Quyền | Chọn |
+| --- | --- |
+| Đọc | **Bật** |
+| Giới hạn IP | **Bật**, chỉ điền IP của mạng đang chạy bot |
+| Futures, Spot, Margin | Tắt. Chỉ bật Futures nếu để tắt mà bot không đọc được |
+| Rút tiền, chuyển tiền | **Tắt**. Bật thì bot không dùng khóa này |
+
+Nhà mạng đổi IP thì khóa ngừng chạy: trang sẽ báo Binance từ chối khóa, bạn vào sửa IP của khóa.
+
+**Bước 2. Điền vào `.env`** rồi lưu (`TESTNET` là tiền thử, `MAINNET` là tài khoản thật):
+
+```
+CT_ACCOUNT_ENV=MAINNET
+CT_ACCOUNT_API_KEY=<khóa của bạn>
+CT_ACCOUNT_API_SECRET=<khóa bí mật của bạn>
+```
+
+```powershell
+docker compose up -d
+```
+
+**Bước 3. Kiểm.** Lệnh này in số dư, vị thế, SL bot đọc được, không in khóa. So từng số với app Binance:
+
+```powershell
+docker exec ct-backend ct-account check
+```
+
+**Thử bằng tiền thử trên máy Mac, không cần bật app:** đăng nhập [demo.binance.com](https://demo.binance.com), bấm biểu tượng tài khoản, vào **API Management**, chọn **Create API** ([hướng dẫn của Binance](https://www.binance.com/en-IN/support/faq/detail/ab78f9a1b8824cf0a106b4229c76496d)). Điền ba dòng trên vào `backend/.env.taikhoan` với `CT_ACCOUNT_ENV=TESTNET`, rồi trong thư mục `backend/`:
+
+```bash
+uv run --env-file .env.taikhoan ct-account check
+```
+
+Làm ở ba lúc: không có lệnh, có lệnh kèm SL, có lệnh không SL.

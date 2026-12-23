@@ -953,6 +953,20 @@
   margin: 4px 0;
   padding-left: 18px;
 }
+/* Trang Lệnh & vị thế (MAN-03): các phần trong thẻ cách đều nhau, có phần nào thì hiện phần đó. */
+.account-card > * + * {
+  margin-top: 12px;
+}
+.account-card .live-strip {
+  margin-bottom: 0;
+}
+.account-card__covered {
+  margin-bottom: 0;
+  font-weight: 600;
+}
+.account-card__note {
+  color: var(--text-muted);
+}
 .risk-calc__result .banner + .banner,
 .risk-calc__result .banner + .live-strip {
   margin-top: 12px;

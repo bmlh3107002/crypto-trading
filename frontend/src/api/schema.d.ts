@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** View */
+        get: operations["view_api_account_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analysis/events": {
         parameters: {
             query?: never;
@@ -458,6 +475,115 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountPosition */
+        AccountPosition: {
+            /** Covered */
+            covered: string;
+            /** Entry */
+            entry: string;
+            /**
+             * Exits
+             * @default []
+             */
+            exits: components["schemas"]["ExitOrder"][];
+            /** Isolated */
+            isolated: boolean;
+            /** Leverage */
+            leverage: number;
+            /** Liquidation */
+            liquidation: string | null;
+            /** Margin */
+            margin: string | null;
+            /** Margin Asset */
+            margin_asset: string;
+            /** Mark */
+            mark: string;
+            /** Notional */
+            notional: string;
+            /**
+             * Other Orders
+             * @default 0
+             */
+            other_orders: number;
+            protection: components["schemas"]["Protection"];
+            /** Qty */
+            qty: string;
+            side: components["schemas"]["Side"];
+            /** Symbol */
+            symbol: string;
+            /** Unrealized */
+            unrealized: string;
+        };
+        /**
+         * AccountSetup
+         * @enum {string}
+         */
+        AccountSetup: "OFF" | "NO_ENV" | "BAD_ENV" | "NO_KEY" | "NO_SECRET" | "BAD_KEY" | "BAD_SECRET" | "SAME_VALUES" | "SAME_AS_BOT" | "READY";
+        /** AccountSnapshot */
+        AccountSnapshot: {
+            /** Available */
+            available: string;
+            env: components["schemas"]["BinanceEnv"];
+            /** Hedge Mode */
+            hedge_mode: boolean;
+            /** Multi Assets */
+            multi_assets: boolean;
+            /**
+             * Other Assets
+             * @default []
+             */
+            other_assets: components["schemas"]["AssetBalance"][];
+            /**
+             * Positions
+             * @default []
+             */
+            positions: components["schemas"]["AccountPosition"][];
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /** Unrealized */
+            unrealized: string;
+            /** Wallet */
+            wallet: string;
+        };
+        /**
+         * AccountStatus
+         * @enum {string}
+         */
+        AccountStatus: "OFF" | "BAD_CONFIG" | "PENDING" | "KEY_UNSAFE" | "OK" | "EMPTY" | "UNREADABLE";
+        /** AccountView */
+        AccountView: {
+            account?: components["schemas"]["AccountSnapshot"] | null;
+            /** Detail */
+            detail?: string | null;
+            env?: components["schemas"]["BinanceEnv"] | null;
+            /** Key Checked At */
+            key_checked_at?: string | null;
+            /**
+             * Key Reasons
+             * @default []
+             */
+            key_reasons: string[];
+            /**
+             * Key Warnings
+             * @default []
+             */
+            key_warnings: string[];
+            /** Last Read At */
+            last_read_at?: string | null;
+            problem?: components["schemas"]["ReadProblem"] | null;
+            setup: components["schemas"]["AccountSetup"];
+            status: components["schemas"]["AccountStatus"];
+        };
+        /** AssetBalance */
+        AssetBalance: {
+            /** Asset */
+            asset: string;
+            /** Wallet */
+            wallet: string;
+        };
         /** AuthStatus */
         AuthStatus: {
             /** Authenticated */
@@ -890,6 +1016,42 @@ export interface components {
             status: components["schemas"]["SourceStatus"];
             /** Version */
             version: string;
+        };
+        /**
+         * ExitKind
+         * @description Lệnh chờ ở chiều đóng vị thế.
+         * @enum {string}
+         */
+        ExitKind: "STOP" | "TAKE_PROFIT" | "TRAILING" | "LIMIT" | "OTHER";
+        /**
+         * ExitNote
+         * @enum {string}
+         */
+        ExitNote: "AFTER_LIQUIDATION" | "NOT_ACTIVE" | "MAY_NOT_FILL" | "CAN_OPEN_NEW" | "PRICE_PROTECT";
+        /** ExitOrder */
+        ExitOrder: {
+            /**
+             * Closes All
+             * @default false
+             */
+            closes_all: boolean;
+            /**
+             * Counted
+             * @default false
+             */
+            counted: boolean;
+            kind: components["schemas"]["ExitKind"];
+            /** Limit */
+            limit?: string | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: components["schemas"]["ExitNote"][];
+            /** Qty */
+            qty?: string | null;
+            /** Trigger */
+            trigger?: string | null;
         };
         /**
          * FedNewsOut
@@ -1485,6 +1647,12 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * Protection
+         * @description SL trên sàn che được bao nhiêu khối lượng của vị thế.
+         * @enum {string}
+         */
+        Protection: "FULL" | "PARTIAL" | "NONE";
         /** QuoteOut */
         QuoteOut: {
             /** Ask */
@@ -1499,6 +1667,11 @@ export interface components {
             /** Spread Bps */
             spread_bps: string;
         };
+        /**
+         * ReadProblem
+         * @enum {string}
+         */
+        ReadProblem: "KEY_REJECTED" | "KEY_UNKNOWN" | "CLOCK" | "BUSY" | "IP_BANNED" | "NETWORK" | "MISMATCH" | "TOO_MANY" | "BAD_DATA" | "LATE" | "OTHER";
         /**
          * Refusal
          * @enum {string}
@@ -2346,6 +2519,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    view_api_account_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountView"];
+                };
+            };
+        };
+    };
     event_view_api_analysis_events_get: {
         parameters: {
             query?: never;

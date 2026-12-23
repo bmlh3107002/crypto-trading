@@ -1,0 +1,127 @@
+"""Sàn giả cho test tài khoản (MAN-03): trả đúng dạng phản hồi trong thư viện chính thức của Binance
+(``test_account_api.py``, ``test_trade_api.py`` của binance-connector-python, đọc 2026-12-23)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+from binance_gateway.client import BinanceReadClient
+from binance_gateway.clock import ServerClock
+from binance_gateway.ratelimit import RateGuard
+
+from crypto_trading.account.feed import AccountFeed
+from crypto_trading.common.enums import BinanceEnv
+from crypto_trading.common.secrets import Secret
+from crypto_trading.config.binance import BinanceCredentials
+
+T0 = datetime(2026, 12, 23, 16, 0, tzinfo=UTC)
+KEYS = BinanceCredentials(Secret("account_api_key", "K" * 64),
+                          Secret("account_api_secret", "S" * 64))
+GOOD_KEY = {"ipRestrict": True, "enableReading": True, "enableFutures": False,
+            "enableWithdrawals": False, "enableInternalTransfer": False,
+            "permitsUniversalTransfer": False, "enableSpotAndMarginTrading": False,
+            "enableMargin": False, "enableVanillaOptions": False,
+            "enablePortfolioMarginTrading": False}
+
+
+def risk(symbol="ETHUSDT", amt="0.364", side="BOTH", **over: Any) -> dict[str, Any]:
+    return {"symbol": symbol, "positionSide": side, "positionAmt": amt, "entryPrice": "1550.0",
+            "breakEvenPrice": "1550.775", "markPrice": "1540.00000000",
+            "unRealizedProfit": "-3.64000000", "liquidationPrice": "1469.75",
+            "isolatedMargin": "27.71", "notional": "560.56", "marginAsset": "USDT",
+            "isolatedWallet": "31.35", "initialMargin": "31.14", "maintMargin": "2.24",
+            "positionInitialMargin": "31.14", "openOrderInitialMargin": "0", "adl": 1,
+            "bidNotional": "0", "askNotional": "0", "updateTime": 1766505600000} | over
+
+
+def algo(order_type="STOP_MARKET", trigger="1500.00", symbol="ETHUSDT", side="SELL",
+         **over: Any) -> dict[str, Any]:
+    return {"algoId": 2146760, "clientAlgoId": "abc", "algoType": "CONDITIONAL",
+            "orderType": order_type, "symbol": symbol, "side": side, "positionSide": "BOTH",
+            "timeInForce": "GTC", "quantity": "0.364", "algoStatus": "NEW", "actualOrderId": "",
+            "actualPrice": "0.00", "triggerPrice": trigger, "price": "0.00",
+            "icebergQuantity": None, "selfTradePreventionMode": "EXPIRE_MAKER",
+            "workingType": "CONTRACT_PRICE", "priceMatch": "NONE", "closePosition": False,
+            "priceProtect": False, "reduceOnly": True, "createTime": 1766505600000,
+            "updateTime": 1766505600000, "triggerTime": 0, "goodTillDate": 0} | over
+
+
+def order(order_type="LIMIT", symbol="ETHUSDT", side="BUY", **over: Any) -> dict[str, Any]:
+    return {"avgPrice": "0.00", "clientOrderId": "abc", "cumQuote": "0", "executedQty": "0",
+            "orderId": 1917641, "origQty": "0.100", "origType": order_type, "price": "1520",
+            "reduceOnly": False, "side": side, "positionSide": "BOTH", "status": "NEW",
+            "stopPrice": "0", "closePosition": False, "symbol": symbol, "time": 1766505600000,
+            "timeInForce": "GTC", "type": order_type, "updateTime": 1766505600000,
+            "workingType": "CONTRACT_PRICE", "priceProtect": False} | over
+
+
+class Exchange:
+    """Trạng thái tài khoản giả; ``answers[đường]`` ghi đè (hàm hoặc ``httpx.Response``)."""
+
+    def __init__(self) -> None:
+        self.now = T0
+        self.assets = [{"asset": "USDT", "walletBalance": "1000.00000000",
+                        "availableBalance": "968.65000000", "unrealizedProfit": "-3.64000000"}]
+        self.used_margin: str | None = None
+        self.config = {"feeTier": 0, "canTrade": True, "canDeposit": True, "canWithdraw": True,
+                       "dualSidePosition": False, "updateTime": 0, "multiAssetsMargin": False,
+                       "tradeGroupId": -1}
+        self.risks: list[dict[str, Any]] = []
+        self.account_positions: list[dict[str, Any]] | None = None  # None = khớp ``risks``
+        self.margin = {"marginType": "ISOLATED", "isAutoAddMargin": False, "leverage": 18,
+                       "maxNotionalValue": "1000000"}
+        self.algos: list[dict[str, Any]] = []
+        self.orders: list[dict[str, Any]] = []
+        self.key: Any = dict(GOOD_KEY)
+        self.answers: dict[str, Any] = {}
+        self.calls: list[str] = []
+        self.guards: list[RateGuard] = []
+
+    def __call__(self, req: httpx.Request) -> httpx.Response:
+        assert req.method == "GET"
+        path = req.url.path
+        self.calls.append(path)
+        if (a := self.answers.get(path)) is not None:
+            if callable(a):
+                a = a()
+            if isinstance(a, Exception):
+                raise a
+            if a is not None:
+                return a
+        symbol = req.url.params.get("symbol")
+        used = self.used_margin or ("31.14" if self.risks else "0.00000000")
+        body = {
+            "/fapi/v1/time": lambda: {"serverTime": int(self.now.timestamp() * 1000)},
+            "/sapi/v1/account/apiRestrictions": lambda: self.key,
+            "/fapi/v1/accountConfig": lambda: self.config,
+            "/fapi/v3/account": lambda: {
+                "totalPositionInitialMargin": used, "assets": self.assets,
+                "positions": [{k: r[k] for k in ("symbol", "positionSide", "positionAmt")}
+                              for r in self.risks] if self.account_positions is None
+                else self.account_positions},
+            "/fapi/v3/positionRisk": lambda: self.risks,
+            "/fapi/v1/symbolConfig": lambda: [{"symbol": symbol} | self.margin],
+            "/fapi/v1/openAlgoOrders": lambda: [o for o in self.algos if o["symbol"] == symbol],
+            "/fapi/v1/openOrders": lambda: [o for o in self.orders if o["symbol"] == symbol],
+        }[path]()
+        return httpx.Response(200, json=body)
+
+    def clock(self) -> datetime:
+        return self.now
+
+    def later(self, seconds: float) -> None:
+        self.now += timedelta(seconds=seconds)
+
+    def feed(self, env: BinanceEnv = BinanceEnv.TESTNET) -> AccountFeed:
+        sc = ServerClock(self.clock)
+
+        def client(url: str) -> BinanceReadClient:
+            self.guards.append(RateGuard(self.clock))
+            return BinanceReadClient(url, guard=self.guards[-1], server_clock=sc,
+                                     clock=self.clock, transport=httpx.MockTransport(self))
+
+        sapi = client("https://api.binance.com") if env is BinanceEnv.MAINNET else None
+        return AccountFeed(env, KEYS, client("https://fapi.binance.com"), sapi, clock=self.clock,
+                           pause=self.later)

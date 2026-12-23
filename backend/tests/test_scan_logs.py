@@ -123,7 +123,7 @@ def test_ci_scans_every_container_with_every_secret():
     sensitive = {n for n in names if re.search(r"PASSWORD|TOKEN|CHAT|KEY|SECRET|HEARTBEAT", n)}
     assert sensitive == {"CT_DB_PASSWORD", "CT_DASHBOARD_PASSWORD_HASH", "CT_TELEGRAM_BOT_TOKEN",
                          "CT_TELEGRAM_CHAT_ID", "CT_BINANCE_API_KEY", "CT_BINANCE_API_SECRET",
-                         "CT_HEARTBEAT_URL"}
+                         "CT_ACCOUNT_API_KEY", "CT_ACCOUNT_API_SECRET", "CT_HEARTBEAT_URL"}
     env = ci[ci.index("write_env() {"):ci.index("\nEOT\n")]
     listed = ci[ci.index('cat > "$WORK/secrets" <<EOT'):]
     listed = listed[:listed.index("\nEOT\n")]

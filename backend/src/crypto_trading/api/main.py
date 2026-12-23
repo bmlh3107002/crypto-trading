@@ -27,6 +27,8 @@ Trình tự khởi động (mặc định an toàn):
 12. Nến 5 phút của MAINNET mỗi 15 giây để canh biến động mạnh (FAST-04).
 13. Cảnh báo Telegram (NTF-02) nếu đã điền ``CT_TELEGRAM_BOT_TOKEN`` và ``CT_TELEGRAM_CHAT_ID``.
     Thiếu hoặc sai → backend vẫn chạy, chỉ không có tin.
+14. Xem tài khoản người dùng (MAN-03) mỗi 10 giây nếu đã điền ``CT_ACCOUNT_ENV`` và khóa riêng chỉ
+    để xem. Không phụ thuộc ``CT_BINANCE_ENV``. Thiếu hoặc sai → backend vẫn chạy.
 
 Mỗi host Binance có **một** ``RateGuard`` dùng chung cho mọi client (418 ở đâu cũng HALT, và sau đó
 không client nào gửi tiếp tới host đó).
@@ -43,11 +45,14 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from fastapi import FastAPI
 
+from crypto_trading.account.feed import AccountFeed
 from crypto_trading.api.app import SAFETY_POLICY, create_app
 from crypto_trading.common.enums import BinanceEnv
 from crypto_trading.common.time import utcnow
+from crypto_trading.config.account import AccountConfig, load_account
 from crypto_trading.config.auth import load_auth_config
 from crypto_trading.config.binance import (
+    BinanceCredentials,
     ConfigError,
     endpoints_for,
     load_binance_env,
@@ -122,7 +127,10 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
     result = apply_startup(repo)
     log.info("khởi động", extra={"safety": result.safety.value, "mode": result.mode.value,
                                   "binance_env": benv.value})
-    m = build_monitors(env, benv, SafetySupervisor(repo, SAFETY_POLICY), max_skew, repo)
+    acc = load_account(env)
+    log.info("xem tài khoản", extra={"setup": acc.setup.value,
+                                       "account_env": acc.env.value if acc.env else None})
+    m = build_monitors(env, benv, SafetySupervisor(repo, SAFETY_POLICY), max_skew, repo, acc)
     backup_dir = env.get(BACKUP_DIR_VAR) or None
     disks = DEFAULT_PATHS + ((("backup", backup_dir),) if backup_dir else ())
     tg = load_telegram(env)
@@ -134,7 +142,8 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
                       rules_feed=m.rules, spread=m.spread, positioning=m.positioning,
                       official=m.official, disk_paths=disks,
                       presence=BackendPresence.from_url(url), backup_status_dir=backup_dir,
-                      guards=m.guards, telegram=sender, telegram_setup=tg.setup)
+                      guards=m.guards, telegram=sender, telegram_setup=tg.setup,
+                      account=m.account, account_setup=acc.setup)
 
 
 class Monitors(NamedTuple):
@@ -147,10 +156,12 @@ class Monitors(NamedTuple):
     positioning: PositioningFeed
     official: OfficialFeed
     guards: tuple[RateGuard, ...]
+    account: AccountFeed | None = None
 
 
 def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySupervisor,
-                   max_skew: timedelta, repo: SqlRepository) -> Monitors:
+                   max_skew: timedelta, repo: SqlRepository,
+                   acc: AccountConfig | None = None) -> Monitors:
     """Kiểm khóa + đồng hồ + nạp nến, dùng **chung** guard theo host (418 ở đâu cũng chặn mọi
     client tới host đó)."""
     fapi_guard, sapi_guard = binance_guard(safety), binance_guard(safety)
@@ -175,11 +186,28 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
                                   close=stats.close)
     # Trạng thái hệ thống: sàn thật (testnet không có /sapi), công khai, chung guard với kiểm khóa.
     system = public_client(endpoints_for(MARKET_ENV).sapi_rest or "", sapi_guard, max_skew)
+    guards = {benv: fapi_guard, MARKET_ENV: market_guard}
+    account = None
+    if acc is not None and acc.env is not None and acc.credentials is not None:
+        guard = guards.setdefault(acc.env, binance_guard(safety))
+        account = account_feed(acc.env, acc.credentials, guard, sapi_guard, max_skew)
     return Monitors(key_monitor, ClockMonitor(binance_time_client(benv, fapi_guard, max_skew)),
                     candle_feed, live_feed, rules, spread, positioning,
                     official_feed(CalendarStore(repo), NewsStore(repo), CheckStore(repo), system,
                                   system.close),
-                    tuple({id(g): g for g in (fapi_guard, sapi_guard, market_guard)}.values()))
+                    tuple({id(g): g for g in (fapi_guard, sapi_guard, market_guard,
+                                              *guards.values())}.values()), account)
+
+
+def account_feed(aenv: BinanceEnv, keys: BinanceCredentials, guard: RateGuard,
+                 sapi_guard: RateGuard, max_skew: timedelta) -> AccountFeed:
+    """Hai client dùng chung một số đo giờ. Kiểm quyền khóa chỉ có ở sàn thật."""
+    fapi = binance_time_client(aenv, guard, max_skew)
+    host = endpoints_for(aenv).sapi_rest
+    sapi = public_client(host, sapi_guard, max_skew) if host else None
+    if sapi is not None:
+        sapi.server_clock = fapi.server_clock
+    return AccountFeed(aenv, keys, fapi, sapi)
 
 
 def binance_time_client(benv: BinanceEnv, guard: RateGuard, max_skew: timedelta,

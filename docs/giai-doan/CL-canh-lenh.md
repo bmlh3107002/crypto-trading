@@ -22,7 +22,7 @@ DEC-71..76: người dùng duyệt cả bảng ngày 2026-12-23, lý do ở kế
 | --- | --- | --- | --- |
 | MAN-01 | Kiểm lệnh trước khi vào: phép tính và luật | `[x]` | `risk/check.py`, `api/trade_check.py`, `EntryGate.coming`; thiết kế [23](../thiet-ke/23-kiem-lenh.md) |
 | MAN-02 | Thẻ "Kiểm lệnh" trên trang Rủi ro | `[x]` | `TradeCheckCard.tsx` |
-| MAN-03 | Đọc tài khoản bằng khóa chỉ để xem (bước 2) | `[ ]` | |
+| MAN-03 | Đọc tài khoản bằng khóa chỉ để xem (bước 2) | `[~]` | Code xong: `binance_gateway/client.py` (6 đường GET), `account/`, `config/account.py`, `api/account.py`, `AccountPage.tsx`, lệnh `ct-account check`; thiết kế [24](../thiet-ke/24-doc-tai-khoan.md). **Còn:** thử khóa Testnet, rồi khóa thật, người dùng đối chiếu với app Binance |
 | MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[ ]` | |
 | MAN-05 | Sổ lãi lỗ ngày / tuần lấy từ sàn (bước 4) | `[ ]` | |
 | MAN-06 | Nhìn lại: tin tóm tắt, thống kê (bước 5) | `[ ]` | |
@@ -49,12 +49,42 @@ Test: `tests/test_trade_check.py`, `tests/test_entry_gate.py`, `TradeCheckCard.t
 | CL-C14 | Testnet hỏng, nến trễ, Safety `PAUSED` | Không làm lệnh tự đánh bị đỏ |
 | CL-C15 | Mất kết nối | "Đây là chưa biết", bấm lại được |
 
+## Bảng case (bước 2)
+
+Test: `tests/test_account.py` (sàn giả: `tests/account_exchange.py`), `binance_gateway/tests/test_gateway.py`, `AccountPage.test.tsx`.
+
+| Mã | Case | Hành vi |
+| --- | --- | --- |
+| CL-C16 | Khóa sai, hết hạn, IP đổi | "Chưa đọc được", nêu lý do, 5 phút thử lại một lần |
+| CL-C17 | Khóa rút tiền được, chuyển tiền được, không giới hạn IP | Không đọc gì; số đang hiện mất ngay |
+| CL-C18 | Khóa thừa quyền Futures | Đọc, kèm cảnh báo |
+| CL-C19 | Trả về rỗng; hai danh sách vị thế lệch nhau | Không bao giờ thành "không có lệnh". Lệch thì đọc lại một lần |
+| CL-C20 | Thiếu trường, số lạ, một trong các đường bị lỗi | Bỏ cả lần đọc, không hiện nửa chừng |
+| CL-C21 | Số liệu quá 60 giây; đồng hồ máy chạy lùi | Mất khỏi màn hình |
+| CL-C22 | 429, 418; đồng hồ lệch | Cùng lùi, cùng dừng với phần lấy giá; không ký khi lệch giờ |
+| CL-C23 | SL đủ, thiếu khối lượng, nhiều SL cộng lại, đóng hết vị thế | Tính đúng phần được che |
+| CL-C24 | SL nằm sau giá thanh lý, sai chiều, trailing, hết hiệu lực, loại lạ | Không tính là SL |
+| CL-C25 | SL bằng lệnh giới hạn, không phải chỉ-giảm, bật bảo vệ giá | Tính, kèm điểm yếu |
+| CL-C26 | Cross, hai chiều, nhiều loại tài sản, cặp lạ, đồng rất rẻ | Hiện đúng, kèm cảnh báo |
+| CL-C27 | Khóa hoặc số tiền lọt vào log | Test và CI quét log (khóa giả gửi thật tới Testnet) |
+| CL-C28 | Điền thiếu, điền sai, dán trùng khóa của phần tự động | App vẫn chạy, nói sai ở ô nào |
+
 ## Việc tiếp theo
 
 1. Người dùng dùng thử bước 1 trên máy Windows, báo chỗ nào khó hiểu hoặc sai.
-2. Bước 2 (MAN-03): gọi thử các đường đọc tài khoản còn chưa rõ, cần người dùng tạo khóa riêng chỉ để xem. **Cài lên máy Windows sau 22:56 ngày 28/12**, để không cắt ngang 5 ngày của Gate GĐ1.
+2. Bước 2 (MAN-03): người dùng tạo khóa Testnet, chạy `ct-account check` trên máy Mac ở ba lúc: không có lệnh, có lệnh kèm SL, có lệnh không SL ([cách làm](../../deploy/README.md), mục 13). Sau đó làm lại với khóa thật.
+3. **Cài bước 2 lên máy Windows sau 22:56 ngày 28/12**, để không cắt ngang 5 ngày của Gate GĐ1.
 
 ## Nhật ký
+
+### 2026-12-23 — Bước 2: đọc tài khoản, phần code (MAN-03)
+
+- **Gọi thử không khóa:** sáu đường cần dùng đều có trên cả sàn thật lẫn Testnet. Trang tài liệu của Binance không đọc được bằng máy, nên lấy tên trường và mức tốn lượt từ thư viện Python chính thức của họ.
+- **Gửi khóa giả tới cả hai sàn:** đều bị từ chối, bot báo đúng lý do.
+- **Lỗi tự tìm ra:** (1) thiếu tên cặp thì đường đọc sẽ hỏi cho mọi cặp, tốn 40 lượt thay vì 1; (2) so hai chiều giữa số tổng và danh sách vị thế thì báo lệch nhầm với vị thế USDC; (3) đầu trang ghi TESTNET còn thẻ ghi Tài khoản thật, dễ hiểu nhầm, nên thêm câu giải thích.
+- **Đột biến:** backend 243/252, chín chỗ còn lại đổi mà kết quả không khác; giao diện 41 chỗ, lọt 3, đã thêm test cho hai, chỗ thứ ba chỉ là màu nhãn.
+- **Chạy đủ test:** backend 3.199 (TimescaleDB thật, có Docker), phần đọc Binance 165, giao diện 298, đều đạt. Đã xem trên trình duyệt với sàn giả, cả khổ 375 px.
+- **Chưa thử với khóa thật nào.** Những điều chưa biết ghi ở cuối thiết kế 24.
 
 ### 2026-12-23 — Bước 1: kiểm lệnh trước khi vào (MAN-01, MAN-02, DEC-71..76)
 

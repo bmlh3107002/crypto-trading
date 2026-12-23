@@ -108,6 +108,31 @@ def test_fresh_db_migrated_and_app_works(pg_template, monkeypatch):
         drop_database(pg_template, url)
 
 
+@pytest.mark.parametrize("over,status,setup", [
+    ({}, "OFF", "OFF"), ({"CT_ACCOUNT_API_KEY": "ngắn"}, "BAD_CONFIG", "BAD_KEY"),
+    ({"CT_ACCOUNT_API_KEY": "k" * 64}, "UNREADABLE", "READY"),
+])
+def test_account_reading_is_optional_and_never_stops_the_app(pg_url, monkeypatch, over, status,
+                                                             setup):
+    from crypto_trading.account.feed import AccountFeed, ReadProblem
+
+    once = AccountFeed._failed
+    monkeypatch.setattr(AccountFeed, "run_once",
+                        lambda self: once(self, ReadProblem.NETWORK, "TIMEOUT"))  # không gọi mạng
+    env = {"CT_ACCOUNT_ENV": "MAINNET", "CT_ACCOUNT_API_SECRET": "s" * 64} if over else {}
+    app = create_app_from_env(env_for(pg_url, **env, **over))
+    with TestClient(app, base_url="https://localhost:8090",
+                    headers={"Origin": "https://localhost:8090"}) as c:
+        assert c.get("/api/account").status_code == 401
+        c.post("/api/auth/login", json={"password": PASSWORD})
+        threading.Event().wait(0.1)
+        v = c.get("/api/account").json()
+        assert (v["status"], v["setup"], v["account"]) == (status, setup, None)
+        assert c.get("/api/status").json()["binance_env"] == "TESTNET"  # không đổi môi trường
+        assert ct_threads() == THREADS | ({"ct-account"} if setup == "READY" else set())
+    assert ct_threads() == set()
+
+
 def test_restart_applies_startup_rules(pg_url):
     repo = SqlRepository.from_url(pg_url)
     repo.append_safety(st(from_state="PAUSED", to_state="ACTIVE"))

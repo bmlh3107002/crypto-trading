@@ -19,6 +19,8 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from crypto_trading.account.feed import AccountFeed
+from crypto_trading.api import account as account_api
 from crypto_trading.api import analysis as analysis_api
 from crypto_trading.api import blocks as blocks_api
 from crypto_trading.api import market as market_api
@@ -39,6 +41,7 @@ from crypto_trading.common.enums import (
     TradingMode,
 )
 from crypto_trading.common.time import Clock, utcnow
+from crypto_trading.config.account import AccountSetup
 from crypto_trading.config.auth import AuthConfig
 from crypto_trading.config.telegram import TelegramSetup
 from crypto_trading.contracts.risk_profile import RiskProfile
@@ -218,6 +221,8 @@ def create_app(
     guards: Sequence[RateGuard] = (),
     telegram: TelegramSender | None = None,
     telegram_setup: TelegramSetup = TelegramSetup.OFF,
+    account: AccountFeed | None = None,
+    account_setup: AccountSetup = AccountSetup.OFF,
 ) -> FastAPI:
     auth = AuthService(auth_config, repo, clock=clock, verify=verify)
     ledger = RiskLedger(repo, clock=clock)
@@ -275,14 +280,14 @@ def create_app(
         if presence is not None and not presence.acquire():
             raise StartupError("Đã có backend khác đang chạy trên DB này (khóa có mặt bị giữ)")
         for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread,
-                  positioning, official, recorder, events, approver, alerts, telegram):
+                  positioning, official, recorder, events, approver, account, alerts, telegram):
             if m is not None:
                 m.start()
         try:
             yield
         finally:
             for m in (approver, events, recorder, key_monitor, clock_monitor, candle_feed,
-                      live_feed, rules_feed, spread, positioning, official):
+                      live_feed, rules_feed, spread, positioning, official, account):
                 if m is not None:
                     m.stop()
             for m in (alerts, telegram):  # sau cùng, và không chờ lâu
@@ -384,6 +389,7 @@ def create_app(
     app.include_router(strategy_api.router(job_log, DecisionStore(repo), clock))
     app.include_router(risk_api.router(repo, RiskProfileStore(repo), ledger, job_log,
                                        RulesStore(repo), auth, clock))
+    app.include_router(account_api.router(account, account_setup))
     app.include_router(trade_check_api.router(
         RiskProfileStore(repo), gate, rules_feed,
         live_feed.prices if live_feed is not None else None, job_log, clock))

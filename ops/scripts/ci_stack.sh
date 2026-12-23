@@ -22,13 +22,16 @@ export CT_E2E_PASSWORD="Dash-$(rnd)"
 PORT="${CT_CI_PORT:-8090}"
 BASE="http://localhost:$PORT"
 mkdir -p "$WORK/backups" "$WORK/log"
-# Bí mật GIẢ, đúng dạng thật, để bước 5 có cái mà tìm. TESTNET nên khóa Binance không được dùng tới.
+# Bí mật GIẢ, đúng dạng thật, để bước 5 có cái mà tìm. TESTNET nên khóa Binance không được dùng tới;
+# khóa xem tài khoản thì được gửi thật tới Testnet và bị từ chối (đường hay lọt khóa vào log nhất).
 pick() { python3 -c "import secrets,string,sys; print(''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(int(sys.argv[1]))))" "$1"; }
 digits() { python3 -c "import secrets; print(secrets.randbelow(9 * 10**9) + 10**9)"; }
 TG_TOKEN="$(digits):$(pick 35)"
 TG_CHAT="$(digits)"
 API_KEY="$(pick 64)"
 API_SECRET="$(pick 64)"
+ACC_KEY="$(pick 64)"
+ACC_SECRET="$(pick 64)"
 BEAT_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
 export CT_E2E_COOKIES_OUT="$WORK/secrets"
 # .env tạm thời đủ biến bắt buộc để compose build / dựng.
@@ -45,6 +48,9 @@ CT_TELEGRAM_BOT_TOKEN=$TG_TOKEN
 CT_TELEGRAM_CHAT_ID=$TG_CHAT
 CT_BINANCE_API_KEY=$API_KEY
 CT_BINANCE_API_SECRET=$API_SECRET
+CT_ACCOUNT_ENV=TESTNET
+CT_ACCOUNT_API_KEY=$ACC_KEY
+CT_ACCOUNT_API_SECRET=$ACC_SECRET
 CT_HEARTBEAT_URL=https://hc-ping.com/$BEAT_ID
 EOT
 }
@@ -70,6 +76,8 @@ token Telegram=$TG_TOKEN
 chat ID=$TG_CHAT
 khóa Binance=$API_KEY
 khóa bí mật Binance=$API_SECRET
+khóa xem tài khoản=$ACC_KEY
+khóa bí mật xem tài khoản=$ACC_SECRET
 địa chỉ báo mất điện=$BEAT_ID
 EOT
 $DC up -d --no-build

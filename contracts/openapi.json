@@ -1,6 +1,318 @@
 {
   "components": {
     "schemas": {
+      "AccountPosition": {
+        "additionalProperties": false,
+        "properties": {
+          "covered": {
+            "title": "Covered",
+            "type": "string"
+          },
+          "entry": {
+            "title": "Entry",
+            "type": "string"
+          },
+          "exits": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExitOrder"
+            },
+            "title": "Exits",
+            "type": "array"
+          },
+          "isolated": {
+            "title": "Isolated",
+            "type": "boolean"
+          },
+          "leverage": {
+            "minimum": 1.0,
+            "title": "Leverage",
+            "type": "integer"
+          },
+          "liquidation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Liquidation"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin"
+          },
+          "margin_asset": {
+            "title": "Margin Asset",
+            "type": "string"
+          },
+          "mark": {
+            "title": "Mark",
+            "type": "string"
+          },
+          "notional": {
+            "title": "Notional",
+            "type": "string"
+          },
+          "other_orders": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Other Orders",
+            "type": "integer"
+          },
+          "protection": {
+            "$ref": "#/components/schemas/Protection"
+          },
+          "qty": {
+            "title": "Qty",
+            "type": "string"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "unrealized": {
+            "title": "Unrealized",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "side",
+          "qty",
+          "entry",
+          "mark",
+          "liquidation",
+          "leverage",
+          "isolated",
+          "margin",
+          "margin_asset",
+          "notional",
+          "unrealized",
+          "protection",
+          "covered"
+        ],
+        "title": "AccountPosition",
+        "type": "object"
+      },
+      "AccountSetup": {
+        "enum": [
+          "OFF",
+          "NO_ENV",
+          "BAD_ENV",
+          "NO_KEY",
+          "NO_SECRET",
+          "BAD_KEY",
+          "BAD_SECRET",
+          "SAME_VALUES",
+          "SAME_AS_BOT",
+          "READY"
+        ],
+        "title": "AccountSetup",
+        "type": "string"
+      },
+      "AccountSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "string"
+          },
+          "env": {
+            "$ref": "#/components/schemas/BinanceEnv"
+          },
+          "hedge_mode": {
+            "title": "Hedge Mode",
+            "type": "boolean"
+          },
+          "multi_assets": {
+            "title": "Multi Assets",
+            "type": "boolean"
+          },
+          "other_assets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AssetBalance"
+            },
+            "title": "Other Assets",
+            "type": "array"
+          },
+          "positions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AccountPosition"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "read_at": {
+            "format": "date-time",
+            "title": "Read At",
+            "type": "string"
+          },
+          "unrealized": {
+            "title": "Unrealized",
+            "type": "string"
+          },
+          "wallet": {
+            "title": "Wallet",
+            "type": "string"
+          }
+        },
+        "required": [
+          "env",
+          "read_at",
+          "wallet",
+          "available",
+          "unrealized",
+          "hedge_mode",
+          "multi_assets"
+        ],
+        "title": "AccountSnapshot",
+        "type": "object"
+      },
+      "AccountStatus": {
+        "enum": [
+          "OFF",
+          "BAD_CONFIG",
+          "PENDING",
+          "KEY_UNSAFE",
+          "OK",
+          "EMPTY",
+          "UNREADABLE"
+        ],
+        "title": "AccountStatus",
+        "type": "string"
+      },
+      "AccountView": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "env": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BinanceEnv"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Checked At"
+          },
+          "key_reasons": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Key Reasons",
+            "type": "array"
+          },
+          "key_warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Key Warnings",
+            "type": "array"
+          },
+          "last_read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Read At"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "setup": {
+            "$ref": "#/components/schemas/AccountSetup"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatus"
+          }
+        },
+        "required": [
+          "status",
+          "setup"
+        ],
+        "title": "AccountView",
+        "type": "object"
+      },
+      "AssetBalance": {
+        "additionalProperties": false,
+        "properties": {
+          "asset": {
+            "title": "Asset",
+            "type": "string"
+          },
+          "wallet": {
+            "title": "Wallet",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset",
+          "wallet"
+        ],
+        "title": "AssetBalance",
+        "type": "object"
+      },
       "AuthStatus": {
         "properties": {
           "authenticated": {
@@ -1172,6 +1484,93 @@
           "status"
         ],
         "title": "EventView",
+        "type": "object"
+      },
+      "ExitKind": {
+        "description": "Lệnh chờ ở chiều đóng vị thế.",
+        "enum": [
+          "STOP",
+          "TAKE_PROFIT",
+          "TRAILING",
+          "LIMIT",
+          "OTHER"
+        ],
+        "title": "ExitKind",
+        "type": "string"
+      },
+      "ExitNote": {
+        "enum": [
+          "AFTER_LIQUIDATION",
+          "NOT_ACTIVE",
+          "MAY_NOT_FILL",
+          "CAN_OPEN_NEW",
+          "PRICE_PROTECT"
+        ],
+        "title": "ExitNote",
+        "type": "string"
+      },
+      "ExitOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "closes_all": {
+            "default": false,
+            "title": "Closes All",
+            "type": "boolean"
+          },
+          "counted": {
+            "default": false,
+            "title": "Counted",
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ExitKind"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExitNote"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "qty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ExitOrder",
         "type": "object"
       },
       "FedNewsOut": {
@@ -2893,6 +3292,16 @@
         "title": "PositioningView",
         "type": "object"
       },
+      "Protection": {
+        "description": "SL trên sàn che được bao nhiêu khối lượng của vị thế.",
+        "enum": [
+          "FULL",
+          "PARTIAL",
+          "NONE"
+        ],
+        "title": "Protection",
+        "type": "string"
+      },
       "QuoteOut": {
         "properties": {
           "ask": {
@@ -2921,6 +3330,23 @@
         ],
         "title": "QuoteOut",
         "type": "object"
+      },
+      "ReadProblem": {
+        "enum": [
+          "KEY_REJECTED",
+          "KEY_UNKNOWN",
+          "CLOCK",
+          "BUSY",
+          "IP_BANNED",
+          "NETWORK",
+          "MISMATCH",
+          "TOO_MANY",
+          "BAD_DATA",
+          "LATE",
+          "OTHER"
+        ],
+        "title": "ReadProblem",
+        "type": "string"
       },
       "Refusal": {
         "enum": [
@@ -5432,6 +5858,27 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/account": {
+      "get": {
+        "operationId": "view_api_account_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "View",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/analysis/events": {
       "get": {
         "operationId": "event_view_api_analysis_events_get",

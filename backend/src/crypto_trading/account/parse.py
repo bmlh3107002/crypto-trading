@@ -1,0 +1,190 @@
+"""Đọc hiểu số liệu tài khoản sàn trả về (MAN-03). Thuần, không gọi mạng.
+
+Thiếu trường, sai kiểu, số lạ → ``BadData`` nêu tên trường: bỏ **cả** lần đọc, không đoán, không
+thay bằng 0. Tên trường lấy từ thư viện Python chính thức của Binance (đọc 2026-12-23).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+
+from crypto_trading.common.enums import Side
+from crypto_trading.contracts.account import (
+    AccountPosition,
+    AssetBalance,
+    ExitKind,
+    ExitNote,
+    ExitOrder,
+    Protection,
+)
+
+_NUMBER = re.compile(r"-?\d{1,30}(\.\d{1,30})?([eE][+-]?\d{1,2})?")
+_STOPS = {"STOP_MARKET": ExitKind.STOP, "STOP": ExitKind.STOP,
+          "TAKE_PROFIT_MARKET": ExitKind.TAKE_PROFIT, "TAKE_PROFIT": ExitKind.TAKE_PROFIT}
+#: Loại đặt bằng lệnh giới hạn khi kích hoạt.
+_LIMITED = frozenset({"STOP", "TAKE_PROFIT"})
+
+
+class BadData(ValueError):
+    """Sàn trả số liệu bot không hiểu. Chỉ mang tên trường, không mang giá trị."""
+
+
+def rows(data: Any, what: str) -> list[Mapping[str, Any]]:
+    if not isinstance(data, list) or not all(isinstance(r, Mapping) for r in data):
+        raise BadData(what)
+    return data
+
+
+def num(row: Mapping[str, Any], name: str) -> Decimal:
+    v = row.get(name)
+    if not isinstance(v, str) or not _NUMBER.fullmatch(v):
+        raise BadData(name)
+    return Decimal(v)
+
+
+def _positive(row: Mapping[str, Any], name: str) -> Decimal:
+    if (v := num(row, name)) <= 0:
+        raise BadData(name)
+    return v
+
+
+def flag(row: Mapping[str, Any], name: str) -> bool:
+    if not isinstance(v := row.get(name), bool):
+        raise BadData(name)
+    return v
+
+
+def text(row: Mapping[str, Any], name: str) -> str:
+    if not isinstance(v := row.get(name), str) or not v:
+        raise BadData(name)
+    return v
+
+
+@dataclass(frozen=True)
+class Balances:
+    wallet: Decimal
+    available: Decimal
+    unrealized: Decimal
+    others: tuple[AssetBalance, ...]
+
+
+def balances(account: Mapping[str, Any]) -> Balances:
+    found: dict[str, Mapping[str, Any]] = {}
+    for r in rows(account.get("assets"), "assets"):
+        if (name := text(r, "asset")) in found:
+            raise BadData("assets")
+        found[name] = r
+    others = tuple(AssetBalance(asset=n, wallet=w) for n, r in found.items()
+                   if n != "USDT" and (w := num(r, "walletBalance")) != 0)
+    if (usdt := found.get("USDT")) is None:  # sàn có thể bỏ qua tài sản có số dư 0
+        return Balances(Decimal(0), Decimal(0), Decimal(0), others)
+    return Balances(num(usdt, "walletBalance"), num(usdt, "availableBalance"),
+                    num(usdt, "unrealizedProfit"), others)
+
+
+def open_amounts(data: Any) -> dict[tuple[str, str], Decimal]:
+    """(cặp, ``positionSide``) → khối lượng có dấu, chỉ các vị thế đang mở."""
+    out: dict[tuple[str, str], Decimal] = {}
+    for r in rows(data, "positions"):
+        amount = num(r, "positionAmt")
+        if amount == 0:
+            continue
+        if (key := (text(r, "symbol"), text(r, "positionSide"))) in out:
+            raise BadData("positions")
+        out[key] = amount
+    return out
+
+
+def _side(position_side: str, amount: Decimal) -> Side:
+    if position_side == "BOTH":
+        return Side.LONG if amount > 0 else Side.SHORT
+    if position_side == "SHORT":
+        return Side.SHORT
+    if position_side == "LONG" and amount > 0:
+        return Side.LONG
+    raise BadData("positionSide")
+
+
+def _exit(o: Mapping[str, Any], *, algo: bool, side: Side, one_way: bool,
+          liquidation: Decimal | None) -> ExitOrder:
+    """Một lệnh chờ đúng chiều đóng. ``algo`` = lấy từ danh sách SL / TP riêng; danh sách lệnh
+    thường gọi cùng thứ đó bằng tên trường khác."""
+    kind_name, trigger_name, qty_name, status_name = (
+        ("orderType", "triggerPrice", "quantity", "algoStatus") if algo
+        else ("type", "stopPrice", "origQty", "status"))
+    name = text(o, kind_name)
+    if name == "TRAILING_STOP_MARKET":
+        return ExitOrder(kind=ExitKind.TRAILING)
+    if name == "LIMIT" and not algo:
+        return ExitOrder(kind=ExitKind.LIMIT, limit=_positive(o, "price"),
+                         qty=_positive(o, qty_name))
+    if name not in _STOPS:
+        return ExitOrder(kind=ExitKind.OTHER)
+    kind, trigger = _STOPS[name], _positive(o, trigger_name)
+    closes_all = flag(o, "closePosition")
+    bad = []
+    if text(o, status_name) != "NEW":
+        bad.append(ExitNote.NOT_ACTIVE)
+    if kind is ExitKind.STOP and liquidation is not None \
+            and (trigger - liquidation) * side.sign <= 0:
+        bad.append(ExitNote.AFTER_LIQUIDATION)
+    weak = [note for note, on in (
+        (ExitNote.MAY_NOT_FILL, name in _LIMITED),
+        (ExitNote.CAN_OPEN_NEW, one_way and not closes_all and not flag(o, "reduceOnly")),
+        (ExitNote.PRICE_PROTECT, flag(o, "priceProtect"))) if on]
+    return ExitOrder(kind=kind, trigger=trigger,
+                     limit=_positive(o, "price") if name in _LIMITED else None,
+                     qty=None if closes_all else _positive(o, qty_name), closes_all=closes_all,
+                     counted=kind is ExitKind.STOP and not bad, notes=(*bad, *weak))
+
+
+def position(row: Mapping[str, Any], config: Any, orders: Any, algo_orders: Any
+             ) -> AccountPosition:
+    """Một vị thế đang mở, cùng isolated / cross, đòn bẩy và các lệnh chờ của cặp đó."""
+    symbol, position_side = text(row, "symbol"), text(row, "positionSide")
+    amount = num(row, "positionAmt")
+    side, qty = _side(position_side, amount), abs(amount)
+    liquidation = num(row, "liquidationPrice")
+    liquidation = liquidation if liquidation > 0 else None
+
+    cfg = [c for c in rows(config, "symbolConfig") if c.get("symbol") == symbol]
+    if len(cfg) != 1 or cfg[0].get("marginType") not in ("ISOLATED", "CROSSED"):
+        raise BadData("marginType")
+    leverage = cfg[0].get("leverage")
+    if isinstance(leverage, bool) or not isinstance(leverage, int) or leverage < 1:
+        raise BadData("leverage")
+    isolated = cfg[0]["marginType"] == "ISOLATED"
+
+    closing = "SELL" if side is Side.LONG else "BUY"
+    exits: list[ExitOrder] = []
+    others = 0
+    for algo, data in ((True, algo_orders), (False, orders)):
+        for o in rows(data, "openAlgoOrders" if algo else "openOrders"):
+            if text(o, "symbol") != symbol:
+                raise BadData("symbol")
+            if (text(o, "side"), text(o, "positionSide")) == (closing, position_side):
+                exits.append(_exit(o, algo=algo, side=side, one_way=position_side == "BOTH",
+                                   liquidation=liquidation))
+            else:
+                others += 1
+    covered = _covered(qty, exits)
+    return AccountPosition(
+        symbol=symbol, side=side, qty=qty, entry=_positive(row, "entryPrice"),
+        mark=_positive(row, "markPrice"), liquidation=liquidation, leverage=leverage,
+        isolated=isolated, margin=_positive(row, "isolatedWallet") if isolated else None,
+        margin_asset=text(row, "marginAsset"), notional=abs(num(row, "notional")),
+        unrealized=num(row, "unRealizedProfit"), covered=covered,
+        protection=(Protection.FULL if covered == qty else
+                    Protection.PARTIAL if covered > 0 else Protection.NONE),
+        exits=tuple(exits), other_orders=others)
+
+
+def _covered(qty: Decimal, exits: Sequence[ExitOrder]) -> Decimal:
+    stops = [e for e in exits if e.counted]
+    if any(e.closes_all for e in stops):
+        return qty
+    return min(qty, sum((e.qty for e in stops if e.qty is not None), Decimal(0)))

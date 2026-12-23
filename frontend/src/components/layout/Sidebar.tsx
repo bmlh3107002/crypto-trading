@@ -9,13 +9,11 @@ import { Logo } from "./Logo";
 const PAGES = [
   { key: "overview", icon: LayoutDashboard },
   { key: "market", icon: CandlestickChart },
+  { key: "orders", icon: ListOrdered },
   { key: "risk", icon: ShieldAlert },
   { key: "orchestrator", icon: Workflow },
 ] as const;
-const SOON = [
-  { key: "orders", icon: ListOrdered },
-  { key: "journal", icon: BookOpenText },
-] as const;
+const SOON = [{ key: "journal", icon: BookOpenText }] as const;
 
 export const connectionTone: Record<ConnectionState, string> = {
   connecting: "neutral",

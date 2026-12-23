@@ -1,4 +1,4 @@
-"""Client REST Binance — **CHỈ ĐỌC** ở GĐ0 (BNG-01).
+"""Client REST Binance — **CHỈ ĐỌC** tới GĐ9 (BNG-01).
 
 - Chỉ có phương thức GET, chỉ tới các đường dẫn trong ``READ_ONLY_PATHS``. Endpoint gửi / sửa /
   hủy lệnh, đổi đòn bẩy, margin, listenKey **không có ở đây** (GĐ9, review riêng); test quét mã
@@ -49,7 +49,19 @@ READ_ONLY_PATHS: dict[str, int] = {
     "/futures/data/topLongShortAccountRatio": 0,
     "/futures/data/topLongShortPositionRatio": 0,
     "/fapi/v1/klines": 10,  # mức cao nhất; weight thật theo ``limit`` (``klines_weight``)
+    # Tài khoản (MAN-03), đều SIGNED. Weight theo thư viện Python chính thức của Binance, đọc
+    # 2026-12-23. Hai danh sách lệnh **luôn hỏi theo cặp**: bỏ cặp thì tốn 40.
+    "/fapi/v3/account": 5,
+    "/fapi/v3/positionRisk": 5,
+    "/fapi/v1/accountConfig": 5,
+    "/fapi/v1/symbolConfig": 5,
+    "/fapi/v1/openOrders": 1,
+    "/fapi/v1/openAlgoOrders": 1,
 }
+#: Đường gọi vài giây một lần: lần thành công chỉ ghi log mức DEBUG để không đẩy hết log khác đi.
+QUIET_PATHS = frozenset({
+    "/fapi/v3/account", "/fapi/v3/positionRisk", "/fapi/v1/accountConfig",
+    "/fapi/v1/symbolConfig", "/fapi/v1/openOrders", "/fapi/v1/openAlgoOrders"})
 #: Khung nến được phép; đều căn theo UTC trên Binance. 5m chỉ để canh biến động mạnh (FAST-04).
 KLINE_INTERVALS = ("5m", "1h", "4h", "1d")
 MAX_KLINES = 1500
@@ -61,6 +73,9 @@ FUTURES_STATS = {
     "TOP_POSITION": "/futures/data/topLongShortPositionRatio",
 }
 _SYMBOL = re.compile(r"[A-Z0-9]{2,20}")
+#: Cặp trên tài khoản người dùng: có cả hợp đồng theo quý (``BTCUSDT_260327``) và tên không phải chữ
+#: Latin. Chuỗi được mã hóa khi ghép vào query.
+_ACCOUNT_SYMBOL = re.compile(r"[^\s&=?#%/\\]{2,40}")
 
 
 def _check_range(symbol: object, start_ms: object, end_ms: object, limit: object,
@@ -146,7 +161,9 @@ class BinanceReadClient:
             raise GatewayError("NETWORK_ERROR") from None
         self.guard.after_response(resp.status_code, resp.headers,
                                   _error_text(resp) if resp.status_code == 418 else "")
-        log.info("binance GET %s %s", path, resp.status_code)
+        quiet = path in QUIET_PATHS and resp.status_code == 200
+        log.log(logging.DEBUG if quiet else logging.INFO, "binance GET %s %s", path,
+                resp.status_code)
         if resp.status_code == 418:
             raise IpBannedError("IP_BANNED", http_status=418)
         if resp.status_code == 429:
@@ -249,3 +266,47 @@ class BinanceReadClient:
         if not isinstance(data, dict):
             raise GatewayError("BAD_API_RESTRICTIONS")
         return data
+
+    # --- tài khoản (MAN-03): chỉ xem ----------------------------------------------------------
+
+    def _account_get(self, path: str, api_key: Revealable, api_secret: Revealable, shape: type,
+                     params: Sequence[tuple[str, str]] = ()) -> Any:
+        data = self._signed_get(path, api_key, api_secret, params)
+        if not isinstance(data, shape):
+            raise GatewayError("BAD_ACCOUNT_DATA")
+        return data
+
+    def _symbol_get(self, path: str, symbol: str, api_key: Revealable,
+                    api_secret: Revealable) -> list[Any]:
+        # Thiếu cặp là lỗi, không phải "mọi cặp": hỏi mọi cặp tốn 40 thay vì 1.
+        if not isinstance(symbol, str) or not _ACCOUNT_SYMBOL.fullmatch(symbol):
+            raise ValueError("symbol không hợp lệ")
+        return self._account_get(path, api_key, api_secret, list, (("symbol", symbol),))
+
+    def account(self, api_key: Revealable, api_secret: Revealable) -> dict[str, Any]:
+        """``GET /fapi/v3/account``: số dư, tài sản, vị thế."""
+        return self._account_get("/fapi/v3/account", api_key, api_secret, dict)
+
+    def positions(self, api_key: Revealable, api_secret: Revealable) -> list[Any]:
+        """``GET /fapi/v3/positionRisk``: các cặp có vị thế hoặc lệnh chờ. **Không** có isolated /
+        cross và đòn bẩy (xem ``symbol_config``)."""
+        return self._account_get("/fapi/v3/positionRisk", api_key, api_secret, list)
+
+    def account_config(self, api_key: Revealable, api_secret: Revealable) -> dict[str, Any]:
+        """``GET /fapi/v1/accountConfig``: hai chiều, nhiều loại tài sản ký quỹ."""
+        return self._account_get("/fapi/v1/accountConfig", api_key, api_secret, dict)
+
+    def symbol_config(self, symbol: str, api_key: Revealable,
+                      api_secret: Revealable) -> list[Any]:
+        """``GET /fapi/v1/symbolConfig``: isolated / cross và đòn bẩy của một cặp."""
+        return self._symbol_get("/fapi/v1/symbolConfig", symbol, api_key, api_secret)
+
+    def open_orders(self, symbol: str, api_key: Revealable, api_secret: Revealable) -> list[Any]:
+        """``GET /fapi/v1/openOrders``: lệnh chờ thường của một cặp. SL / TP **không** ở đây."""
+        return self._symbol_get("/fapi/v1/openOrders", symbol, api_key, api_secret)
+
+    def open_algo_orders(self, symbol: str, api_key: Revealable,
+                         api_secret: Revealable) -> list[Any]:
+        """``GET /fapi/v1/openAlgoOrders``: SL, TP, trailing của một cặp (danh sách riêng từ
+        2025-12-09)."""
+        return self._symbol_get("/fapi/v1/openAlgoOrders", symbol, api_key, api_secret)
