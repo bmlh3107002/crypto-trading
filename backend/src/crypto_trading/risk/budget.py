@@ -1,0 +1,119 @@
+"""Lệnh tới còn được lỗ bao nhiêu (LED-01, LED-02). Hàm thuần: nhận các dòng sổ, trả các mức.
+
+Bốn mức, lấy mức nhỏ nhất: mỗi lệnh (hồ sơ, DEC-05), tổng các lệnh đang mở (DEC-36), phần lỗ còn lại
+của ngày và của tuần (DEC-05). Gần chạm mức ngày / tuần thì lệnh **nhỏ đi** chứ không vượt (DEC-59).
+
+Các mức tính trên vốn hiện tại = vốn đã nhập + lãi lỗ đã chốt (DEC-60). Lệnh đang mở được tính như
+thể đã thua, nên mọi SL cùng khớp thì lỗ của ngày vẫn trong mức, trừ khi giá trượt quá dự phòng.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import datetime, time, timedelta
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+
+from crypto_trading.contracts.risk_ledger import (
+    Cap,
+    LedgerEvent,
+    LedgerKind,
+    LossLock,
+    Period,
+    RiskBudget,
+)
+from crypto_trading.contracts.risk_profile import RiskProfile
+from crypto_trading.risk import policy
+
+ZERO = Decimal(0)
+#: Bước tiền nhỏ nhất sổ ghi được.
+STEP = Decimal("0.00000001")
+DAY, WEEK = timedelta(days=1), timedelta(days=7)
+
+
+def round_down(x: Decimal) -> Decimal:
+    """Về phía âm: mức được phép không lớn lên, lãi lỗ không đẹp lên."""
+    return x.quantize(STEP, ROUND_FLOOR)
+
+
+def round_up(x: Decimal) -> Decimal:
+    return x.quantize(STEP, ROUND_CEILING)
+
+
+def day_start(at: datetime) -> datetime:
+    return datetime.combine(at.date(), time(), at.tzinfo)
+
+
+def week_start(at: datetime) -> datetime:
+    return day_start(at) - timedelta(days=at.weekday())
+
+
+def held(events: Sequence[LedgerEvent]) -> dict[str, LedgerEvent]:
+    """Các lệnh còn giữ chỗ. Không tự hết hạn: vị thế có thể vẫn đang ở trên sàn (DEC-61)."""
+    ended = {e.trade_id for e in events if e.kind is not LedgerKind.RESERVE}
+    return {e.trade_id: e for e in events
+            if e.kind is LedgerKind.RESERVE and e.trade_id not in ended}
+
+
+def _pnl(events: Sequence[LedgerEvent]) -> Decimal:
+    return sum((e.pnl for e in events if e.pnl is not None), ZERO)
+
+
+def _capital(profiles: Sequence[RiskProfile], inside: Sequence[LedgerEvent]) -> Decimal:
+    """Vốn đã nhập để tính mức của một kỳ. Kỳ đã có lệnh thì **nâng vốn không nới mức** của kỳ đó
+    (không thì lỗ chạm mức rồi vẫn gỡ được bằng cách gõ lại vốn); hạ vốn thì siết ngay."""
+    if not inside:
+        return profiles[-1].paper_capital
+    first = inside[0].at
+    # Cùng lúc thì coi như hồ sơ lưu **sau**: phía chặt hơn.
+    after = [i for i, p in enumerate(profiles) if p.at >= first]
+    known = max(after[0] - 1, 0) if after else len(profiles) - 1
+    return min(p.paper_capital for p in profiles[known:])
+
+
+def _period(profiles: Sequence[RiskProfile], events: Sequence[LedgerEvent], start: datetime,
+            length: timedelta, percent: Decimal, at_risk: Decimal) -> Period:
+    inside = [e for e in events if e.at >= start]
+    before = events[:len(events) - len(inside)]
+    base = _capital(profiles, inside) + _pnl(before)
+    limit, pnl = max(ZERO, base * percent / 100), _pnl(inside)
+    return Period(start=start, until=start + length, base=base, limit=limit, pnl=pnl,
+                  left=max(ZERO, limit + pnl - at_risk))
+
+
+def lock_at(events: Sequence[LedgerEvent], now: datetime) -> LossLock | None:
+    """Đã chạm mức thì khóa **hết kỳ**, kể cả khi lệnh khác đóng lãi sau đó. Tuần luôn hết sau ngày
+    nên xét tuần trước."""
+    if any(e.week_stop and e.at >= week_start(now) for e in events):
+        return LossLock(by=Cap.WEEK, until=week_start(now) + WEEK)
+    if any(e.day_stop and e.at >= day_start(now) for e in events):
+        return LossLock(by=Cap.DAY, until=day_start(now) + DAY)
+    return None
+
+
+def budget(profiles: Sequence[RiskProfile], events: Sequence[LedgerEvent],
+           now: datetime) -> RiskBudget | None:
+    """``profiles`` theo phiên bản tăng dần, ``events`` theo thứ tự ghi. ``None``: chưa có hồ sơ."""
+    if not profiles:
+        return None
+    if events:
+        # Đồng hồ máy lùi: không quay về kỳ trước, nơi các khoản lỗ vừa ghi chưa xảy ra.
+        now = max(now, events[-1].at)
+    profile, realized = profiles[-1], _pnl(events)
+    equity = profile.paper_capital + realized
+    at_risk = sum((e.risk for e in held(events).values()), ZERO)
+    per_trade = max(ZERO, equity * profile.risk_percent / 100)
+    open_left = max(ZERO, equity * policy.MAX_OPEN_RISK_PERCENT / 100 - at_risk)
+    day = _period(profiles, events, day_start(now), DAY, policy.DAILY_LOSS_PERCENT, at_risk)
+    week = _period(profiles, events, week_start(now), WEEK, policy.WEEKLY_LOSS_PERCENT, at_risk)
+    lock = lock_at(events, now)
+    room, cap = min(((per_trade, Cap.PER_TRADE), (open_left, Cap.OPEN), (day.left, Cap.DAY),
+                     (week.left, Cap.WEEK)), key=lambda x: x[0])
+    return RiskBudget(
+        at=now, capital=profile.paper_capital, realized=realized, equity=equity,
+        per_trade=per_trade, held=at_risk, open_left=open_left, day=day, week=week, lock=lock,
+        allowed=ZERO if lock else round_down(room), limited_by=lock.by if lock else cap)
+
+
+def hits(p: Period) -> bool:
+    """Lỗ **đã chốt** trong kỳ tới mức tối đa. Lệnh đang mở chưa tính ở đây."""
+    return p.pnl < 0 and p.limit + p.pnl <= 0

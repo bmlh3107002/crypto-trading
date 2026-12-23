@@ -93,6 +93,8 @@ REASON = {
     "API_KEY_UNSAFE": "khóa Binance của bot không an toàn",
     "STARTUP_REQUIRES_REVIEW": "app vừa khởi động lại, chờ bạn xem rồi mở",
     "STARTUP_RELOCK": "app vừa khởi động lại, chờ bạn xem rồi mở",
+    "DAILY_LOSS_LIMIT": "đã lỗ tới mức tối đa trong ngày, từ 7 giờ sáng mới mở lại được",
+    "WEEKLY_LOSS_LIMIT": "đã lỗ tới mức tối đa trong tuần, từ 7 giờ sáng thứ Hai mới mở lại được",
 }
 STATE = {SafetyState.HALTED: "dừng khẩn", SafetyState.PAUSED: "tạm dừng",
          SafetyState.ACTIVE: "hoạt động"}

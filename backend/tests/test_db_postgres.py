@@ -4,6 +4,7 @@ schema, xích sự kiện chịu ghi đồng thời."""
 from __future__ import annotations
 
 import threading
+from decimal import Decimal
 
 import pytest
 from alembic.autogenerate import compare_metadata
@@ -12,7 +13,7 @@ from sqlalchemy import create_engine, insert, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.pool import NullPool
 
-from crypto_trading.common.enums import BinanceEnv, Metric, OfficialSource
+from crypto_trading.common.enums import BinanceEnv, Metric, OfficialSource, Side
 from crypto_trading.contracts.risk_profile import RiskSettings
 from crypto_trading.ingestion.sources.fed_news import NewsItem
 from crypto_trading.notify.notice import Notice
@@ -27,6 +28,7 @@ from crypto_trading.storage.metrics import MetricStore
 from crypto_trading.storage.notices import NoticeStore
 from crypto_trading.storage.official import CalendarStore, CheckStore, NewsStore
 from crypto_trading.storage.repository import SqlRepository, StaleStateError
+from crypto_trading.storage.risk_ledger import RiskLedger
 from crypto_trading.storage.risk_profile import RiskProfileStore
 from crypto_trading.storage.schema import (
     APPEND_ONLY_TABLES,
@@ -67,6 +69,7 @@ def seed(repo: SqlRepository) -> None:
     RiskProfileStore(repo).save(
         RiskSettings(paper_capital=1000, risk_percent=2, max_leverage=30), after=0, at=T0,
         actor="user")
+    RiskLedger(repo, clock=lambda: T0).reserve("0" * 40, "BTCUSDT", Side.LONG, Decimal(1))
     n = Notice("n", "X", T0, "x")
     NoticeStore(repo).add([n])
     NoticeStore(repo).write([notices_store.LogRow(n.notice_id, 1, notices_store.SENDING, T0)])

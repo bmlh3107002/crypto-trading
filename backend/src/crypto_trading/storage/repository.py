@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Engine, create_engine, event, insert, select, text
+from sqlalchemy import Connection, Engine, create_engine, event, insert, select, text
 from sqlalchemy.exc import IntegrityError
 
 from crypto_trading.common.enums import SafetyState, TradingMode
@@ -109,22 +109,29 @@ class SqlRepository:
     def append_safety(self, t: SafetyTransition) -> None:
         """Ghi một lần chuyển Safety. Bắt buộc ``t.prev_transition_id`` = sự kiện cuối trong DB và
         ``t.from_state`` = trạng thái hiện tại; sai → ``StaleStateError``, không ghi."""
-        c = safety_transitions.c
         with self.engine.begin() as conn:
-            self._lock(conn, _LOCK_SAFETY)
-            last = conn.execute(
-                select(c.transition_id, c.to_state).order_by(c.seq.desc()).limit(1)
-            ).first()
-            last_id, state = (last[0], SafetyState(last[1])) if last else (None, INITIAL_SAFETY)
-            if t.prev_transition_id != last_id or t.from_state is not state:
-                raise StaleStateError(
-                    f"Safety: sự kiện cuối là {last_id} ({state}), "
-                    f"sự kiện mới nối {t.prev_transition_id} ({t.from_state})"
-                )
-            try:
-                conn.execute(insert(safety_transitions).values(**t.model_dump()))
-            except IntegrityError as e:  # xích bị tiến trình khác chiếm (không có khóa: SQLite)
-                raise StaleStateError("Safety: xích sự kiện đã có sự kiện nối tiếp") from e
+            self.add_safety(conn, t)
+
+    def safety_tail(self, conn: Connection) -> tuple[str | None, SafetyState]:
+        """Sự kiện cuối và trạng thái, **giữ khóa** xích tới hết transaction của ``conn``."""
+        self._lock(conn, _LOCK_SAFETY)
+        c = safety_transitions.c
+        last = conn.execute(
+            select(c.transition_id, c.to_state).order_by(c.seq.desc()).limit(1)).first()
+        return (last[0], SafetyState(last[1])) if last else (None, INITIAL_SAFETY)
+
+    def add_safety(self, conn: Connection, t: SafetyTransition) -> None:
+        """Như ``append_safety`` nhưng ghi chung transaction với việc khác."""
+        last_id, state = self.safety_tail(conn)
+        if t.prev_transition_id != last_id or t.from_state is not state:
+            raise StaleStateError(
+                f"Safety: sự kiện cuối là {last_id} ({state}), "
+                f"sự kiện mới nối {t.prev_transition_id} ({t.from_state})"
+            )
+        try:
+            conn.execute(insert(safety_transitions).values(**t.model_dump()))
+        except IntegrityError as e:  # xích bị tiến trình khác chiếm (không có khóa: SQLite)
+            raise StaleStateError("Safety: xích sự kiện đã có sự kiện nối tiếp") from e
 
     # --- Mode ---------------------------------------------------------------------------------
 

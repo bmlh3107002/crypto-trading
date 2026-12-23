@@ -636,6 +636,12 @@ export interface components {
             timeframe: components["schemas"]["Timeframe"];
         };
         /**
+         * Cap
+         * @description Mức nào đang quyết định cỡ lệnh tới.
+         * @enum {string}
+         */
+        Cap: "PER_TRADE" | "OPEN" | "DAY" | "WEEK";
+        /**
          * ClockView
          * @description OPS-07. ``binance_signing_allowed`` = được ký request (GĐ9 dùng); ``False`` khi chưa đo.
          */
@@ -976,6 +982,30 @@ export interface components {
          * @enum {string}
          */
         JobState: "RUNNING" | "SUCCEEDED" | "FAILED" | "DEAD";
+        /**
+         * LedgerTrade
+         * @description Một lệnh trong sổ, gộp dòng giữ chỗ với dòng trả chỗ (nếu đã có).
+         */
+        LedgerTrade: {
+            /** Ended At */
+            ended_at?: string | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Pnl */
+            pnl?: string | null;
+            /** Released */
+            released?: string | null;
+            /** Risk */
+            risk: string;
+            side: components["schemas"]["Side"];
+            /** Symbol */
+            symbol: string;
+            /** Trade Id */
+            trade_id: string;
+        };
         /** LevelOut */
         LevelOut: {
             /** Distance Atr */
@@ -1003,6 +1033,18 @@ export interface components {
             quote_status: components["schemas"]["SourceStatus"];
             /** Symbol */
             symbol: string;
+        };
+        /**
+         * LossLock
+         * @description Đã chạm mức lỗ của ngày hoặc tuần: không có lệnh mới, không mở lại được trước ``until``.
+         */
+        LossLock: {
+            by: components["schemas"]["Cap"];
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
         };
         /** MarkOut */
         MarkOut: {
@@ -1192,6 +1234,30 @@ export interface components {
         PasswordIn: {
             /** Password */
             password: string;
+        };
+        /**
+         * Period
+         * @description Ngày hoặc tuần hiện tại. Ngày bắt đầu 00:00 UTC, tuần bắt đầu thứ Hai (DEC-58).
+         */
+        Period: {
+            /** Base */
+            base: string;
+            /** Left */
+            left: string;
+            /** Limit */
+            limit: string;
+            /** Pnl */
+            pnl: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
         };
         /**
          * PositioningFeatures
@@ -1428,6 +1494,32 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** RiskBudget */
+        RiskBudget: {
+            /** Allowed */
+            allowed: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Capital */
+            capital: string;
+            day: components["schemas"]["Period"];
+            /** Equity */
+            equity: string;
+            /** Held */
+            held: string;
+            limited_by: components["schemas"]["Cap"];
+            lock: components["schemas"]["LossLock"] | null;
+            /** Open Left */
+            open_left: string;
+            /** Per Trade */
+            per_trade: string;
+            /** Realized */
+            realized: string;
+            week: components["schemas"]["Period"];
+        };
         /**
          * RiskExample
          * @description Một lệnh **giả định** ở giá đóng nến H4 gần nhất, SL như chiến lược; không phải tín hiệu.
@@ -1478,7 +1570,7 @@ export interface components {
             max_risk_percent: string;
             /**
              * Policy Version
-             * @default risk-policy-2
+             * @default risk-policy-3
              */
             policy_version: string;
             /**
@@ -1507,6 +1599,7 @@ export interface components {
         };
         /** RiskView */
         RiskView: {
+            budget: components["schemas"]["RiskBudget"] | null;
             /**
              * Example Stop Atr
              * @default 2
@@ -1518,6 +1611,8 @@ export interface components {
             history: components["schemas"]["RiskProfile"][];
             limits: components["schemas"]["RiskLimits"];
             profile: components["schemas"]["RiskProfile"] | null;
+            /** Trades */
+            trades: components["schemas"]["LedgerTrade"][];
         };
         /**
          * RulesOut
@@ -1606,6 +1701,7 @@ export interface components {
             allows_new_orders: boolean;
             /** History */
             history: components["schemas"]["SafetyTransition"][];
+            loss_lock: components["schemas"]["LossLock"] | null;
             state: components["schemas"]["SafetyState"];
         };
         /** SaveRisk */

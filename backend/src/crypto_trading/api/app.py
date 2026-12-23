@@ -74,6 +74,7 @@ from crypto_trading.storage.notices import NoticeStore, Once
 from crypto_trading.storage.official import CalendarStore, NewsStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
+from crypto_trading.storage.risk_ledger import RiskLedger
 from crypto_trading.storage.risk_profile import RiskProfileStore
 from crypto_trading.storage.startup import StartupError
 
@@ -206,7 +207,8 @@ def create_app(
     telegram_setup: TelegramSetup = TelegramSetup.OFF,
 ) -> FastAPI:
     auth = AuthService(auth_config, repo, clock=clock, verify=verify)
-    safety = SafetySupervisor(repo, SAFETY_POLICY, clock=clock)
+    ledger = RiskLedger(repo, clock=clock)
+    safety = SafetySupervisor(repo, SAFETY_POLICY, clock=clock, loss_lock=ledger.loss_lock)
     modes = ModeManager(repo, clock=clock)
     gate = EntryGate(safety, CalendarStore(repo), NewsStore(repo), official, rules_feed,
                      live_feed.prices if live_feed is not None else None, candle_feed,
@@ -340,14 +342,14 @@ def create_app(
                       telegram=telegram_view())
 
     app.include_router(auth.router())
-    app.include_router(safety_api.router(repo, safety, auth, clock))
+    app.include_router(safety_api.router(repo, safety, ledger, auth, clock))
     app.include_router(blocks_api.router(block_log, clock))
     app.include_router(orchestrator_api.router(events, jobs, event_log, job_log, clock))
     app.include_router(analysis_api.router(job_log, NewsStore(repo), clock))
     app.include_router(market_view_api.router(job_log, clock))
     app.include_router(strategy_api.router(job_log, clock))
-    app.include_router(risk_api.router(repo, RiskProfileStore(repo), job_log, RulesStore(repo),
-                                       auth, clock))
+    app.include_router(risk_api.router(repo, RiskProfileStore(repo), ledger, job_log,
+                                       RulesStore(repo), auth, clock))
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,
                                          SpreadStore(repo), positioning, MetricStore(repo)))
     app.include_router(official_api.router(CalendarStore(repo), official, clock,

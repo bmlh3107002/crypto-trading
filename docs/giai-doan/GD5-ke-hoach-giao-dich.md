@@ -10,7 +10,7 @@
 | DEC-33 | Bắt đầu GĐ5 khi GĐ0–GĐ4 còn chờ chạy trên máy Windows (người dùng 2026-12-23: *"Làm GĐ5 song song"*). Gate GĐ5 chỉ đóng sau khi năm Gate trước đóng | Đã chốt |
 | DEC-34 | Đòn bẩy người dùng đặt (mặc định x30) là **mức trần**. SL rộng thì bot **tự hạ đòn bẩy của riêng lệnh đó** cho đủ khoảng đệm, không bao giờ tăng (người dùng 2026-12-23). **Sửa DEC-04**, vốn quy định từ chối lệnh. Mức lỗ khi chạm SL không đổi vì khối lượng tính từ rủi ro, không từ đòn bẩy | Đã chốt |
 | DEC-35 | Khoảng cách tới giá thanh lý phải **≥ 1,5 lần** khoảng cách tới SL (người dùng 2026-12-23) | Đã chốt |
-| DEC-36 | Tổng rủi ro đang mở của **cả BTC và ETH cộng lại ≤ 2 % vốn** (người dùng 2026-12-23). Lý do: tương quan 24 giờ 0,84; 76 ngày BTC chạy mạnh nhất thì ETH đi cùng chiều cả 76 ngày | Đã chốt, làm ở bước 5 |
+| DEC-36 | Tổng rủi ro đang mở của **cả BTC và ETH cộng lại ≤ 2 % vốn** (người dùng 2026-12-23). Lý do: tương quan 24 giờ 0,84; 76 ngày BTC chạy mạnh nhất thì ETH đi cùng chiều cả 76 ngày | Đã chốt, sổ rủi ro (LED-01) |
 | DEC-37 | Tài khoản dùng chế độ vị thế **một chiều**: mỗi cặp chỉ mua hoặc chỉ bán (người dùng 2026-12-23) | Đã chốt |
 | DEC-38 | Chi phí dùng để tính khối lượng, trên giá trị lệnh (người dùng 2026-12-23): phí **0,05 %** mỗi chiều (biểu phí tài khoản thường), trượt giá lúc vào **0,02 %**, trượt giá khi chạm SL **0,10 %** (cả hai là giả định), funding dự phòng ~~0,03 %~~ **0,10 %** (DEC-43). Nằm trong code, **không sửa được trên giao diện**: hạ một con số là lệnh lớn lên. Hiệu chỉnh khi có lệnh Testnet (GĐ9) | Đã chốt |
 | DEC-39 | Trần đòn bẩy trên giao diện: từ x1 tới **x30**. DEC-04 cho người dùng chỉnh nhưng không nói có được quá x30 không; mọi số đo tới nay chỉ tới x30 nên mặc định chặn ở đó | Mặc định an toàn; người dùng muốn cao hơn thì xét lại |
@@ -19,7 +19,12 @@
 | DEC-42 | Một lệnh một lúc cho cả hai cặp; cùng lúc thì chọn ETH | Đã chốt, làm ở bước 6 |
 | DEC-43 | Funding dự phòng **0,10 %** thay cho 0,03 % của DEC-38, vì lệnh thường giữ 2 ngày, có khi 2 tuần. Áp dụng chung vì hiện chỉ có một chiến lược | Đã chốt (`risk-policy-2`) |
 | DEC-44 | Năm điều kiện đạt ở GĐ6, viết trước khi xem lời lỗ. Không đạt thì bỏ v1, không chỉnh số chạy lại | Đã chốt |
+| DEC-58 | Ngày mới bắt đầu 7 giờ sáng VN (00:00 UTC), tuần mới 7 giờ sáng thứ Hai | Đã chốt |
+| DEC-59 | Gần chạm mức lỗ ngày / tuần thì thu nhỏ lệnh theo phần còn lại; nhỏ hơn mức tối thiểu của sàn thì bỏ lệnh | Đã chốt |
+| DEC-60 | Các mức tính trên vốn hiện tại (vốn đã nhập + lãi lỗ đã chốt); mức ngày / tuần trên vốn đầu kỳ. Kỳ đã có lệnh thì nâng vốn không nới mức của kỳ đó | Đã chốt |
+| DEC-61 | Chạm mức thì `PAUSED`, không mở lại được tới hết kỳ; hết kỳ vẫn phải bấm tay. Lệnh giữ chỗ không tự hết hạn | Mặc định an toàn, theo DEC-05 |
 
+DEC-58..60: người dùng duyệt 2026-12-23 (*"Làm theo khuyên"*), chi tiết ở [`../thiet-ke/17-so-rui-ro.md`](../thiet-ke/17-so-rui-ro.md) (`risk-policy-3`).
 DEC-40..44: người dùng duyệt 2026-12-23 (*"Duyệt, làm bước 4"*), chi tiết ở [`../thiet-ke/12-chien-luoc-v1.md`](../thiet-ke/12-chien-luoc-v1.md).
 
 ## Việc
@@ -34,8 +39,8 @@ DEC-40..44: người dùng duyệt 2026-12-23 (*"Duyệt, làm bước 4"*), chi
 | RPF-03 | Tính thử một lệnh tự nhập trên trang Rủi ro: giá thanh lý, giá hòa vốn, lãi, lỗ, khối lượng. Chỉ để xem | `[x]` | `risk/calculator.py`, `POST /api/risk/calc`, `components/risk/TradeCalculator.tsx` |
 | STR-01 | Văn bản chiến lược v1, người dùng duyệt | `[x]` | `docs/thiet-ke/12-chien-luoc-v1.md`, duyệt 2026-12-23. Mọi ngưỡng viết ra **trước** khi backtest ở GĐ6 |
 | STR-02 | Contract đề xuất lệnh, sinh từ chiến lược, chống trùng | `[x]` | `contracts/strategy.py`, `strategy/breakout.py` (job `STRATEGY`), `api/strategy.py`, thẻ `StrategyCard.tsx` ở Tổng quan |
-| LED-01 | Sổ rủi ro: giữ chỗ, trả lại, tổng ≤ 2 % (DEC-36), khôi phục sau khi máy sập | `[ ]` | |
-| LED-02 | Dừng khi lỗ ngày 5 %, tuần 10 % (DEC-05) | `[ ]` | |
+| LED-01 | Sổ rủi ro: giữ chỗ, trả lại, tổng ≤ 2 % (DEC-36), khôi phục sau khi máy sập | `[x]` | `risk/budget.py`, `storage/risk_ledger.py`, `contracts/risk_ledger.py`, bảng chỉ-thêm `risk_ledger` (migration 0014), thẻ Sổ rủi ro trên trang Rủi ro. Người gọi: bước 6 và GĐ8 |
+| LED-02 | Dừng khi lỗ ngày 5 %, tuần 10 % (DEC-05) | `[x]` | như trên; Safety từ chối mở lại (`safety/supervisor.py`), nút Mở lại bị khóa kèm giờ mở được |
 | RSK-04 | Cổng duyệt: Safety, cổng chặn, nhận định còn hạn, khối lượng, sổ rủi ro; lưu nguyên nhận định cùng quyết định | `[ ]` | |
 
 ## Case
@@ -73,6 +78,20 @@ DEC-40..44: người dùng duyệt 2026-12-23 (*"Duyệt, làm bước 4"*), chi
 | 5-C29 | Tính thử: giá thanh lý tới trước SL | Báo đỏ, không hiện "lỗ khi chạm SL" vì SL không bao giờ khớp | `[x]` như trên, `TradeCalculator.test.tsx` |
 | 5-C30 | Tính thử: SL/TP sai phía, lệnh nhỏ hoặc lớn quá mức sàn, đòn bẩy quá mức sàn | Không hiện số nào, nói lý do và số cần có | `[x]` như trên |
 | 5-C31 | Tính thử: số viết sai, đổi một ô khi đang tính, mất kết nối | Không tính; kết quả cũ biến mất ngay, không hiện nhầm | `[x]` như trên |
+| 5-C32 | Thua, thắng nhiều lệnh | Vốn hiện tại và mức mỗi lệnh đổi theo, đúng số tính tay | `[x]` `tests/test_risk_ledger.py` |
+| 5-C33 | Còn ít chỗ trước mức lỗ ngày / tuần | Lệnh tới chỉ được lỗ phần còn lại, thừa một phần trăm triệu USDT cũng từ chối | `[x]` như trên |
+| 5-C34 | Nhiều lệnh mở, hai cặp, hai nơi xin chỗ cùng lúc | Tổng ≤ 2 % vốn; lệnh đang mở tính như đã thua | `[x]` như trên |
+| 5-C35 | Lỗ chạm đúng mức ngày / tuần, hoặc máy sập đúng lúc đó | Ghi lỗ và `PAUSED` cùng một lần, hoặc không ghi gì | `[x]` như trên |
+| 5-C36 | Bấm Mở lại khi chưa hết kỳ, kể cả có mật khẩu | Từ chối, ghi nhật ký, nói mở được từ lúc nào; hết kỳ vẫn chờ bấm tay | `[x]` như trên, `OverviewPage.test.tsx` |
+| 5-C37 | Chạm mức rồi lệnh khác đóng lãi | Vẫn khóa tới hết kỳ | `[x]` như trên |
+| 5-C38 | Đóng lệnh sát 7 giờ sáng, tuần vắt qua năm | Vào đúng ngày, đúng tuần | `[x]` như trên |
+| 5-C39 | Đổi vốn giữa ngày, giữa tuần | Nâng thì không nới, không mở khóa; hạ thì siết ngay; chưa có lệnh thì sửa thoải mái | `[x]` như trên |
+| 5-C40 | Máy sập khi đang giữ chỗ; gọi lại cùng một việc | Chỗ vẫn giữ, không giữ hai lần | `[x]` như trên |
+| 5-C41 | Đóng lệnh lạ, đóng hai lần khác số, gửi lại lệnh đã xong | Từ chối, không ghi | `[x]` như trên |
+| 5-C42 | Giá nhảy qua SL, lỗ hơn dự tính | Ghi đủ, khóa nếu chạm mức, trang ghi "lỗ hơn mức dự tính" | `[x]` như trên, `LedgerCard.test.tsx` |
+| 5-C43 | Hết vốn | Mọi mức bằng 0, không lệnh nào | `[x]` như trên |
+| 5-C44 | Đồng hồ máy lùi | Không quên khoản lỗ vừa ghi | `[x]` như trên |
+| 5-C45 | Chưa có hồ sơ; số tiền âm, bằng 0, NaN, số thực | Từ chối hoặc ném lỗi, không ghi | `[x]` như trên |
 
 Case của các bước sau thêm khi làm tới.
 
@@ -84,6 +103,14 @@ Case của các bước sau thêm khi làm tới.
 4. Gate GĐ0–GĐ4 đã đóng; người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-23 — Bước 5: sổ rủi ro
+
+- **Phạm vi:** sổ, mức còn được lỗ, khóa theo ngày / tuần, thẻ trên trang Rủi ro. Bot chưa duyệt lệnh nào nên sổ trống tới bước 6 và GĐ8.
+- **Tham khảo** `risk/ledger.py` của bot vàng (`72b7dd2`): lấy ý giữ chỗ / trả chỗ; không chép code vì bên đó giữ trong bộ nhớ, dùng số thực, không có lỗ ngày / tuần.
+- **Ví dụ trên trang Rủi ro** nay tính trên vốn hiện tại thay cho vốn đã nhập.
+- **Đối chiếu:** chương trình viết riêng, đọc thẳng DB và tính bằng phân số, chạy 56 lượt ngẫu nhiên khoảng 14.500 bước (lãi, lỗ, đổi vốn, đồng hồ lùi). Số khớp hết; riêng khi hồ sơ được lưu lúc đồng hồ lùi thì sổ chặt bằng hoặc hơn, đúng ý muốn.
+- **Kiểm:** 41 test backend (126 lượt, chạy trên cả SQLite và TimescaleDB thật), 8 test giao diện. Đột biến 60/60 (lần đầu lọt 4, đã thêm test). Xem trên bản chạy thử ở khổ máy tính và 375×812: số khớp tính tay, chạm mức thì nút Mở lại bị khóa kèm giờ mở được.
 
 ### 2026-12-23 — RPF-03: tính thử một lệnh
 

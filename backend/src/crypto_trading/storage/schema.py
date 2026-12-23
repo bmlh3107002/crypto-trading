@@ -69,6 +69,7 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "risk_profiles",
     "notices",
     "notice_log",
+    "risk_ledger",
 )
 
 
@@ -391,6 +392,39 @@ risk_profiles = Table(
     CheckConstraint("version >= 1 AND paper_capital > 0 AND risk_percent > 0 AND max_leverage >= 1",
                     name="ck_risk_profiles_values"),
 )
+
+# --- Sổ rủi ro (LED-01) --------------------------------------------------------------------------
+# Mỗi lệnh một dòng giữ chỗ và **một** dòng trả chỗ. ``mode`` chỉ nhận ``PAPER``: vốn giả lập và số
+# dư của sàn không được trộn vào một sổ; GĐ9 mở thêm bằng migration.
+risk_ledger = Table(
+    "risk_ledger",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    Column("mode", String(16), nullable=False),
+    Column("trade_id", String(40), nullable=False),
+    Column("kind", String(16), nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("symbol", String(20), nullable=False),
+    Column("side", String(8), nullable=False),
+    Column("risk", Numeric(20, 8), nullable=False),
+    Column("pnl", Numeric(20, 8)),
+    Column("day_stop", Boolean, nullable=False),
+    Column("week_stop", Boolean, nullable=False),
+    Column("profile_version", Integer),
+    Column("reason", String(64)),
+    CheckConstraint("mode = 'PAPER'", name="ck_risk_ledger_mode"),
+    CheckConstraint("kind IN ('RESERVE', 'RELEASE', 'CLOSE')", name="ck_risk_ledger_kind"),
+    CheckConstraint("side IN ('LONG', 'SHORT')", name="ck_risk_ledger_side"),
+    CheckConstraint("risk > 0", name="ck_risk_ledger_risk"),
+    CheckConstraint("(kind = 'CLOSE') = (pnl IS NOT NULL)", name="ck_risk_ledger_pnl"),
+    CheckConstraint("(kind = 'RESERVE') = (profile_version IS NOT NULL)",
+                    name="ck_risk_ledger_profile"),
+    CheckConstraint("(kind = 'RELEASE') = (reason IS NOT NULL)", name="ck_risk_ledger_reason"),
+)
+Index("uq_risk_ledger_start", risk_ledger.c.mode, risk_ledger.c.trade_id, unique=True,
+      postgresql_where=text("kind = 'RESERVE'"), sqlite_where=text("kind = 'RESERVE'"))
+Index("uq_risk_ledger_end", risk_ledger.c.mode, risk_ledger.c.trade_id, unique=True,
+      postgresql_where=text("kind <> 'RESERVE'"), sqlite_where=text("kind <> 'RESERVE'"))
 
 # --- Tin gửi Telegram (NTF-01) -------------------------------------------------------------------
 # ``notices``: một dòng = một sự việc, ``notice_id`` tất định nên không có hai tin cho một sự việc.

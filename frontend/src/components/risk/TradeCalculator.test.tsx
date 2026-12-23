@@ -8,11 +8,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 const view: RiskView = {
   profile: null,
+  budget: null,
+  trades: [],
   history: [],
   example_stop_atr: 2,
   examples: [],
   limits: {
-    policy_version: "risk-policy-2",
+    policy_version: "risk-policy-3",
     max_leverage: 30,
     max_risk_percent: "2",
     max_open_risk_percent: "2",

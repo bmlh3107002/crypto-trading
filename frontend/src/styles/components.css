@@ -812,6 +812,7 @@
 }
 
 /* Giá sống (ING-07) */
+.banner + .control-actions,
 .banner + .live-strip {
   margin-top: 12px;
 }
@@ -853,6 +854,10 @@
   font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.live-strip dd small {
+  color: var(--text-muted);
+  font-weight: 400;
 }
 .live-strip .live-old {
   color: var(--text-muted);

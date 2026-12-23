@@ -16,9 +16,11 @@ from crypto_trading.api import risk as risk_api
 from crypto_trading.api.app import create_app
 from crypto_trading.common.enums import BinanceEnv, Side
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
+from crypto_trading.contracts.risk_ledger import LedgerEvent
 from crypto_trading.contracts.risk_profile import RiskProfile, RiskSettings
 from crypto_trading.contracts.strategy import StrategyResult
 from crypto_trading.risk import policy
+from crypto_trading.risk.budget import budget
 from crypto_trading.risk.sizing import Refusal
 from crypto_trading.storage.repository import StaleStateError
 from crypto_trading.storage.risk_profile import RiskProfileStore
@@ -33,6 +35,10 @@ GOOD = {"paper_capital": "1000", "risk_percent": "2", "max_leverage": 30}
 
 def settings(**over) -> RiskSettings:
     return RiskSettings(**GOOD | over)
+
+
+def profile(**over) -> RiskProfile:
+    return RiskProfile(**GOOD | over, version=1, at=T0, actor="user")
 
 
 # --- giới hạn -------------------------------------------------------------------------------------
@@ -161,7 +167,7 @@ def test_without_a_profile_nothing_is_made_up(client):  # 5-C15
     v = client.get("/api/risk").json()
     assert (v["profile"], v["history"], v["examples"]) == (None, [], [])
     assert v["limits"] == {
-        "policy_version": "risk-policy-2", "max_leverage": 30, "max_risk_percent": "2",
+        "policy_version": "risk-policy-3", "max_leverage": 30, "max_risk_percent": "2",
         "max_open_risk_percent": "2", "daily_loss_percent": "5", "weekly_loss_percent": "10",
         "liquidation_buffer": "1.5", "costs": {
             "taker_fee": "0.0005", "entry_slippage": "0.0002", "stop_slippage": "0.001",
@@ -270,7 +276,8 @@ H4_BAR = StrategyResult(
 
 def example(side=Side.LONG, *, rules=None, now=NOW, **over):
     rules = {"BTCUSDT": real_rules()} if rules is None else rules
-    return risk_api.example(settings(**over), "BTCUSDT", side, Jobs(BTCUSDT=H4_BAR),
+    p = profile(**over)
+    return risk_api.example(p, budget([p], [], now), "BTCUSDT", side, Jobs(BTCUSDT=H4_BAR),
                             Rules(**rules), now)
 
 
@@ -287,6 +294,17 @@ def test_example_by_hand():
     assert example(max_leverage=5).order.leverage == 5
 
 
+def test_example_uses_the_money_left_not_the_money_typed():
+    # Vốn nhập 1.000, đã lỗ 500 → được lỗ 10 → 0,018 BTC (10 ÷ 527,3922 = 0,01896).
+    row = dict(trade_id="0" * 40, at=T0, symbol="BTCUSDT", side="LONG", risk=D(20))
+    p = profile()
+    b = budget([p], [LedgerEvent(**row, kind="RESERVE", profile_version=1),
+                     LedgerEvent(**row, kind="CLOSE", pnl=D(-500))], NOW)
+    e = risk_api.example(p, b, "BTCUSDT", Side.LONG, Jobs(BTCUSDT=H4_BAR),
+                         Rules(BTCUSDT=real_rules()), NOW)
+    assert e.order.qty == D("0.018")
+
+
 def test_example_says_when_the_capital_is_too_small():  # 5-C18
     e = example(paper_capital="10")
     assert e.order is None and e.refused.reason is Refusal.BUDGET_TOO_SMALL
@@ -294,8 +312,9 @@ def test_example_says_when_the_capital_is_too_small():  # 5-C18
 
 
 def test_example_without_fresh_data_shows_no_numbers():  # 5-C19
-    none = risk_api.example(settings(), "BTCUSDT", Side.LONG, Jobs(), Rules(BTCUSDT=real_rules()),
-                            NOW)
+    p = profile()
+    none = risk_api.example(p, budget([p], [], NOW), "BTCUSDT", Side.LONG, Jobs(),
+                            Rules(BTCUSDT=real_rules()), NOW)
     old = example(now=NOW + timedelta(days=1))
     bare = example(rules={})
     assert (none.missing, old.missing, bare.missing) == ("NO_ANALYSIS", "NO_ANALYSIS", "NO_RULES")

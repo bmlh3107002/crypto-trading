@@ -17,7 +17,7 @@ import { Dialog } from "../components/ui/Dialog";
 import { Field } from "../components/ui/Field";
 import { ErrorState, LoadingState } from "../components/ui/StateView";
 import { usePolling } from "../hooks/usePolling";
-import { formatDateTime, formatNumber } from "../lib/format";
+import { formatDateTime, formatNumber, formatShort } from "../lib/format";
 import { CANDLE_TONE } from "../lib/tones";
 
 type ControlError =
@@ -149,7 +149,7 @@ export function OverviewPage({
           <StrategyCard />
           <CalendarCard />
           <NewsCard />
-          <ControlPanel state={s.safety} onChanged={refresh} />
+          <ControlPanel state={s.safety} lock={safety.data?.loss_lock ?? null} onChanged={refresh} />
           <BlockHistoryCard />
           <SafetyHistory view={safety.data} />
         </>
@@ -291,7 +291,15 @@ function BackupCard({ backup }: { backup: Backup }) {
   );
 }
 
-function ControlPanel({ state, onChanged }: { state: Status["safety"]; onChanged: () => void }) {
+function ControlPanel({
+  state,
+  lock,
+  onChanged,
+}: {
+  state: Status["safety"];
+  lock: SafetyView["loss_lock"];
+  onChanged: () => void;
+}) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ControlError | null>(null);
@@ -333,6 +341,13 @@ function ControlPanel({ state, onChanged }: { state: Status["safety"]; onChanged
           <span className="banner__body">{t(`control.error.${error}`)}</span>
         </div>
       )}
+      {lock && (
+        <div className="banner banner--error" role="status">
+          <span className="banner__body">
+            {t(`control.lossLock.${lock.by === "WEEK" ? "WEEK" : "DAY"}`, { at: formatShort(lock.until) })}
+          </span>
+        </div>
+      )}
       <div className="control-actions">
         <Button
           variant="danger"
@@ -351,7 +366,7 @@ function ControlPanel({ state, onChanged }: { state: Status["safety"]; onChanged
         </Button>
         <Button
           icon={<Play size={16} aria-hidden="true" />}
-          disabled={busy || state === "ACTIVE"}
+          disabled={busy || state === "ACTIVE" || lock !== null}
           onClick={resume}
         >
           {t("control.resume")}

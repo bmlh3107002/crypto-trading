@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, api, type ApiErrorKind, type RiskExample, type RiskProfile, type RiskView } from "../api/client";
+import { LedgerCard } from "../components/risk/LedgerCard";
 import { TradeCalculator } from "../components/risk/TradeCalculator";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -44,6 +45,7 @@ export function RiskPage() {
             </div>
           )}
           <ProfileForm view={d} refresh={refresh} />
+          {d.budget && <LedgerCard budget={d.budget} trades={d.trades} />}
           <TradeCalculator view={d} />
           {d.profile && <Examples view={d} profile={d.profile} />}
           <Limits limits={d.limits} />

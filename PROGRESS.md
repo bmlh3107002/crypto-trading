@@ -12,7 +12,7 @@
 - **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (DEC-19): code xong. Còn: Gate (`ct-replay`).
 - **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (DEC-28): code xong. Còn: Gate (≥ 3 ngày).
 - **GĐ4** — [`GD4-nhan-dinh.md`](docs/giai-doan/GD4-nhan-dinh.md) (DEC-30): code xong. **Không nêu hướng mua/bán** (DEC-31); thiếu kỹ thuật, trạng thái hoặc sự kiện → không có nhận định → không có lệnh mới (DEC-32). Còn: Gate (`ct-views`).
-- **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (DEC-33): xong bước 1–4, thêm tính thử lệnh trên trang Rủi ro (RPF-03). Chưa duyệt, chưa gửi lệnh nào. Còn bước 5–6 (sổ rủi ro, cổng duyệt).
+- **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (DEC-33): xong bước 1–5, thêm tính thử lệnh (RPF-03). Sổ rủi ro đã có ([`17-so-rui-ro.md`](docs/thiet-ke/17-so-rui-ro.md)) nhưng còn trống: chưa duyệt, chưa gửi lệnh nào. Còn bước 6 (cổng duyệt).
 - **GĐ6** — [`GD6-backtest.md`](docs/giai-doan/GD6-backtest.md) (mở sớm, DEC-45): `ct-backtest` xong; **chiến lược v1 KHÔNG ĐẠT** (538 lệnh, +0,069 R, khoảng −0,089…+0,228) → bỏ v1. [Kết quả](docs/thiet-ke/13-kiem-chien-luoc.md). Ý v2 thu funding hai chân cũng **KHÔNG ĐẠT** (3,9 %/năm, cần 8 %) → bỏ. [Kết quả](docs/thiet-ke/16-thu-funding-buoc-1.md) (DEC-51, 52). **Chưa có chiến lược nào dùng được.**
 - **GĐ8** — [`GD8-chay-gia-lap.md`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng cảnh báo Telegram, DEC-46..50, 54..57): **code xong** (NTF-01..09), đang chạy thật trên máy Mac từ 23/12; app chết thì container `ct-canh-app` (nhóm riêng) nhắn, nhắc lại mỗi 15 phút; máy mất điện thì healthchecks.io nhắn (người dùng tự dán `CT_HEARTBEAT_URL`). Mẫu tin khi bot đặt lệnh đã duyệt, code ở GĐ9. Còn: thử mạng máy Windows; chuyển máy thì tắt Telegram trên Mac trước ([`deploy/README.md`](deploy/README.md) mục 10). Báo vào lệnh đang tắt.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions 4 job, có TimescaleDB thật và dựng cả hệ thống — **kiểm sau mỗi push**.
@@ -25,7 +25,7 @@
 | Thị trường | Binance **Futures USDⓈ-M**, margin isolated (DEC-01) |
 | Cặp / khung | BTCUSDT + ETHUSDT (DEC-02), khung chính H1 (DEC-03) |
 | Đòn bẩy | Trần mặc định **x30**, chỉnh trên giao diện (DEC-04); SL rộng thì tự hạ đòn bẩy của lệnh (DEC-34) để giá thanh lý xa ≥ 1,5 lần khoảng SL (DEC-35); vị thế một chiều (DEC-37) |
-| Rủi ro | **2 %/lệnh · lỗ ngày 5 % · tuần 10 %**, luật cứng; tính cả phí + trượt giá + funding (DEC-05); **hai cặp cộng lại ≤ 2 %** (DEC-36); mức phí, trượt giá: DEC-38 |
+| Rủi ro | **2 %/lệnh · lỗ ngày 5 % · tuần 10 %**, luật cứng; tính cả phí + trượt giá + funding (DEC-05); **hai cặp cộng lại ≤ 2 %** (DEC-36); mức phí, trượt giá: DEC-38. Ngày mới 7 giờ sáng VN, gần chạm mức thì thu nhỏ lệnh, tính trên vốn hiện tại, chạm mức thì khóa hết kỳ (DEC-58..61) |
 | Chiến lược v1 | `breakout-1` (phá vỡ 20 nến H4): **đã kiểm, không đạt, bỏ** (DEC-40..45). Không chỉnh số chạy lại trên cùng dữ liệu |
 | Nơi chạy | Docker trên máy Windows, song song bot vàng: project `crypto-trading`, container `ct-*`, cổng `127.0.0.1:8090` (DEC-06) |
 | Người dùng | Một người; **không Keycloak**, đăng nhập **một mật khẩu** (băm trong `.env`) + Tailscale (DEC-07) |
@@ -42,4 +42,4 @@
 
 `backend/` và `binance_gateway/`: `uv sync && uv run pytest -q && uv run ruff check .` · `frontend/`: `npm install && npm run check && npm run build`. Test trên TimescaleDB thật (bắt buộc trước push nếu sửa DB): `docs/ghi-chu-ky-thuat.md` mục "Test DB".
 
-Kết quả lần cuối (2026-12-23): backend 2485 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 108 passed, frontend 236 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-23): backend 2617 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 108 passed, frontend 244 passed + build đạt, ruff sạch.

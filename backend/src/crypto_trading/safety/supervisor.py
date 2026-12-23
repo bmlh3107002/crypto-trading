@@ -11,6 +11,7 @@ Nguồn: gold_trading@72b7dd2 ``safety/supervisor.py``. Khác bot vàng:
   hành phê duyệt"; lần bị từ chối được ghi audit.
 
 Quy tắc:
+- ``resume`` khi đã chạm mức lỗ ngày / tuần: từ chối tới hết kỳ (``loss_lock``, LED-02).
 - ``pause`` từ HALTED: không làm gì (không hạ mức nghiêm trọng).
 - ``halt``, ``pause``, ``resume`` khi đã ở trạng thái đích: không ghi gì (idempotent).
 - Safety không tạo tín hiệu giao dịch; thao tác bảo vệ (hủy lệnh chờ, đóng vị thế) luôn được phép.
@@ -19,11 +20,13 @@ Quy tắc:
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 
 from crypto_trading.common.enums import AuditOutcome, SafetyState
 from crypto_trading.common.ids import new_id
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.contracts.records import AuditEntry, SafetyTransition
+from crypto_trading.contracts.risk_ledger import LossLock
 from crypto_trading.storage.repository import INITIAL_SAFETY, SqlRepository
 
 
@@ -31,13 +34,19 @@ class SafetyTransitionError(RuntimeError):
     """Chuyển trạng thái bị từ chối theo chính sách (vd. thoát HALTED chưa nhập lại mật khẩu)."""
 
 
+class LossLockedError(SafetyTransitionError):
+    """Đã chạm mức lỗ ngày / tuần: chưa hết kỳ thì không mở lại được, kể cả có mật khẩu (DEC-61)."""
+
+
 class SafetySupervisor:
-    def __init__(self, repo: SqlRepository, policy_version: str, *, clock: Clock = utcnow) -> None:
+    def __init__(self, repo: SqlRepository, policy_version: str, *, clock: Clock = utcnow,
+                 loss_lock: Callable[[], LossLock | None] = lambda: None) -> None:
         if not policy_version:
             raise ValueError("policy_version là bắt buộc")
         self._repo = repo
         self._policy_version = policy_version
         self._clock = clock
+        self._loss_lock = loss_lock
         self._lock = threading.Lock()
 
     # --- đọc ----------------------------------------------------------------------------------
@@ -91,6 +100,10 @@ class SafetySupervisor:
             if self._current(last) is SafetyState.HALTED and reauthenticated is not True:
                 self._audit_rejected(actor, "safety.resume", "HALTED_REQUIRES_REAUTH")
                 raise SafetyTransitionError("Thoát HALTED cần nhập lại mật khẩu")
+            # Đọc sổ lỗi → lỗi ném ra, không mở.
+            if self._current(last) is not SafetyState.ACTIVE and (lock := self._loss_lock()):
+                self._audit_rejected(actor, "safety.resume", f"LOSS_LOCK_{lock.by}")
+                raise LossLockedError(f"Đã chạm mức lỗ tối đa, mở lại được từ {lock.until}")
             return self._transition(last, SafetyState.ACTIVE, reason_code, trigger_source, actor)
 
     # --- nội bộ -------------------------------------------------------------------------------

@@ -8,7 +8,8 @@ from decimal import Decimal
 
 from crypto_trading.risk.sizing import Costs
 
-VERSION = "risk-policy-2"
+#: 3 (2026-12-23): mốc ngày / tuần, thu nhỏ lệnh gần mức lỗ, tính trên vốn hiện tại (DEC-58..61).
+VERSION = "risk-policy-3"
 
 #: DEC-38, DEC-43 (người dùng duyệt 2026-12-23). Trượt giá là giả định, hiệu chỉnh khi có lệnh
 #: Testnet (GĐ9). Funding 0,10 %: lệnh của chiến lược v1 giữ nhiều ngày, đo 2 năm trả nhiều nhất

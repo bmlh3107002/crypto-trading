@@ -7,6 +7,7 @@ pause/halt/resume, audit ACCEPTED / NOOP / REJECTED). Bỏ tài khoản (một n
   động (người dùng không gõ tự do → không có chỗ chèn chữ lạ vào sự kiện).
 - **HALT không cần nhập lại mật khẩu** (dừng phải nhanh). Mở lại từ HALTED cần vừa gọi
   ``/api/auth/reauth`` (dùng một lần, 5 phút). Hủy lệnh chờ / đóng vị thế khi HALT: GĐ9.
+- Đã chạm mức lỗ ngày / tuần thì chưa hết kỳ không mở lại được (LED-02).
 - Mọi lệnh ghi audit (actor ``user``); xung đột ghi đồng thời → 409, không ghi đè.
 """
 
@@ -20,8 +21,14 @@ from pydantic import BaseModel, ConfigDict
 from crypto_trading.common.enums import AuditOutcome, SafetyState
 from crypto_trading.common.time import Clock
 from crypto_trading.contracts.records import AuditEntry, SafetyTransition
-from crypto_trading.safety.supervisor import SafetySupervisor, SafetyTransitionError
+from crypto_trading.contracts.risk_ledger import LossLock
+from crypto_trading.safety.supervisor import (
+    LossLockedError,
+    SafetySupervisor,
+    SafetyTransitionError,
+)
 from crypto_trading.storage.repository import SqlRepository, StaleStateError
+from crypto_trading.storage.risk_ledger import RiskLedger
 
 REASONS = {"HALT": "KILL_SWITCH", "PAUSE": "USER_PAUSE", "RESUME": "USER_RESUME"}
 
@@ -34,14 +41,18 @@ class SafetyCommand(BaseModel):
 class SafetyView(BaseModel):
     state: SafetyState
     allows_new_orders: bool
+    #: Đã chạm mức lỗ ngày / tuần: chưa tới ``until`` thì không mở lại được.
+    loss_lock: LossLock | None
     history: list[SafetyTransition]
 
 
-def router(repo: SqlRepository, safety: SafetySupervisor, auth, clock: Clock) -> APIRouter:
+def router(repo: SqlRepository, safety: SafetySupervisor, ledger: RiskLedger, auth,
+           clock: Clock) -> APIRouter:
     r = APIRouter(prefix="/api/safety", tags=["safety"])
 
     def view() -> SafetyView:
         return SafetyView(state=safety.state, allows_new_orders=safety.allows_new_orders(),
+                          loss_lock=ledger.loss_lock(),
                           history=repo.safety_history(limit=50))
 
     def audit(action: str, outcome: AuditOutcome, payload: dict) -> None:
@@ -69,6 +80,8 @@ def router(repo: SqlRepository, safety: SafetySupervisor, auth, clock: Clock) ->
                 # Chỉ tiêu thụ lần nhập lại mật khẩu khi thật sự cần (đang HALTED).
                 reauth = safety.state is SafetyState.HALTED and auth.require_reauth(request)
                 event = safety.resume(reason, reauthenticated=reauth, **kw)
+        except LossLockedError as e:  # đã ghi audit; màn hình cũ → 409 để tải lại, thấy lý do
+            raise HTTPException(409, str(e)) from None
         except SafetyTransitionError as e:
             # Supervisor đã ghi audit REJECTED (HALTED_REQUIRES_REAUTH).
             raise HTTPException(403, str(e)) from None

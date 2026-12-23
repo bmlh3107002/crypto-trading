@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SafetyView, Status } from "../api/client";
+import { formatShort } from "../lib/format";
 import { OverviewPage } from "./OverviewPage";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -49,11 +50,15 @@ function polled<T>(data: T | null, extra: Partial<{ loading: boolean; stale: boo
   };
 }
 
-const view: SafetyView = { state: "PAUSED", allows_new_orders: false, history: [] };
+const view: SafetyView = { state: "PAUSED", allows_new_orders: false, loss_lock: null, history: [] };
 
-function renderPage(s: Status | null, opts: Partial<{ loading: boolean; stale: boolean }> = {}) {
+function renderPage(
+  s: Status | null,
+  opts: Partial<{ loading: boolean; stale: boolean }> = {},
+  lock: SafetyView["loss_lock"] = null,
+) {
   const refresh = vi.fn();
-  render(<OverviewPage status={polled(s, opts)} safety={polled(view)} refresh={refresh} />);
+  render(<OverviewPage status={polled(s, opts)} safety={polled({ ...view, loss_lock: lock })} refresh={refresh} />);
   return refresh;
 }
 
@@ -354,4 +359,24 @@ it("băng lý do chặn lệnh nối với trạng thái; một cặp bị chặ
   );
   expect(screen.getByTestId("entry-blocks")).toHaveTextContent("BTCUSDT: cặp sắp bị sàn gỡ");
   expect(screen.getByText("Cặp được mở: ETHUSDT")).toBeInTheDocument();
+});
+
+describe("khóa vì chạm mức lỗ (LED-02)", () => {
+  const until = "2026-12-24T00:00:00Z";
+
+  it.each([
+    ["DAY", /mức tối đa trong ngày/],
+    ["WEEK", /mức tối đa trong tuần/],
+  ] as const)("chạm mức %s: tắt nút Mở lại, nói mở được từ lúc nào", (by, text) => {
+    renderPage(status(), {}, { by, until });
+    expect(screen.getByRole("button", { name: "Mở lại" })).toBeDisabled();
+    expect(screen.getByText(text)).toHaveTextContent(formatShort(until));
+    expect(screen.getByRole("button", { name: /HALT/ })).toBeEnabled();
+  });
+
+  it("không khóa thì mở lại được, không có thông báo", () => {
+    renderPage(status());
+    expect(screen.getByRole("button", { name: "Mở lại" })).toBeEnabled();
+    expect(screen.queryByText(/mức tối đa trong/)).toBeNull();
+  });
 });

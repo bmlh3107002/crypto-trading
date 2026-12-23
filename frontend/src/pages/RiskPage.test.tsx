@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RiskExample, RiskProfile, RiskView } from "../api/client";
 import { parseAmount } from "../lib/format";
+import { budget } from "../test/riskBudget";
 import { RiskPage } from "./RiskPage";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -40,6 +41,8 @@ function view(p: RiskProfile | null, over: Partial<RiskView> = {}): RiskView {
   return {
     profile: p,
     history: p ? [p] : [],
+    budget: p ? budget() : null,
+    trades: [],
     example_stop_atr: 2,
     examples: p ? [order] : [],
     limits: {
