@@ -66,6 +66,12 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 
 ## Nhật ký
 
+### 2026-12-23 — Chuyển Telegram sang máy Windows
+
+- Máy Mac: khóa hai dòng Telegram trong `.env` và tạo lại container, nên container cũ không còn giữ token. Cả nhóm trên Mac đang tắt, dữ liệu còn nguyên.
+- Máy Windows: người dùng điền token, chat ID và **nhận được tin thử**, tức máy này ra được `api.telegram.org`. Người dùng vướng một lần vì app báo chưa điền chat ID dù đã sửa `.env`.
+- **Chưa kiểm trên Windows:** phần canh app (`ct-watchdog --check`), healthchecks.io. Địa chỉ healthchecks.io vẫn còn trong `.env` trên Mac: bật lại app ở đó thì hai máy dùng chung một địa chỉ.
+
 ### 2026-12-23 — NTF-08, NTF-09: mẫu tin mới, nhắc 15 phút, dịch vụ bên ngoài
 
 - Lý do: người dùng muốn tin dễ đọc, có biểu tượng, không chữ kỹ thuật; app chết thì nhắc 15 phút một lần; máy mất điện cũng phải biết. Người dùng xem và duyệt cả bộ mẫu trước.

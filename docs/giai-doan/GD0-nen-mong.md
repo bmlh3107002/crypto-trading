@@ -304,4 +304,4 @@ Kế hoạch chi tiết + checklist: `docs/ke-hoach/GD0-ke-hoach.md` (viết khi
 - **Vì sao lọt:** test chỉ soát chữ trong script; lần thử bằng PowerShell 7 hôm 17/12 không có bước mật khẩu. Nay test lấy đúng biểu thức trong script đối chiếu với chuỗi băm thật.
 - **Sửa thêm:** `ct-hash-password --stdin` bỏ BOM ở đầu. PowerShell 5.1 có thể chèn BOM; để lọt thì băm vẫn "thành công" nhưng không bao giờ đăng nhập được.
 - **Đã thử:** chạy cả script trong container PowerShell 7 với lệnh `docker` giả: bản cũ ra đúng lỗi của người dùng, bản mới chạy tới "XONG", `.env` đúng. Trả lại từng lỗi cũ thì test đỏ.
-- **Giới hạn:** vẫn chưa thử trên Windows PowerShell 5.1 thật; chờ người dùng cài lại.
+- **Người dùng cài lại cùng tối 23/12: được**, trên máy Windows thật. Các mục khác của Gate (`deploy/README.md` mục 9) chưa có kết quả.
