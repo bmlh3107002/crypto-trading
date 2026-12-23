@@ -18,6 +18,7 @@
 | BTE-03 | Thống kê, vốn, năm điều kiện | `[x]` | `backtest/stats.py` |
 | BTE-04 | Lệnh `ct-backtest`, chạy chính thức một lần | `[x]` | `backtest/run.py`; kết quả ở `docs/ket-qua/breakout-1/` |
 | BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[ ]` | |
+| BTE-06 | Ý tưởng v2, người dùng chọn | `[~]` | Bản nháp [`../thiet-ke/15-y-tuong-v2.md`](../thiet-ke/15-y-tuong-v2.md), chờ chọn |
 
 ## Case
 
@@ -43,6 +44,13 @@ Tất cả ở `tests/test_backtest.py`.
 | 6-C16 | Từng điều kiện đạt hỏng một mình | Cả bài kiểm không đạt | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Bản nháp ba ý tưởng v2, chờ người dùng chọn
+
+- **Chưa có code, chưa tính lời lỗ.** Chỉ đếm số lần xảy ra, chi phí, dung lượng, và đọc nghiên cứu bên ngoài. Không tải file dữ liệu nào.
+- **Giữ khung BTC + ETH, chỉ Futures thì không ý nào đáng thử.** Mở thêm giao ngay và nhiều đồng thì khuyên thu funding hai chân, bắt đầu bằng một phép tính loại nhanh trên 23 MB.
+- **Đo lại funding hai năm qua** (2.127 kỳ mỗi cặp, tới 30/11/2026): không kỳ nào vượt 0,01 %, nên thu funding chỉ trên BTC và ETH sẽ không có lệnh nào.
+- **Đề xuất cho lần thử thứ hai:** mức tin cậy 99 %, tối đa năm lần thử trên dữ liệu này. Chưa chốt.
 
 ### 2026-12-23 — Chạy chính thức: chiến lược v1 KHÔNG ĐẠT
 
