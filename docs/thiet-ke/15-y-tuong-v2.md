@@ -1,6 +1,6 @@
 # Ý tưởng cho chiến lược v2
 
-> Bản nháp 2026-12-23, **chờ người dùng chọn**. Chưa có luật nào được duyệt, chưa viết code, **chưa chạy thử lời lỗ** của ý tưởng nào. Các số dưới đây chỉ là số lần xảy ra, chi phí, dung lượng và số của người khác công bố.
+> Người dùng chọn **bước 1 của ý A** ngày 2026-12-23 (DEC-51); luật ở [`16-thu-funding-buoc-1.md`](16-thu-funding-buoc-1.md). Lúc viết trang này chưa có luật nào được duyệt, chưa viết code, **chưa chạy thử lời lỗ** của ý tưởng nào. Các số dưới đây chỉ là số lần xảy ra, chi phí, dung lượng và số của người khác công bố.
 > V1 và lý do bỏ: [`13-kiem-chien-luoc.md`](13-kiem-chien-luoc.md).
 
 ## Kết luận trước
@@ -19,7 +19,7 @@
 | Dữ liệu cần thêm | 23 MB (bước 1); tối đa khoảng 1,4 GB (bước 2) | khoảng 0,7 GB | khoảng 32 MB |
 | Dữ liệu chưa ai trong dự án xem | Gần hết | Gần hết | OI trước 12/2024 |
 | Kiểm xong có kết luận được không | Được | Gần như không | Chỉ khi lợi thế lớn |
-| Quyết định phải đổi | DEC-01, 02, 09, cách tính rủi ro | DEC-02, 36, 42 | Không |
+| Quyết định phải đổi | DEC-01, 02, 09, 25, cách tính rủi ro | DEC-02, 36, 42 | Không |
 
 ## A. Thu funding bằng hai chân
 
@@ -37,7 +37,7 @@ Chỗ có thể còn là **đồng nhỏ lúc đang nóng**: ít chỗ cho vốn
 
 **Luật sơ bộ**
 
-- Chỉ xét đồng có cả giao ngay và hợp đồng vĩnh cửu USDT (475 đồng từng có cả hai).
+- Chỉ xét đồng có cả giao ngay và hợp đồng vĩnh cửu USDT (482 đồng từng có cả hai).
 - Mở khi funding trung bình 3 ngày từ **0,03 %** mỗi 8 giờ. Đóng khi xuống dưới **0,01 %**.
 - Chân bán đòn bẩy tối đa x2. Tối đa 5 đồng một lúc, vốn chia đều.
 
@@ -66,7 +66,7 @@ Phí giao ngay 0,10 % lấy từ nguồn thứ cấp, phải kiểm lại trên 
 
 **Cái gì chứng tỏ nó sai.** Bước 1: tổng funding thu được trừ phí, chia cho toàn bộ vốn kể cả lúc nằm chờ, thấp hơn mức người dùng đặt trước (đề xuất **8 %/năm**), hoặc không dương ở riêng 2025 – 11/2026. Bước 1 chưa tính chênh giá giữa hai chân, nên chỉ dùng để **loại**, không dùng để kết luận là đạt.
 
-**Phải đổi:** DEC-01 (thêm Spot), DEC-02 (nhiều đồng), DEC-09 (khóa API thêm quyền giao dịch Spot; vẫn không quyền rút). Luật 2 % mỗi lệnh theo SL không áp dụng được cho hai chân, phải viết luật rủi ro riêng.
+**Phải đổi:** DEC-01 (thêm Spot), DEC-02 (nhiều đồng), DEC-09 (khóa API thêm quyền giao dịch Spot; vẫn không quyền rút), DEC-25 (cổng đang chặn mở lệnh khi funding từ 0,03 %). Luật 2 % mỗi lệnh theo SL không áp dụng được cho hai chân, phải viết luật rủi ro riêng.
 
 ## B. Mua đồng bị ghét, bán đồng được chuộng
 

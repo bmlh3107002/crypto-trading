@@ -8,6 +8,8 @@
 | --- | --- | --- |
 | DEC-44 | Năm điều kiện đạt (chốt ở GĐ5) | Đã chốt |
 | DEC-45 | Kiểm luật v1 trước khi làm sổ rủi ro và cổng duyệt. Lý do: luật hỏng thì biết sớm; phần kiểm dùng lại được cho chiến lược khác. Tải dữ liệu từ data.binance.vision về thư mục tạm, không vào repo (người dùng 2026-12-23: *"Cho tải và kiểm"*) | Đã chốt |
+| DEC-51 | Chọn ý A (thu funding hai chân), làm **bước 1** trước: phép tính loại nhanh trên funding của các đồng có cả Spot và Futures (người dùng 2026-12-23: *"Làm bước 1"*). DEC-01, 02, 09, 25 **chưa đổi** | Đã chốt |
+| DEC-52 | Luật và bốn điều kiện đạt của bước 1; mức tin cậy 99 %, tối đa năm lần thử trên dữ liệu 2020 – 11/2026 | **Chờ duyệt** |
 
 ## Việc
 
@@ -18,7 +20,8 @@
 | BTE-03 | Thống kê, vốn, năm điều kiện | `[x]` | `backtest/stats.py` |
 | BTE-04 | Lệnh `ct-backtest`, chạy chính thức một lần | `[x]` | `backtest/run.py`; kết quả ở `docs/ket-qua/breakout-1/` |
 | BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[ ]` | |
-| BTE-06 | Ý tưởng v2, người dùng chọn | `[~]` | Bản nháp [`../thiet-ke/15-y-tuong-v2.md`](../thiet-ke/15-y-tuong-v2.md), chờ chọn |
+| BTE-06 | Ý tưởng v2, người dùng chọn | `[x]` | [`../thiet-ke/15-y-tuong-v2.md`](../thiet-ke/15-y-tuong-v2.md); chọn bước 1 của ý A |
+| BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[~]` | Luật [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md), chờ duyệt |
 
 ## Case
 
@@ -44,6 +47,11 @@ Tất cả ở `tests/test_backtest.py`.
 | 6-C16 | Từng điều kiện đạt hỏng một mình | Cả bài kiểm không đạt | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Luật bước 1 của ý A, chờ duyệt
+
+- Viết trước khi tải và xem funding của các đồng. Danh mục kho: 482 đồng có cả Spot và Futures, 18.050 file, 18 MB.
+- **Thấy khi viết luật:** cổng chặn DEC-25 cấm mở lệnh khi funding từ 0,03 %, trong khi ý A chỉ mở đúng lúc đó. Bước 1 chưa đụng tới; đi tiếp thì phải xét lại.
 
 ### 2026-12-23 — Bản nháp ba ý tưởng v2, chờ người dùng chọn
 
