@@ -99,7 +99,7 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 
 - Tắt bằng danh sách rỗng trong code. Đang tắt thì không đọc đề xuất nào. Test chạy cả hai trường hợp trên backend và DB thật: tắt (không có tin) và bật giả (đúng một tin).
 - Số trong tin mẫu tính tay ra đúng: khối lượng, đòn bẩy, thanh lý, mức lỗ (ghi trong test).
-- Chưa có sổ rủi ro (RSK-04) nên tin ghi "chưa qua bước duyệt"; chưa xét luật hai cặp cộng lại ≤ 2 % (DEC-36). **Phải thêm trước khi bật.**
+- Chưa có sổ rủi ro (RSK-04) nên tin ghi "chưa qua bước duyệt"; chưa xét luật hai cặp cộng lại ≤ 2 % (DEC-36). **Phải thêm trước khi bật.** (Cổng duyệt và sổ đã có từ GĐ5 bước 6; còn việc cho tin đọc quyết định của cổng.)
 - Khi có chiến lược đạt mà đề xuất không theo dạng `TradeProposal` (vd. thu funding hai chân) thì phần này phải viết thêm.
 - 28 đột biến đều bị bắt (1 cái lọt lần đầu).
 

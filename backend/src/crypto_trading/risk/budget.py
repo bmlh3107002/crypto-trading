@@ -49,7 +49,7 @@ def week_start(at: datetime) -> datetime:
 
 def held(events: Sequence[LedgerEvent]) -> dict[str, LedgerEvent]:
     """Các lệnh còn giữ chỗ. Không tự hết hạn: vị thế có thể vẫn đang ở trên sàn (DEC-61)."""
-    ended = {e.trade_id for e in events if e.kind is not LedgerKind.RESERVE}
+    ended = {e.trade_id for e in events if e.kind in (LedgerKind.RELEASE, LedgerKind.CLOSE)}
     return {e.trade_id: e for e in events
             if e.kind is LedgerKind.RESERVE and e.trade_id not in ended}
 
@@ -83,11 +83,13 @@ def _period(profiles: Sequence[RiskProfile], events: Sequence[LedgerEvent], star
 def lock_at(events: Sequence[LedgerEvent], now: datetime) -> LossLock | None:
     """Đã chạm mức thì khóa **hết kỳ**, kể cả khi lệnh khác đóng lãi sau đó. Tuần luôn hết sau ngày
     nên xét tuần trước."""
-    if any(e.week_stop and e.at >= week_start(now) for e in events):
-        return LossLock(by=Cap.WEEK, until=week_start(now) + WEEK)
-    if any(e.day_stop and e.at >= day_start(now) for e in events):
-        return LossLock(by=Cap.DAY, until=day_start(now) + DAY)
-    return None
+    week = [e for e in events if e.week_stop and e.at >= week_start(now)]
+    day = [e for e in events if e.day_stop and e.at >= day_start(now)]
+    if not (got := week or day):
+        return None
+    return LossLock(by=Cap.WEEK if week else Cap.DAY,
+                    until=week_start(now) + WEEK if week else day_start(now) + DAY,
+                    no_room=all(e.kind is LedgerKind.STOP for e in got))
 
 
 def budget(profiles: Sequence[RiskProfile], events: Sequence[LedgerEvent],
@@ -112,6 +114,17 @@ def budget(profiles: Sequence[RiskProfile], events: Sequence[LedgerEvent],
         at=now, capital=profile.paper_capital, realized=realized, equity=equity,
         per_trade=per_trade, held=at_risk, open_left=open_left, day=day, week=week, lock=lock,
         allowed=ZERO if lock else round_down(room), limited_by=lock.by if lock else cap)
+
+
+def no_room(p: Period, need: Decimal) -> bool:
+    """DEC-63: kỳ này đã lỗ, và phần còn lại không đủ cho lệnh nhỏ nhất có thể lỗ ``need``."""
+    return p.pnl < 0 and need > p.left
+
+
+def period_too_small(b: RiskBudget, need: Decimal) -> bool:
+    """Lệnh nhỏ nhất không vừa **chỉ vì** lỗ của ngày / tuần. Vốn quá nhỏ hay còn lệnh đang mở thì
+    không phải: chờ sang ngày mới cũng không vừa hơn."""
+    return need <= min(b.per_trade, b.open_left) and (no_room(b.day, need) or no_room(b.week, need))
 
 
 def hits(p: Period) -> bool:

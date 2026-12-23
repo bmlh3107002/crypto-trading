@@ -16,13 +16,15 @@
 | DEC-39 | Trần đòn bẩy trên giao diện: từ x1 tới **x30**. DEC-04 cho người dùng chỉnh nhưng không nói có được quá x30 không; mọi số đo tới nay chỉ tới x30 nên mặc định chặn ở đó | Mặc định an toàn; người dùng muốn cao hơn thì xét lại |
 | DEC-40 | Tín hiệu vào lệnh dùng nến **H4**; H1 vẫn là khung chính của các bản phân tích (DEC-03) | Đã chốt |
 | DEC-41 | Chiến lược v1 `breakout-1`: vào khi phá đỉnh / đáy 20 nến H4, SL 2 ATR, dời SL theo 10 nến, không chốt lời cố định; đánh cả hai chiều | Đã chốt |
-| DEC-42 | Một lệnh một lúc cho cả hai cặp; cùng lúc thì chọn ETH | Đã chốt, làm ở bước 6 |
+| DEC-42 | Một lệnh một lúc cho cả hai cặp; cùng lúc thì chọn ETH | Đã chốt, cổng duyệt (RSK-04) |
 | DEC-43 | Funding dự phòng **0,10 %** thay cho 0,03 % của DEC-38, vì lệnh thường giữ 2 ngày, có khi 2 tuần. Áp dụng chung vì hiện chỉ có một chiến lược | Đã chốt (`risk-policy-2`) |
 | DEC-44 | Năm điều kiện đạt ở GĐ6, viết trước khi xem lời lỗ. Không đạt thì bỏ v1, không chỉnh số chạy lại | Đã chốt |
 | DEC-58 | Ngày mới bắt đầu 7 giờ sáng VN (00:00 UTC), tuần mới 7 giờ sáng thứ Hai | Đã chốt |
 | DEC-59 | Gần chạm mức lỗ ngày / tuần thì thu nhỏ lệnh theo phần còn lại; nhỏ hơn mức tối thiểu của sàn thì bỏ lệnh | Đã chốt |
 | DEC-60 | Các mức tính trên vốn hiện tại (vốn đã nhập + lãi lỗ đã chốt); mức ngày / tuần trên vốn đầu kỳ. Kỳ đã có lệnh thì nâng vốn không nới mức của kỳ đó | Đã chốt |
 | DEC-61 | Chạm mức thì `PAUSED`, không mở lại được tới hết kỳ; hết kỳ vẫn phải bấm tay. Lệnh giữ chỗ không tự hết hạn | Mặc định an toàn, theo DEC-05 |
+| DEC-63 | Phần còn được lỗ trong ngày / tuần không đủ cho lệnh nhỏ nhất của sàn thì coi như đã chạm mức: dừng tới hết kỳ, phải bấm Mở lại (người dùng 2026-12-23: *"Phải bấm Mở lại"*) | Đã chốt |
+| DEC-64 | Luật của cổng duyệt: thiếu bất cứ dữ liệu nào cũng từ chối, nêu đủ mọi lý do, duyệt và giữ chỗ trong một lần ghi ([`18-cong-duyet-lenh.md`](../thiet-ke/18-cong-duyet-lenh.md), `risk-policy-4`) | Mặc định an toàn |
 
 DEC-58..60: người dùng duyệt 2026-12-23 (*"Làm theo khuyên"*), chi tiết ở [`../thiet-ke/17-so-rui-ro.md`](../thiet-ke/17-so-rui-ro.md) (`risk-policy-3`).
 DEC-40..44: người dùng duyệt 2026-12-23 (*"Duyệt, làm bước 4"*), chi tiết ở [`../thiet-ke/12-chien-luoc-v1.md`](../thiet-ke/12-chien-luoc-v1.md).
@@ -39,9 +41,9 @@ DEC-40..44: người dùng duyệt 2026-12-23 (*"Duyệt, làm bước 4"*), chi
 | RPF-03 | Tính thử một lệnh tự nhập trên trang Rủi ro: giá thanh lý, giá hòa vốn, lãi, lỗ, khối lượng. Chỉ để xem | `[x]` | `risk/calculator.py`, `POST /api/risk/calc`, `components/risk/TradeCalculator.tsx` |
 | STR-01 | Văn bản chiến lược v1, người dùng duyệt | `[x]` | `docs/thiet-ke/12-chien-luoc-v1.md`, duyệt 2026-12-23. Mọi ngưỡng viết ra **trước** khi backtest ở GĐ6 |
 | STR-02 | Contract đề xuất lệnh, sinh từ chiến lược, chống trùng | `[x]` | `contracts/strategy.py`, `strategy/breakout.py` (job `STRATEGY`), `api/strategy.py`, thẻ `StrategyCard.tsx` ở Tổng quan |
-| LED-01 | Sổ rủi ro: giữ chỗ, trả lại, tổng ≤ 2 % (DEC-36), khôi phục sau khi máy sập | `[x]` | `risk/budget.py`, `storage/risk_ledger.py`, `contracts/risk_ledger.py`, bảng chỉ-thêm `risk_ledger` (migration 0014), thẻ Sổ rủi ro trên trang Rủi ro. Người gọi: bước 6 và GĐ8 |
+| LED-01 | Sổ rủi ro: giữ chỗ, trả lại, tổng ≤ 2 % (DEC-36), khôi phục sau khi máy sập | `[x]` | `risk/budget.py`, `storage/risk_ledger.py`, `contracts/risk_ledger.py`, bảng chỉ-thêm `risk_ledger` (migration 0014), thẻ Sổ rủi ro trên trang Rủi ro. Người gọi: cổng duyệt và GĐ8 |
 | LED-02 | Dừng khi lỗ ngày 5 %, tuần 10 % (DEC-05) | `[x]` | như trên; Safety từ chối mở lại (`safety/supervisor.py`), nút Mở lại bị khóa kèm giờ mở được |
-| RSK-04 | Cổng duyệt: Safety, cổng chặn, nhận định còn hạn, khối lượng, sổ rủi ro; lưu nguyên nhận định cùng quyết định | `[ ]` | |
+| RSK-04 | Cổng duyệt: Safety, cổng chặn, nhận định còn hạn, khối lượng, sổ rủi ro; lưu nguyên nhận định cùng quyết định | `[x]` | `risk/approval.py`, `orchestrator/approver.py`, `contracts/decision.py`, `storage/decisions.py`, bảng chỉ-thêm `trade_decisions` (migration 0015), cột Duyệt lệnh ở Tổng quan. Hiện từ chối mọi đề xuất: chưa có chiến lược đạt, chưa có phần đặt lệnh |
 
 ## Case
 
@@ -57,18 +59,18 @@ DEC-40..44: người dùng duyệt 2026-12-23 (*"Duyệt, làm bước 4"*), chi
 | 5-C08 | Funding ăn hết ký quỹ isolated | Trừ khỏi ký quỹ khi tính giá thanh lý | `[x]` như trên |
 | 5-C09 | Số dư không đủ ký quỹ và phí vào | Từ chối, nêu số cần | `[x]` như trên |
 | 5-C10 | Hai bộ lọc khối lượng của sàn khác nhau hoặc mâu thuẫn | Lấy cái chặt hơn; mâu thuẫn thì từ chối | `[x]` như trên |
-| 5-C11 | Sàn tạm dừng hoặc sắp gỡ cặp | Từ chối | `[~]` trạng thái cặp: có; lịch gỡ: bước 6 |
+| 5-C11 | Sàn tạm dừng hoặc sắp gỡ cặp | Từ chối | `[x]` trạng thái cặp: `tests/test_sizing.py`; lịch gỡ: `tests/test_approval.py` |
 | 5-C12 | Giá, tiền là số thực (float) | Ném lỗi | `[x]` như trên |
 | 5-C13 | Nhập vốn, % rủi ro, đòn bẩy ngoài giới hạn, hoặc "1.000" (một nghìn hay một?) | Không lưu, báo rõ | `[x]` `tests/test_risk_profile.py`, `RiskPage.test.tsx` |
 | 5-C14 | Hai nơi cùng sửa hồ sơ | Chỉ một bản được ghi; bên kia bị báo và phải xem lại số mới | `[x]` như trên |
-| 5-C15 | Chưa có hồ sơ | Không dùng số mặc định thay thế; trang nói rõ chưa được duyệt lệnh | `[x]` như trên. Cổng duyệt từ chối: bước 6 |
+| 5-C15 | Chưa có hồ sơ | Không dùng số mặc định thay thế; trang nói rõ chưa được duyệt lệnh | `[x]` như trên. Cổng duyệt từ chối: `tests/test_approval.py` |
 | 5-C16 | Lưu mà không nhập lại mật khẩu, hoặc nhập đã quá 5 phút | Từ chối, ghi nhật ký | `[x]` như trên |
 | 5-C17 | Lưu xong nhưng mất mạng hoặc không ghi được nhật ký chung | Không báo sai là "chưa lưu"; bảng phiên bản cho thấy sự thật | `[x]` như trên |
 | 5-C18 | Vốn không đủ cho lệnh nhỏ nhất của sàn | Trang nêu số vốn cần, làm tròn lên | `[x]` như trên |
 | 5-C19 | Không có giá mới hoặc bộ lọc sàn | Ví dụ ghi "chưa tính được", không có con số nào | `[x]` như trên |
 | 5-C20 | Nến chạm đỉnh / đáy nhưng giá đóng không vượt, hoặc bằng đúng | Không phải tín hiệu | `[x]` `tests/test_strategy.py` |
 | 5-C21 | Bot biết nến khi đã quá 60 phút (máy tắt, mất mạng) | Ghi là có tín hiệu nhưng **không** tạo đề xuất | `[x]` như trên |
-| 5-C22 | Trong 60 phút, giá quay vào trong kênh hoặc chạy quá 0,5 ATR | Đề xuất trả lời "không được vào" kèm lý do | `[x]` như trên. Nối vào cổng duyệt: bước 6 |
+| 5-C22 | Trong 60 phút, giá quay vào trong kênh hoặc chạy quá 0,5 ATR | Đề xuất trả lời "không được vào" kèm lý do | `[x]` như trên. Cổng duyệt: `tests/test_approval.py` |
 | 5-C23 | Thiếu nến H4, nến đứng giá, chưa đủ 500 nến | Không có tín hiệu, không có con số; trang ghi "chưa xét được" | `[x]` như trên |
 | 5-C24 | Đề xuất tự mâu thuẫn (SL sai chiều, giá đóng chưa vượt, sai mã) | Không tạo được | `[x]` như trên |
 | 5-C25 | Job chạy lại, máy khởi động lại, hoặc sàn sửa nến | Một nến một mã đề xuất, giữ bản đầu tiên | `[x]` như trên |
@@ -92,6 +94,19 @@ DEC-40..44: người dùng duyệt 2026-12-23 (*"Duyệt, làm bước 4"*), chi
 | 5-C43 | Hết vốn | Mọi mức bằng 0, không lệnh nào | `[x]` như trên |
 | 5-C44 | Đồng hồ máy lùi | Không quên khoản lỗ vừa ghi | `[x]` như trên |
 | 5-C45 | Chưa có hồ sơ; số tiền âm, bằng 0, NaN, số thực | Từ chối hoặc ném lỗi, không ghi | `[x]` như trên |
+| 5-C46 | Mọi điều kiện đều đạt | Duyệt, giữ chỗ, đúng số tính tay cho mua và bán | `[x]` `tests/test_approval.py` |
+| 5-C47 | Thiếu hoặc hỏng từng thứ một (Safety, đồng hồ, tin, nhận định, giá, bộ lọc, hồ sơ…) | Từ chối, đúng lý do đó | `[x]` như trên |
+| 5-C48 | Nhiều lý do cùng lúc | Nêu đủ; mọi lý do đều có câu tiếng Việt trên trang | `[x]` như trên, `StrategyCard.test.tsx` |
+| 5-C49 | Xét lại nhiều lần, lý do không đổi / có đổi | Chỉ ghi khi đổi; đã duyệt thì không xét lại | `[x]` như trên |
+| 5-C50 | BTC và ETH cùng có tín hiệu; ETH chưa xét xong hoặc dữ liệu hỏng | Chỉ ETH; chưa biết thì BTC chờ | `[x]` như trên |
+| 5-C51 | Đang có lệnh mở, hoặc lệnh vừa đóng sau lúc có tín hiệu | Từ chối | `[x]` như trên |
+| 5-C52 | Gần chạm mức lỗ ngày / tuần | Lệnh nhỏ lại, tổng không vượt mức | `[x]` như trên |
+| 5-C53 | Còn chỗ nhưng không đủ lệnh nhỏ nhất; vốn nhỏ; vừa nâng vốn mà chưa lỗ | Chỉ khóa khi kỳ đang lỗ và đó là lý do duy nhất (DEC-63) | `[x]` như trên, `LedgerCard.test.tsx` |
+| 5-C54 | Safety / hồ sơ đổi đúng lúc duyệt, nhiều nơi cùng duyệt, máy sập giữa chừng | Duyệt tối đa một lần, chỉ một nơi nhận "đã duyệt"; sập thì không ghi gì | `[x]` như trên |
+| 5-C55 | Đọc dữ liệu quá chậm, đồng hồ lùi, đề xuất hoặc nhận định hết hạn trong lúc xét | Từ chối | `[x]` như trên |
+| 5-C56 | Bản "đã duyệt" tự mâu thuẫn; trộn ngẫu nhiên các điều kiện | Không tạo được; kết quả đúng với từng điều kiện | `[x]` như trên |
+| 5-C57 | DB lỗi, một đề xuất hỏng | Không duyệt; luồng vẫn chạy, đề xuất khác vẫn được xét | `[x]` như trên |
+| 5-C58 | Bản đang chạy thật | Không duyệt gì; `breakout-1` luôn bị từ chối kể cả thêm nhầm vào `PASSED` | `[x]` như trên, `tests/test_app_startup.py` |
 
 Case của các bước sau thêm khi làm tới.
 
@@ -103,6 +118,14 @@ Case của các bước sau thêm khi làm tới.
 4. Gate GĐ0–GĐ4 đã đóng; người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-23 — Bước 6: cổng duyệt
+
+- **Phạm vi:** luật duyệt, luồng xét mỗi 5 giây, lưu quyết định, cột Duyệt lệnh ở Tổng quan. Không gửi lệnh. Tin Telegram về lệnh chưa đọc quyết định của cổng.
+- **Khớp với bài kiểm chiến lược:** cùng cách nhường ETH và cùng cách bỏ tín hiệu ra lúc đang có lệnh, dùng chung một danh sách ưu tiên.
+- **Lỗi tìm ra khi test:** bốn nơi cùng duyệt một đề xuất thì DB chỉ ghi một, nhưng cả bốn đều nhận kết quả "đã duyệt"; tới GĐ8 sẽ thành bốn lệnh. Đã sửa, có test.
+- **Đối chiếu:** chương trình viết riêng, đọc thẳng DB và tính bằng phân số, 48 lượt sống giả 8–20 ngày: 19.001 quyết định, 1.327 lần duyệt, 202 lần dừng vì hết chỗ. Không lần nào sai cỡ lệnh, vượt mức hay mở hai lệnh cùng lúc.
+- **Kiểm:** 2.725 test backend đạt (TimescaleDB thật + `CT_TEST_DOCKER=1`), 248 test giao diện + build đạt. Đột biến 82/82 (lần đầu lọt 9, đã thêm test). Xem trên bản chạy thử ở khổ máy tính và 375×812; ở điện thoại cột mới bị khuất nên đã chuyển phần duyệt xuống dưới mỗi tín hiệu.
 
 ### 2026-12-23 — Bước 5: sổ rủi ro
 

@@ -69,8 +69,8 @@ def test_missing_config_refuses_to_start(missing):
 #: Đủ các luồng nền khi chưa có khóa API và chưa cài Telegram; luồng giá (``LiveFeed``) kiểm riêng.
 #: Thêm hay bỏ một luồng thì sửa ở đây: thiếu một luồng là bot chạy mà không có số liệu đó.
 THREADS = {"ct-clock", "ct-candle-feed", "ct-rules", "ct-spread", "ct-positioning", "ct-block-log",
-           "ct-events", "ct-bls_calendar", "ct-bea_calendar", "ct-fed_calendar", "ct-fed_news",
-           "ct-binance_status"}
+           "ct-events", "ct-approver", "ct-bls_calendar", "ct-bea_calendar", "ct-fed_calendar",
+           "ct-fed_news", "ct-binance_status"}
 
 
 def ct_threads() -> set[str]:
@@ -102,7 +102,7 @@ def test_fresh_db_migrated_and_app_works(pg_template, monkeypatch):
         assert ct_threads() == set() and live == ["start", "stop"]
         repo = SqlRepository.from_url(url)
         with repo.engine.connect() as conn:
-            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0014"
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0015"
         repo.engine.dispose()
     finally:
         drop_database(pg_template, url)

@@ -30,6 +30,7 @@ from crypto_trading.orchestrator.jobs import JobRow, JobRunner, JobState
 from crypto_trading.orchestrator.replay import replay
 from crypto_trading.orchestrator.scanner import EventScanner
 from crypto_trading.storage.candles import CandleStore
+from crypto_trading.storage.decisions import DecisionStore
 from crypto_trading.storage.event_log import EventLogStore
 from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.strategy import breakout
@@ -366,7 +367,7 @@ class Rig:
     def __init__(self, repo):
         self.jobs, self.now, self.n = JobLogStore(repo), NOW, 0
         app = FastAPI()
-        app.include_router(router(self.jobs, lambda: self.now))
+        app.include_router(router(self.jobs, DecisionStore(repo), lambda: self.now))
         self.client = TestClient(app)
 
     def save(self, r: StrategyResult, *, version=STRATEGY):

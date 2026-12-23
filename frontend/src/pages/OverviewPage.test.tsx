@@ -368,10 +368,16 @@ describe("khóa vì chạm mức lỗ (LED-02)", () => {
     ["DAY", /mức tối đa trong ngày/],
     ["WEEK", /mức tối đa trong tuần/],
   ] as const)("chạm mức %s: tắt nút Mở lại, nói mở được từ lúc nào", (by, text) => {
-    renderPage(status(), {}, { by, until });
+    renderPage(status(), {}, { by, until, no_room: false });
     expect(screen.getByRole("button", { name: "Mở lại" })).toBeDisabled();
     expect(screen.getByText(text)).toHaveTextContent(formatShort(until));
     expect(screen.getByRole("button", { name: /HALT/ })).toBeEnabled();
+  });
+
+  it("còn chút chỗ nhưng không đủ cho lệnh nhỏ nhất: cũng khóa, nói đúng lý do", () => {
+    renderPage(status(), {}, { by: "WEEK", until, no_room: true });
+    expect(screen.getByRole("button", { name: "Mở lại" })).toBeDisabled();
+    expect(screen.getByText(/Tuần này đã lỗ gần tới mức tối đa, phần còn lại không đủ/)).toHaveTextContent(formatShort(until));
   });
 
   it("không khóa thì mở lại được, không có thông báo", () => {

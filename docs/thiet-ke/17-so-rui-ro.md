@@ -13,6 +13,8 @@ Người dùng duyệt 2026-12-23 (*"Làm theo khuyên"*). Code: `risk/budget.py
 | DEC-60 | Các mức tính trên **vốn hiện tại** = vốn đã nhập + lãi lỗ đã chốt. Mức ngày / tuần tính trên vốn đầu ngày / đầu tuần. Kỳ đã có lệnh thì nâng vốn **không nới** mức của kỳ đó; hạ vốn siết ngay | Thua thì lệnh nhỏ dần. Không chặn việc nâng vốn thì lỗ chạm mức rồi vẫn gỡ được bằng cách gõ lại vốn |
 | DEC-61 | Chạm mức thì Safety chuyển `PAUSED` và **không mở lại được tới hết kỳ**, kể cả có mật khẩu, kể cả lệnh khác đóng lãi sau đó. Hết kỳ vẫn phải bấm Mở lại. Lệnh đang giữ chỗ không tự hết hạn | DEC-05: chặn tới kỳ sau, mở lại bằng tay. Vị thế có thể vẫn đang ở trên sàn dù máy đã sập |
 
+DEC-63 (bước 6): phần còn lại của ngày / tuần không đủ cho lệnh nhỏ nhất của sàn thì cũng coi là chạm mức. Chi tiết ở [`18-cong-duyet-lenh.md`](18-cong-duyet-lenh.md).
+
 ## Lệnh tới được lỗ bao nhiêu
 
 Lấy số **nhỏ nhất** trong bốn mức, làm tròn xuống:
@@ -36,6 +38,7 @@ Ví dụ vốn 1.000 USDT, hồ sơ 2 %:
 - **Giữ chỗ** (`reserve`) trước khi gửi lệnh, với số tiền lỗ khi chạm SL đã gồm phí, trượt giá, funding. Quá mức thì từ chối.
 - **Trả chỗ** (`release`): lệnh chưa từng khớp, không lãi không lỗ.
 - **Đóng** (`close`): vị thế đã đóng hết, ghi lãi lỗ **ròng**. Luôn ghi, kể cả khi lỗ hơn mức dự tính.
+- **Dừng** (`stop_if_no_room`, DEC-63): không phải lệnh, chỉ ghi rằng kỳ này hết chỗ; không có lãi lỗ, không hiện trong danh sách lệnh.
 
 Bảng `risk_ledger` chỉ thêm, mỗi lệnh một dòng giữ chỗ và một dòng kết thúc (DB chặn dòng thứ hai). Mọi con số tính lại từ sổ mỗi lần nên máy sập rồi mở lại vẫn ra đúng. Mã lệnh tất định: gọi lại sau khi máy sập không giữ chỗ hai lần; cùng mã mà khác số thì từ chối. Hai lệnh xin chỗ cùng lúc phải xếp hàng (khóa trong DB).
 
@@ -43,8 +46,7 @@ Khoản lỗ chạm mức và việc chuyển `PAUSED` nằm trong **một** l�
 
 ## Giới hạn
 
-- **Chưa ai gọi sổ.** Bước 6 (cổng duyệt) xin chỗ, GĐ8 (chạy giả lập) đóng lệnh. Tới lúc đó sổ trống.
-- **Thu nhỏ lệnh nên hiếm khi chạm đúng 5 %.** Sau vài lệnh thua, phần còn lại nhỏ hơn mức tối thiểu của sàn: không vào thêm được lệnh nào, nhưng chưa tính là "chạm mức" nên sáng hôm sau bot tự chạy tiếp, không cần bấm Mở lại. Có nên coi là chạm mức hay không: người dùng quyết trước khi làm bước 6.
+- **Sổ còn trống.** Cổng duyệt ([`18-cong-duyet-lenh.md`](18-cong-duyet-lenh.md)) xin chỗ, GĐ8 (chạy giả lập) đóng lệnh; hiện chưa đề xuất nào được duyệt.
 - **Vẫn có thể lỗ quá 5 %** khi giá nhảy qua SL. Sổ ghi đủ và khóa, không ngăn được khoản lỗ đó.
 - Phần rủi ro của lệnh đang mở giữ nguyên từ lúc vào tới lúc đóng, kể cả khi SL đã dời qua giá vào (chặt hơn cần thiết). Đóng từng phần: chưa có.
 - Lệnh đóng lúc bot tắt được tính vào ngày bot ghi lại, không phải ngày nó đóng thật.

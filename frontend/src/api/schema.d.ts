@@ -687,6 +687,22 @@ export interface components {
             /** Taker Fee */
             taker_fee: string;
         };
+        /**
+         * DecisionNote
+         * @description Phần Dashboard cần của quyết định mới nhất cho một đề xuất.
+         */
+        DecisionNote: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Need */
+            need: string | null;
+            outcome: components["schemas"]["Outcome"];
+            /** Reasons */
+            reasons: string[];
+        };
         /** DiskView */
         DiskView: {
             /** Free Gb */
@@ -1041,6 +1057,11 @@ export interface components {
         LossLock: {
             by: components["schemas"]["Cap"];
             /**
+             * No Room
+             * @default false
+             */
+            no_room: boolean;
+            /**
              * Until
              * Format: date-time
              */
@@ -1216,6 +1237,11 @@ export interface components {
             /** Waiting Since */
             waiting_since: string | null;
         };
+        /**
+         * Outcome
+         * @enum {string}
+         */
+        Outcome: "APPROVED" | "REFUSED";
         /**
          * PairNoticeOut
          * @description ``delist_at`` chỉ tin được khi ``status`` = HEALTHY; ``None`` lúc khác = chưa biết.
@@ -1570,7 +1596,7 @@ export interface components {
             max_risk_percent: string;
             /**
              * Policy Version
-             * @default risk-policy-3
+             * @default risk-policy-4
              */
             policy_version: string;
             /**
@@ -1867,6 +1893,10 @@ export interface components {
         };
         /** StrategyView */
         StrategyView: {
+            /** Decisions */
+            decisions: {
+                [key: string]: components["schemas"]["DecisionNote"];
+            };
             /** History */
             history: components["schemas"]["TradeProposal"][];
             /**

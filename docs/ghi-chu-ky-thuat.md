@@ -16,6 +16,7 @@ Chú thích: ✅ xong khung có test · 🟡 có một phần · ⬜ chưa làm
 | Đăng nhập + khung API | ✅ | `security/password.py`, `config/auth.py`, `auth/`, `api/app.py` | SEC-01/02: một mật khẩu (scrypt), phiên bộ nhớ, khóa tạm, reauth một lần; mọi route cần đăng nhập trừ `/api/health`, `/api/auth/login` |
 | Kill switch | ✅ | `api/safety.py`, `safety/break_glass.py` | SAF-02 (API), SAF-03: HALT không cần reauth; thoát HALTED cần reauth; `ct-break-glass` chỉ HALT |
 | Frontend | 🟡 | `frontend/` | DSH-01: Đăng nhập, Tổng quan, kill switch; theme CutlotDesk; type TS sinh từ `contracts/openapi.json` |
+| Sổ rủi ro + cổng duyệt | ✅ | `risk/budget.py`, `risk/approval.py`, `orchestrator/approver.py`, `storage/risk_ledger.py`, `storage/decisions.py`, `strategy/registry.py` | LED-01/02, RSK-04, thiết kế `thiet-ke/17`, `18`. Duyệt + giữ chỗ trong một transaction; hiện từ chối mọi đề xuất |
 | Cảnh báo Telegram | ✅ | `notify/`, `storage/notices.py`, `storage/alerts.py`, `config/telegram.py` | NTF-01..09, thiết kế `thiet-ke/14`. Canh app: `notify/watchdog.py`, chạy ở `docker-compose.canh-app.yml`. Luồng `ct-alerts` (chỉ đọc, 10 giây một nhịp) → bảng `notices` → luồng `ct-telegram`; không ai chờ hai luồng này. Loại sự cố mới: thêm vào `RULES` (`watch.py`) + `TITLES` (`texts.py`). Mọi tin đi qua `texts.message` (khung trên / giữa / dưới, DEC-55), không chữ kỹ thuật: `tests/wording.py` quét; mã mới phải thêm chữ vào bảng ở `texts.py`. Báo ra dịch vụ ngoài: `notify/heartbeat.py`. Báo vào lệnh tắt bằng `PASSED` rỗng (`orders.py`). Test dùng máy chủ giả `tests/telegram_server.py`, không gọi Telegram thật |
 | Enum / thời gian / ID | ✅ | `backend/src/crypto_trading/common/` | CORE-03/04: `BinanceEnv`; mốc mili-giây Binance bằng số nguyên; `Clock` tiêm được |
 
@@ -88,6 +89,8 @@ cd backend && CT_TEST_DATABASE_URL=postgresql+psycopg://ct:ct_test_only@127.0.0.
 ```
 
 Test bị ngắt giữa chừng để lại DB `ct_t_*`, `ct_test_template_*` trong `ct-test-db`; nhiều quá thì hết worker TimescaleDB (16) → test khôi phục sao lưu báo "worker nền không chạy". Cách phân biệt với lỗi code: chạy trên một container DB tạm sạch.
+
+**Docker Desktop trên Mac ngắt kết nối khi quá khoảng 10.500 kết nối mới trong một phút** (đo 2026-12-23, không cần code dự án cũng bị): test hỏng hàng loạt với `server closed the connection unexpectedly`, log DB không có gì. Chạy song song thì chia **4 nhóm** (khoảng 100 giây), không chia 6. CI chạy trên Linux không bị.
 
 Mỗi test một DB mới tạo từ DB mẫu `ct_test_template_<pid>` (đã migrate, `ALLOW_CONNECTIONS false`). Mật khẩu `ct_test_only` chỉ dùng cho container test cục bộ.
 

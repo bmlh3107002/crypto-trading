@@ -957,3 +957,40 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Bảng tín hiệu ở màn hình hẹp: phần duyệt lệnh nằm ngay dưới mỗi tín hiệu, không kéo ngang.
+   Bỏ cột giá đóng cho đủ chỗ (xem được ở trang Thị trường). */
+@media (max-width: 720px) {
+  .signal-table,
+  .signal-table thead,
+  .signal-table tbody {
+    display: block;
+  }
+  .signal-table tr {
+    display: grid;
+    grid-template-columns: 76px 64px 40px minmax(0, 1fr);
+    column-gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .signal-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .signal-table th,
+  .signal-table td {
+    padding: 8px 0;
+    border: 0;
+    white-space: normal;
+  }
+  .signal-table th:last-child,
+  .signal-table th:nth-child(4),
+  .signal-table td:nth-child(4) {
+    display: none;
+  }
+  .signal-table td:last-child {
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+  .signal-table .table__note {
+    max-width: none;
+  }
+}

@@ -57,10 +57,15 @@ describe("Sổ rủi ro (LED-01, LED-02)", () => {
     ["DAY", "2026-12-24T00:00:00Z", /trong ngày/],
     ["WEEK", "2026-12-28T00:00:00Z", /trong tuần/],
   ] as const)("chạm mức %s: nói không vào lệnh tới lúc nào", (by, until, text) => {
-    show({ allowed: "0", limited_by: by, lock: { by, until } });
+    show({ allowed: "0", limited_by: by, lock: { by, until, no_room: false } });
     expect(screen.getByRole("alert")).toHaveTextContent(text);
     expect(screen.getByRole("alert")).toHaveTextContent(formatShort(until));
     expect(cell("Lệnh tới được lỗ tối đa")).toHaveTextContent("0,00 USDT Đang khóa, không vào lệnh mới");
+  });
+
+  it("còn chút chỗ nhưng không đủ cho lệnh nhỏ nhất: không nói là đã lỗ tới đúng mức", () => {
+    show({ allowed: "0", limited_by: "DAY", lock: { by: "DAY", until: "2026-12-24T00:00:00Z", no_room: true } });
+    expect(screen.getByRole("alert")).toHaveTextContent(/lỗ gần tới mức tối đa, phần còn lại không đủ cho lệnh nhỏ nhất.*bấm Mở lại/);
   });
 
   it("danh sách lệnh: đang mở, lỗ quá dự tính, lãi, không khớp", () => {

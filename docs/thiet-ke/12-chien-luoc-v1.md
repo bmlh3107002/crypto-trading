@@ -48,7 +48,7 @@ Tín hiệu có hạn **60 phút** từ lúc nến đóng. Trong hạn đó, bot
 
 - Job `STRATEGY` chạy khi nến H4 đóng, kết quả lưu trong `job_log`, `ct-replay` tính lại được. API `GET /api/strategy`, thẻ ở trang Tổng quan.
 - **Một nến một đề xuất:** mã đề xuất tính từ tên chiến lược, cặp và giờ đóng nến, nên chạy lại hay sàn sửa nến vẫn ra cùng mã. Lịch sử giữ bản tạo đầu tiên.
-- `TradeProposal.entry_problem(giá, giờ)` trả lời còn được vào không; `trail()` tính mức SL mới. Hai hàm này chờ bước 6 và GĐ8 gọi.
+- `TradeProposal.entry_problem(giá, giờ)` trả lời còn được vào không; `trail()` tính mức SL mới. Cổng duyệt gọi hàm đầu; `trail()` chờ GĐ8.
 - Làm tròn SL theo bước giá thuộc phần khối lượng (`stop_on_tick`).
 
 ## Vì sao chọn như vậy

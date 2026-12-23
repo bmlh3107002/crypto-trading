@@ -1,8 +1,8 @@
 """Thông báo đề xuất lệnh (NTF-05, DEC-47). **Đang tắt**: ``PASSED`` rỗng.
 
 Ba khóa, thiếu một là không gửi: tên chiến lược nằm trong ``PASSED``; đề xuất còn hạn; chưa từng gửi
-mã đề xuất đó. Đây là **đề xuất**, chưa qua bước duyệt (RSK-04 chưa có) và chưa lên sàn; tin luôn
-nói rõ điều đó. Thiếu số nào thì ghi thiếu, không đoán.
+mã đề xuất đó. Đây là **đề xuất**, chưa lên sàn; tin chưa đọc quyết định của cổng duyệt (RSK-04) và
+nói rõ điều đó: phải nối trước khi bật. Thiếu số nào thì ghi thiếu, không đoán.
 """
 
 from __future__ import annotations
@@ -29,19 +29,11 @@ from crypto_trading.safety.entry_gate import EntryBlock, EntryGate
 from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.notices import Once
 from crypto_trading.strategy.breakout import JOB
+from crypto_trading.strategy.registry import PASSED, enabled
 
 log = logging.getLogger("crypto_trading.alerts")
 
 ORDER = "ORDER"
-#: Chiến lược **đã qua bài kiểm**. Thêm tên ở đây là bật thông báo vào lệnh cho nó: phải có kết quả
-#: kiểm trong ``docs/thiet-ke/`` và một quyết định (DEC) người dùng duyệt.
-PASSED: frozenset[str] = frozenset()
-#: Đã kiểm và **không đạt**: không bao giờ gửi, kể cả khi ai đó thêm nhầm vào danh sách trên.
-FAILED = frozenset({"breakout-1"})
-
-
-def enabled(passed: frozenset[str] = PASSED) -> frozenset[str]:
-    return passed - FAILED
 
 
 def recent_proposals(jobs: JobLogStore, strategy: str, now: datetime) -> list[TradeProposal]:

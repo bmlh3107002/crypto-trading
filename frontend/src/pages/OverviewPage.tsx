@@ -18,6 +18,7 @@ import { Field } from "../components/ui/Field";
 import { ErrorState, LoadingState } from "../components/ui/StateView";
 import { usePolling } from "../hooks/usePolling";
 import { formatDateTime, formatNumber, formatShort } from "../lib/format";
+import { lossLockKey } from "../lib/lossLock";
 import { CANDLE_TONE } from "../lib/tones";
 
 type ControlError =
@@ -344,7 +345,7 @@ function ControlPanel({
       {lock && (
         <div className="banner banner--error" role="status">
           <span className="banner__body">
-            {t(`control.lossLock.${lock.by === "WEEK" ? "WEEK" : "DAY"}`, { at: formatShort(lock.until) })}
+            {t(`control.lossLock.${lossLockKey(lock)}`, { at: formatShort(lock.until) })}
           </span>
         </div>
       )}

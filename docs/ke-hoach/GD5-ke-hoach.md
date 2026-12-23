@@ -8,5 +8,5 @@ Chi tiết việc và case: [`../giai-doan/GD5-ke-hoach-giao-dich.md`](../giai-d
 - [x] Bước 4 — Đề xuất lệnh từ chiến lược: STR-02
 - [x] Kiểm sớm luật v1 trên dữ liệu 2020–2026 theo DEC-44 (DEC-45): **không đạt**, bỏ v1. Bước 5–6 dùng được cho mọi chiến lược; thứ tự làm tiếp chờ người dùng chọn
 - [x] Bước 5 — Sổ rủi ro, tổng 2 %, dừng theo ngày / tuần: LED-01, LED-02 (DEC-58..61)
-- [ ] Bước 6 — Cổng duyệt: RSK-04
+- [x] Bước 6 — Cổng duyệt: RSK-04 (DEC-63, DEC-64)
 - [ ] Bước 7 — Gate trên máy thật

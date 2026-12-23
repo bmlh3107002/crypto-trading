@@ -70,6 +70,7 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "notices",
     "notice_log",
     "risk_ledger",
+    "trade_decisions",
 )
 
 
@@ -413,7 +414,8 @@ risk_ledger = Table(
     Column("profile_version", Integer),
     Column("reason", String(64)),
     CheckConstraint("mode = 'PAPER'", name="ck_risk_ledger_mode"),
-    CheckConstraint("kind IN ('RESERVE', 'RELEASE', 'CLOSE')", name="ck_risk_ledger_kind"),
+    CheckConstraint("kind IN ('RESERVE', 'RELEASE', 'CLOSE', 'STOP')",
+                    name="ck_risk_ledger_kind"),
     CheckConstraint("side IN ('LONG', 'SHORT')", name="ck_risk_ledger_side"),
     CheckConstraint("risk > 0", name="ck_risk_ledger_risk"),
     CheckConstraint("(kind = 'CLOSE') = (pnl IS NOT NULL)", name="ck_risk_ledger_pnl"),
@@ -425,6 +427,27 @@ Index("uq_risk_ledger_start", risk_ledger.c.mode, risk_ledger.c.trade_id, unique
       postgresql_where=text("kind = 'RESERVE'"), sqlite_where=text("kind = 'RESERVE'"))
 Index("uq_risk_ledger_end", risk_ledger.c.mode, risk_ledger.c.trade_id, unique=True,
       postgresql_where=text("kind <> 'RESERVE'"), sqlite_where=text("kind <> 'RESERVE'"))
+
+# --- Quyết định của cổng duyệt (RSK-04) ----------------------------------------------------------
+# Một dòng mỗi lần kết quả của một đề xuất **đổi**. ``body``: nguyên mọi thứ đã dùng để quyết. Một
+# đề xuất được duyệt nhiều nhất một lần; dòng duyệt ghi cùng transaction với dòng giữ chỗ trong sổ.
+trade_decisions = Table(
+    "trade_decisions",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    Column("decision_id", String(64), nullable=False, unique=True),
+    Column("mode", String(16), nullable=False),
+    Column("proposal_id", String(40), nullable=False),
+    Column("strategy", String(32), nullable=False),
+    Column("symbol", String(20), nullable=False),
+    Column("outcome", String(16), nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("body", JsonType, nullable=False),
+    CheckConstraint("outcome IN ('APPROVED', 'REFUSED')", name="ck_trade_decisions_outcome"),
+)
+Index("ix_trade_decisions_proposal", trade_decisions.c.proposal_id, trade_decisions.c.seq)
+Index("uq_trade_decisions_approved", trade_decisions.c.proposal_id, unique=True,
+      postgresql_where=text("outcome = 'APPROVED'"), sqlite_where=text("outcome = 'APPROVED'"))
 
 # --- Tin gửi Telegram (NTF-01) -------------------------------------------------------------------
 # ``notices``: một dòng = một sự việc, ``notice_id`` tất định nên không có hai tin cho một sự việc.

@@ -36,6 +36,7 @@ from crypto_trading.storage.schema import (
     metadata,
     mode_changes,
     safety_transitions,
+    trade_decisions,
 )
 from tests.conftest import T0, drop_database, fresh_database, migrate
 from tests.test_records import mc, st
@@ -70,6 +71,10 @@ def seed(repo: SqlRepository) -> None:
         RiskSettings(paper_capital=1000, risk_percent=2, max_leverage=30), after=0, at=T0,
         actor="user")
     RiskLedger(repo, clock=lambda: T0).reserve("0" * 40, "BTCUSDT", Side.LONG, Decimal(1))
+    with repo.engine.begin() as conn:
+        conn.execute(insert(trade_decisions).values(
+            decision_id="d", mode="PAPER", proposal_id="0" * 40, strategy="x", symbol="BTCUSDT",
+            outcome="REFUSED", at=T0, body={}))
     n = Notice("n", "X", T0, "x")
     NoticeStore(repo).add([n])
     NoticeStore(repo).write([notices_store.LogRow(n.notice_id, 1, notices_store.SENDING, T0)])

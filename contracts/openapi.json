@@ -715,6 +715,46 @@
         "title": "Costs",
         "type": "object"
       },
+      "DecisionNote": {
+        "additionalProperties": false,
+        "description": "Phần Dashboard cần của quyết định mới nhất cho một đề xuất.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "need": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Need"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcome",
+          "reasons",
+          "at",
+          "need"
+        ],
+        "title": "DecisionNote",
+        "type": "object"
+      },
       "DiskView": {
         "properties": {
           "free_gb": {
@@ -1712,6 +1752,11 @@
           "by": {
             "$ref": "#/components/schemas/Cap"
           },
+          "no_room": {
+            "default": false,
+            "title": "No Room",
+            "type": "boolean"
+          },
           "until": {
             "format": "date-time",
             "title": "Until",
@@ -2236,6 +2281,14 @@
         ],
         "title": "OrchestratorView",
         "type": "object"
+      },
+      "Outcome": {
+        "enum": [
+          "APPROVED",
+          "REFUSED"
+        ],
+        "title": "Outcome",
+        "type": "string"
       },
       "PairNoticeOut": {
         "description": "``delist_at`` chỉ tin được khi ``status`` = HEALTHY; ``None`` lúc khác = chưa biết.",
@@ -3172,7 +3225,7 @@
             "type": "string"
           },
           "policy_version": {
-            "default": "risk-policy-3",
+            "default": "risk-policy-4",
             "title": "Policy Version",
             "type": "string"
           },
@@ -4027,6 +4080,13 @@
       },
       "StrategyView": {
         "properties": {
+          "decisions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/DecisionNote"
+            },
+            "title": "Decisions",
+            "type": "object"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/TradeProposal"
@@ -4059,7 +4119,8 @@
         },
         "required": [
           "pairs",
-          "history"
+          "history",
+          "decisions"
         ],
         "title": "StrategyView",
         "type": "object"

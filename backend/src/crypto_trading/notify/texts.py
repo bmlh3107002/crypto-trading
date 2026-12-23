@@ -94,6 +94,10 @@ REASON = {
     "STARTUP_REQUIRES_REVIEW": "app vừa khởi động lại, chờ bạn xem rồi mở",
     "STARTUP_RELOCK": "app vừa khởi động lại, chờ bạn xem rồi mở",
     "DAILY_LOSS_LIMIT": "đã lỗ tới mức tối đa trong ngày, từ 7 giờ sáng mới mở lại được",
+    "DAILY_LOSS_NO_ROOM": "mức lỗ còn lại trong ngày không đủ cho lệnh nhỏ nhất, từ 7 giờ sáng mới "
+                          "mở lại được",
+    "WEEKLY_LOSS_NO_ROOM": "mức lỗ còn lại trong tuần không đủ cho lệnh nhỏ nhất, từ 7 giờ sáng "
+                           "thứ Hai mới mở lại được",
     "WEEKLY_LOSS_LIMIT": "đã lỗ tới mức tối đa trong tuần, từ 7 giờ sáng thứ Hai mới mở lại được",
 }
 STATE = {SafetyState.HALTED: "dừng khẩn", SafetyState.PAUSED: "tạm dừng",

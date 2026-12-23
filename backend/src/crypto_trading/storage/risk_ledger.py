@@ -37,6 +37,7 @@ _LOCK_LEDGER = 7_201_003
 #: Vốn giả lập và số dư của sàn không được trộn vào một sổ. Testnet và lệnh thật: GĐ9.
 MODE = TradingMode.PAPER
 DAY_STOP, WEEK_STOP = "DAILY_LOSS_LIMIT", "WEEKLY_LOSS_LIMIT"
+DAY_FULL, WEEK_FULL = "DAILY_LOSS_NO_ROOM", "WEEKLY_LOSS_NO_ROOM"
 
 
 @unique
@@ -79,16 +80,20 @@ class RiskLedger:
         def row(s: LedgerEvent, **end) -> LedgerTrade:
             return LedgerTrade(trade_id=s.trade_id, symbol=s.symbol, side=s.side, risk=s.risk,
                                opened_at=s.at, **end)
-        done = [e for e in reversed(events) if e.kind is not LedgerKind.RESERVE][:limit]
+        done = [e for e in reversed(events)
+                if e.kind in (LedgerKind.RELEASE, LedgerKind.CLOSE)][:limit]
         return [row(s) for s in reversed(rules.held(events).values())] + [
             row(starts[e.trade_id], ended_at=e.at, pnl=e.pnl, released=e.reason) for e in done]
 
     # --- ghi ----------------------------------------------------------------------------------
 
-    def reserve(self, trade_id: str, symbol: str, side: Side,
-                risk: Decimal) -> LedgerEvent | LedgerRefusal:
+    def reserve(self, trade_id: str, symbol: str, side: Side, risk: Decimal,
+                also: Callable[[Connection, LedgerEvent], None] | None = None
+                ) -> LedgerEvent | LedgerRefusal:
         """Giữ chỗ **trước** khi gửi lệnh. Gọi lại với đúng mã và số cũ khi lệnh còn mở → trả dòng
-        đã ghi, không giữ hai lần."""
+        đã ghi, không giữ hai lần.
+
+        ``also`` ghi thêm trong **cùng** transaction, chỉ khi vừa giữ chỗ; ném lỗi → không giữ."""
         risk = rules.round_up(risk)
         with self._write() as (conn, events):
             for e in events:
@@ -105,9 +110,29 @@ class RiskLedger:
                 return LedgerRefusal.LOSS_LOCK
             if risk > now.allowed:
                 return LedgerRefusal.OVER_BUDGET
-            return self._add(conn, LedgerEvent(
+            e = self._add(conn, LedgerEvent(
                 trade_id=trade_id, kind=LedgerKind.RESERVE, at=now.at, symbol=symbol, side=side,
                 risk=risk, profile_version=profiles[-1].version))
+            if also is not None:
+                also(conn, e)
+            return e
+
+    def stop_if_no_room(self, trade_id: str, symbol: str, side: Side, need: Decimal) -> bool:
+        """DEC-63: lệnh nhỏ nhất của sàn có thể lỗ ``need``, mà phần còn lại của ngày / tuần đã lỗ
+        không đủ → ghi một dòng ``STOP`` và chuyển Safety ``PAUSED``, như khi chạm mức. Không phải
+        do ngày / tuần (vốn quá nhỏ, còn lệnh đang mở) → không làm gì, trả ``False``."""
+        need = rules.round_up(need)
+        with self._write() as (conn, events):
+            now = rules.budget(self._profiles(conn), events, self._clock())
+            if now is None or now.lock or any(e.trade_id == trade_id for e in events):
+                return False
+            if not rules.period_too_small(now, need):
+                return False
+            day, week = rules.no_room(now.day, need), rules.no_room(now.week, need)
+            self._pause(conn, self._add(conn, LedgerEvent(
+                trade_id=trade_id, kind=LedgerKind.STOP, at=now.at, symbol=symbol, side=side,
+                risk=need, day_stop=day, week_stop=week)))
+            return True
 
     def release(self, trade_id: str, reason: str) -> LedgerEvent:
         """Lệnh **chưa từng khớp** (bị từ chối, hủy, hết hạn). Đã khớp dù một phần → ``close``."""
@@ -175,7 +200,8 @@ class RiskLedger:
         last_id, state = self._repo.safety_tail(conn)
         if state is not SafetyState.ACTIVE:
             return  # đang dừng sẵn; mở lại cũng phải bấm tay và phải chờ hết kỳ
+        week, day = (WEEK_FULL, DAY_FULL) if e.kind is LedgerKind.STOP else (WEEK_STOP, DAY_STOP)
         self._repo.add_safety(conn, SafetyTransition(
             transition_id=new_id("st"), prev_transition_id=last_id, from_state=state,
-            to_state=SafetyState.PAUSED, reason_code=WEEK_STOP if e.week_stop else DAY_STOP,
+            to_state=SafetyState.PAUSED, reason_code=week if e.week_stop else day,
             trigger_source="risk-ledger", actor="system", at=e.at, policy_version=policy.VERSION))

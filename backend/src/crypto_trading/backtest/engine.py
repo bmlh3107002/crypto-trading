@@ -17,6 +17,7 @@ from crypto_trading.backtest.volatility import BAR, COUNT, HOLD, THRESHOLDS, Bar
 from crypto_trading.common.enums import Side
 from crypto_trading.contracts.candle import Candle
 from crypto_trading.contracts.strategy import TradeProposal
+from crypto_trading.risk.policy import PREFER
 from crypto_trading.risk.sizing import Costs, stop_on_tick
 from crypto_trading.safety.entry_gate import FUNDING_LIMIT
 
@@ -24,8 +25,6 @@ from crypto_trading.safety.entry_gate import FUNDING_LIMIT
 KNOWN_AFTER = 1
 #: BTC và ETH thu funding mỗi 8 giờ; số cũ hơn chừng này phút là đã thiếu một kỳ.
 FUNDING_EVERY = 480
-#: Hai cặp cùng có tín hiệu ở một nến → chọn cặp đứng trước (DEC-42).
-PREFER = ("ETHUSDT", "BTCUSDT")
 Trail = Callable[[Side, Decimal, Sequence[Candle]], Decimal]
 _BAR = BAR // (time_of(1) - time_of(0))
 

@@ -14,7 +14,7 @@ const view: RiskView = {
   example_stop_atr: 2,
   examples: [],
   limits: {
-    policy_version: "risk-policy-3",
+    policy_version: "risk-policy-4",
     max_leverage: 30,
     max_risk_percent: "2",
     max_open_risk_percent: "2",

@@ -167,7 +167,7 @@ def test_without_a_profile_nothing_is_made_up(client):  # 5-C15
     v = client.get("/api/risk").json()
     assert (v["profile"], v["history"], v["examples"]) == (None, [], [])
     assert v["limits"] == {
-        "policy_version": "risk-policy-3", "max_leverage": 30, "max_risk_percent": "2",
+        "policy_version": "risk-policy-4", "max_leverage": 30, "max_risk_percent": "2",
         "max_open_risk_percent": "2", "daily_loss_percent": "5", "weekly_loss_percent": "10",
         "liquidation_buffer": "1.5", "costs": {
             "taker_fee": "0.0005", "entry_slippage": "0.0002", "stop_slippage": "0.001",

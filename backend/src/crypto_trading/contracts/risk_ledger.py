@@ -28,6 +28,9 @@ class LedgerKind(StrEnum):
     RESERVE = "RESERVE"  # giữ chỗ trước khi gửi lệnh
     RELEASE = "RELEASE"  # lệnh chưa từng khớp: trả chỗ, không lãi không lỗ
     CLOSE = "CLOSE"  # vị thế đã đóng hết: trả chỗ và ghi lãi lỗ
+    #: DEC-63: bỏ một lệnh vì phần còn được lỗ của ngày / tuần không đủ cho lệnh nhỏ nhất. Tính như
+    #: đã chạm mức.
+    STOP = "STOP"
 
 
 class LedgerEvent(Contract):
@@ -36,10 +39,11 @@ class LedgerEvent(Contract):
     at: UtcDatetime
     symbol: Symbol
     side: Side
-    #: Số tiền lệnh này có thể lỗ khi chạm SL; dòng trả chỗ chép lại từ dòng giữ chỗ.
+    #: Số tiền lệnh này có thể lỗ khi chạm SL; dòng trả chỗ chép lại từ dòng giữ chỗ. ``STOP``: mức
+    #: lỗ của lệnh nhỏ nhất đã không đủ chỗ.
     risk: Annotated[Usdt, Field(gt=0)]
     pnl: Usdt | None = None
-    #: Lần đóng này làm lỗ của ngày / tuần chạm mức tối đa.
+    #: Dòng này làm ngày / tuần chạm mức lỗ tối đa.
     day_stop: bool = False
     week_stop: bool = False
     #: Hồ sơ rủi ro dùng để cho giữ chỗ.
@@ -53,8 +57,11 @@ class LedgerEvent(Contract):
                 or (self.profile_version is not None) != (k is LedgerKind.RESERVE)
                 or (self.reason is not None) != (k is LedgerKind.RELEASE)):
             raise ValueError("lãi lỗ chỉ ở CLOSE, hồ sơ chỉ ở RESERVE, lý do chỉ ở RELEASE")
-        if (self.day_stop or self.week_stop) and not (self.pnl is not None and self.pnl < 0):
+        stops = self.day_stop or self.week_stop
+        if stops and k is not LedgerKind.STOP and not (self.pnl is not None and self.pnl < 0):
             raise ValueError("chỉ một lần đóng lỗ mới làm chạm mức lỗ")
+        if k is LedgerKind.STOP and not stops:
+            raise ValueError("dòng STOP phải nói chạm mức ngày hay tuần")
         return self
 
 
@@ -71,6 +78,8 @@ class LossLock(Contract):
     """Đã chạm mức lỗ của ngày hoặc tuần: không có lệnh mới, không mở lại được trước ``until``."""
     by: Cap
     until: UtcDatetime
+    #: Chưa lỗ tới đúng mức, nhưng phần còn lại không đủ cho lệnh nhỏ nhất của sàn (DEC-63).
+    no_room: bool = False
 
 
 class Period(Contract):

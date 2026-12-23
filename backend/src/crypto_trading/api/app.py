@@ -40,7 +40,9 @@ from crypto_trading.common.enums import (
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.config.auth import AuthConfig
 from crypto_trading.config.telegram import TelegramSetup
+from crypto_trading.contracts.risk_profile import RiskProfile
 from crypto_trading.contracts.symbol_rules import SymbolRules
+from crypto_trading.fusion.market_view import view_at
 from crypto_trading.ingestion.candle_feed import SYMBOLS, CandleFeed
 from crypto_trading.ingestion.live import LiveFeed
 from crypto_trading.ingestion.official_feed import OfficialFeed
@@ -57,6 +59,7 @@ from crypto_trading.ops.clock import BinanceClockState, ClockMonitor, HostState
 from crypto_trading.ops.disk import DEFAULT_PATHS, DiskState, DiskUsage, disk_usage
 from crypto_trading.ops.key_monitor import KeyCheckMonitor, KeyCheckSnapshot, KeyCheckView
 from crypto_trading.ops.logging import CorrelationMiddleware
+from crypto_trading.orchestrator.approver import ApprovalSources, Approver, strategy_results
 from crypto_trading.orchestrator.handlers import build_handlers
 from crypto_trading.orchestrator.jobs import JobRunner
 from crypto_trading.orchestrator.scanner import EventScanner
@@ -66,6 +69,7 @@ from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.alerts import AlertFacts
 from crypto_trading.storage.block_log import BlockLogStore
 from crypto_trading.storage.candles import CandleStore
+from crypto_trading.storage.decisions import DecisionStore
 from crypto_trading.storage.event_log import EventLogStore
 from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
@@ -219,6 +223,22 @@ def create_app(
     job_log = JobLogStore(repo)
     jobs = JobRunner(job_log, event_log, build_handlers(repo), clock=clock)
     events = EventScanner(event_log, jobs, clock=clock)
+
+    def rules_of(symbol: str) -> SymbolRules | None:
+        found = RulesStore(repo).last(BinanceEnv(binance_env), symbol)
+        return found[0] if found is not None else None
+
+    def last_profile() -> RiskProfile | None:
+        return next(iter(RiskProfileStore(repo).history(1)), None)
+
+    quote = live_feed.prices.quote if live_feed is not None else \
+        lambda _: (None, SourceStatus.MISSING)
+    approver = Approver(repo, ledger, ApprovalSources(
+        results=lambda name, at: strategy_results(job_log, name, at),
+        view=lambda symbol, at: view_at(job_log, symbol, at), blocks=gate.blocks,
+        safety=lambda: safety.state, mode=lambda: modes.mode,
+        clock_ok=lambda: clock_monitor is not None and clock_monitor.snapshot.signing_allowed,
+        quote=quote, profile=last_profile, rules=rules_of), clock=clock)
     # Cảnh báo chỉ đọc các phần ở trên; không phần nào biết tới nó. Chưa cài Telegram → không chạy.
     alerts = None
     if telegram is not None:
@@ -228,9 +248,6 @@ def create_app(
         def disks() -> list[DiskUsage]:
             return [disk_usage(n, p) for n, p in disk_paths]
 
-        def rules_of(symbol: str) -> SymbolRules | None:
-            found = RulesStore(repo).last(BinanceEnv(binance_env), symbol)
-            return found[0] if found is not None else None
         facts, notice_store, env = AlertFacts(repo), NoticeStore(repo), BinanceEnv(binance_env)
         alerts = AlertWatcher(
             Sources(gate, rules_feed, guards, key_monitor, clock_monitor, backup, disks,
@@ -240,9 +257,7 @@ def create_app(
                                      lambda: modes.mode, backup, disks, key_monitor), env.value),
             orders=Orders(OrderSources(
                 gate, lambda: safety.state, lambda name, at: recent_proposals(job_log, name, at),
-                live_feed.prices.quote if live_feed is not None
-                else lambda _: (None, SourceStatus.MISSING),
-                lambda: next(iter(RiskProfileStore(repo).history(1)), None), rules_of),
+                quote, last_profile, rules_of),
                 Once(notice_store.known), env.value))
 
     @asynccontextmanager
@@ -251,14 +266,14 @@ def create_app(
         if presence is not None and not presence.acquire():
             raise StartupError("Đã có backend khác đang chạy trên DB này (khóa có mặt bị giữ)")
         for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread,
-                  positioning, official, recorder, events, alerts, telegram):
+                  positioning, official, recorder, events, approver, alerts, telegram):
             if m is not None:
                 m.start()
         try:
             yield
         finally:
-            for m in (events, recorder, key_monitor, clock_monitor, candle_feed, live_feed,
-                      rules_feed, spread, positioning, official):
+            for m in (approver, events, recorder, key_monitor, clock_monitor, candle_feed,
+                      live_feed, rules_feed, spread, positioning, official):
                 if m is not None:
                     m.stop()
             for m in (alerts, telegram):  # sau cùng, và không chờ lâu
@@ -276,6 +291,7 @@ def create_app(
     app.state.safety = safety
     app.state.modes = modes
     app.state.entry_gate = gate
+    app.state.approver = approver
     app.state.binance_env = BinanceEnv(binance_env)
     app.state.key_monitor = key_monitor
     app.state.clock_monitor = clock_monitor
@@ -347,7 +363,7 @@ def create_app(
     app.include_router(orchestrator_api.router(events, jobs, event_log, job_log, clock))
     app.include_router(analysis_api.router(job_log, NewsStore(repo), clock))
     app.include_router(market_view_api.router(job_log, clock))
-    app.include_router(strategy_api.router(job_log, clock))
+    app.include_router(strategy_api.router(job_log, DecisionStore(repo), clock))
     app.include_router(risk_api.router(repo, RiskProfileStore(repo), ledger, job_log,
                                        RulesStore(repo), auth, clock))
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,

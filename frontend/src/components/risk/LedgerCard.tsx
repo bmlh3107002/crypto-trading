@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { LedgerTrade, RiskBudget } from "../../api/client";
 import { formatMoney, formatNumber, formatShort, formatSignedMoney, pnlTone } from "../../lib/format";
+import { lossLockKey } from "../../lib/lossLock";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 
@@ -27,7 +28,7 @@ export function LedgerCard({ budget: b, trades }: { budget: RiskBudget; trades: 
       {b.lock && (
         <div className="banner banner--error" role="alert">
           <span className="banner__body">
-            {t(`risk.ledger.lock.${b.lock.by === "WEEK" ? "WEEK" : "DAY"}`, { at: formatShort(b.lock.until) })}
+            {t(`risk.ledger.lock.${lossLockKey(b.lock)}`, { at: formatShort(b.lock.until) })}
           </span>
         </div>
       )}

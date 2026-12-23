@@ -223,11 +223,11 @@ Chưa có hồ sơ rủi ro thì các dòng khối lượng, đòn bẩy, thanh 
 
 Ba khóa, thiếu một là không gửi:
 
-1. Tên chiến lược nằm trong danh sách **đã qua bài kiểm** (`PASSED` trong `notify/orders.py`). Danh sách đang **rỗng**, không có biến môi trường hay nút nào bật được; thêm tên phải có DEC. `breakout-1` nằm trong danh sách chặn riêng: thêm nhầm vào `PASSED` cũng không gửi.
+1. Tên chiến lược nằm trong danh sách **đã qua bài kiểm** (`PASSED` trong `strategy/registry.py`). Danh sách đang **rỗng**, không có biến môi trường hay nút nào bật được; thêm tên phải có DEC. `breakout-1` nằm trong danh sách chặn riêng: thêm nhầm vào `PASSED` cũng không gửi.
 2. Đề xuất còn hạn lúc gửi.
 3. Chưa từng gửi mã đề xuất đó (`proposal_id`).
 
-Khi có cổng duyệt (RSK-04) thì tin ghi thêm đã duyệt hay bị từ chối. Đã khớp, dời SL, đã đóng, lãi / lỗ: thêm khi GĐ8–GĐ9 có lệnh, theo mẫu dưới.
+Cổng duyệt đã có ([`18-cong-duyet-lenh.md`](18-cong-duyet-lenh.md)) nhưng tin này **chưa đọc quyết định của cổng**: phải nối trước khi bật, chỉ gửi khi đã duyệt. Đã khớp, dời SL, đã đóng, lãi / lỗ: thêm khi GĐ8–GĐ9 có lệnh, theo mẫu dưới.
 
 ### Mẫu tin khi bot đặt lệnh (đã duyệt, chưa có code)
 

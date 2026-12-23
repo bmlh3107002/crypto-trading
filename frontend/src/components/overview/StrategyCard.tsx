@@ -109,10 +109,10 @@ function History({ view }: { view: StrategyView }) {
         <>
           <p className="card__desc">{t("strategy.historyNote")}</p>
           <div className="table-wrap">
-            <table className="table">
+            <table className="table signal-table">
               <thead>
                 <tr>
-                  {(["at", "symbol", "side", "close", "stop"] as const).map((c) => (
+                  {(["at", "symbol", "side", "close", "stop", "decision"] as const).map((c) => (
                     <th key={c}>{t(`strategy.col.${c}`)}</th>
                   ))}
                 </tr>
@@ -125,6 +125,9 @@ function History({ view }: { view: StrategyView }) {
                     <td>{t(`risk.side.${h.side}`)}</td>
                     <td>{price(h.close)}</td>
                     <td>{price(h.stop)}</td>
+                    <td>
+                      <Verdict decision={view.decisions[h.proposal_id]} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -133,6 +136,25 @@ function History({ view }: { view: StrategyView }) {
         </>
       )}
     </section>
+  );
+}
+
+/** RSK-04: quyết định mới nhất của cổng duyệt, nêu đủ mọi lý do. */
+function Verdict({ decision: d }: { decision?: StrategyView["decisions"][string] }) {
+  const { t } = useTranslation();
+  if (!d) return <Badge tone="neutral">{t("decision.none")}</Badge>;
+  // Mã dạng ``PRICE:TOO_FAR``; lý do của cổng chặn dùng chung câu với trang Tổng quan.
+  const why = d.reasons.map((code) => {
+    const [head, detail] = code.split(":");
+    const key = head === "BLOCKED" ? `entryBlock.reason.${detail}` : `decision.reason.${code.replace(":", ".")}`;
+    return t(key, { defaultValue: code });
+  });
+  return (
+    <>
+      <Badge tone={d.outcome === "APPROVED" ? "gold" : "neutral"}>{t(`decision.${d.outcome}`)}</Badge>{" "}
+      {t("decision.at", { at: formatShort(d.at) })}
+      {why.length > 0 && <small className="table__note">{why.join("; ")}</small>}
+    </>
   );
 }
 

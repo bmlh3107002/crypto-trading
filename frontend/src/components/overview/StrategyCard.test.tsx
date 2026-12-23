@@ -51,8 +51,8 @@ const pair = (over: Partial<Pair> = {}, result: Partial<Result> | null = {}): Pa
 });
 const signal = pair({ open: true }, { signal: "LONG", proposal, channel_high: "47000.5" });
 
-function show(pairs: Pair[], history: StrategyView["history"] = []) {
-  const body: StrategyView = { strategy: "breakout-1", validated: false, pairs, history_days: 14, history };
+function show(pairs: Pair[], history: StrategyView["history"] = [], decisions: StrategyView["decisions"] = {}) {
+  const body: StrategyView = { strategy: "breakout-1", validated: false, pairs, history_days: 14, history, decisions };
   const fetch = vi.fn<(url: string) => Promise<Response>>(async () => new Response(JSON.stringify(body)));
   vi.stubGlobal("fetch", fetch);
   render(<StrategyCard />);
@@ -129,9 +129,29 @@ it("bảng tín hiệu gần đây", async () => {
   expect(h).toHaveTextContent("Tín hiệu 14 ngày quaMỗi nến vượt đỉnh hoặc thủng đáy là một dòng");
   const rows = [...h.querySelectorAll("tbody tr")].map((r) => r.textContent);
   expect(rows).toEqual([
-    expect.stringMatching(/^\d\d:00 22\/12ETHUSDTBán47\.215,1045\.895,80$/),
-    expect.stringMatching(/^\d\d:00 22\/12BTCUSDTMua47\.215,1045\.895,80$/),
+    expect.stringMatching(/^\d\d:00 22\/12ETHUSDTBán47\.215,1045\.895,80Chưa xét$/),
+    expect.stringMatching(/^\d\d:00 22\/12BTCUSDTMua47\.215,1045\.895,80Chưa xét$/),
   ]);
+});
+
+const refused = (...reasons: string[]) => ({ outcome: "REFUSED" as const, reasons, at: "2026-12-22T12:01:00Z", need: null });
+
+it("cổng duyệt: nêu đủ mọi lý do bằng lời, không lộ mã", async () => {
+  show([pair()], [proposal], { p1: refused("STRATEGY_NOT_PASSED", "SAFETY:HALTED", "BLOCKED:DELIST", "PRICE:TOO_FAR", "SIZE:BUDGET_TOO_SMALL") });
+  const row = (await screen.findByTestId("strategy-history")).querySelector("tbody tr")!;
+  expect(row).toHaveTextContent(
+    /Không duyệt lúc \d\d:01 22\/12chiến lược chưa qua bài kiểm; bot đang dừng khẩn; cặp sắp bị sàn gỡ; giá đã chạy quá xa; vốn không đủ cho lệnh nhỏ nhất của sàn$/,
+  );
+});
+
+it("cổng duyệt: đã duyệt thì không kèm lý do; mã lạ thì hiện nguyên mã", async () => {
+  show([pair()], [proposal, { ...proposal, proposal_id: "p2" }], {
+    p1: { outcome: "APPROVED", reasons: [], at: "2026-12-22T12:01:00Z", need: null },
+    p2: refused("NEW_CODE:X"),
+  });
+  const rows = (await screen.findByTestId("strategy-history")).querySelectorAll("tbody tr");
+  expect(rows[0]).toHaveTextContent(/Đã duyệt lúc \d\d:01 22\/12$/);
+  expect(rows[1]).toHaveTextContent(/NEW_CODE:X$/);
 });
 
 it("mất kết nối: bỏ tín hiệu cũ khỏi màn hình", async () => {
