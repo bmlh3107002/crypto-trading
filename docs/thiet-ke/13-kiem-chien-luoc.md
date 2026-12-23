@@ -58,6 +58,65 @@
 - **Chương trình thứ hai**, viết khác hẳn và không dùng code của dự án, ra đúng từng lệnh trên ba bộ giá giả, gồm một bộ có thiếu phút, giá giật, funding cao.
 - **Lỗi tự tìm ra:** giá `nan` lọt qua bước kiểm nến; funding thiếu một kỳ vẫn được dùng. Đã sửa cả hai.
 
-## Kết quả
+## Kết quả: KHÔNG ĐẠT
 
-Chưa chạy.
+Chạy chính thức một lần ngày 2026-12-23 bằng commit `2122b56`, sau khi tải dữ liệu. Không sửa code sau khi xem kết quả. Số đầy đủ: [`tong-hop.json`](../ket-qua/breakout-1/tong-hop.json), từng lệnh: [`lenh.csv`](../ket-qua/breakout-1/lenh.csv).
+
+| Điều kiện | Kết quả | |
+| --- | --- | --- |
+| 1. ≥ 400 lệnh | 538 lệnh | đạt |
+| 2. Cận dưới 95 % của lãi trung bình > 0 | trung bình **+0,069 R**, khoảng **−0,089 … +0,228**; bốc lại theo tháng −0,064 … +0,222 | **không đạt** |
+| 3. Dương ở B và C | B +0,068 R, C +0,022 R | đạt |
+| 4. Dương khi trượt giá gấp đôi | +0,033 R | đạt |
+| 5. Sụt vốn ≤ 30 % | 33 % ở mức rủi ro 2 %; **17 % ở 1 %**; 8 % ở 0,5 % | đạt ở mức 1 % |
+
+Điều kiện 3 và 4 chỉ xét dấu của trung bình; bản thân các số đó cũng nằm trong vùng không phân biệt được với 0.
+
+**Vì sao không coi +0,069 R là có lãi**
+
+- **Lãi nằm ở vài lệnh.** Bỏ 3 lệnh tốt nhất trong 538 lệnh là trung bình thành âm (−0,017 R). Ba lệnh đó đều là mua ETH: 07/2020, 07/2025, 08/2026.
+- **Không hơn vào lệnh ngẫu nhiên.** 300 lần vào ở nến ngẫu nhiên, cùng tần suất, cùng tỉ lệ mua / bán, cùng cách ra: trung bình +0,053 R. Luật phá vỡ chỉ hơn 65 % số lần đó. Phần lãi có vẻ đến từ việc giá tăng trong 7 năm và cách giữ lệnh, không phải từ tín hiệu.
+- **Chi phí ăn hơn nửa.** Trước chi phí +0,147 R, chi phí 0,078 R.
+- **SL khớp xấu thì mất lãi.** Nếu mọi SL đều khớp ở giá xấu nhất của phút đó: −0,029 R.
+- Nếu trung bình thật đúng là +0,069 R thì cần khoảng 2.800 lệnh, tức 35 năm, mới đủ để chứng minh.
+
+**Chia nhỏ (chỉ để đọc)**
+
+| | Số lệnh | Trung bình | Khoảng 95 % |
+| --- | --- | --- | --- |
+| A 2020–2021 | 127 | +0,137 R | −0,216 … +0,490 |
+| B 2022 – 11/2024 | 237 | +0,068 R | −0,134 … +0,270 |
+| C 12/2024 – 11/2026 | 174 | +0,022 R | −0,293 … +0,337 |
+| Mua | 285 | +0,219 R | −0,038 … +0,475 |
+| Bán | 253 | −0,099 R | −0,271 … +0,073 |
+| ETH | 345 | +0,151 R | −0,073 … +0,374 |
+| BTC | 193 | −0,076 R | −0,266 … +0,114 |
+
+| Bộ số lân cận | Số lệnh | Trung bình | Khoảng 95 % |
+| --- | --- | --- | --- |
+| 10 / 5 | 958 | −0,010 R | −0,093 … +0,073 |
+| 55 / 20 | 258 | +0,194 R | −0,120 … +0,508 |
+| SL 1,5 ATR | 564 | +0,093 R | −0,103 … +0,289 |
+| SL 3 ATR | 513 | +0,069 R | −0,046 … +0,185 |
+| Không cổng chặn | 573 | +0,061 R | −0,090 … +0,211 |
+
+Không phần nào có khoảng tin cậy nằm hẳn trên 0. **Không được** lấy "chỉ mua", "chỉ ETH" hay 55 / 20 làm v2 rồi báo là đã kiểm: các số này được thấy trên chính dữ liệu đó.
+
+**Khác**
+
+- Tín hiệu: 2.525. Bỏ vì đang giữ lệnh 1.638, vì chọn ETH 208, vì cổng chặn và giá 141.
+- Riêng cổng funding cao chặn 115 tín hiệu. Mức funding từ 0,03 % trở lên chiếm 19–34 % số kỳ ở 2020–2021, và gần như không có ở 2025–2026.
+- Giữ lệnh thường 2 ngày, lâu nhất 14 ngày. Chuỗi thua dài nhất 10 lệnh.
+- Ở mức 2 %, vốn sau 6,7 năm thành 1,43 lần. Không lần nào chạm ngưỡng dừng ngày hay tuần.
+- Chỉ 3 lệnh ra trong 15 phút sau giờ công bố tin (lịch có từ 01/2021, chưa đủ mọi loại tin).
+
+**Soát lại**
+
+- Chương trình viết riêng ra đúng cả 538 lệnh, cùng giờ vào, giờ ra và lãi.
+- 332 file khớp mã SHA-256 của Binance. Không thiếu phút nào; 369 (BTC) và 302 (ETH) phút không có giao dịch.
+- 8.508 nến H4 ghép được so với nến trong DB: lệch 1 giá cao nhất (BTC 14/01/2025, 97.232,3 so với 97.250,0).
+- Dữ liệu có phút ETH 02:39 ngày 13/03/2020 biên độ 197 %. Để nguyên; lệnh đầu tiên là 24/03/2020 nên không lệnh nào dính.
+
+## Kết luận
+
+Theo DEC-44: **bỏ v1**, không chỉnh số chạy lại. V2 phải là ý tưởng khác, và là **lần thử thứ hai** trên dữ liệu này.

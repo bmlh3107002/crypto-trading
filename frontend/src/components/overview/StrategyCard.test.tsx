@@ -72,11 +72,12 @@ it("không có tín hiệu: hiện giá đóng, đỉnh, đáy; không có SL ha
   expect(screen.getByText("Chưa có tín hiệu nào.")).toBeInTheDocument();
 });
 
-it("nói rõ chưa kiểm chứng, chưa đặt lệnh; không tô xanh đỏ theo chiều", async () => {
+it("nói rõ đã kiểm không đạt, không đặt lệnh; không tô xanh đỏ theo chiều", async () => {
   show([signal, pair({ symbol: "ETHUSDT", open: true }, { signal: "SHORT", proposal: { ...proposal, side: "SHORT" } })]);
   expect(await card()).toHaveTextContent("BTCUSDTTín hiệu mua");
   expect(await card("ETHUSDT")).toHaveTextContent("ETHUSDTTín hiệu bán");
-  expect(screen.getByText(/Chưa kiểm chứng.*bot chưa đặt lệnh.*không phải lời khuyên mua bán/)).toBeInTheDocument();
+  expect(screen.getByText(/không chứng minh được là có lãi.*bot sẽ không đặt lệnh.*không phải lời khuyên mua bán/)).toBeInTheDocument();
+  expect(screen.getByText("Chiến lược v1 (đã kiểm, không đạt)")).toBeInTheDocument();
   expect(document.querySelector(".badge--profit, .badge--loss")).toBeNull();
 });
 

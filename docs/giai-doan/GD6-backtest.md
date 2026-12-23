@@ -16,7 +16,7 @@
 | BTE-01 | Đọc nến 1 phút, funding từ kho Binance; ghép H4 | `[x]` | `backtest/data.py` |
 | BTE-02 | Chạy lệnh trên nến 1 phút: vào, dời SL, ra, phí, funding, cổng chặn | `[x]` | `backtest/engine.py` |
 | BTE-03 | Thống kê, vốn, năm điều kiện | `[x]` | `backtest/stats.py` |
-| BTE-04 | Lệnh `ct-backtest`, chạy chính thức một lần | `[ ]` | `backtest/run.py` |
+| BTE-04 | Lệnh `ct-backtest`, chạy chính thức một lần | `[x]` | `backtest/run.py`; kết quả ở `docs/ket-qua/breakout-1/` |
 | BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[ ]` | |
 
 ## Case
@@ -43,6 +43,13 @@ Tất cả ở `tests/test_backtest.py`.
 | 6-C16 | Từng điều kiện đạt hỏng một mình | Cả bài kiểm không đạt | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Chạy chính thức: chiến lược v1 KHÔNG ĐẠT
+
+- **538 lệnh, trung bình +0,069 R, khoảng 95 % −0,089 … +0,228.** Vướng điều kiện 2 (lãi rõ ràng); bốn điều kiện kia đạt.
+- Bỏ 3 lệnh tốt nhất là lỗ; không hơn vào lệnh ngẫu nhiên cùng cách ra.
+- Theo DEC-44 thì bỏ v1. Thẻ ở Tổng quan đổi thành "đã kiểm, không đạt".
+- Chương trình viết riêng khớp 538/538 lệnh.
 
 ### 2026-12-23 — Viết code kiểm, trước khi tải dữ liệu
 

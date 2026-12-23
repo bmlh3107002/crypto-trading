@@ -345,8 +345,8 @@ const vi = {
     },
   },
   strategy: {
-    title: "Chiến lược v1 (đang thử)",
-    desc: "Xét mỗi khi nến 4 giờ đóng: vượt đỉnh hoặc thủng đáy của 20 nến trước là có tín hiệu. Chưa kiểm chứng có lãi hay không, bot chưa đặt lệnh theo tín hiệu này, và đây không phải lời khuyên mua bán.",
+    title: "Chiến lược v1 (đã kiểm, không đạt)",
+    desc: "Kiểm trên giá thật 2020–2026 không chứng minh được là có lãi, nên bot sẽ không đặt lệnh theo chiến lược này. Tín hiệu dưới đây chỉ để xem lại, không phải lời khuyên mua bán.",
     loadError: "Không tải được kết quả chiến lược. Coi như CHƯA XÉT được cặp nào.",
     none: "Không có tín hiệu",
     signal: { LONG: "Tín hiệu mua", SHORT: "Tín hiệu bán" },

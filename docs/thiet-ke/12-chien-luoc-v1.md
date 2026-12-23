@@ -1,6 +1,7 @@
 # Chiến lược v1: phá vỡ đỉnh / đáy 20 nến H4 (`breakout-1`)
 
-> **Trạng thái: người dùng đã duyệt 2026-12-23** (STR-01, DEC-40..44). Code: `strategy/breakout.py`, `contracts/strategy.py`. Luật đã khóa: đổi bất kỳ số nào là chiến lược khác, phải đổi tên `breakout-1` và duyệt lại.
+> **Đã kiểm 2026-12-23: KHÔNG ĐẠT, bỏ** ([`13-kiem-chien-luoc.md`](13-kiem-chien-luoc.md)). Không dùng để đặt lệnh. Văn bản giữ nguyên như lúc duyệt để tra lại.
+> Người dùng duyệt 2026-12-23 (STR-01, DEC-40..44). Code: `strategy/breakout.py`, `contracts/strategy.py`. Luật đã khóa: đổi bất kỳ số nào là chiến lược khác, phải đổi tên `breakout-1` và duyệt lại.
 > Đây là **giả thuyết**, chưa có bằng chứng là có lãi. Mọi con số dưới đây viết ra **trước** khi xem lời lỗ; GĐ6 kiểm đúng các luật này, không chỉnh số cho đẹp.
 
 ## Ý tưởng

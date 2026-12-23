@@ -1,8 +1,9 @@
 """Chiến lược v1 ``breakout-1``: phá vỡ đỉnh / đáy 20 nến H4 (STR-02, DEC-40..43). Văn bản người
 dùng duyệt 2026-12-23: ``docs/thiet-ke/12-chien-luoc-v1.md``.
 
-**Giả thuyết, chưa kiểm chứng.** GĐ6 kiểm đúng các luật này. Đổi bất kỳ số nào là một chiến lược
-khác: đổi ``STRATEGY`` và phải có người dùng duyệt lại.
+**Đã kiểm 2026-12-23 trên 2020–2026: KHÔNG ĐẠT** (``docs/thiet-ke/13-kiem-chien-luoc.md``). Không
+được dùng để đặt lệnh. Giữ lại để xem và để tính lại nhật ký. Đổi bất kỳ số nào là một chiến lược
+khác: đổi ``STRATEGY``, người dùng duyệt, kiểm lại từ đầu.
 
 Hàm thuần của nến đã đóng. Không biết cổng chặn, nhận định, vốn hay lệnh đang mở.
 """
