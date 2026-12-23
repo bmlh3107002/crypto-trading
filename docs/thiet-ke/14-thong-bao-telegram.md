@@ -138,24 +138,29 @@ Có lại thì tôi nhắn.
 🔵 ĐỀ XUẤT LỆNH, CHƯA GỬI LÊN SÀN · TESTNET
 11:01 23/12 (giờ VN)
 ETHUSDT · MUA · chiến lược <tên>
-Giá lúc này: 1.546,23
+Giá lúc 11:01: 1.546,23
 SL: 1.463,16
 Khối lượng: 0,227 ETH (351 USDT)
-Đòn bẩy: x11 · Thanh lý: 1.413,14
-Lỗ nếu chạm SL: 19,95 USDT, gồm phí và trượt giá
-Hết hạn: 12:00 (còn 59 phút)
+Đòn bẩy: x11 · Thanh lý: 1.413,15
+Lỗ nếu chạm SL: 19,96 USDT, gồm phí và trượt giá
+Tính theo vốn giả lập 1.000 USDT, rủi ro 2 %
+Hết hạn: 12:00
+Chưa qua bước duyệt lệnh.
 Đây là kết quả tính của bot, không phải lời khuyên mua bán.
+Còn 59 phút.
 #d913
 ```
 
-Chưa có hồ sơ rủi ro thì bốn dòng khối lượng, đòn bẩy, thanh lý, lỗ thay bằng một dòng: "Thiếu: chưa đặt hồ sơ rủi ro nên chưa tính được khối lượng, đòn bẩy, giá thanh lý, mức lỗ."
+Tiền lỗ và giá thanh lý làm tròn về phía xấu. "Còn N phút" tính lúc gửi, không phải lúc soạn. Lúc đó không vào được (Safety, cổng chặn, giá chạy quá xa) thì có thêm dòng "LÚC NÀY KHÔNG VÀO ĐƯỢC" kèm lý do.
+
+Chưa có hồ sơ rủi ro thì các dòng khối lượng, đòn bẩy, thanh lý, lỗ thay bằng một dòng: "Thiếu: chưa đặt hồ sơ rủi ro nên chưa tính được khối lượng, đòn bẩy, giá thanh lý, mức lỗ."
 
 ```
 ⚪ TÓM TẮT 24 GIỜ · TESTNET
 07:00 23/12 (giờ VN)
 Safety: HALTED từ 09:12 16/12, lý do: bấm HALT trên Dashboard.
 Chế độ: PAPER. Bot chưa có phần đặt lệnh nên không có lệnh nào.
-Chiến lược: chưa có bản nào đạt bài kiểm.
+Chiến lược đã đạt bài kiểm: chưa có.
 Cảnh báo 24 giờ qua: 3 tin, không có tin nặng.
 CHƯA HẾT: Ổ ĐĨA GẦN ĐẦY, báo lúc 22:14 22/12.
 Dữ liệu Binance: đang đủ. 24 giờ qua đứt 2 lần.
@@ -187,7 +192,7 @@ Theo luật chặn, bot không mở lệnh mới từ 20:15 tới 20:45.
 
 Ba khóa, thiếu một là không gửi:
 
-1. Tên chiến lược nằm trong danh sách **đã qua bài kiểm** ở trong code. Danh sách đang **rỗng**; thêm tên phải có DEC. `breakout-1` có test chặn riêng.
+1. Tên chiến lược nằm trong danh sách **đã qua bài kiểm** (`PASSED` trong `notify/orders.py`). Danh sách đang **rỗng**, không có biến môi trường hay nút nào bật được; thêm tên phải có DEC. `breakout-1` nằm trong danh sách chặn riêng: thêm nhầm vào `PASSED` cũng không gửi.
 2. Đề xuất còn hạn lúc gửi.
 3. Chưa từng gửi mã đề xuất đó (`proposal_id`).
 

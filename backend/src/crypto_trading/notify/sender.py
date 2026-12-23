@@ -90,6 +90,8 @@ def compose(batch: Sequence[Pending], env: str, now: datetime) -> str:
         tail = []
         if now - n.at > LATE:
             tail.append(f"Gửi trễ {(now - n.at) // timedelta(minutes=1)} phút.")
+        if n.kind == "ORDER" and n.expires_at is not None:  # tính lúc gửi, không phải lúc soạn
+            tail.append(f"Còn {max((n.expires_at - now) // timedelta(minutes=1), 0)} phút.")
         if p.uncertain:
             tail.append(unsure)
         end = "\n".join(["", *tail, n.code])

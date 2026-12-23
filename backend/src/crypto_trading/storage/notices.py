@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -35,6 +35,23 @@ class LogRow:
 
 def _notice(r) -> Notice:
     return Notice(r.notice_id, r.kind, r.at, r.body, r.urgent, r.expires_at, r.closes)
+
+
+class Once:
+    """Mỗi mã chỉ xếp vào hàng đợi một lần: nhớ trong bộ nhớ, và hỏi DB cho các lần chạy trước. DB
+    ghi không được (ổ đầy) thì phần nhớ này vẫn chặn được việc xếp lại mỗi nhịp."""
+
+    def __init__(self, known: Callable[[Sequence[str]], set[str]]) -> None:
+        self._known, self._done = known, set[str]()
+
+    def new(self, ids: Sequence[str]) -> set[str]:
+        ask = [i for i in ids if i not in self._done]
+        if ask:
+            self._done |= self._known(ask)
+        return {i for i in ask if i not in self._done}
+
+    def done(self, ids: Iterable[str]) -> None:
+        self._done.update(ids)
 
 
 class NoticeStore:

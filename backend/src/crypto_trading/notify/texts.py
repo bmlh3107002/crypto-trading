@@ -200,6 +200,25 @@ BLOCK_RULE = {
 }
 
 
+# --- đề xuất lệnh --------------------------------------------------------------------------------
+
+REFUSAL = {
+    "SYMBOL_BLOCKED": "sàn không cho giao dịch cặp này",
+    "FILTERS_CONFLICT": "bộ lọc khối lượng của sàn mâu thuẫn nhau",
+    "STOP_WRONG_SIDE": "giá đã qua SL", "STOP_OFF_TICK": "SL không đúng bước giá",
+    "PRICE_OUT_OF_RANGE": "giá ngoài khoảng sàn cho phép",
+    "BUDGET_TOO_SMALL": "lệnh nhỏ nhất của sàn vẫn lỗ quá mức cho phép",
+    "ORDER_TOO_LARGE": "lệnh lớn hơn bảng ký quỹ",
+    "STOP_TOO_FAR": "SL quá xa, giá thanh lý không đủ khoảng đệm",
+    "MARGIN_TOO_SMALL": "không đủ tiền ký quỹ",
+}
+ENTRY_PROBLEM = {
+    "NOT_YET_KNOWN": "đề xuất chưa có hiệu lực", "EXPIRED": "đề xuất đã hết hạn",
+    "BACK_INSIDE": "giá đã quay lại dưới đỉnh hoặc trên đáy vừa phá",
+    "TOO_FAR": "giá đã chạy quá xa giá tín hiệu",
+}
+
+
 # --- lịch tin ------------------------------------------------------------------------------------
 
 ESTIMATE = {"ADVANCE": "ước tính lần 1", "SECOND": "ước tính lần 2", "THIRD": "ước tính lần 3"}

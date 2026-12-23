@@ -17,6 +17,7 @@ from datetime import datetime, time, timedelta
 from crypto_trading.common.enums import TradingMode
 from crypto_trading.notify import texts
 from crypto_trading.notify.notice import VN, Notice, notice_id
+from crypto_trading.notify.orders import ORDER, enabled
 from crypto_trading.ops.backup_status import BackupInfo
 from crypto_trading.ops.disk import DiskUsage
 from crypto_trading.ops.key_monitor import KeyCheckMonitor
@@ -25,7 +26,7 @@ from crypto_trading.safety.entry_gate import BlockReason, EntryGate, block_windo
 from crypto_trading.storage.alerts import AlertFacts
 from crypto_trading.storage.block_log import BLOCKED, START, LogRow
 from crypto_trading.storage.job_log import JobLogStore
-from crypto_trading.storage.notices import NoticeStore
+from crypto_trading.storage.notices import NoticeStore, Once
 from crypto_trading.storage.official import CalendarRow, CalendarStore
 
 log = logging.getLogger("crypto_trading.alerts")
@@ -120,14 +121,7 @@ def clusters(rows: Sequence[CalendarRow]) -> list[list[CalendarRow]]:
 class Daily:
     def __init__(self, src: DailySources, env: str) -> None:
         self._src, self._env = src, env
-        self._done: set[str] = set()
-
-    def _new(self, ids: Sequence[str]) -> set[str]:
-        """Những mã chưa từng xếp vào hàng đợi, kể cả ở lần chạy trước."""
-        ask = [i for i in ids if i not in self._done]
-        if ask:
-            self._done |= self._src.store.known(ask)
-        return {i for i in ask if i not in self._done}
+        self._once = Once(src.store.known)
 
     # --- nhắc tin ---------------------------------------------------------------------------------
 
@@ -137,7 +131,7 @@ class Daily:
                                        end=now + BEFORE + TOGETHER + timedelta(minutes=1))
         near = {notice_id(REMIND, "", c[0].event_at.isoformat()): c for c in clusters(rows)
                 if c[0].event_at - BEFORE <= now < c[0].event_at}
-        new, out = self._new(list(near)), []
+        new, out = self._once.new(list(near)), []
         for nid, c in near.items():
             if nid not in new:
                 continue
@@ -148,7 +142,7 @@ class Daily:
                     f"Theo luật chặn, bot không mở lệnh mới từ "
                     f"{texts.clock(min(w[1] for w in windows), now)} tới "
                     f"{texts.clock(max(w[2] for w in windows), now)}."]), expires_at=c[0].event_at))
-        self._done |= new
+        self._once.done(new)
         return out
 
     # --- tóm tắt ----------------------------------------------------------------------------------
@@ -158,7 +152,7 @@ class Daily:
         day = now.astimezone(VN).date()
         start = datetime.combine(day, AT, tzinfo=VN)
         nid = notice_id(SUMMARY, "", day.isoformat())
-        if not start <= now < start + LATE or not self._new([nid]):
+        if not start <= now < start + LATE or not self._once.new([nid]):
             return []
         lines: list[str] = []
         for name, part in (
@@ -171,7 +165,7 @@ class Daily:
                 log.error("không soạn được một dòng tóm tắt",
                           extra={"part": name, "error_type": type(e).__name__})
                 lines.append(f"{name}: không đọc được.")
-        self._done.add(nid)
+        self._once.done([nid])
         return [Notice(nid, SUMMARY, now, texts.message(
             texts.INFO, "TÓM TẮT 24 GIỜ", self._env, now, lines), expires_at=start + LATE)]
 
@@ -180,10 +174,12 @@ class Daily:
         last = self._src.facts.safety_after(mark - 1)[-1:] if mark else []
         return [texts.safety_now(last[0] if last else None, now),
                 f"Chế độ: {self._src.mode().value}. Bot chưa có phần đặt lệnh nên không có lệnh "
-                "nào."]
+                "nào.",
+                "Chiến lược đã đạt bài kiểm: " + (", ".join(sorted(enabled())) or "chưa có") + "."]
 
     def _alerts(self, now: datetime, open_: Mapping[str, Notice]) -> list[str]:
-        n, heavy = self._src.store.opened_since(now - DAY, exclude=("HELLO", SUMMARY, REMIND))
+        n, heavy = self._src.store.opened_since(
+            now - DAY, exclude=("HELLO", SUMMARY, REMIND, ORDER))
         out = ["Cảnh báo 24 giờ qua: " + ("không có." if not n else
                f"{n} tin" + (f", {heavy} tin nặng." if heavy else ", không có tin nặng."))]
         for x in sorted(open_.values(), key=lambda x: x.at):

@@ -23,7 +23,7 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | NTF-02 | Cảnh báo hệ thống: mở / hết sự cố, chống dội | `[x]` | `notify/watch.py` (luồng `ct-alerts`), `notify/texts.py`, `storage/alerts.py`; `RateGuard.limited`, `.answered` |
 | NTF-03 | `ct-telegram`: lấy chat ID, gửi thử; hướng dẫn trong `deploy/README.md` | `[x]` | `notify/cli.py`, `tests/test_telegram_cli.py`, `deploy/README.md` mục 10. Chưa gửi tin thật nào |
 | NTF-04 | Tin tóm tắt mỗi ngày, nhắc tin sắp ra | `[x]` | `notify/daily.py`, `tests/test_daily.py`; chạy trong nhịp của `ct-alerts` |
-| NTF-05 | Thông báo vào lệnh, để tắt | `[ ]` | |
+| NTF-05 | Thông báo vào lệnh, để tắt | `[x]` | `notify/orders.py` (`PASSED` rỗng), `tests/test_orders_notice.py`. Tin đã khớp, dời SL, đã đóng, lãi / lỗ: khi GĐ8–GĐ9 có lệnh |
 | NTF-06 | Trạng thái Telegram trên Dashboard | `[ ]` | |
 
 ## Case
@@ -45,9 +45,17 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | 8-C13 | Máy ngủ rồi thức | Báo "máy vừa ngủ", không báo nhầm mất giá hàng chục phút | `[x]` như trên |
 | 8-C14 | DB hỏng | Vẫn báo được | `[x]` như trên, `tests/test_telegram.py` |
 | 8-C15 | Lần đầu bật, DB đã có lịch sử cũ | Không gửi lại chuyện cũ | `[x]` như trên |
-| 8-C16 | Tín hiệu `breakout-1`, đề xuất hết hạn, thiếu hồ sơ rủi ro | Không gửi; không gửi; ghi rõ thiếu gì | `[ ]` |
+| 8-C16 | Tín hiệu `breakout-1`, đề xuất hết hạn, thiếu hồ sơ rủi ro | Không gửi; không gửi; ghi rõ thiếu gì | `[x]` `tests/test_orders_notice.py` |
 
 ## Nhật ký
+
+### 2026-12-23 — NTF-05: thông báo đề xuất lệnh, để tắt
+
+- Tắt bằng danh sách rỗng trong code. Đang tắt thì không đọc đề xuất nào. Test chạy cả hai trường hợp trên backend và DB thật: tắt (không có tin) và bật giả (đúng một tin).
+- Số trong tin mẫu tính tay ra đúng: khối lượng, đòn bẩy, thanh lý, mức lỗ (ghi trong test).
+- Chưa có sổ rủi ro (RSK-04) nên tin ghi "chưa qua bước duyệt"; chưa xét luật hai cặp cộng lại ≤ 2 % (DEC-36). **Phải thêm trước khi bật.**
+- Khi có chiến lược đạt mà đề xuất không theo dạng `TradeProposal` (vd. thu funding hai chân) thì phần này phải viết thêm.
+- 28 đột biến đều bị bắt (1 cái lọt lần đầu).
 
 ### 2026-12-23 — NTF-04: tin tóm tắt và nhắc tin
 

@@ -102,6 +102,7 @@ def test_summary_of_a_good_day(day):
         "⚪ TÓM TẮT 24 GIỜ · TESTNET\n07:00 23/12 (giờ VN)\n"
         "Safety: PAUSED (chưa mở lần nào).\n"
         "Chế độ: PAPER. Bot chưa có phần đặt lệnh nên không có lệnh nào.\n"
+        "Chiến lược đã đạt bài kiểm: chưa có.\n"
         "Cảnh báo 24 giờ qua: không có.\n"
         "Dữ liệu Binance: đang đủ. 24 giờ qua không đứt lần nào.\n"
         "Phân tích: 2 lượt xong, trong đó 1 lượt phải chạy lại.\n"

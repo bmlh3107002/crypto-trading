@@ -39,6 +39,7 @@ from crypto_trading.common.enums import (
 )
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.config.auth import AuthConfig
+from crypto_trading.contracts.symbol_rules import SymbolRules
 from crypto_trading.ingestion.candle_feed import SYMBOLS, CandleFeed
 from crypto_trading.ingestion.live import LiveFeed
 from crypto_trading.ingestion.official_feed import OfficialFeed
@@ -48,6 +49,7 @@ from crypto_trading.ingestion.spread import SpreadRecorder
 from crypto_trading.ingestion.volatility import VolatilityFeed
 from crypto_trading.modes.manager import ModeManager
 from crypto_trading.notify.daily import Daily, DailySources
+from crypto_trading.notify.orders import Orders, OrderSources, recent_proposals
 from crypto_trading.notify.sender import TelegramSender
 from crypto_trading.notify.watch import AlertWatcher, Sources
 from crypto_trading.ops.backup_status import BackupInfo, BackupState, backup_info
@@ -68,7 +70,7 @@ from crypto_trading.storage.event_log import EventLogStore
 from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
-from crypto_trading.storage.notices import NoticeStore
+from crypto_trading.storage.notices import NoticeStore, Once
 from crypto_trading.storage.official import CalendarStore, NewsStore
 from crypto_trading.storage.presence import BackendPresence
 from crypto_trading.storage.repository import SqlRepository
@@ -204,13 +206,23 @@ def create_app(
 
         def disks() -> list[DiskUsage]:
             return [disk_usage(n, p) for n, p in disk_paths]
+
+        def rules_of(symbol: str) -> SymbolRules | None:
+            found = RulesStore(repo).last(BinanceEnv(binance_env), symbol)
+            return found[0] if found is not None else None
         facts, notice_store, env = AlertFacts(repo), NoticeStore(repo), BinanceEnv(binance_env)
         alerts = AlertWatcher(
             Sources(gate, rules_feed, guards, key_monitor, clock_monitor, backup, disks,
                     jobs, job_log, events, recorder, SYMBOLS),
             facts, notice_store, telegram, env, clock=clock,
             daily=Daily(DailySources(gate, CalendarStore(repo), facts, notice_store, job_log,
-                                     lambda: modes.mode, backup, disks, key_monitor), env.value))
+                                     lambda: modes.mode, backup, disks, key_monitor), env.value),
+            orders=Orders(OrderSources(
+                gate, lambda: safety.state, lambda name, at: recent_proposals(job_log, name, at),
+                live_feed.prices.quote if live_feed is not None
+                else lambda _: (None, SourceStatus.MISSING),
+                lambda: next(iter(RiskProfileStore(repo).history(1)), None), rules_of),
+                Once(notice_store.known), env.value))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

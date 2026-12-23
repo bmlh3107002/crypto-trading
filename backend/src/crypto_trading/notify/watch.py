@@ -28,6 +28,7 @@ from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.notify import texts
 from crypto_trading.notify.daily import Daily
 from crypto_trading.notify.notice import Notice, notice_id
+from crypto_trading.notify.orders import Orders
 from crypto_trading.ops.backup_status import BackupInfo
 from crypto_trading.ops.clock import ClockMonitor
 from crypto_trading.ops.disk import DISK_WARN_PCT, DiskUsage
@@ -151,9 +152,10 @@ class _Memory:
 
 class AlertWatcher:
     def __init__(self, src: Sources, facts: AlertFacts, store: NoticeStore, out: Outbox,
-                 env: BinanceEnv, *, daily: Daily | None = None, clock: Clock = utcnow) -> None:
+                 env: BinanceEnv, *, daily: Daily | None = None,
+                 orders: Orders | None = None, clock: Clock = utcnow) -> None:
         self._src, self._facts, self._store, self._out = src, facts, store, out
-        self._daily = daily
+        self._daily, self._orders = daily, orders
         self._env, self._clock = env.value, clock
         self._started = clock()
         self._tracks: dict[str, _Track] = {}
@@ -193,6 +195,8 @@ class AlertWatcher:
             seen["LOOP_STOPPED"] = UNKNOWN  # cùng một nguyên nhân, một tin là đủ
         for key, s in (seen | {"DB_ERROR": db}).items():
             new += self._step(key, s, now)
+        if self._orders is not None:
+            new += self._try("orders", self._orders.due, now) or []
         if self._daily is not None:
             new += self._try("remind", self._daily.reminders, now) or []
             if not self._warm:
