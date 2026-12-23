@@ -112,6 +112,8 @@ CT_PUBLIC_URL=https://<tên-máy>.<tailnet>.ts.net:8443
 
 4. Chạy `docker compose up -d`. Mở địa chỉ đó trên máy tính và trên điện thoại (điện thoại phải bật Tailscale).
 
+- **Từ lúc này dùng địa chỉ đó ở mọi nơi, kể cả ngay trên máy chạy Docker.** App chỉ nhận đúng một địa chỉ, nên `http://localhost:8090` vẫn mở được trang nhưng không đăng nhập hay bấm HALT được. Tailscale hỏng thì dừng khẩn bằng `ct-break-glass` (mục 5).
+- Không mở bằng địa chỉ IP: không có HTTPS thì không đăng nhập được.
 - Backend từ chối khởi động nếu `CT_PUBLIC_URL` là `http://` mà không phải `localhost`.
 - **Không** đổi cổng Dashboard sang `0.0.0.0`.
 

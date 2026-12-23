@@ -7,7 +7,7 @@
 
 ## Trạng thái hiện tại
 
-- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): code xong; một phần: SEC-04 (còn khóa MAINNET thật), OPS-03 (còn Tailscale thật). **Đã cài trên máy Windows tối 23/12.** Còn: Gate ở đó (`deploy/README.md` mục 9) → người dùng xác nhận.
+- **GĐ0** — [`GD0-nen-mong.md`](docs/giai-doan/GD0-nen-mong.md): code xong; một phần: SEC-04 (còn khóa MAINNET thật). **Đã cài trên máy Windows tối 23/12.** Còn: Gate ở đó (`deploy/README.md` mục 9) → người dùng xác nhận.
 - **GĐ1** — [`GD1-du-lieu-vao.md`](docs/giai-doan/GD1-du-lieu-vao.md) (DEC-13): code xong; một phần: ING-11 (cần khóa API, DEC-15). Còn: Gate trên máy thật (≥ 5 ngày).
 - **GĐ2** — [`GD2-dieu-phoi-lan-nhanh.md`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md) (DEC-19): code xong. Lần ra tin mạnh 23/12 trên máy Mac: **đạt** (DEC-62). Còn: Gate (`ct-replay`, chờ GĐ0, GĐ1).
 - **GĐ3** — [`GD3-analyst.md`](docs/giai-doan/GD3-analyst.md) (DEC-28): code xong. Còn: Gate (≥ 3 ngày).
