@@ -1,8 +1,8 @@
 # Ý tưởng cho chiến lược v3
 
-> Bản nháp 2026-12-23, **chờ người dùng chọn**. Chưa viết code, chưa tải dữ liệu mới, **chưa chạy thử lời lỗ** của ý nào.
+> 2026-12-23. **Ý G đã kiểm: KHÔNG ĐẠT, bỏ** ([`21`](21-ban-dong-bi-bao-go.md)). Phần dưới giữ nguyên như lúc viết, trước khi chạy thử lời lỗ của bất kỳ ý nào.
 > Đã bỏ: v1 phá vỡ giá ([`13`](13-kiem-chien-luoc.md)), thu funding hai chân ([`16`](16-thu-funding-buoc-1.md)). Các ý B, C và danh sách đã loại: [`15-y-tuong-v2.md`](15-y-tuong-v2.md).
-> Đây sẽ là **lần thử thứ ba** trong tối đa năm lần trên dữ liệu 2020 – 11/2026 (DEC-52).
+> Ý G là **lần thử thứ ba** trong tối đa năm lần trên dữ liệu 2020 – 11/2026 (DEC-52).
 
 ## Kết luận trước
 

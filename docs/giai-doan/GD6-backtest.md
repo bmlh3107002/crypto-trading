@@ -25,7 +25,7 @@
 | BTE-06 | Ý tưởng v2, người dùng chọn | `[x]` | [`../thiet-ke/15-y-tuong-v2.md`](../thiet-ke/15-y-tuong-v2.md); chọn bước 1 của ý A |
 | BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`; số đầy đủ ở `docs/ket-qua/carry-1/` |
 | BTE-08 | Ý tưởng v3, người dùng chọn | `[x]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); chọn ý G, qua [bước khả thi](../thiet-ke/20-kiem-kha-thi-bao-go.md) |
-| BTE-09 | Chiến lược `delist-1`: luật, code, kiểm chính thức | `[~]` | Luật và điều kiện đạt: [`../thiet-ke/21-ban-dong-bi-bao-go.md`](../thiet-ke/21-ban-dong-bi-bao-go.md). `backtest/delist.py`, `ct-delist`, `scripts/fetch_delist.py`, `scripts/check_delist.py`. **Code đã khóa, chưa chạy chính thức** |
+| BTE-09 | Chiến lược `delist-1`: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả: [`../thiet-ke/21-ban-dong-bi-bao-go.md`](../thiet-ke/21-ban-dong-bi-bao-go.md). `backtest/delist.py`, `ct-delist`, `scripts/fetch_delist.py`, `scripts/check_delist.py`. Số đầy đủ ở `docs/ket-qua/delist-1/` |
 
 ## Case
 
@@ -69,6 +69,13 @@ C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`; C25
 | 6-C34 | Giá giả không có xu hướng; giảm mạnh và đều; kết quả bị sửa một dòng | Không đạt; đạt; chương trình đối chiếu báo lệch | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-23 — Chạy chính thức `delist-1`: KHÔNG ĐẠT
+
+- **68 lệnh, 26 đợt, trung bình +1,8 % mỗi đợt, cận dưới 99 % là −12,3 %.** Riêng 2025 – 11/2026 chỉ 1,1 %/năm trên vốn, cần 5 %. Trượt bốn trong bảy điều kiện (2, 3, 4, 5). Bỏ ý G.
+- 62 % số lệnh có lãi, nhưng 18 lệnh chạm SL ăn mất khoảng ba phần tư phần lãi. Mức rủi ro giữ đúng: đợt nặng nhất lỗ 2,0 % vốn.
+- Chương trình đối chiếu trùng cả 68 lệnh và 680 lệnh so sánh. Chạy đúng một lần, không đổi gì sau khi có giá.
+- Đã dùng **ba trong tối đa năm lần thử** trên dữ liệu 2020 – 11/2026.
 
 ### 2026-12-23 — Code `delist-1`, khóa trước khi tải giá
 

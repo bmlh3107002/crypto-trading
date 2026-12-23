@@ -1,0 +1,433 @@
+{
+ "commit": "86d8b85b125becea35fc4c86ea4457a583e0ae0f",
+ "data": {
+  "files": 13249,
+  "funding_files": 807,
+  "sha256": "6bf858be13fd27ccee5a2ae534c0834460f504e1f6d09dfc0bfa7012f61db169",
+  "missing": {}
+ },
+ "verdict": {
+  "result": "KHÔNG ĐẠT",
+  "passed": false,
+  "checks": {
+   "1_data": true,
+   "2_ci99": false,
+   "3_controls_ci95": false,
+   "4_recent": false,
+   "5_without_best": false,
+   "6_double_slip": true,
+   "7_losses": true
+  },
+  "trades": 68,
+  "batches": 26,
+  "mean": 0.017819206330795957,
+  "ci99": {
+   "bootstrap": -0.11127087118853393,
+   "t": -0.122676072680824,
+   "low": -0.122676072680824
+  },
+  "controls_mean": -0.04005568093814649,
+  "controls_ci95": {
+   "bootstrap": -0.02725982136155512,
+   "t": -0.03181404901442327,
+   "low": -0.03181404901442327
+  },
+  "recent_yearly": 0.01070832656239443,
+  "without_two_best_batches": -0.010012558932157653,
+  "without_best_trade": 0.0028811724239957846,
+  "double_slip_mean": 0.01040022982333286,
+  "worst_batch_on_capital": -0.019965172503205203,
+  "drawdown": 0.045847851224140146,
+  "weight": 0.048168744746596284
+ },
+ "report_only": {
+  "all": {
+   "trades": 68,
+   "batches": 26,
+   "mean_batch": 0.017819206330795957,
+   "mean_trade": 0.03817858648231097,
+   "median_trade": 0.10628610708072947,
+   "best": 0.4968144488009483,
+   "worst": -0.41520699999999994,
+   "winning": 0.6176470588235294,
+   "stopped": 18,
+   "funding": -0.008895158459883161
+  },
+  "controls": {
+   "trades": 680,
+   "batches": 26,
+   "mean_batch": -0.04005568093814649,
+   "mean_trade": -0.02908804559903077,
+   "median_trade": -0.010968163272969624,
+   "best": 0.8779329372214343,
+   "worst": -0.415190293186213,
+   "winning": 0.4485294117647059,
+   "stopped": 40,
+   "funding": 0.0001487679373911796
+  },
+  "years": {
+   "2023": {
+    "trades": 1,
+    "batches": 1,
+    "mean_batch": 0.15508350918255379,
+    "mean_trade": 0.15508350918255379,
+    "median_trade": 0.15508350918255379,
+    "best": 0.15508350918255379,
+    "worst": 0.15508350918255379,
+    "winning": 1.0,
+    "stopped": 0,
+    "funding": -0.009088998085934524
+   },
+   "2024": {
+    "trades": 12,
+    "batches": 7,
+    "mean_batch": -0.016788622039042075,
+    "mean_trade": 0.0007797622238957961,
+    "median_trade": 0.01701050507332781,
+    "best": 0.3912700540008003,
+    "worst": -0.4150247307190461,
+    "winning": 0.5833333333333334,
+    "stopped": 2,
+    "funding": -0.02084914067704607
+   },
+   "2025": {
+    "trades": 22,
+    "batches": 8,
+    "mean_batch": -0.037544686131049776,
+    "mean_trade": -0.017230579625200696,
+    "median_trade": -0.0464428031832873,
+    "best": 0.4968144488009483,
+    "worst": -0.41515573509417136,
+    "winning": 0.45454545454545453,
+    "stopped": 8,
+    "funding": -0.008066815800509467
+   },
+   "2026": {
+    "trades": 33,
+    "batches": 10,
+    "mean_batch": 0.07260936987398339,
+    "mean_trade": 0.08517502959643206,
+    "median_trade": 0.18337653169967438,
+    "best": 0.44299528832737034,
+    "worst": -0.41520699999999994,
+    "winning": 0.7272727272727273,
+    "stopped": 8,
+    "funding": -0.005094610346980588
+   }
+  },
+  "by_spot": {
+   "trades": 14,
+   "batches": 7,
+   "mean_batch": -0.08390365097375282,
+   "mean_trade": -0.04490930064348871,
+   "median_trade": -0.10157609631843824,
+   "best": 0.4968144488009483,
+   "worst": -0.41515573509417136,
+   "winning": 0.42857142857142855,
+   "stopped": 5,
+   "funding": -0.011425289316253777
+  },
+  "by_contract": {
+   "trades": 54,
+   "batches": 21,
+   "mean_batch": 0.07071310541719954,
+   "mean_trade": 0.05971989055196274,
+   "median_trade": 0.13115496857390443,
+   "best": 0.44299528832737034,
+   "worst": -0.41520699999999994,
+   "winning": 0.6666666666666666,
+   "stopped": 13,
+   "funding": -0.008239198608231522
+  },
+  "variants": {
+   "sl_25": {
+    "trades": 68,
+    "batches": 26,
+    "mean_batch": 0.013122145332067209,
+    "mean_trade": 0.011709674017096052,
+    "median_trade": -0.01498327674635797,
+    "best": 0.4968144488009483,
+    "worst": -0.26363125000000015,
+    "winning": 0.5,
+    "stopped": 29,
+    "funding": -0.004444118114581322
+   },
+   "sl_60": {
+    "trades": 68,
+    "batches": 26,
+    "mean_batch": -0.005005836926207304,
+    "mean_trade": 0.02989007475308997,
+    "median_trade": 0.1452652283426855,
+    "best": 0.4968144488009483,
+    "worst": -0.617275331419546,
+    "winning": 0.6617647058823529,
+    "stopped": 14,
+    "funding": -0.012673545012539138
+   },
+   "ra_som_1_ngay": {
+    "trades": 68,
+    "batches": 26,
+    "mean_batch": 0.001668435898974747,
+    "mean_trade": 0.005170251198548572,
+    "median_trade": 0.06149219809889346,
+    "best": 0.37651466300198405,
+    "worst": -0.41520699999999994,
+    "winning": 0.6176470588235294,
+    "stopped": 17,
+    "funding": -0.009458599653295832
+   }
+  },
+  "batches": [
+   {
+    "day": "2023-03-17",
+    "mean": 0.15508350918255379,
+    "controls": -0.026313520580013523,
+    "coins": [
+     "HNTUSDT"
+    ]
+   },
+   {
+    "day": "2024-02-06",
+    "mean": -0.18854638358245523,
+    "controls": -0.24632232246729865,
+    "coins": [
+     "ANTUSDT",
+     "XMRUSDT"
+    ]
+   },
+   {
+    "day": "2024-06-03",
+    "mean": 0.23123836914939264,
+    "controls": 0.1717187017752909,
+    "coins": [
+     "OMGUSDT",
+     "WAVESUSDT",
+     "XEMUSDT"
+    ]
+   },
+   {
+    "day": "2024-07-08",
+    "mean": -0.4144684942212166,
+    "controls": -0.3078647238603097,
+    "coins": [
+     "BONDUSDT"
+    ]
+   },
+   {
+    "day": "2024-08-12",
+    "mean": 0.048468483598144485,
+    "controls": -0.15640577424767757,
+    "coins": [
+     "LOOMUSDT",
+     "REEFUSDT"
+    ]
+   },
+   {
+    "day": "2024-10-23",
+    "mean": 0.3912700540008003,
+    "controls": -0.02745299471077392,
+    "coins": [
+     "UNFIUSDT"
+    ]
+   },
+   {
+    "day": "2024-11-26",
+    "mean": -0.19552133735443045,
+    "controls": -0.17987708107234712,
+    "coins": [
+     "KEYUSDT",
+     "RENUSDT"
+    ]
+   },
+   {
+    "day": "2024-12-18",
+    "mean": 0.010038954136470383,
+    "controls": 0.05339324982808765,
+    "coins": [
+     "BLZUSDT"
+    ]
+   },
+   {
+    "day": "2025-02-17",
+    "mean": 0.1618577388668657,
+    "controls": -0.019339799333959237,
+    "coins": [
+     "AMBUSDT",
+     "STMXUSDT"
+    ]
+   },
+   {
+    "day": "2025-03-21",
+    "mean": 0.08273854822105672,
+    "controls": -0.08604273695408575,
+    "coins": [
+     "AERGOUSDT",
+     "COMBOUSDT",
+     "LINAUSDT"
+    ]
+   },
+   {
+    "day": "2025-04-08",
+    "mean": -0.2753145874488828,
+    "controls": -0.1189780959818922,
+    "coins": [
+     "BADGERUSDT",
+     "BALUSDT",
+     "NULSUSDT",
+     "TROYUSDT",
+     "VIDTUSDT"
+    ]
+   },
+   {
+    "day": "2025-04-24",
+    "mean": -0.4144839689769161,
+    "controls": -0.05957832975420414,
+    "coins": [
+     "ALPACAUSDT"
+    ]
+   },
+   {
+    "day": "2025-06-26",
+    "mean": 0.13145241040248087,
+    "controls": -0.10764529620327845,
+    "coins": [
+     "ALPHAUSDT",
+     "BSWUSDT",
+     "LEVERUSDT"
+    ]
+   },
+   {
+    "day": "2025-09-03",
+    "mean": -0.40551869120157874,
+    "controls": -0.06577411405715,
+    "coins": [
+     "BAKEUSDT",
+     "HIFIUSDT"
+    ]
+   },
+   {
+    "day": "2025-10-29",
+    "mean": 0.10658033611689784,
+    "controls": 0.012997095982877656,
+    "coins": [
+     "FLMUSDT",
+     "KDAUSDT",
+     "PERPUSDT"
+    ]
+   },
+   {
+    "day": "2025-12-03",
+    "mean": 0.3123307249716783,
+    "controls": -0.006604780265778293,
+    "coins": [
+     "FISUSDT",
+     "REIUSDT",
+     "VOXELUSDT"
+    ]
+   },
+   {
+    "day": "2026-02-02",
+    "mean": 0.10696156082094962,
+    "controls": 0.15136501120974222,
+    "coins": [
+     "CHESSUSDT",
+     "DFUSDT",
+     "GHSTUSDT",
+     "NKNUSDT"
+    ]
+   },
+   {
+    "day": "2026-03-18",
+    "mean": -0.029195303777271687,
+    "controls": 0.028477549503604458,
+    "coins": [
+     "A2ZUSDT",
+     "FORTHUSDT",
+     "HOOKUSDT",
+     "LRCUSDT",
+     "NTRNUSDT",
+     "RDNTUSDT"
+    ]
+   },
+   {
+    "day": "2026-04-09",
+    "mean": 0.27673301235761744,
+    "controls": -0.040064160536716194,
+    "coins": [
+     "FIOUSDT",
+     "FUNUSDT",
+     "OXTUSDT"
+    ]
+   },
+   {
+    "day": "2026-04-17",
+    "mean": 0.30812679235920415,
+    "controls": 0.010847321111874855,
+    "coins": [
+     "DEGOUSDT",
+     "DENTUSDT",
+     "TRUUSDT"
+    ]
+   },
+   {
+    "day": "2026-05-13",
+    "mean": 0.1276660443777589,
+    "controls": 0.06803986832961616,
+    "coins": [
+     "ATAUSDT",
+     "MLNUSDT",
+     "PHBUSDT",
+     "SYSUSDT"
+    ]
+   },
+   {
+    "day": "2026-06-05",
+    "mean": 0.2797575505197633,
+    "controls": -0.057855126511297254,
+    "coins": [
+     "COSUSDT",
+     "DUSDT",
+     "HIGHUSDT",
+     "MBOXUSDT"
+    ]
+   },
+   {
+    "day": "2026-06-26",
+    "mean": -0.4057798328488059,
+    "controls": -0.0008103301154947214,
+    "coins": [
+     "NFPUSDT"
+    ]
+   },
+   {
+    "day": "2026-08-03",
+    "mean": 0.015477017930190354,
+    "controls": -0.05399697099092702,
+    "coins": [
+     "ACXUSDT",
+     "HFTUSDT",
+     "VANRYUSDT",
+     "VICUSDT"
+    ]
+   },
+   {
+    "day": "2026-08-20",
+    "mean": -0.26432366677542374,
+    "controls": -0.08418315234303808,
+    "coins": [
+     "ICXUSDT",
+     "SCRTUSDT",
+     "STORJUSDT"
+    ]
+   },
+   {
+    "day": "2026-10-14",
+    "mean": 0.3106705237758514,
+    "controls": 0.10682280785333938,
+    "coins": [
+     "EPICUSDT"
+    ]
+   }
+  ]
+ }
+}

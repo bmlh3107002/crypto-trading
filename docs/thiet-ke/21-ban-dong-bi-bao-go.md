@@ -1,8 +1,32 @@
 # Chiến lược `delist-1`: bán đồng vừa bị báo gỡ
 
+> **KHÔNG ĐẠT, bỏ** (chạy chính thức một lần, 2026-12-23, commit `86d8b85`). Xem mục "Kết quả".
 > **Người dùng đã duyệt** ngày 2026-12-23 (*"Duyệt luật"*), không đổi số nào: DEC-65, DEC-66. Code được khóa **trước khi tải hay xem giá** của bất kỳ đồng nào trong danh sách.
 > Ý tưởng: [`19`](19-y-tuong-v3.md) mục G. Bước khả thi: [`20`](20-kiem-kha-thi-bao-go.md).
 > Đây là **lần thử thứ ba** trong tối đa năm lần. Lượt thử tính khi chạy chính thức.
+
+## Kết quả
+
+**Trượt bốn trong bảy điều kiện.** Lãi trung bình **+1,8 % mỗi đợt**, quá nhỏ so với độ dao động nên không phân biệt được với may rủi.
+
+| | Điều kiện | Kết quả | |
+| --- | --- | --- | --- |
+| 1 | Từ 60 lệnh, 24 đợt | 68 lệnh, 26 đợt, không thiếu dữ liệu | đạt |
+| 2 | Cận dưới 99 % của lãi mỗi đợt trên 0 | **−12,3 %** | **trượt** |
+| 3 | Hơn nhóm so sánh, cận dưới 95 % trên 0 | Hơn 5,8 điểm (nhóm so sánh −4,0 %), cận dưới **−3,2** | **trượt** |
+| 4 | Riêng 2025 – 11/2026 từ 5 %/năm trên vốn | **1,1 %/năm** | **trượt** |
+| 5 | Bỏ hai đợt tốt nhất, hoặc bỏ đồng tốt nhất, vẫn dương | **−1,0 %** · +0,3 % | **trượt** |
+| 6 | Trượt giá gấp đôi vẫn dương | +1,0 % | đạt |
+| 7 | Đợt lỗ nặng nhất ≤ 3 % vốn, sụt vốn ≤ 30 % | 2,0 % · 4,6 % | đạt |
+
+- **Vì sao không ăn:** 62 % số lệnh có lãi, lệnh giữa bảng lãi 10,6 %. Nhưng 18 trên 68 lệnh chạm SL, mỗi lệnh mất khoảng 41 %, ăn mất khoảng ba phần tư phần lãi của 50 lệnh còn lại. Đồng sắp bị gỡ hay giảm thật, và cũng hay bị kéo ngược rất mạnh.
+- **Funding không phải thủ phạm:** trung bình mất 0,9 % mỗi lệnh, nặng nhất 7,0 % (BOND). ALPACA mất 6,9 % funding chỉ trong 7 giờ rồi chạm SL; nhờ tính funding vào SL nên vẫn chỉ lỗ 41 %.
+- **Từng năm:** 2024 −1,7 % · 2025 −3,8 % · 2026 +7,3 % mỗi đợt (2023 chỉ có một đợt).
+- **Để đọc, không dùng để chọn lại số:** SL 25 % ra +1,3 %, SL 60 % ra −0,5 %, ra sớm một ngày ra +0,2 % mỗi đợt. Lệnh ra theo giờ đóng hợp đồng +7,1 %, ra theo giờ đóng Spot −8,4 %. Chia nhỏ sau khi đã xem kết quả thì nhóm nào cũng có thể đẹp do tình cờ.
+- **Đối chiếu:** chương trình viết riêng khớp cả 68 lệnh, 680 lệnh so sánh và bảy điều kiện. Chạy đúng một lần, không đổi code, luật hay danh sách sau khi có giá.
+- Số đầy đủ: [`docs/ket-qua/delist-1/`](../ket-qua/delist-1/). Dữ liệu 13.249 file, 66,5 MB, SHA-256 `6bf858be…`.
+
+**Đã dùng ba trong tối đa năm lần thử** trên dữ liệu 2020 – 11/2026.
 
 ## Tóm tắt
 
