@@ -14,6 +14,7 @@
 - **GĐ4** — [`GD4-nhan-dinh.md`](docs/giai-doan/GD4-nhan-dinh.md) (song song, DEC-30): gộp năm bản thành một nhận định mỗi cặp. **Không nêu hướng mua/bán** (DEC-31). Thiếu kỹ thuật, trạng thái hoặc sự kiện → không có nhận định → không có lệnh mới (DEC-32). Code xong. Còn: Gate trên máy thật (`ct-views`).
 - **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (song song, DEC-33): **xong bước 1–4** (giá thanh lý, khối lượng, đòn bẩy; hồ sơ rủi ro; chiến lược v1; đề xuất lệnh). Chưa duyệt lệnh, chưa gửi lệnh nào. Còn bước 5–6 (sổ rủi ro, cổng duyệt).
 - **GĐ6** — [`GD6-backtest.md`](docs/giai-doan/GD6-backtest.md) (mở sớm, DEC-45): `ct-backtest` xong; **chiến lược v1 KHÔNG ĐẠT** (538 lệnh, +0,069 R, khoảng −0,089…+0,228) → bỏ v1. [Kết quả](docs/thiet-ke/13-kiem-chien-luoc.md). Chưa có chiến lược nào dùng được; hướng tiếp theo chờ người dùng chọn.
+- **GĐ8** — [`GD8-chay-gia-lap.md`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng cảnh báo Telegram, DEC-46..50): thiết kế đã duyệt, đang viết code.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions (`backend` với TimescaleDB thật, `binance_gateway`, `frontend`, `docker` dựng cả hệ thống) — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
 
@@ -31,6 +32,7 @@
 | Môi trường | Mặc định **TESTNET**; MAINNET + LIVE khóa mặc định (DEC-08) |
 | Dữ liệu phân tích | Nến công khai từ **sàn thật** (MAINNET), kể cả khi đặt lệnh ở TESTNET (DEC-12) |
 | Chặn lệnh theo tin (GĐ2) | Tin mạnh 15/15 phút, tin vừa 5/10; chưa rõ giờ → cả ngày; không biết → chặn; giá chạy mạnh, funding cao, chênh lệch giãn, Fed ngoài lịch → chặn. Số cụ thể: DEC-16..27 ([`01-chan-lenh-theo-tin.md`](docs/thiet-ke/01-chan-lenh-theo-tin.md)) |
+| Telegram | Một chiều; tin nặng luôn có chuông, đêm 23–7 giờ các tin khác không chuông; tóm tắt 07:00; báo vào lệnh **tắt** tới khi có chiến lược đạt (DEC-46..50) |
 | Khóa API | Một khóa: đọc + Futures, không quyền rút, có giới hạn IP, tự kiểm lúc khởi động (DEC-09); tắt cả quyền chuyển nội bộ (DEC-11) |
 | Ngôn ngữ / stack | Python + `uv`, FastAPI/Pydantic, SQLAlchemy 2 Core + psycopg 3, Alembic, TimescaleDB; React 18 + TS + Vite, i18next tiếng Việt, theme CutlotDesk, `lightweight-charts@4.2.1` |
 | Cấu trúc | Monorepo: `backend/`, `binance_gateway/`, `frontend/`, `contracts/`, `ops/`, `deploy/` |

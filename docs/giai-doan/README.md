@@ -52,7 +52,7 @@ Mã **không bao giờ đổi hoặc dùng lại**. Việc bị bỏ giữ dòng
 | 5 | Kế hoạch giao dịch: hồ sơ rủi ro (DEC-05), chiến lược v1, Risk Engine (giá thanh lý, funding, phí, tổng rủi ro 2 cặp), Ledger, sizing theo bộ lọc sàn, chỉnh đòn bẩy | `[~]` |
 | 6 | Backtest có phí / trượt giá / funding thật, DB backtest riêng, giao thức đánh giá đăng ký trước | `[~]` (kiểm sớm chiến lược v1, DEC-45) |
 | 7 | Training + AI + kiểm soát mô hình | `[ ]` |
-| 8 | Paper trading bằng giá sống, Safety tự động, quản lý vị thế, hiệu suất, cảnh báo Telegram | `[ ]` |
+| 8 | Paper trading bằng giá sống, Safety tự động, quản lý vị thế, hiệu suất, cảnh báo Telegram | `[~]` (mở sớm riêng phần Telegram, DEC-46) |
 | 9 | Lệnh trên **Binance Futures Testnet**: đặt lệnh, SL `STOP_MARKET closePosition` trên sàn, User Data Stream, đối soát, kill switch hủy lệnh + đóng vị thế | `[ ]` |
 | 10 | SHADOW → LIVE mainnet (canary vốn nhỏ, người dùng duyệt) | `[ ]` |
 
@@ -65,5 +65,6 @@ Mã **không bao giờ đổi hoặc dùng lại**. Việc bị bỏ giữ dòng
 - [GD4-nhan-dinh.md](GD4-nhan-dinh.md)
 - [GD5-ke-hoach-giao-dich.md](GD5-ke-hoach-giao-dich.md)
 - [GD6-backtest.md](GD6-backtest.md)
+- [GD8-chay-gia-lap.md](GD8-chay-gia-lap.md)
 
 (File GĐ sau tạo khi bắt đầu giai đoạn đó.)
