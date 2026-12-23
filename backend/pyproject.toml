@@ -23,6 +23,7 @@ ct-replay = "crypto_trading.orchestrator.replay:main"
 ct-views = "crypto_trading.fusion.coverage:main"
 ct-backtest = "crypto_trading.backtest.run:main"
 ct-telegram = "crypto_trading.notify.cli:main"
+ct-watchdog = "crypto_trading.notify.watchdog:main"
 
 [dependency-groups]
 dev = [

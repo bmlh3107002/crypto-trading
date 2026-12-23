@@ -1,0 +1,43 @@
+# Canh app: app dừng thì nhắn Telegram (NTF-07). NHÓM RIÊNG, tách khỏi docker-compose.yml, để tắt cả
+# nhóm crypto-trading thì phần này vẫn sống và báo được.
+#
+#   docker compose -f docker-compose.canh-app.yml up -d      # bật (sau khi app đã chạy lần đầu)
+#   docker exec ct-canh-app ct-watchdog --check              # nó có hỏi được app không
+#   docker compose -f docker-compose.canh-app.yml down       # tắt, ví dụ khi muốn nghỉ hẳn
+#
+# Dùng chung .env. Chỉ nhận token và chat ID: không có mật khẩu DB, không có khóa Binance.
+# Máy tắt, ngủ, mất mạng hoặc Docker tắt thì phần này cũng không báo được.
+name: crypto-trading-canh
+
+services:
+  canh-app:
+    # Image của backend, đã có sẵn trên máy. Không bao giờ tải tên này từ Docker Hub.
+    image: crypto-trading/backend:latest
+    pull_policy: never
+    container_name: ct-canh-app
+    command: ["ct-watchdog"]
+    environment:
+      # Đi vào bằng đúng cổng Dashboard trên máy (Docker Desktop, Mac và Windows).
+      CT_WATCH_URL: http://host.docker.internal:${CT_DASHBOARD_PORT:-8090}
+      CT_WATCH_STATE: /state/canh-app.json
+      CT_BINANCE_ENV: ${CT_BINANCE_ENV:-}
+      CT_TELEGRAM_BOT_TOKEN: ${CT_TELEGRAM_BOT_TOKEN:-}
+      CT_TELEGRAM_CHAT_ID: ${CT_TELEGRAM_CHAT_ID:-}
+      CT_LOG_LEVEL: ${CT_LOG_LEVEL:-INFO}
+    volumes:
+      - ct_canh_state:/state
+    # Healthcheck của image gọi cổng 8000 trong chính container: không có ở đây.
+    healthcheck:
+      disable: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"
+    restart: unless-stopped
+
+volumes:
+  ct_canh_state:

@@ -197,6 +197,43 @@ def test_deploy_compose_refuses_without_ct_ref():
     assert ctx.endswith("#" + "a" * 40 + ":frontend")
 
 
+# --- canh app: nhóm riêng (NTF-07) ----------------------------------------------------------------
+
+WATCH = ROOT / "docker-compose.canh-app.yml"
+WATCH_DOC = yaml.safe_load(WATCH.read_text(encoding="utf-8"))
+
+
+def test_watchdog_survives_stopping_the_app_group():
+    # Cùng project thì tắt nhóm app là tắt luôn phần canh: phải khác tên, không nối mạng hay phụ
+    # thuộc sang nhóm kia.
+    assert WATCH_DOC["name"] != DOC["name"]
+    [svc] = WATCH_DOC["services"].values()
+    assert not {"depends_on", "networks", "network_mode", "links", "ports"} & set(svc)
+    assert "networks" not in WATCH_DOC and svc["restart"] == "unless-stopped"
+    names = {s["container_name"] for s in DOC["services"].values()}
+    assert svc["container_name"].startswith("ct-") and svc["container_name"] not in names
+    assert not set(WATCH_DOC["volumes"]) & set(DOC["volumes"])
+
+
+def test_watchdog_image_is_local_and_knows_only_telegram():
+    [svc] = WATCH_DOC["services"].values()
+    assert svc["image"] == DOC["services"]["backend"]["image"] and svc["pull_policy"] == "never"
+    assert "build" not in svc and svc["healthcheck"] == {"disable": True}
+    assert set(re.findall(r"\$\{(\w+)", WATCH.read_text(encoding="utf-8"))) == {
+        "CT_DASHBOARD_PORT", "CT_BINANCE_ENV", "CT_TELEGRAM_BOT_TOKEN", "CT_TELEGRAM_CHAT_ID",
+        "CT_LOG_LEVEL"}
+    port = re.search(r"CT_DASHBOARD_PORT:-(\d+)", svc["environment"]["CT_WATCH_URL"]).group(1)
+    assert port == re.search(r"CT_DASHBOARD_PORT:-(\d+)", RAW).group(1)
+
+
+@needs_docker
+def test_watchdog_compose_resolves_without_any_env():
+    clean = {k: v for k, v in os.environ.items() if not k.startswith("CT_")}
+    r = subprocess.run(["docker", "compose", "-f", str(WATCH), "--env-file", os.devnull,
+                        "config", "--format", "json"], capture_output=True, text=True, env=clean)
+    assert r.returncode == 0, r.stderr
+
+
 def test_windows_script_encoding_and_safety():
     ps = ROOT / "deploy" / "cap-nhat.ps1"
     raw = ps.read_bytes()
@@ -215,5 +252,9 @@ def test_windows_script_encoding_and_safety():
     mkdir = text.index("New-Item -ItemType Directory")
     up = text.index("Invoke-Docker compose up -d")
     assert 0 < mkdir < up
+    # Canh app: đúng file có trong repo, chạy sau khi app đã lên, lỗi thì không gọi Fail.
+    assert f'$canh = "{WATCH.name}"' in text
+    assert up < text.index('Fail "Backend không healthy') < text.index("compose -f $canh up -d")
+    assert "Invoke-Docker compose -f $canh" not in text
     # Sao lưu trước khi build bản mới.
     assert text.index("backup.sh once") < text.index("Invoke-Docker compose build")

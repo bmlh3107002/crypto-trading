@@ -12,8 +12,9 @@
 | DEC-48 | 23:00–07:00 giờ VN: tin nặng có chuông, tin khác gửi ngay không chuông | Đã chốt |
 | DEC-49 | Tóm tắt 07:00 giờ VN; nhắc 30 phút trước tin mạnh | Đã chốt |
 | DEC-50 | Chưa dùng dịch vụ theo dõi bên ngoài; xét lại trước GĐ9 | Đã chốt |
+| DEC-54 | Canh app bằng container riêng, nhóm compose riêng; app dừng khoảng 2–3 phút thì nhắn, chạy lại thì nhắn. Bổ sung DEC-50: máy tắt, ngủ, mất mạng vẫn chưa có gì báo | Đã chốt |
 
-DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc viết code.
+DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc viết code. DEC-54: người dùng yêu cầu cùng ngày, sau khi tự tắt cả nhóm container và không thấy tin nào.
 
 ## Việc
 
@@ -25,6 +26,7 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | NTF-04 | Tin tóm tắt mỗi ngày, nhắc tin sắp ra | `[x]` | `notify/daily.py`, `tests/test_daily.py`; chạy trong nhịp của `ct-alerts` |
 | NTF-05 | Thông báo vào lệnh, để tắt | `[x]` | `notify/orders.py` (`PASSED` rỗng), `tests/test_orders_notice.py`. Tin đã khớp, dời SL, đã đóng, lãi / lỗ: khi GĐ8–GĐ9 có lệnh |
 | NTF-06 | Trạng thái Telegram trên Dashboard | `[x]` | `components/overview/TelegramCard.tsx`; `telegram` trong `/api/status` |
+| NTF-07 | Canh app từ bên ngoài, app dừng thì nhắn | `[x]` | `notify/watchdog.py` (`ct-watchdog`), `docker-compose.canh-app.yml`, `tests/test_watchdog.py`, `deploy/README.md` mục 11 |
 
 ## Case
 
@@ -46,8 +48,20 @@ DEC-46..50: người dùng chọn 2026-12-23, khi được hỏi trước lúc v
 | 8-C14 | DB hỏng | Vẫn báo được | `[x]` như trên, `tests/test_telegram.py` |
 | 8-C15 | Lần đầu bật, DB đã có lịch sử cũ | Không gửi lại chuyện cũ | `[x]` như trên |
 | 8-C16 | Tín hiệu `breakout-1`, đề xuất hết hạn, thiếu hồ sơ rủi ro | Không gửi; không gửi; ghi rõ thiếu gì | `[x]` `tests/test_orders_notice.py` |
+| 8-C17 | Tắt cả nhóm container, hoặc chỉ backend | Một tin "đã dừng", một tin "đã chạy lại"; phần canh không tắt theo | `[x]` `tests/test_watchdog.py`, `tests/test_compose.py`, thử bằng Docker thật |
+| 8-C18 | App cập nhật, chập chờn, máy vừa ngủ dậy | Không báo nhầm | `[x]` `tests/test_watchdog.py` |
+| 8-C19 | Phần canh khởi động lại giữa lúc app dừng; file nhớ hỏng | Không gửi trùng; file hỏng thì vẫn canh | `[x]` như trên |
+| 8-C20 | Telegram hỏng lúc app dừng | Thử tới khi chắc chắn đã tới, ghi "có thể trùng"; app đã sống lại thì bỏ tin | `[x]` như trên |
 
 ## Nhật ký
+
+### 2026-12-23 — NTF-07: canh app
+
+- Lý do: người dùng tắt cả 4 container để thử và không nhận được tin nào. Backend không thể tự báo khi chính nó đã tắt.
+- Container `ct-canh-app` ở nhóm compose riêng, dùng lại image backend, đi vào bằng cổng Dashboard. Không có mật khẩu DB, không có khóa Binance; hệ thống file chỉ đọc, bỏ mọi quyền Linux.
+- **Thử bằng Docker thật** trên bản sao của app (cổng 8091) với Telegram giả: tắt riêng backend, tắt riêng DB (phần canh im, app tự báo), tắt cả nhóm, khởi động lại và tạo lại phần canh lúc app đang tắt, bật lại cả nhóm. Đúng 4 tin, không trùng, token không có trong log.
+- 45/45 đột biến bị bắt (4 cái lọt ở lượt đầu, đã thêm test).
+- **Giới hạn:** máy tắt, ngủ, mất mạng, Docker tắt thì không báo được. Phần canh chết thì không có gì canh lại nó. Chưa thử `host.docker.internal` trên máy Windows; kiểm bằng `ct-watchdog --check`.
 
 ### 2026-12-23 — Bật Telegram thật trên máy Mac
 

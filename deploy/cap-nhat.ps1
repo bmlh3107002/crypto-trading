@@ -14,7 +14,8 @@
 #   6. Build image từ GitHub theo commit; chưa có mật khẩu Dashboard → hỏi 2 lần (không hiện ra
 #      màn hình), băm trong container (mật khẩu qua stdin, không qua tham số / biến môi trường).
 #   7. Tạo thư mục sao lưu trên máy (nếu chưa có), ghi CT_REF vào .env, `docker compose up -d`,
-#      chờ backend healthy.
+#      chờ backend healthy. Sau đó chạy phần canh app (nhóm riêng, docker-compose.canh-app.yml):
+#      app dừng thì nó nhắn Telegram. Phần này lỗi thì chỉ cảnh báo, không làm hỏng lần cập nhật.
 # Không in mật khẩu / bí mật nào ra màn hình.
 # File này lưu UTF-8 CÓ BOM: Windows PowerShell 5.1 đọc file không BOM theo bảng mã ANSI → hỏng
 # chữ tiếng Việt (test kiểm).
@@ -129,6 +130,14 @@ if ((Test-Path -LiteralPath $cur) -and ((Get-FileHash $cur).Hash -ne (Get-FileHa
     Write-Host "docker-compose.yml đổi theo commit mới (bản cũ: docker-compose.yml.cu)."
 }
 Move-Item -LiteralPath $tmp -Destination $cur -Force
+$canh = "docker-compose.canh-app.yml"
+$coCanh = $false
+try {
+    Invoke-WebRequest -UseBasicParsing -Headers $Headers -OutFile (Join-Path $PSScriptRoot "$canh.moi") `
+        -Uri "https://raw.githubusercontent.com/$Repo/$sha/$canh"
+    Move-Item -LiteralPath (Join-Path $PSScriptRoot "$canh.moi") -Destination (Join-Path $PSScriptRoot $canh) -Force
+    $coCanh = $true
+} catch { Write-Host "Không tải được phần canh app của commit này (commit cũ chưa có, hoặc lỗi mạng). Bỏ qua." -ForegroundColor Yellow }
 try {
     $remoteScript = (Invoke-WebRequest -UseBasicParsing -Headers $Headers `
         -Uri "https://raw.githubusercontent.com/$Repo/$sha/deploy/cap-nhat.ps1").Content
@@ -201,6 +210,14 @@ for ($i = 0; $i -lt 60; $i++) {
 if ($state -ne "healthy") {
     & docker compose logs --tail 40 backend
     Fail "Backend không healthy sau 3 phút. Quay về bản trước: .\cap-nhat.ps1 -Ref $old"
+}
+if ($coCanh) {
+    $r = Invoke-DockerQuiet compose -f $canh up -d
+    if ($r.Code -eq 0) { Write-Host "Phần canh app đang chạy (ct-canh-app)." }
+    else {
+        $r.Lines | ForEach-Object { Write-Host $_ }
+        Write-Host "Phần canh app KHÔNG chạy được. App vẫn chạy, nhưng app dừng thì không có tin báo." -ForegroundColor Yellow
+    }
 }
 $url = Get-EnvValue "CT_PUBLIC_URL"
 Write-Host ""

@@ -24,7 +24,8 @@ COPY backend/alembic.ini ./
 COPY backend/migrations ./migrations
 RUN uv sync --frozen --no-dev && chmod 0555 scripts/entrypoint.sh
 
-RUN useradd --system --uid 10001 app
+# /state: chỗ ghi nhớ của ct-watchdog (docker-compose.canh-app.yml); backend không dùng.
+RUN useradd --system --uid 10001 app && install -d -o app /state
 USER app
 
 EXPOSE 8000

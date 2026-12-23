@@ -165,7 +165,7 @@ docker exec ct-db psql -U ct -d postgres -c "DROP DATABASE crypto_trading_truoc_
 | | Bot vàng | Bot crypto |
 | --- | --- | --- |
 | Project Docker | `gold_trading` | `crypto-trading` |
-| Container | `gold_trading-*` | `ct-db`, `ct-backend`, `ct-backup`, `ct-frontend` |
+| Container | `gold_trading-*` | `ct-db`, `ct-backend`, `ct-backup`, `ct-frontend`; nhóm riêng `crypto-trading-canh`: `ct-canh-app` |
 | Dashboard | `127.0.0.1:8080` | `127.0.0.1:8090` |
 | HTTPS Tailscale | `:443` | `:8443` |
 | Dữ liệu | volume `gold_trading_db_data`... | volume `crypto-trading_ct_db_data` |
@@ -184,6 +184,7 @@ Không chạy `docker compose down -v` ở thư mục bot crypto khi chưa chắ
 | Chạy lại nhật ký, so với dữ liệu gốc (chỉ đọc) | `docker exec ct-backend ct-replay` |
 | Lúc nào có / không có nhận định thị trường, 72 giờ qua (chỉ đọc) | `docker exec ct-backend ct-views` |
 | Gửi một tin thử tới Telegram của bạn (mục 10) | `docker exec ct-backend ct-telegram test` |
+| Phần canh app có hỏi được app không (mục 11) | `docker exec ct-canh-app ct-watchdog --check` |
 | Dừng (giữ dữ liệu) | `docker compose down` |
 | Chạy lại đúng bản đang cài | `docker compose up -d` |
 | Dọn image cũ sau nhiều lần cập nhật | `docker image prune -f` |
@@ -242,5 +243,26 @@ docker exec ct-backend ct-telegram test
 
 - **Không nhận được tin?** Lệnh thử nói rõ vì sao: sai token, chưa bấm Start, sai chat ID, hoặc máy không vào được `api.telegram.org`.
 - **Tắt cảnh báo:** xóa giá trị của hai dòng trên trong `.env`, chạy `docker compose up -d`.
-- **7 giờ sáng không thấy tin tóm tắt** nghĩa là máy tắt, ngủ, mất mạng, hoặc bot đã dừng. Bot không tự báo được các trường hợp này.
+- **7 giờ sáng không thấy tin tóm tắt** nghĩa là máy tắt, ngủ, mất mạng, hoặc bot đã dừng. Riêng trường hợp bot dừng thì có phần canh app báo (mục 11).
 - Từ 23 giờ đến 7 giờ, tin thường không kêu chuông. Tin nặng (dừng khẩn, Binance cấm IP, khóa sai quyền, cơ sở dữ liệu lỗi, ổ đĩa sắp hết chỗ) luôn kêu. Muốn nghe được ban đêm thì cho phép chat này vượt chế độ Không làm phiền của điện thoại.
+
+## 11. Canh app: app dừng thì nhắn Telegram
+
+App tắt thì nó không tự báo được. Vì vậy có thêm một container nhỏ, `ct-canh-app`, nằm ở **nhóm riêng** `crypto-trading-canh`: tắt cả nhóm `crypto-trading` thì nó vẫn sống.
+
+- Nó hỏi app mỗi 30 giây. App không trả lời **5 lần liền** (khoảng 2 đến 3 phút) thì nhắn "APP ĐÃ DỪNG". App chạy lại thì nhắn "APP ĐÃ CHẠY LẠI" kèm dừng bao lâu. Mỗi lần dừng chỉ một tin.
+- Dùng chung token và chat ID ở mục 10. Chưa cài Telegram thì nó chỉ ghi log.
+- Trên Windows, `cap-nhat.ps1` tự bật phần này. Bật bằng tay (sau khi app đã chạy lần đầu, và sau mỗi lần đổi token hoặc chat ID):
+
+```powershell
+docker compose -f docker-compose.canh-app.yml up -d
+```
+
+Kiểm nó có hỏi được app và đã có token chưa (không gửi tin):
+
+```powershell
+docker exec ct-canh-app ct-watchdog --check
+```
+
+- **Muốn tắt app mà không bị nhắn:** tắt phần canh trước, `docker compose -f docker-compose.canh-app.yml down`.
+- **Không báo được** khi máy tắt, ngủ, mất mạng, hoặc Docker Desktop tắt: lúc đó phần canh cũng tắt theo. Muốn biết cả những lúc này thì phải có dịch vụ bên ngoài máy, ví dụ healthchecks.io.

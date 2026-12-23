@@ -202,6 +202,15 @@ Ba khóa, thiếu một là không gửi:
 
 Khi có cổng duyệt (RSK-04) thì tin ghi thêm đã duyệt hay bị từ chối. Đã khớp, dời SL, đã đóng, lãi / lỗ: thêm khi GĐ8–GĐ9 có lệnh.
 
+## Canh app (NTF-07)
+
+Backend đã tắt thì không tự báo được, nên phần này là chương trình riêng (`ct-watchdog`) trong container riêng, **nhóm compose riêng**.
+
+- Gọi `GET /api/health` qua cổng Dashboard mỗi 30 giây. Hỏng 5 lần liền → "APP ĐÃ DỪNG"; sống 2 lần liền → "APP ĐÃ CHẠY LẠI". Hai nhịp cách nhau từ 5 phút (máy ngủ) → đếm lại từ đầu.
+- DB hỏng thì `/api/health` vẫn trả lời: việc đó do backend tự báo, phần canh không báo lại.
+- Tin nặng, luôn có chuông (DEC-48). Mốc "đã báo" ghi vào file sau khi Telegram xác nhận: thà trùng còn hơn mất. App sống lại trước khi gửi được thì bỏ tin báo dừng.
+- Chỉ nhận token và chat ID; không đọc DB nên không dùng hàng đợi `notices`, và tin của nó không hiện ở ô Telegram trên Dashboard.
+
 ## Quyết định
 
 | Mã | Nội dung |
@@ -211,9 +220,11 @@ Khi có cổng duyệt (RSK-04) thì tin ghi thêm đã duyệt hay bị từ ch
 | DEC-48 | 23:00–07:00 giờ VN: tin nặng có chuông, các tin khác **gửi ngay nhưng không chuông** (`disable_notification`) |
 | DEC-49 | Tin tóm tắt lúc **07:00** giờ VN, kèm tin Mỹ trong 48 giờ. Nhắc **30 phút trước** tin mạnh (cách xếp của DEC-20) |
 | DEC-50 | Chưa dùng dịch vụ theo dõi bên ngoài. Xét lại trước khi chạy lệnh Testnet (GĐ9); đã xem healthchecks.io: miễn phí 20 mục, báo qua email hoặc Telegram |
+| DEC-54 | Canh app bằng container riêng, nhóm compose riêng; app dừng khoảng 2–3 phút thì nhắn, chạy lại thì nhắn |
 
 ## Giới hạn
 
-- Máy tắt, ngủ, mất mạng, hoặc backend không khởi động được: bot **không tự báo được**. Chỉ biết khi không thấy tin tóm tắt, hoặc nhờ dịch vụ bên ngoài.
+- Máy tắt, ngủ, mất mạng hoặc Docker tắt: **không có gì báo được**, kể cả phần canh app. Chỉ biết khi không thấy tin tóm tắt, hoặc nhờ dịch vụ bên ngoài.
+- Phần canh app chết thì không có gì canh lại nó; Docker tự bật lại khi nó lỗi.
 - Telegram báo "đã nhận" không có nghĩa là người dùng đã đọc.
 - Mạng của máy Windows tới `api.telegram.org` chưa thử.
