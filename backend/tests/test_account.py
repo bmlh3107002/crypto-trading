@@ -28,7 +28,17 @@ from crypto_trading.ops.logging import configure_logging
 from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.security.api_key_check import KeyCheckStatus, evaluate_view_key
 
-from .account_exchange import GOOD_KEY, KEYS, T0, Exchange, algo, order, risk
+from .account_exchange import (
+    GOOD_KEY,
+    KEYS,
+    T0,
+    Exchange,
+    algo,
+    order,
+    recorded_exit,
+    recorded_short,
+    risk,
+)
 
 MAIN, TEST = BinanceEnv.MAINNET, BinanceEnv.TESTNET
 
@@ -710,11 +720,52 @@ def check(x: Exchange, cfg=None, env=TEST):
     return code, text
 
 
+@pytest.mark.parametrize(("value", "text"), [
+    ("0.00000000", "0"), ("0", "0"), ("-0.00000001", "-0.00000001"), ("5000.00000000", "5000"),
+    ("100", "100"), ("1E+3", "1000"), ("39254.14147943", "39254.14147943"), ("-3.6400", "-3.64"),
+])
+def test_check_prints_plain_numbers(value, text):
+    # Gặp thật trên Testnet 23/12: lãi lỗ bằng 0 in ra "0E-8".
+    assert account_check.plain(D(value)) == text
+    assert account_check.plain(None) == "không có"
+
+
+def recorded(*exits) -> Exchange:
+    x = Exchange()
+    x.risks, x.algos, x.margin["leverage"] = [recorded_short()], list(exits), 10
+    return x
+
+
+def test_recorded_testnet_position_with_stop():
+    x = recorded(recorded_exit("STOP_MARKET", "47750.0"))
+    p = only(x)
+    assert (p.side, p.qty, p.leverage, p.margin) \
+        == (Side.SHORT, D("0.8306"), 10, D("3896.62169619"))
+    assert (p.protection, p.covered, p.exits[0].kind, p.exits[0].closes_all) \
+        == (Pr.FULL, D("0.8306"), K.STOP, False)
+    # Tính tay: (3896,62169619 + 0,8306 × 46819,31194317) / (0,8306 × 1,004) = 51.305,42.
+    assert "bot tính 51305.42, sàn 51305.42385741, lệch 0.000 %" in check(x)[1]
+
+
+def test_recorded_testnet_take_profit_is_not_a_stop():
+    # Gặp thật 23/12: người dùng tưởng lệnh chốt lời dưới giá vào là SL của lệnh bán.
+    p = only(recorded(recorded_exit("TAKE_PROFIT_MARKET", "46600.0")))
+    assert (p.protection, p.covered, p.exits[0].kind) == (Pr.NONE, D(0), K.TAKE_PROFIT)
+
+
+def test_stop_from_the_site_does_not_grow_with_the_position():
+    # SL đặt từ trang có khối lượng cố định: vào thêm lệnh thì phần thêm không có SL.
+    x = recorded(recorded_exit("STOP_MARKET", "47750.0"))
+    x.risks[0]["positionAmt"] = "-1.0000"
+    p = only(x)
+    assert (p.protection, p.covered) == (Pr.PARTIAL, D("0.8306"))
+
+
 def test_check_prints_what_to_compare_with_the_app():
     x = holding(algo(), algo(closePosition=True, quantity="0", algoId=99887766))
     code, text = check(x)
-    assert code == 0 and "TESTNET, tiền thử" in text and "Số dư USDT: 1000.00000000" in text
-    assert "ETHUSDT LONG 0.364 · vào 1550.0" in text and "x18 isolated" in text
+    assert code == 0 and "TESTNET, tiền thử" in text and "Số dư USDT: 1000 ·" in text
+    assert "ETHUSDT LONG 0.364 · vào 1550 ·" in text and "x18 isolated" in text
     # Tính tay: (0,364 × 1550 − 31,35) / (0,364 × 0,996) = 1.469,75.
     assert "bot tính 1469.75, sàn 1469.75, lệch 0.000 %" in text and "SL trên sàn che hết" in text
     assert "orderType=STOP_MARKET" in text and "closePosition=True" in text

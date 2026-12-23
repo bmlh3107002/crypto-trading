@@ -100,6 +100,7 @@ describe("Lệnh & vị thế (MAN-03)", () => {
     expect(cell("Giá thanh lý")[0]).toHaveTextContent("1.469,75");
     expect(cell("Ký quỹ")[0]).toHaveTextContent("31,35 USDT");
     expect(cell("Đang lãi lỗ")[0]).toHaveTextContent("-3,64 USDT");
+    expect(screen.getByText(/Lãi lỗ tính theo giá đánh dấu/)).toBeInTheDocument();
     expect(screen.getByText(/Có SL trên sàn, che hết/)).toBeInTheDocument();
     expect(screen.getByRole("listitem")).toHaveTextContent(/^SL: giá chạm 1\.500 thì đóng 0,364$/);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -128,6 +129,7 @@ describe("Lệnh & vị thế (MAN-03)", () => {
   it("không có vị thế nào: nói rõ, kèm giới hạn", async () => {
     await show(view());
     expect(screen.getByText(/Không có vị thế nào đang mở/)).toHaveTextContent(/Lệnh chờ chưa khớp không hiện/);
+    expect(screen.queryByText(/Lãi lỗ tính theo giá đánh dấu/)).toBeNull();
   });
 
   it("thiếu SL và SL thiếu khối lượng: cảnh báo ngay ở đầu thẻ của lệnh đó", async () => {

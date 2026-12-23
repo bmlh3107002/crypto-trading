@@ -57,6 +57,22 @@ def order(order_type="LIMIT", symbol="ETHUSDT", side="BUY", **over: Any) -> dict
             "workingType": "CONTRACT_PRICE", "priceProtect": False} | over
 
 
+def recorded_short() -> dict[str, Any]:
+    """Vị thế BTCUSDT thật trên Testnet, 23:32 ngày 23/12/2026 (tiền thử), chép nguyên."""
+    return risk("BTCUSDT", "-0.8306", entryPrice="46819.31194317",
+                breakEvenPrice="46800.58421839634", markPrice="46826.52244565",
+                unRealizedProfit="-5.98904335", liquidationPrice="51305.42385741",
+                isolatedMargin="3890.63265284", notional="-38894.10954335",
+                isolatedWallet="3896.62169619", initialMargin="3889.41095434",
+                maintMargin="155.57643817", positionInitialMargin="3889.41095434")
+
+
+def recorded_exit(order_type: str, trigger: str) -> dict[str, Any]:
+    """SL hoặc TP đặt từ trang Binance: có ``quantity``, ``closePosition`` là ``False``."""
+    return algo(order_type, trigger, "BTCUSDT", "BUY", quantity="0.8306", timeInForce="GTE_GTC",
+                actualQty="0.0", price="0.0", selfTradePreventionMode="NONE", isActivated=False)
+
+
 class Exchange:
     """Trạng thái tài khoản giả; ``answers[đường]`` ghi đè (hàm hoặc ``httpx.Response``)."""
 

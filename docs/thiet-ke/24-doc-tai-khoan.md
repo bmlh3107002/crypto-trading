@@ -57,7 +57,7 @@ Chỉ tính là SL khi **đủ cả**: loại `STOP_MARKET` hoặc `STOP`; đún
 | `closePosition` | Che hết vị thế |
 | Có khối lượng | Cộng dồn. Đủ: "che hết"; thiếu: "chỉ che một phần" |
 | `STOP` (lệnh giới hạn) | Có tính, kèm ghi chú có thể không khớp |
-| Trailing | Không tính: sàn không trả giá kích hoạt nên không biết đã chạy chưa |
+| Trailing | Không tính: tài liệu không có giá kích hoạt. Dữ liệu thật có thêm trường `isActivated`, chưa thử với lệnh trailing nên chưa dùng |
 | Giá kích hoạt nằm sau giá thanh lý | Không tính: bị thanh lý trước |
 | Không phải chỉ-giảm (chế độ một chiều) | Có tính, kèm ghi chú: hết vị thế thì lệnh này mở lệnh mới |
 | Bật bảo vệ giá (`priceProtect`) | Có tính, kèm ghi chú có thể không kích hoạt lúc giá giật |
@@ -71,8 +71,19 @@ Chỉ tính là SL khi **đủ cả**: loại `STOP_MARKET` hoặc `STOP`; đún
 - Giá thanh lý là số của sàn. Lệnh `ct-account check` so với công thức của bot cho BTC, ETH isolated.
 - Bảng bậc ký quỹ vẫn là bản chép từ web, chưa đọc từ sàn.
 
+## Đã xem trên Testnet (23/12/2026)
+
+Lệnh bán BTCUSDT 0,8306, x10, isolated, đặt từ trang demo của Binance:
+
+- SL và TP đặt từ trang nằm ở `openAlgoOrders`, có `quantity` bằng khối lượng vị thế, `reduceOnly=true`, `closePosition=false`, `timeInForce=GTE_GTC`. Danh sách lệnh thường rỗng.
+- Vì `quantity` cố định, **vào thêm lệnh thì phần thêm không có SL**. Bot báo "chỉ che một phần".
+- Giá thanh lý: sàn 51.305,42385741, công thức của bot 51.305,42.
+- Khối lượng ở hai đường đọc giống nhau; không gặp lần lệch nào.
+- Trang Binance hiện lãi lỗ +6,85 khi tính theo giá đánh dấu là +32,87: trang dùng giá khác, nhiều khả năng là giá khớp gần nhất. Dashboard ghi rõ bot dùng giá đánh dấu.
+
 ## Chưa biết, phải xem bằng khóa thật
 
 - Khóa chỉ có quyền đọc (không Futures) trên sàn thật trả gì: đủ số, danh sách rỗng, hay báo lỗi.
-- SL đặt từ app Binance có đúng dạng trong tài liệu không, nhất là `closePosition` và `quantity`.
-- Sàn làm tròn `positionAmt` ở hai đường có giống nhau không (bot so bằng số, không so bằng chữ).
+- SL đặt từ **app điện thoại** có cùng dạng như đặt từ trang không.
+- `quantity` là gì khi `closePosition=true` (chưa gặp; bot coi là đóng hết).
+- Lệnh trailing thật trả gì.

@@ -107,6 +107,7 @@ function Balances({ account: a }: { account: AccountSnapshot }) {
         <Item name={t("account.unrealized")}>{formatSignedMoney(Number(a.unrealized), "USDT")}</Item>
         <Item name={t("account.readAt")}>{formatTime(a.read_at)}</Item>
       </dl>
+      {a.positions.length > 0 && <p className="card__desc">{t("account.unrealizedNote")}</p>}
       {others && <p className="card__desc">{t("account.others", { list: others })}</p>}
       {a.hedge_mode && <Banner tone="warn">{t("account.hedge")}</Banner>}
       {a.multi_assets && <Banner tone="warn">{t("account.multi")}</Banner>}

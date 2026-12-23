@@ -13,6 +13,7 @@ import os
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
+from decimal import Decimal
 from typing import Any, TextIO
 
 import httpx
@@ -38,6 +39,14 @@ COVER = {Protection.FULL: "SL trên sàn che hết", Protection.PARTIAL: "SL ch�
          Protection.NONE: "KHÔNG có SL trên sàn"}
 
 
+def plain(d: Decimal | None) -> str:
+    """Số viết thường: ``Decimal("0.00000000")`` tự in thành ``0E-8``, người đọc không hiểu."""
+    if d is None:
+        return "không có"
+    text = f"{d:f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
 def liquidation_line(p: AccountPosition) -> str:
     if p.margin is None or p.symbol not in WEB_TABLES:
         return "không so được (chỉ có công thức cho BTC, ETH isolated)"
@@ -46,9 +55,9 @@ def liquidation_line(p: AccountPosition) -> str:
     except (OutOfTable, ValueError):
         return "không tính được"
     if ours is None or p.liquidation is None:
-        return f"bot tính {ours}, sàn {p.liquidation}"
+        return f"bot tính {plain(ours)}, sàn {plain(p.liquidation)}"
     gap = abs(ours - p.liquidation) / p.liquidation * 100
-    return f"bot tính {ours:.2f}, sàn {p.liquidation}, lệch {gap:.3f} %"
+    return f"bot tính {ours:.2f}, sàn {plain(p.liquidation)}, lệch {gap:.3f} %"
 
 
 def run_check(cfg: AccountConfig, out: TextIO, *, transport: httpx.BaseTransport | None = None,
@@ -84,19 +93,22 @@ def run_check(cfg: AccountConfig, out: TextIO, *, transport: httpx.BaseTransport
             return 1
         if view.status is AccountStatus.EMPTY:
             say("Số dư 0 và không có vị thế. Có thể tài khoản trống, có thể khóa thiếu quyền.")
-        say(f"Số dư USDT: {a.wallet} · dùng được: {a.available} · đang lãi lỗ: {a.unrealized}")
+        say(f"Số dư USDT: {plain(a.wallet)} · dùng được: {plain(a.available)} · "
+            f"đang lãi lỗ: {plain(a.unrealized)}")
         for b in a.other_assets:
-            say(f"Tài sản khác: {b.wallet} {b.asset}")
+            say(f"Tài sản khác: {plain(b.wallet)} {b.asset}")
         say(f"Chế độ: {'HAI CHIỀU' if a.hedge_mode else 'một chiều'}"
             f"{', NHIỀU LOẠI TÀI SẢN ký quỹ' if a.multi_assets else ''}")
         if not a.positions:
             say("Không có vị thế nào.")
         for p in a.positions:
-            say(f"{p.symbol} {p.side.value} {p.qty} · vào {p.entry} · giá {p.mark} · x{p.leverage} "
-                f"{'isolated' if p.isolated else 'CROSS'} · ký quỹ {p.margin} · "
-                f"lãi lỗ {p.unrealized} {p.margin_asset}")
+            say(f"{p.symbol} {p.side.value} {plain(p.qty)} · vào {plain(p.entry)} · "
+                f"giá {plain(p.mark)} · x{p.leverage} "
+                f"{'isolated' if p.isolated else 'CROSS'} · ký quỹ {plain(p.margin)} · "
+                f"lãi lỗ {plain(p.unrealized)} {p.margin_asset}")
             say(f"  Thanh lý: {liquidation_line(p)}")
-            say(f"  {COVER[p.protection]} ({p.covered} / {p.qty}); lệnh chờ khác: {p.other_orders}")
+            say(f"  {COVER[p.protection]} ({plain(p.covered)} / {plain(p.qty)}); "
+                f"lệnh chờ khác: {p.other_orders}")
             for name, call in (("SL/TP", fapi.open_algo_orders), ("thường", fapi.open_orders)):
                 try:
                     found = call(p.symbol, keys.api_key, keys.api_secret)
