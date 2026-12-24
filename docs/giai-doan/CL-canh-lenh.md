@@ -156,13 +156,13 @@ Test: `tests/test_trade_check.py`, `tests/test_risk_profile.py`, `tests/test_app
 
 ## Việc tiếp theo
 
-0. MAN-07, MAN-08: đã cài. Người dùng xem trang Lệnh & vị thế trên máy thật và nhập năm số cho tiền thật.
+0. MAN-07, MAN-08: đã cài. Bốn trang mở được trên máy thật, không thấy lỗi (xem 24/12 lúc 22:45); hồ sơ tiền thật đã có đủ năm số. Người dùng dùng thử và góp ý. Bản sau: đổi nhãn `TESTNET` ở đầu trang thành "Bot: tiền giả", người dùng hỏi nhãn đó là gì.
 1. Người dùng dùng thử bước 1 trên máy Windows, báo chỗ nào khó hiểu hoặc sai.
 2. Bước 2 (MAN-03): người dùng so số trên trang Lệnh & vị thế với app Binance, nhất là SL đặt từ app điện thoại.
 3. Bước 4 (MAN-05): người dùng tải lịch sử giao dịch từ Binance, so tổng ngày và tuần với Dashboard.
 4. Bước 3 (MAN-04): người dùng xem tin thật qua Telegram. Nhịp nhắc 15 phút giữ nguyên theo DEC-75; đã hỏi có muốn giãn cho lệnh cố ý không SL không, người dùng chưa trả lời.
 5. Bước 5 (MAN-06): người dùng so vài lệnh ở khối Lệnh đã đóng với app Binance.
-6. Đồng hồ: Windows đã lấy giờ từ `time.windows.com` (24/12), nhưng đo từ 13:46 tới 13:58 bot vẫn chậm đều khoảng 0,42 giây so với Binance. Quá 1 giây thì bot ngừng đọc tài khoản. **Đo thêm tối 24/12:** sau khi Docker khởi động lại lúc 19:59 thì lệch 72 ms, rồi 78 (20:04), 102 (20:49), 157 ms (22:24). Lúc 22:30 đo cùng lúc: Windows chậm 81 ms so với `time.windows.com`, bot chậm khoảng 70 ms so với Binance (đo từ máy Mac). Vậy **Windows trôi, Docker chỉ theo Windows**; số của `ct-gateway check` cao hơn khoảng 85 ms vì đường đi và về tới sàn không đều. Cách chỉnh: thông số giờ chính xác của Microsoft, `deploy/README.md` mục 1. **Còn:** người dùng chạy, rồi đo lại.
+6. Đồng hồ: Windows đã lấy giờ từ `time.windows.com` (24/12), nhưng đo từ 13:46 tới 13:58 bot vẫn chậm đều khoảng 0,42 giây so với Binance. Quá 1 giây thì bot ngừng đọc tài khoản. **Đo thêm tối 24/12:** sau khi Docker khởi động lại lúc 19:59 thì lệch 72 ms, rồi 78 (20:04), 102 (20:49), 157 ms (22:24). Lúc 22:30 đo cùng lúc: Windows chậm 81 ms so với `time.windows.com`, bot chậm khoảng 70 ms so với Binance (đo từ máy Mac). Vậy **Windows trôi, Docker chỉ theo Windows**; số của `ct-gateway check` cao hơn khoảng 85 ms vì đường đi và về tới sàn không đều. Cách chỉnh: thông số giờ chính xác của Microsoft, `deploy/README.md` mục 1. **Đã chạy 22:35, hết trôi:** đo từ máy Mac mỗi 10 phút, từ 22:37 tới 23:17 bot chỉ lệch −4 tới +5 ms, không khởi động lại gì. Số cũ trên máy đó, để quay về nếu cần: `MinPollInterval` 10, `MaxPollInterval` 15, `UpdateInterval` 360000, `FrequencyCorrectRate` 4, `PhaseCorrectRate` 1, `SpecialPollInterval` 16384 (câu chỉnh lần trước đặt 3600 nhưng không còn, chưa rõ vì sao).
 7. ~~Không cập nhật máy Windows tới 13:13 ngày 29/12.~~ Thay bằng DEC-85 (GĐ9): cài bản có bot tiền giả tối 24/12, 5 ngày của Gate GĐ1 đếm lại.
 
 ## Nhật ký

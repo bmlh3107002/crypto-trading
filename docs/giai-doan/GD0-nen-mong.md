@@ -317,7 +317,7 @@ Theo `deploy/README.md` mục 9. "Có số liệu" là đọc từ kết quả l
 | 1. Cài, đăng nhập | Đạt (người dùng báo) sau khi sửa `cap-nhat.ps1` |
 | 2. Bot vàng không bị ảnh hưởng | **Chưa kiểm được:** người dùng tắt bot vàng từ trước khi cài. Kiểm khi bật lại |
 | 3. Tailscale, điện thoại | Đạt (người dùng báo); địa chỉ HTTPS của bot vàng chưa kiểm |
-| 4. HALT / mở lại trên web | Người dùng báo đã mở lại sau 22:03. **Chưa thấy** lần bấm HALT nào trên web |
+| 4. HALT / mở lại trên web | Đạt, có số liệu (24/12, đọc lịch sử Safety trên trang): 20:14:36 bấm HALT trên web (`PAUSED → HALTED`, `KILL_SWITCH`), 20:15:18 mở lại (`HALTED → ACTIVE`) |
 | 5. `ct-break-glass` | Đạt, có số liệu: 21:50:59 `PAUSED → HALTED` |
 | 6. Khởi động lại máy | Đạt, có số liệu: Windows lên 22:03:25, 5 container tự chạy, Safety vẫn HALTED |
 | 7. Sao lưu, khôi phục | Đạt, có số liệu: DB cũ được giữ ở `crypto_trading_truoc_khoi_phuc`; backend đang chạy thì bị từ chối (22:19:54, "Còn 6 kết nối") |
@@ -326,7 +326,7 @@ Theo `deploy/README.md` mục 9. "Có số liệu" là đọc từ kết quả l
 
 - **Gặp thật:** sau khi khởi động lại, đồng hồ Windows nhanh hơn Binance 1.205 ms, quá mức 1.000 ms (`SKEW_TOO_HIGH`). Bấm *Sync now* thì còn 84 ms. Đã thêm bước này vào `deploy/README.md` mục 1. Windows thưa đồng bộ giờ nên **có thể lệch lại**; theo dõi qua tin "ĐỒNG HỒ MÁY SAI GIỜ".
 - **Người dùng chọn** để bản sao lưu ở `C:\crypto-trading\backups`, cùng ổ với DB: hỏng ổ C thì mất cả hai. Xét lại trước khi có dữ liệu không tải lại được (lệnh thật, GĐ9).
-- **Còn lại để đóng Gate:** mục 2, 4 (HALT trên web), 9; các case một phần 0-C16 (khóa thật), 0-C22 (chưa có API bật LIVE); người dùng xác nhận. (0-C11 và 0-C20 xong cùng tối, xem ngay dưới.)
+- **Còn lại để đóng Gate:** mục 2, 9; các case một phần 0-C16 (khóa thật), 0-C22 (chưa có API bật LIVE); người dùng xác nhận. (0-C11 và 0-C20 xong cùng tối, xem ngay dưới.)
 
 ### 2026-12-23 — 0-C11, 0-C20 xong
 

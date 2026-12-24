@@ -104,6 +104,14 @@ Test: `backend/tests/test_auto.py`, `test_keeper_exit.py`, `test_bot_api.py` (b�
 - Không tìm được nhóm nào có bằng chứng đủ chắc là còn lãi sau phí cho BTC và ETH. Đề xuất chạy luân phiên theo tuần `breakout-1`, `reversal-1`, `range-1` để thử máy, không để chọn chiến lược cho tiền thật.
 - Đếm tín hiệu trên nến H4 sàn thật 12/2024 – 11/2026, cố ý không tính lãi lỗ nên không dùng lượt thử thứ năm (DEC-70).
 
+### 2026-12-24 — EXE-07: SL tự đóng lệnh trên sàn demo, bot chạy lại sau lần cài 22:23
+
+- Người dùng bấm Mở lại lúc 22:29, bot vào lệnh tập thứ tư lúc 23:00:09, SL nằm trên sàn.
+- **Lần đầu thấy SL chạm trên sàn demo thật**, hai lệnh BTCUSDT 0,0012: mua 48546,2 ra 48386,6 (lãi lỗ -0,23804773 USDT), bán 48986 ra 49310 (-0,43598208). Tính tay cả hai đều khớp sổ, lệch nhiều nhất một đơn vị ở số lẻ thứ tám.
+- SL kích hoạt theo giá đánh dấu nên giá khớp có thể khác mức SL cả hai phía: lệnh mua ra tốt hơn SL 0,24 %, lệnh bán xấu hơn 0,07 %.
+- Người dùng hỏi sao vào lệnh tập không có tin Telegram, đã giải thích và **chọn giữ nguyên**: lệnh tập chỉ có một tin lúc đóng, không chuông.
+- **Còn mở:** chưa biết tin Telegram của lệnh tập có tới không.
+
 ### 2026-12-24 — EXE-06: phần tiền giả dùng khung chung (DEC-86)
 
 - Lệnh bot đang giữ vẽ bằng cùng ô có thước giá như lệnh thật, thêm giờ vào và giờ tự đóng. Trang nói rõ "Hôm nay", "Tuần này" gồm cả lệnh tập, còn mức lỗ thì không. Chi tiết và kết quả kiểm: nhật ký [CL](CL-canh-lenh.md) cùng ngày.
