@@ -13,6 +13,7 @@
 | DEC-74 | Bước 2 trở đi dùng khóa API riêng để xem, không làm sổ lãi lỗ nhập tay | Đã chốt |
 | DEC-75 | Mốc cảnh báo: thiếu SL sau 1 phút, giá đi 2/3 đường tới giá thanh lý, đã dùng 80 % mức lỗ; nhắc lại mỗi 15 phút | Đã chốt |
 | DEC-76 | Rủi ro của lệnh đang mở tính theo SL hiện có trên sàn | Đã chốt |
+| DEC-77 | **Code xong trước, chạy thử sau** (người dùng 2026-12-24: *"t muốn code xong rồi mới bắt đầu đi vào phần test"*): bỏ lượt đếm 5 ngày đang chạy trên máy Windows, cập nhật máy đó lúc nào cũng được. Làm xong bước 5, cài lần cuối, rồi mới đếm ngày cho các Gate. Test tự động và CI trước mỗi lần push vẫn giữ nguyên | Đã chốt |
 
 DEC-71..76: người dùng duyệt cả bảng ngày 2026-12-23, lý do ở kế hoạch.
 
@@ -23,7 +24,7 @@ DEC-71..76: người dùng duyệt cả bảng ngày 2026-12-23, lý do ở kế
 | MAN-01 | Kiểm lệnh trước khi vào: phép tính và luật | `[x]` | `risk/check.py`, `api/trade_check.py`, `EntryGate.coming`; thiết kế [23](../thiet-ke/23-kiem-lenh.md) |
 | MAN-02 | Thẻ "Kiểm lệnh" trên trang Rủi ro | `[x]` | `TradeCheckCard.tsx` |
 | MAN-03 | Đọc tài khoản bằng khóa chỉ để xem (bước 2) | `[~]` | Code xong: `binance_gateway/client.py` (6 đường GET), `account/`, `config/account.py`, `api/account.py`, `AccountPage.tsx`, lệnh `ct-account check`; thiết kế [24](../thiet-ke/24-doc-tai-khoan.md). Đã thử khóa Testnet và khóa thật 23/12. **Còn:** người dùng đối chiếu với app Binance |
-| MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[~]` | Code xong: `notify/held.py`, `notify/incident.py`, `risk/open_risk.py`, `notify/watch.py`; thiết kế [25](../thiet-ke/25-canh-lenh-dang-mo.md). Đã thử trên demo 24/12. **Còn:** cài lên máy Windows sau 28/12, xem tin thật qua Telegram |
+| MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[~]` | Code xong: `notify/held.py`, `notify/incident.py`, `risk/open_risk.py`, `notify/watch.py`; thiết kế [25](../thiet-ke/25-canh-lenh-dang-mo.md). Đã thử trên demo 24/12. **Còn:** cài lên máy Windows, xem tin thật qua Telegram |
 | MAN-05 | Sổ lãi lỗ ngày / tuần lấy từ sàn (bước 4) | `[~]` | Code xong: `account/ledger.py`, `account/income.py`, `account/books.py`, `storage/account_income.py` (migration 0016), `notify/held.py`, `api/account.py`, `api/trade_check.py`, `LossCard.tsx`, `TradeCheckCard.tsx`; thiết kế [26](../thiet-ke/26-so-lai-lo.md). **Còn:** cài lên máy Windows cùng bước 3, người dùng so tổng với lịch sử tải từ Binance |
 | MAN-06 | Nhìn lại: tin tóm tắt, thống kê (bước 5) | `[ ]` | |
 
@@ -121,7 +122,8 @@ Test: `tests/test_ledger.py` (đối chiếu: `tests/ledger_oracle.py`), `tests/
 2. Bước 2 (MAN-03): người dùng so số trên trang Lệnh & vị thế với app Binance, nhất là SL đặt từ app điện thoại.
 3. Bước 4 (MAN-05): sau khi cài, người dùng tải lịch sử giao dịch từ Binance, so tổng ngày và tuần với Dashboard.
 4. Bước 3 (MAN-04): hỏi người dùng có muốn giãn nhịp nhắc 15 phút cho lệnh nhỏ cố ý không SL không, trước khi cài.
-5. **Không cập nhật máy Windows trước 23:47 ngày 28/12**, để không cắt ngang 5 ngày của Gate GĐ1. Sau đó mới cài bước 3 và 4 cùng lúc.
+5. Cài bước 3, 4 và trang mới lên máy Windows khi CI xanh, không phải đợi ngày nào (DEC-77).
+6. Làm bước 5 (MAN-06), cài lần cuối, rồi mới bắt đầu đếm 5 ngày của Gate GĐ1.
 
 ## Nhật ký
 

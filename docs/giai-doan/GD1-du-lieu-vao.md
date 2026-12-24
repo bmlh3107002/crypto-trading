@@ -90,7 +90,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 ## Gate GĐ1
 
 1. Mọi việc `[x]` (trừ việc người dùng hoãn), mọi case có test, CI xanh.
-2. Trên máy chạy thật: ≥ 5 ngày liên tục, nến H1 của hai cặp không thiếu, đối chiếu REST khớp 100 %. **Đang chạy trên máy Windows từ 23:46:40 ngày 23/12/2026 (giờ VN, `StartedAt` của `ct-backend`), đủ 5 ngày lúc 23:46:40 ngày 28/12.** Đếm lại từ đầu vì người dùng chọn cập nhật lên `80e7887`; hai lần đếm trước bắt đầu 22:03 và 22:55 cùng tối. Lúc 22:03: đủ 17.520 nến H1, 4.380 nến H4, 730 nến D1 cho mỗi cặp.
+2. Trên máy chạy thật: ≥ 5 ngày liên tục, nến H1 của hai cặp không thiếu, đối chiếu REST khớp 100 %. **Chưa đếm: bắt đầu từ lần cài cuối cùng, sau khi code xong (DEC-77, [CL-canh-lenh.md](CL-canh-lenh.md)).** Lấy `StartedAt` của `ct-backend` làm mốc. Các lượt đếm trên máy Windows từ 22:03, 22:55 và 23:46 ngày 23/12/2026 đều bỏ vì cập nhật app. Lúc 22:03: đủ 17.520 nến H1, 4.380 nến H4, 730 nến D1 cho mỗi cặp.
 3. Rút mạng / tắt máy vài giờ rồi bật lại: tự nạp bù đủ.
 4. Gate GĐ0 đã đóng.
 5. Người dùng xác nhận.
