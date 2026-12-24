@@ -53,7 +53,7 @@ Mã **không bao giờ đổi hoặc dùng lại**. Việc bị bỏ giữ dòng
 | 6 | Backtest có phí / trượt giá / funding thật, DB backtest riêng, giao thức đánh giá đăng ký trước | `[~]` (kiểm sớm chiến lược v1, DEC-45) |
 | 7 | Training + AI + kiểm soát mô hình | `[ ]` |
 | 8 | Paper trading bằng giá sống, Safety tự động, quản lý vị thế, hiệu suất, cảnh báo Telegram | `[~]` (mở sớm riêng phần Telegram, DEC-46) |
-| 9 | Lệnh trên **Binance Futures Testnet**: đặt lệnh, SL `STOP_MARKET closePosition` trên sàn, User Data Stream, đối soát, kill switch hủy lệnh + đóng vị thế | `[ ]` |
+| 9 | Lệnh trên **Binance Futures Testnet**: đặt lệnh, SL `STOP_MARKET closePosition` trên sàn, User Data Stream, đối soát, kill switch hủy lệnh + đóng vị thế | `[~]` (mở sớm, DEC-78) |
 | 10 | SHADOW → LIVE mainnet (canary vốn nhỏ, người dùng duyệt) | `[ ]` |
 
 ## File theo giai đoạn
@@ -66,6 +66,7 @@ Mã **không bao giờ đổi hoặc dùng lại**. Việc bị bỏ giữ dòng
 - [GD5-ke-hoach-giao-dich.md](GD5-ke-hoach-giao-dich.md)
 - [GD6-backtest.md](GD6-backtest.md)
 - [GD8-chay-gia-lap.md](GD8-chay-gia-lap.md)
+- [GD9-testnet.md](GD9-testnet.md)
 - [CL-canh-lenh.md](CL-canh-lenh.md): nhánh canh lệnh người dùng tự đánh, ngoài lộ trình GĐ0–GĐ10 (DEC-71)
 
 (File GĐ sau tạo khi bắt đầu giai đoạn đó.)

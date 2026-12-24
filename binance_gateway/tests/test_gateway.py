@@ -823,3 +823,22 @@ def test_order_history_refuses_a_strange_answer(name, _, answer):
     cl, *_rest = account_client(answer)
     with pytest.raises(GatewayError, match="BAD_ACCOUNT_DATA"):
         getattr(cl, name)("BTCUSDT", K, S, start_ms=5, end_ms=9, limit=2)
+
+
+def test_urgent_requests_use_the_reserved_part_but_not_more():
+    clk = Clock()
+    g = RateGuard(clk, threshold=0.8)
+    g.learn_limits([{"rateLimitType": "REQUEST_WEIGHT", "interval": "MINUTE", "intervalNum": 1,
+                     "limit": 100}])
+    g.after_response(200, {"x-mbx-used-weight-1m": "90"})
+    with pytest.raises(RateLimitedError):
+        g.before_request(1)
+    g.before_request(10, urgent=True)
+    with pytest.raises(RateLimitedError):
+        g.before_request(11, urgent=True)
+    g.after_response(429, {})
+    with pytest.raises(RateLimitedError, match="BACKING_OFF"):
+        g.before_request(1, urgent=True)
+    g.after_response(418, {})
+    with pytest.raises(IpBannedError):
+        g.before_request(1, urgent=True)

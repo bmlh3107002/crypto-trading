@@ -17,7 +17,7 @@
 - **Canh lệnh tự đánh** — [`CL-canh-lenh.md`](docs/giai-doan/CL-canh-lenh.md) (DEC-71..77, đã duyệt): **cả 5 bước code xong**. Người dùng tự đặt lệnh; bot tính, kiểm luật, cảnh báo; không gửi lệnh, không nêu hướng.
   - Chạy trên máy Windows từ 13:13 ngày 24/12 (`f23986a`, khóa thật chỉ có quyền đọc): thẻ **Kiểm lệnh** ([23](docs/thiet-ke/23-kiem-lenh.md)), trang **Lệnh & vị thế** ([24](docs/thiet-ke/24-doc-tai-khoan.md)), Telegram canh lệnh ([25](docs/thiet-ke/25-canh-lenh-dang-mo.md)), sổ lãi lỗ ([26](docs/thiet-ke/26-so-lai-lo.md)), trang **Nhật ký lệnh** và tin 07:00 ([27](docs/thiet-ke/27-nhin-lai.md)).
   - Còn người dùng: cho Windows tự chỉnh giờ mỗi giờ (`deploy/README.md` mục 1); đối chiếu SL, tổng ngày và tuần, vài lệnh với app Binance.
-- **Bot tự đặt lệnh bằng tiền giả (Testnet)** — [kế hoạch 6 bước](docs/ke-hoach/GD9-ke-hoach.md) viết 24/12, **chờ người dùng duyệt**, chưa code (DEC-78..84 mới là đề xuất). Không có đường gửi lệnh tiền thật.
+- **GĐ9** — [`GD9-testnet.md`](docs/giai-doan/GD9-testnet.md) (mở sớm phần Testnet, DEC-78..84, đã duyệt 24/12): bot tự đặt lệnh bằng **tiền giả**, [6 bước](docs/ke-hoach/GD9-ke-hoach.md). Bước 1 code xong (`binance_orders/`, `ct-order thu`), chờ thử bằng khóa demo. App đang chạy chưa gửi được lệnh nào. Không có đường gửi lệnh tiền thật.
 - **GĐ8** — [`GD8-chay-gia-lap.md`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng cảnh báo Telegram, DEC-46..50, 54..57): **code xong** (NTF-01..09), đang gửi từ **máy Windows** (tối 23/12); app trên máy Mac đã tắt, hai dòng Telegram trong `.env` ở đó bị khóa; app chết thì container `ct-canh-app` (nhóm riêng) nhắn, nhắc lại mỗi 15 phút; máy mất điện thì healthchecks.io nhắn (`CT_HEARTBEAT_URL`, đã thử thật). Mẫu tin khi bot đặt lệnh đã duyệt, code ở GĐ9. Báo vào lệnh đang tắt.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions 4 job, có TimescaleDB thật và dựng cả hệ thống — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
@@ -39,11 +39,11 @@
 | Telegram | Một chiều; tin nặng luôn có chuông, đêm 23–7 giờ các tin khác không chuông; tóm tắt 07:00; báo vào lệnh **tắt** tới khi có chiến lược đạt (DEC-46..50); mọi tin một khung, không chữ kỹ thuật (DEC-55) |
 | Khóa API | Một khóa: đọc + Futures, không quyền rút, có giới hạn IP, tự kiểm lúc khởi động (DEC-09); tắt cả quyền chuyển nội bộ (DEC-11) |
 | Ngôn ngữ / stack | Python + `uv`, FastAPI/Pydantic, SQLAlchemy 2 Core + psycopg 3, Alembic, TimescaleDB; React 18 + TS + Vite, i18next tiếng Việt, theme CutlotDesk, `lightweight-charts@4.2.1` |
-| Cấu trúc | Monorepo: `backend/`, `binance_gateway/`, `frontend/`, `contracts/`, `ops/`, `deploy/` |
+| Cấu trúc | Monorepo: `backend/`, `binance_gateway/`, `binance_orders/`, `frontend/`, `contracts/`, `ops/`, `deploy/` |
 | Tiền tố | Package `crypto_trading`, biến môi trường `CT_` (DEC-10) |
 
 ## Lệnh kiểm tra nhanh
 
-`backend/` và `binance_gateway/`: `uv sync && uv run pytest -q && uv run ruff check .` · `frontend/`: `npm install && npm run check && npm run build`. Test trên TimescaleDB thật (bắt buộc trước push nếu sửa DB): `docs/ghi-chu-ky-thuat.md` mục "Test DB".
+`backend/`, `binance_gateway/` và `binance_orders/`: `uv sync && uv run pytest -q && uv run ruff check .` · `frontend/`: `npm install && npm run check && npm run build`. Test trên TimescaleDB thật (bắt buộc trước push nếu sửa DB): `docs/ghi-chu-ky-thuat.md` mục "Test DB".
 
-Kết quả lần cuối (2026-12-24): backend 3722 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 208 passed, frontend 372 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-24): backend 3829 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 209 passed, binance_orders 124 passed, frontend 372 passed + build đạt, ruff sạch.

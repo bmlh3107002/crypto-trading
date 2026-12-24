@@ -24,7 +24,7 @@ Hệ thống này giao dịch **Binance Futures USDⓈ-M có đòn bẩy** bằn
 - Lệnh có `newClientOrderId` tất định; timeout → truy vấn trạng thái, không gửi lại mù.
 - SL phải nằm **trên sàn** ngay khi khớp lệnh vào; không có → Safety đóng vị thế + khóa.
 - 429 → giảm tốc; **418 → dừng hẳn + HALT + cảnh báo**.
-- Package `binance_gateway` chỉ có endpoint đọc cho tới GĐ9; thêm endpoint ghi phải review riêng.
+- Package `binance_gateway` chỉ có endpoint đọc. Gửi lệnh nằm ở `binance_orders`, **chỉ biết sàn demo** (DEC-79); thêm endpoint ghi phải review riêng.
 
 ## Quy ước làm việc
 
@@ -35,7 +35,7 @@ Hệ thống này giao dịch **Binance Futures USDⓈ-M có đòn bẩy** bằn
 - **Bot vàng `../gold_trading` chỉ để đọc tham khảo** — không sửa, không commit/push vào đó. Chép code có chọn lọc: đổi tên package, bỏ phần MT5/vàng, chạy lại đủ test, ghi nguồn (file + commit) trong nhật ký giai đoạn.
 - Push lên nhánh **`develop`**. Không tạo PR nếu người dùng chưa yêu cầu. **Xong phần nào (đã test) thì commit + push ngay.**
 - **Sau mỗi lần push: kiểm CI.** Job `docker` dựng cả hệ thống với **TimescaleDB thật** — test SQLite/Postgres thường không thay được. CI đỏ → sửa trước.
-- Trước khi push: `uv run pytest` + `uv run ruff check .` trong `backend/` (và `binance_gateway/` nếu có sửa), `npm run build` trong `frontend/` nếu có sửa.
+- Trước khi push: `uv run pytest` + `uv run ruff check .` trong `backend/` (và `binance_gateway/`, `binance_orders/` nếu có sửa), `npm run build` trong `frontend/` nếu có sửa.
 - Đổi schema DB: sửa `backend/src/crypto_trading/storage/schema.py` + thêm migration Alembic mới. Không sửa migration đã có.
 - Đổi contract/API: `uv run python scripts/export_openapi.py` trong `backend/`, rồi `npm run gen:api` trong `frontend/`.
 - Biến môi trường dùng tiền tố `CT_` (không đụng `GT_` của bot vàng).

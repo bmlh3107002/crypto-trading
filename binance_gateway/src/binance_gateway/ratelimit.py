@@ -112,7 +112,9 @@ class RateGuard:
 
     # --- trước khi gửi -----------------------------------------------------------------------
 
-    def before_request(self, weight: int = 1) -> None:
+    def before_request(self, weight: int = 1, *, urgent: bool = False) -> None:
+        """``urgent``: việc bảo vệ vị thế (GĐ9) được dùng tới hết giới hạn thật thay vì dừng ở
+        ``threshold``. Lệnh cấm và thời gian lùi vẫn áp dụng."""
         now = self._clock()
         with self._lock:
             if self.banned:
@@ -121,7 +123,7 @@ class RateGuard:
                 raise RateLimitedError("BACKING_OFF")
             limit = self.limit_1m or UNKNOWN_LIMIT
             used = self._current_used(now)
-            if used + weight > limit * self._threshold:
+            if used + weight > limit * (1 if urgent else self._threshold):
                 raise RateLimitedError("NEAR_WEIGHT_LIMIT")
 
     def _current_used(self, now: datetime) -> int:

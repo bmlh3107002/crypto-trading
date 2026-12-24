@@ -52,12 +52,15 @@ jobs:
       - name: OpenAPI không lệch với code
         run: uv run python scripts/export_openapi.py --check
 
-  binance_gateway:
+  binance_gateway: # gồm cả binance_orders (gửi lệnh, chỉ sàn demo)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      matrix:
+        package: [binance_gateway, binance_orders]
     defaults:
       run:
-        working-directory: binance_gateway
+        working-directory: ${{ matrix.package }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

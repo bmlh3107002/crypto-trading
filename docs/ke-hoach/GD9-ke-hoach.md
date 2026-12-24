@@ -1,6 +1,6 @@
 # Kế hoạch: bot tự đặt lệnh bằng tiền giả (Testnet)
 
-> 2026-12-24. **Chờ người dùng duyệt, chưa có dòng code nào.**
+> 2026-12-24. **Người dùng đã duyệt cả kế hoạch và DEC-78..84** (*"Duyệt, làm bước 1"*). Tiến độ: [`../giai-doan/GD9-testnet.md`](../giai-doan/GD9-testnet.md). Bước 1: code xong, chờ thử bằng khóa demo.
 > Người dùng: *"t là muốn bot tự đặt lệnh đó chứ không phải t đặt đâu"*, sau đó *"Viết kế hoạch"*.
 > Bot tự vào lệnh, tự đặt SL, tự dời SL, tự thoát, báo Telegram. Người dùng chỉ nhập vốn, mức lỗ, đòn bẩy và bấm bật / tắt. Chỉ chạy trên sàn thử của Binance, **không có đường nào gửi lệnh tiền thật**.
 
@@ -68,7 +68,7 @@ Cách vào lệnh **đáng tin để dùng tiền thật** là việc riêng, c�
 
 **Khoảng hở không xóa được:** Binance nhận lệnh vào và SL ở hai đường khác nhau (`/fapi/v1/order` và `/fapi/v1/algoOrder`), nên luôn có một khoảng ngắn đã khớp mà chưa có SL. Máy mất điện đúng lúc đó thì lệnh không có SL tới khi máy bật lại. Bước 1 đo khoảng này dài bao nhiêu và thử xem có đặt SL trước được không.
 
-## Quyết định cần bạn duyệt
+## Quyết định (đã duyệt)
 
 | Mã | Đề xuất | Vì sao |
 | --- | --- | --- |

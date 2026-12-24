@@ -15,6 +15,8 @@ WORKDIR /app/backend
 # Cài dependency trước để tận dụng cache khi chỉ sửa code
 COPY binance_gateway/pyproject.toml binance_gateway/uv.lock /app/binance_gateway/
 COPY binance_gateway/src /app/binance_gateway/src
+COPY binance_orders/pyproject.toml binance_orders/uv.lock /app/binance_orders/
+COPY binance_orders/src /app/binance_orders/src
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
