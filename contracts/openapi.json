@@ -2184,6 +2184,49 @@
         "title": "LedgerTrade",
         "type": "object"
       },
+      "LedgerView": {
+        "additionalProperties": false,
+        "properties": {
+          "book": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LossBook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "env": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BinanceEnv"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "LedgerView",
+        "type": "object"
+      },
       "LevelOut": {
         "properties": {
           "distance_atr": {
@@ -2283,6 +2326,92 @@
         "title": "LiveView",
         "type": "object"
       },
+      "LossBook": {
+        "additionalProperties": false,
+        "properties": {
+          "capital": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capital"
+          },
+          "day": {
+            "$ref": "#/components/schemas/LossPeriod"
+          },
+          "env": {
+            "$ref": "#/components/schemas/BinanceEnv"
+          },
+          "equity": {
+            "title": "Equity",
+            "type": "string"
+          },
+          "floating": {
+            "title": "Floating",
+            "type": "string"
+          },
+          "history_at": {
+            "format": "date-time",
+            "title": "History At",
+            "type": "string"
+          },
+          "open_risk": {
+            "title": "Open Risk",
+            "type": "string"
+          },
+          "open_risk_partial": {
+            "default": false,
+            "title": "Open Risk Partial",
+            "type": "boolean"
+          },
+          "read_at": {
+            "format": "date-time",
+            "title": "Read At",
+            "type": "string"
+          },
+          "unexplained": {
+            "default": "0",
+            "title": "Unexplained",
+            "type": "string"
+          },
+          "unknown_kinds": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown Kinds",
+            "type": "array"
+          },
+          "unpriced": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unpriced",
+            "type": "array"
+          },
+          "week": {
+            "$ref": "#/components/schemas/LossPeriod"
+          }
+        },
+        "required": [
+          "env",
+          "read_at",
+          "history_at",
+          "equity",
+          "capital",
+          "floating",
+          "open_risk",
+          "day",
+          "week"
+        ],
+        "title": "LossBook",
+        "type": "object"
+      },
       "LossLock": {
         "additionalProperties": false,
         "description": "Đã chạm mức lỗ của ngày hoặc tuần: không có lệnh mới, không mở lại được trước ``until``.",
@@ -2306,6 +2435,78 @@
           "until"
         ],
         "title": "LossLock",
+        "type": "object"
+      },
+      "LossPeriod": {
+        "additionalProperties": false,
+        "description": "Ngày hoặc tuần đang chạy (DEC-58). Mọi số tiền là USDT.",
+        "properties": {
+          "base": {
+            "title": "Base",
+            "type": "string"
+          },
+          "fees": {
+            "title": "Fees",
+            "type": "string"
+          },
+          "funding": {
+            "title": "Funding",
+            "type": "string"
+          },
+          "hit": {
+            "title": "Hit",
+            "type": "boolean"
+          },
+          "left": {
+            "title": "Left",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "string"
+          },
+          "moved": {
+            "title": "Moved",
+            "type": "string"
+          },
+          "realized": {
+            "title": "Realized",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "string"
+          },
+          "worst": {
+            "title": "Worst",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "until",
+          "base",
+          "limit",
+          "realized",
+          "fees",
+          "funding",
+          "worst",
+          "hit",
+          "used",
+          "left",
+          "moved"
+        ],
+        "title": "LossPeriod",
         "type": "object"
       },
       "MarkOut": {
@@ -5192,6 +5393,18 @@
       "TradeCheck": {
         "additionalProperties": false,
         "properties": {
+          "account_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account At"
+          },
           "at": {
             "format": "date-time",
             "title": "At",
@@ -5874,6 +6087,27 @@
           }
         },
         "summary": "View",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/ledger": {
+      "get": {
+        "operationId": "ledger_api_account_ledger_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ledger",
         "tags": [
           "account"
         ]

@@ -1,7 +1,7 @@
 """Luồng nền đọc tài khoản (MAN-03). Quy tắc hiện số: ``docs/thiet-ke/24-doc-tai-khoan.md``.
 
-Không ghi DB, không đụng Safety (trừ 418: guard chung của host HALT như mọi nơi khác). Log chỉ có mã
-lỗi, không có số dư hay vị thế.
+Chỉ ghi DB lịch sử số dư (MAN-05), không đụng Safety (trừ 418: guard chung của host HALT như mọi nơi
+khác). Log chỉ có mã lỗi, không có số dư hay vị thế.
 """
 
 from __future__ import annotations
@@ -20,6 +20,8 @@ from binance_gateway.errors import (
     RateLimitedError,
 )
 
+from crypto_trading.account.income import IncomeFeed, TooManyRows
+from crypto_trading.account.ledger import Facts
 from crypto_trading.account.parse import Funding, funding
 from crypto_trading.account.reader import (
     AccountReader,
@@ -39,12 +41,14 @@ from crypto_trading.security.api_key_check import (
     KeyCheckStatus,
     evaluate_view_key,
 )
+from crypto_trading.storage.account_income import IncomeStore
 
 log = logging.getLogger("crypto_trading.account")
 
 EVERY = 10.0
-#: Trần lượt mỗi phút của riêng phần này; nhiều cặp thì đọc thưa ra.
-WEIGHT_PER_MINUTE = 300
+#: Trần lượt mỗi phút của riêng phần này; nhiều cặp thì đọc thưa ra. Vừa đủ để ít cặp vẫn đọc được
+#: 10 giây một lần trong lúc hỏi thêm lịch sử lãi lỗ (30 lượt).
+WEIGHT_PER_MINUTE = 330
 FRESH = timedelta(seconds=60)
 MAX_RETRY = 60.0
 #: Sai khóa thì hỏi thưa: gửi mãi khóa sai có thể bị sàn cấm IP.
@@ -106,7 +110,7 @@ def classify(e: Exception) -> tuple[ReadProblem, str]:
         return P.BAD_DATA, str(e)
     if isinstance(e, Mismatch):
         return P.MISMATCH, "MISMATCH"
-    if isinstance(e, TooManyPositions):
+    if isinstance(e, (TooManyPositions, TooManyRows)):
         return P.TOO_MANY, "TOO_MANY"
     if not isinstance(e, GatewayError):
         return P.OTHER, type(e).__name__
@@ -126,7 +130,8 @@ def classify(e: Exception) -> tuple[ReadProblem, str]:
 class AccountFeed:
     def __init__(self, env: BinanceEnv, credentials: BinanceCredentials, fapi: BinanceReadClient,
                  sapi: BinanceReadClient | None, *, clock: Clock = utcnow,
-                 pause: Callable[[float], object] | None = None) -> None:
+                 pause: Callable[[float], object] | None = None,
+                 store: IncomeStore | None = None) -> None:
         """``sapi``: để kiểm quyền khóa; bắt buộc với MAINNET, Testnet không có."""
         if env is BinanceEnv.MAINNET and sapi is None:
             raise ValueError("MAINNET phải kiểm quyền khóa")
@@ -144,6 +149,7 @@ class AccountFeed:
         self._key_at: datetime | None = None
         self._key_next: datetime | None = None
         self._failures = 0
+        self._income = IncomeFeed(fapi, credentials, env, clock=clock, store=store)
         self._funding: dict[str, tuple[Funding | None, datetime]] = {}
         self._funding_next: dict[str, datetime] = {}
 
@@ -183,6 +189,11 @@ class AccountFeed:
         return got if got is not None \
             and timedelta(0) <= self._clock() - got[1] <= FUNDING_FRESH else None
 
+    def history(self) -> tuple[Facts | None, tuple[ReadProblem, str] | None]:
+        """Lịch sử số dư tuần này (MAN-05), và lỗi của lần đọc gần nhất nếu có."""
+        facts, error = self._income.facts()
+        return facts, classify(error) if error is not None else None
+
     # --- chạy --------------------------------------------------------------------------------
 
     def run_once(self) -> float:
@@ -201,7 +212,7 @@ class AccountFeed:
         if recovered:
             log.info("đọc lại được tài khoản")
         self._read_funding({p.symbol for p in snap.positions})
-        cost = weight(len({p.symbol for p in snap.positions}))
+        cost = weight(len({p.symbol for p in snap.positions})) + self._income.update(snap)
         return max(EVERY, cost * 60 / WEIGHT_PER_MINUTE)
 
     def _read_funding(self, held: set[str]) -> None:

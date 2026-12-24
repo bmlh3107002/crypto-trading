@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CheckFinding, CheckView, RiskView } from "../../api/client";
+import type { CheckFinding, CheckView, LedgerView, RiskView } from "../../api/client";
 import checkSource from "../../../../backend/src/crypto_trading/risk/check.py?raw";
 import openapi from "../../../../contracts/openapi.json?raw";
 import vi_ from "../../i18n/vi";
+import { formatTime } from "../../lib/format";
+import { lossPeriod, lossView } from "../../test/lossBook";
 import { TradeCheckCard } from "./TradeCheckCard";
 
 const START = new Date("2026-12-23T06:30:00Z");
@@ -67,6 +69,9 @@ const unchecked = (rows: CheckFinding[], over: Record<string, unknown> = {}) =>
   answer({ verdict: "INCOMPLETE", unchecked: rows, ...over });
 
 type Answer = CheckView | "offline" | Promise<CheckView>;
+/** Sổ của tài khoản; ``null`` = máy chủ không trả lời. Mặc định: chưa cài khóa. */
+let ledger: LedgerView | null = { status: "OFF" };
+afterEach(() => void (ledger = { status: "OFF" }));
 function server(answers: Answer[], mark?: string) {
   const sent: Record<string, unknown>[] = [];
   const queue = [...answers];
@@ -76,6 +81,10 @@ function server(answers: Answer[], mark?: string) {
       if (url.startsWith("/api/market/live")) {
         const body = { mark: mark ? { mark, at: "2026-12-23T06:30:00Z" } : null, mark_status: "HEALTHY" };
         return new Response(JSON.stringify(body));
+      }
+      if (url === "/api/account/ledger") {
+        if (!ledger) throw new TypeError("offline");
+        return new Response(JSON.stringify(ledger));
       }
       expect(url).toBe("/api/risk/check");
       sent.push(JSON.parse(String(init!.body)));
@@ -356,4 +365,93 @@ it("không câu nào giống lời khuyên mua bán hay lời bảo đảm", () 
   expect(all.length).toBeGreaterThan(50);
   for (const text of all)
     expect(text).not.toMatch(/nên (vào|mua|bán|đặt|giữ|đóng)|an toàn|yên tâm|(?<!không )đạt|đáng vào|cơ hội|khuyên|xác suất|chắc chắn|\bAPI\b|mark price/i);
+});
+
+describe("số đã lỗ lấy từ tài khoản thật (MAN-05)", () => {
+  const auto = () => screen.findByTestId("from-account");
+  const three = () => screen.queryAllByLabelText(/^(Lệnh đang mở|Đã lỗ)/);
+
+  it("đọc đủ thì ẩn ba ô, nêu số đang dùng; máy chủ tự lấy số", async () => {
+    ledger = lossView({ day: lossPeriod({ realized: "-12.345" }), week: lossPeriod({ realized: "8" }), open_risk: "19.02" });
+    const { sent } = server([answer({ account_at: "2026-12-23T06:29:55Z", capital: "950.00" })]);
+    expect(await auto()).toHaveTextContent(
+      "hôm nay đã lỗ 12,35 USDT, tuần này đang lãi 8,00 USDT, các lệnh đang mở có thể lỗ 19,02 USDT.",
+    );
+    expect(three()).toEqual([]);
+    await ask();
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ open_risk: null, lost_today: null, lost_week: null });
+    expect(result()).toHaveTextContent("tính trên vốn 950,00 USDT: số nhỏ hơn giữa số dư ví và vốn trong hồ sơ");
+    expect(result()).toHaveTextContent(`lấy từ tài khoản thật, đọc lúc ${formatTime("2026-12-23T06:29:55Z")}`);
+  });
+
+  it("đã chạm mức thì nói ngay, chưa cần bấm kiểm", async () => {
+    ledger = lossView({ day: lossPeriod({ realized: "3", worst: "-60", hit: true }) });
+    server([answer()]);
+    expect(await auto()).toHaveTextContent("Hôm nay đã chạm mức lỗ.");
+    expect(await auto()).not.toHaveTextContent("Tuần này đã chạm");
+  });
+
+  it.each([
+    ["còn khoản chưa rõ", { unexplained: "-3" }],
+    ["đồng chưa quy đổi", { unpriced: ["BNB"] }],
+    ["loại lạ", { unknown_kinds: ["X"] }],
+    ["lệnh không tính được rủi ro", { open_risk_partial: true }],
+  ])("đọc chưa đủ (%s): vẫn hiện ba ô", async (_, over) => {
+    ledger = lossView(over);
+    server([answer()]);
+    expect(await screen.findByText(/đọc được tài khoản thật nhưng chưa đủ/)).toBeInTheDocument();
+    expect(three()).toHaveLength(3);
+    expect(screen.queryByTestId("from-account")).toBeNull();
+  });
+
+  it.each([
+    ["tài khoản thử", { ...lossView(), env: "TESTNET" as const }],
+    ["chưa đọc được", { status: "UNREADABLE" as const, env: "MAINNET" as const, problem: "NETWORK" as const, book: null }],
+    ["không trả lời", null],
+  ])("%s: khai tay như cũ", async (_, view) => {
+    ledger = view;
+    server([answer()]);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(50)));
+    expect(three()).toHaveLength(3);
+    expect(screen.queryByText(/tài khoản thật/)).toBeNull();
+  });
+
+  it("số gõ trước khi ô bị ẩn không được âm thầm dùng", async () => {
+    ledger = null;
+    const { sent } = server([answer()]);
+    await type(/^Đã lỗ hôm nay/, "abc");
+    await fill();
+    expect(button()).toBeDisabled();
+    ledger = lossView();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    await auto();
+    await user.click(button());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ lost_today: null });
+  });
+
+  it("số gõ đúng trước khi ô bị ẩn cũng không gửi đi", async () => {
+    ledger = null;
+    const { sent } = server([answer()]);
+    await user.type(box(/^Lệnh đang mở/), "1");
+    await type(/^Đã lỗ hôm nay/, "2");
+    await type(/^Đã lỗ tuần này/, "3");
+    await fill();
+    ledger = lossView();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    await auto();
+    await user.click(button());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ open_risk: null, lost_today: null, lost_week: null });
+  });
+
+  it("mất kết nối lâu thì hiện lại ba ô", async () => {
+    ledger = lossView();
+    server([answer()]);
+    await auto();
+    ledger = null;
+    await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+    expect(three()).toHaveLength(3);
+  });
 });

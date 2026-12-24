@@ -51,6 +51,7 @@ SeqId = BigInteger().with_variant(Integer(), "sqlite")
 
 #: Bảng chỉ-thêm: migration gắn trigger chặn UPDATE/DELETE/TRUNCATE cho đúng các bảng này.
 APPEND_ONLY_TABLES: tuple[str, ...] = (
+    "account_income",
     "safety_transitions",
     "mode_changes",
     "audit_log",
@@ -448,6 +449,27 @@ trade_decisions = Table(
 Index("ix_trade_decisions_proposal", trade_decisions.c.proposal_id, trade_decisions.c.seq)
 Index("uq_trade_decisions_approved", trade_decisions.c.proposal_id, unique=True,
       postgresql_where=text("outcome = 'APPROVED'"), sqlite_where=text("outcome = 'APPROVED'"))
+
+# --- Lãi lỗ, phí, funding, nạp rút trên tài khoản người dùng (MAN-05) -----------------------------
+# Chép nguyên từng dòng sàn trả, vì sàn chỉ giữ 3 tháng. ``account``: dấu của khóa API, để đổi sang
+# tài khoản khác không trộn hai sổ. Số dùng để cảnh báo tính từ lần đọc sàn, không từ bảng này.
+account_income = Table(
+    "account_income",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    Column("env", String(16), nullable=False),
+    Column("account", String(16), nullable=False),
+    Column("kind", String(40), nullable=False),
+    Column("tran_id", String(40), nullable=False),
+    Column("symbol", String(40), nullable=False),
+    Column("asset", String(20), nullable=False),
+    Column("amount", Numeric(36, 18), nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("trade_id", String(40), nullable=False),
+    UniqueConstraint("env", "account", "kind", "tran_id", "symbol", "asset", "trade_id",
+                     name="uq_account_income_row"),
+)
+Index("ix_account_income_at", account_income.c.env, account_income.c.account, account_income.c.at)
 
 # --- Tin gửi Telegram (NTF-01) -------------------------------------------------------------------
 # ``notices``: một dòng = một sự việc, ``notice_id`` tất định nên không có hai tin cho một sự việc.

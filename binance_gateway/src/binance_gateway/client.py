@@ -58,6 +58,8 @@ READ_ONLY_PATHS: dict[str, int] = {
     "/fapi/v1/symbolConfig": 5,
     "/fapi/v1/openOrders": 1,
     "/fapi/v1/openAlgoOrders": 1,
+    # Lịch sử lãi lỗ, phí, funding, nạp rút (MAN-05). Đo thật 2026-12-24: 30 mỗi lần.
+    "/fapi/v1/income": 30,
     # Công khai (MAN-04). Đo thật 2026-12-23 khi hỏi một cặp; bỏ cặp thì tốn hơn.
     "/fapi/v1/premiumIndex": 1,
 }
@@ -65,10 +67,12 @@ READ_ONLY_PATHS: dict[str, int] = {
 QUIET_PATHS = frozenset({
     "/fapi/v3/account", "/fapi/v3/positionRisk", "/fapi/v1/accountConfig",
     "/fapi/v1/symbolConfig", "/fapi/v1/openOrders", "/fapi/v1/openAlgoOrders",
-    "/fapi/v1/premiumIndex"})
+    "/fapi/v1/premiumIndex", "/fapi/v1/income"})
 #: Khung nến được phép; đều căn theo UTC trên Binance. 5m chỉ để canh biến động mạnh (FAST-04).
 KLINE_INTERVALS = ("5m", "1h", "4h", "1d")
 MAX_KLINES = 1500
+#: Sàn từ chối số lớn hơn (-1130, gọi thật 2026-12-24).
+MAX_INCOME = 1000
 #: Thống kê theo giờ → đường dẫn.
 FUTURES_STATS = {
     "OPEN_INTEREST": "/futures/data/openInterestHist",
@@ -327,3 +331,19 @@ class BinanceReadClient:
         """``GET /fapi/v1/openAlgoOrders``: SL, TP, trailing của một cặp (danh sách riêng từ
         2025-12-09)."""
         return self._symbol_get("/fapi/v1/openAlgoOrders", symbol, api_key, api_secret)
+
+    def income(self, api_key: Revealable, api_secret: Revealable, *, start_ms: int, end_ms: int,
+               limit: int = MAX_INCOME) -> list[Any]:
+        """``GET /fapi/v1/income``: mọi dòng làm đổi số dư ví Futures có ``time`` trong
+        ``[start_ms, end_ms]``, cũ → mới. Sàn chỉ giữ 3 tháng. Đủ ``limit`` dòng nghĩa là **còn
+        nữa**: bên gọi phải hỏi tiếp."""
+        for v in (start_ms, end_ms, limit):
+            if isinstance(v, bool) or not isinstance(v, int):
+                raise ValueError("khoảng thời gian không hợp lệ")
+        if not 0 <= start_ms <= end_ms or not 1 <= limit <= MAX_INCOME:
+            raise ValueError("khoảng thời gian không hợp lệ")
+        data = self._account_get("/fapi/v1/income", api_key, api_secret, list, (
+            ("startTime", str(start_ms)), ("endTime", str(end_ms)), ("limit", str(limit))))
+        if len(data) > limit:
+            raise GatewayError("BAD_ACCOUNT_DATA")
+        return data

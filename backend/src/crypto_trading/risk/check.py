@@ -19,6 +19,7 @@ from pydantic import Field, model_validator
 
 from crypto_trading.common.enums import EconomicEvent, Side
 from crypto_trading.common.time import UtcDatetime
+from crypto_trading.contracts.account_ledger import LossBook, LossPeriod
 from crypto_trading.contracts.base import Contract
 from crypto_trading.contracts.candle import Quantity, Symbol
 from crypto_trading.contracts.margin import MarginTable
@@ -57,6 +58,7 @@ class TradeToCheck(Contract):
     entry: Typed
     stop: Typed
     #: Ba số người dùng tự khai, ``None`` = để trống = chưa biết. Lỗ là số dương; đang lãi thì là 0.
+    #: Đọc được tài khoản thật (MAN-05) thì lấy số lớn hơn giữa số khai và số của sàn.
     #: Các lệnh đang mở (mọi cặp) có thể lỗ tổng cộng chừng này nếu đều chạm SL.
     open_risk: Lost | None = None
     lost_today: Lost | None = None
@@ -95,7 +97,10 @@ class TradeCheck(Contract):
     at: UtcDatetime
     expires_at: UtcDatetime
     verdict: Verdict
-    #: Vốn trong hồ sơ, số tiền lệnh này được lỗ và mức quyết định nó. ``None`` = chưa có hồ sơ.
+    #: Các số lãi lỗ và lệnh đang mở lấy từ tài khoản lúc này; ``None`` = dùng số người dùng khai.
+    account_at: UtcDatetime | None = None
+    #: Vốn để tính (trong hồ sơ, hoặc số dư ví nếu ít hơn), số tiền lệnh này được lỗ và mức quyết
+    #: định nó. ``None`` = chưa có hồ sơ.
     capital: Decimal | None
     room: Quantity | None
     limited_by: Cap | None
@@ -139,6 +144,8 @@ class CheckFacts:
     blocks: Sequence[EntryBlock]
     #: ``None`` = không đọc được lịch.
     coming: Sequence[ComingBlock] | None
+    #: Sổ lãi lỗ của tài khoản **thật**; ``None`` = chưa cài khóa hoặc chưa đọc được.
+    book: LossBook | None = None
 
 
 def rooms(p: RiskSettings, t: TradeToCheck, now: datetime) -> tuple[Decimal, list[Room]]:
@@ -165,6 +172,25 @@ def rooms(p: RiskSettings, t: TradeToCheck, now: datetime) -> tuple[Decimal, lis
              day_start(now) + DAY),
         room(Cap.WEEK, week_base, policy.WEEKLY_LOSS_PERCENT, t.lost_week or ZERO, week + held,
              week_start(now) + WEEK)]
+
+
+def book_rooms(p: RiskSettings | None, t: TradeToCheck, b: LossBook) -> tuple[Decimal, list[Room]]:
+    """Như ``rooms`` nhưng vốn và lãi lỗ là số của sàn, không phải suy ra. Người dùng khai lỗ nhiều
+    hơn (vd. còn đánh ở chỗ khác) thì theo số khai. Kỳ đã chạm mức thì hết chỗ tới hết kỳ (DEC-61).
+    """
+    held = max(t.open_risk or ZERO, b.open_risk)
+
+    def period(cap: Cap, x: LossPeriod, typed: Decimal | None) -> Room:
+        lost = max(typed or ZERO, -x.realized, ZERO)
+        return Room(cap, x.limit, max(lost, -x.worst) if x.hit else lost,
+                    ZERO if x.hit else max(ZERO, round_down(x.limit - lost - held)), x.until)
+    out = [period(Cap.DAY, b.day, t.lost_today), period(Cap.WEEK, b.week, t.lost_week)]
+    equity = max(b.equity, ZERO)
+    if p is None:
+        return equity, out
+    each, total = (equity * x / 100 for x in (p.risk_percent, policy.MAX_OPEN_RISK_PERCENT))
+    return equity, [Room(Cap.PER_TRADE, each, ZERO, round_down(each)),
+                    Room(Cap.OPEN, total, held, max(ZERO, round_down(total - held))), *out]
 
 
 def _price(t: TradeToCheck, f: CheckFacts) -> tuple[list[Finding], list[Finding]]:
@@ -194,7 +220,7 @@ def _size(t: TradeToCheck, f: CheckFacts, equity: Decimal, caps: Sequence[Room])
         # Chưa có hồ sơ thì ngân sách 0: vẫn kiểm được giá và SL, không ra con số nào.
         got = size_order(
             side=t.side, entry=t.entry, stop=t.stop, available=equity,
-            risk_budget=min((c.left for c in caps), default=ZERO),
+            risk_budget=min((c.left for c in caps), default=ZERO) if p is not None else ZERO,
             max_leverage=p.max_leverage if p is not None else 1, costs=policy.COSTS,
             rules=f.rules, table=f.table)
         if isinstance(got, SizedOrder):
@@ -208,7 +234,7 @@ def _size(t: TradeToCheck, f: CheckFacts, equity: Decimal, caps: Sequence[Room])
             and (c.left <= 0 or (need is not None and c.left < need))]
     blocked += [Finding(code=f"CAP_{c.cap.value}", limit=c.limit, left=c.left, need=need,
                         until=c.until) for c in full]
-    if need is not None and caps and not full:
+    if need is not None and p is not None and not full:
         # Đủ tiền mà vẫn không ra lệnh nào: các bộ lọc của sàn mâu thuẫn nhau.
         unchecked.append(Finding(code=Refusal.FILTERS_CONFLICT.value))
     return order, blocked, unchecked
@@ -217,8 +243,9 @@ def _size(t: TradeToCheck, f: CheckFacts, equity: Decimal, caps: Sequence[Room])
 def check(t: TradeToCheck, f: CheckFacts, *, now: datetime) -> TradeCheck:
     if t.symbol != f.table.symbol or (f.rules is not None and f.rules.symbol != t.symbol):
         raise ValueError("lệnh, bộ lọc, bậc ký quỹ không cùng một cặp")
-    p = f.profile
-    equity, caps = rooms(p, t, now) if p is not None else (ZERO, [])
+    p, book = f.profile, f.book
+    equity, caps = book_rooms(p, t, book) if book is not None else rooms(p, t, now) \
+        if p is not None else (ZERO, [])
     order, blocked, unchecked = _size(t, f, equity, caps)
 
     price_blocked, price_unchecked = _price(t, f)
@@ -234,16 +261,20 @@ def check(t: TradeToCheck, f: CheckFacts, *, now: datetime) -> TradeCheck:
         unchecked.append(Finding(code=BlockReason.GATE_ERROR.value))
     unchecked += [Finding(code=code) for code, missing in (
         ("NO_RULES", f.rules is None), ("RULES_OLD", f.rules is not None and not f.rules_fresh),
-        ("NO_PROFILE", p is None), ("NO_OPEN_RISK", t.open_risk is None),
-        ("NO_LOST_TODAY", t.lost_today is None), ("NO_LOST_WEEK", t.lost_week is None)) if missing]
+        ("NO_PROFILE", p is None),
+        ("NO_OPEN_RISK", t.open_risk is None and (book is None or book.open_risk_partial)),
+        ("NO_LOST_TODAY", t.lost_today is None and book is None),
+        ("NO_LOST_WEEK", t.lost_week is None and book is None),
+        ("LEDGER_INCOMPLETE", book is not None and not book.complete)) if missing]
 
     unchecked = list(dict.fromkeys(unchecked))  # cổng chặn và phần này cùng thấy giá đứng
-    tight = min(caps, key=lambda c: c.left, default=None)
+    tight = min(caps, key=lambda c: c.left) if p is not None else None
     return TradeCheck(
         at=now, expires_at=now + VALID, order=order,
         costs_at_stop=order.loss_at_stop - order.qty * abs(t.entry - t.stop) if order else None,
         verdict=Verdict.BLOCKED if blocked else Verdict.INCOMPLETE if unchecked else Verdict.CLEAR,
-        capital=p.paper_capital if p is not None else None,
+        account_at=book.read_at if book is not None else None,
+        capital=None if p is None else p.paper_capital if book is None else round_down(equity),
         room=tight.left if tight else None, limited_by=tight.cap if tight else None,
         blocked=tuple(blocked), unchecked=tuple(unchecked),
         coming=tuple(Coming(code=c.reason.value, event=c.event, start=c.start, end=c.end)

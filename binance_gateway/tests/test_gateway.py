@@ -522,7 +522,9 @@ def test_allowed_paths_are_exactly_read_only():
                                     "/fapi/v1/accountConfig", "/fapi/v1/symbolConfig",
                                     "/fapi/v1/openOrders", "/fapi/v1/openAlgoOrders",
                                     # Funding dự kiến của một cặp, công khai (MAN-04).
-                                    "/fapi/v1/premiumIndex"}
+                                    "/fapi/v1/premiumIndex",
+                                    # Lịch sử số dư, chỉ GET (MAN-05).
+                                    "/fapi/v1/income"}
 
 
 # --- tài khoản (MAN-03) --------------------------------------------------------------------------
@@ -739,3 +741,44 @@ def test_system_status(status, maintenance):
 def test_system_status_unknown_value_is_an_error_not_normal(body):
     with pytest.raises(GatewayError, match="BAD_SYSTEM_STATUS"):
         kline_client(lambda r: httpx.Response(200, json=body)).system_maintenance()
+
+
+# --- lịch sử số dư (MAN-05) ----------------------------------------------------------------------
+
+def test_income_is_a_signed_get_with_an_explicit_range():
+    row = {"incomeType": "COMMISSION"}
+    cl, g, seen = account_client([row])
+    assert cl.income(K, S, start_ms=5, end_ms=9) == [row]
+    (req,) = seen
+    q = req.url.params
+    assert (req.method, req.url.path) == ("GET", "/fapi/v1/income")
+    assert (q["startTime"], q["endTime"], q["limit"]) == ("5", "9", "1000")
+    assert "signature" in q and "S" * 64 not in str(req.url)
+    assert READ_ONLY_PATHS["/fapi/v1/income"] == 30
+    assert cl.income(K, S, start_ms=0, end_ms=0, limit=1) == [row]
+
+
+@pytest.mark.parametrize("over", [
+    {"start_ms": -1}, {"start_ms": 10}, {"start_ms": 1.0}, {"start_ms": True}, {"end_ms": "9"},
+    {"limit": 0}, {"limit": 1001}, {"limit": None}])
+def test_income_refuses_a_bad_range_before_calling(over):
+    cl, _, seen = account_client([])
+    with pytest.raises(ValueError):
+        cl.income(K, S, **{"start_ms": 5, "end_ms": 9} | over)
+    assert not seen
+
+
+@pytest.mark.parametrize("answer", [{}, {"rows": []}, "x", [{}] * 3])
+def test_income_refuses_a_strange_answer(answer):
+    cl, *_ = account_client(answer)
+    with pytest.raises(GatewayError, match="BAD_ACCOUNT_DATA"):
+        cl.income(K, S, start_ms=5, end_ms=9, limit=2)
+
+
+def test_income_address_is_not_logged(caplog):
+    """Log của gateway chỉ có đường, không có tham số và chữ ký. Log của httpx tắt khi chạy thật."""
+    cl, *_ = account_client([])
+    with caplog.at_level("DEBUG"):
+        cl.income(K, S, start_ms=5, end_ms=9)
+    said = [r.getMessage() for r in caplog.records if r.name == "binance_gateway"]
+    assert said and not any("signature" in x or "startTime" in x or "K" * 64 in x for x in said)

@@ -118,6 +118,48 @@ def funding(row: Mapping[str, Any], symbol: str) -> Funding | None:
     return Funding(num(row, "lastFundingRate"), from_epoch_ms(due)) if due else None
 
 
+@dataclass(frozen=True)
+class Income:
+    """Một dòng làm đổi số dư ví Futures: lãi lỗ, phí, funding, nạp, rút…"""
+    kind: str
+    tran_id: str
+    #: Rỗng khi dòng không thuộc cặp nào (nạp, rút).
+    symbol: str
+    asset: str
+    amount: Decimal
+    at: datetime
+    trade_id: str
+
+    @property
+    def key(self) -> tuple[str, str, str, str, str]:
+        """Sàn nói ``tranId`` là duy nhất trong một loại; thêm các phần khác cho chắc, vì một lần
+        đổi đồng có thể ghi hai dòng cùng mã."""
+        return self.kind, self.tran_id, self.symbol, self.asset, self.trade_id
+
+
+#: Số lẻ tối đa bảng ``account_income`` giữ được.
+INCOME_PLACES = 18
+
+
+def income(row: Mapping[str, Any]) -> Income:
+    def maybe(name: str) -> str:
+        if not isinstance(v := row.get(name), str) or len(v) > 40:
+            raise BadData(name)
+        return v
+    tran, at, amount = row.get("tranId"), row.get("time"), num(row, "income")
+    if isinstance(tran, bool) or not isinstance(tran, int):
+        raise BadData("tranId")
+    if isinstance(at, bool) or not isinstance(at, int) or at <= 0:
+        raise BadData("time")
+    if -amount.as_tuple().exponent > INCOME_PLACES or abs(amount) >= Decimal(10) ** 18:
+        raise BadData("income")
+    kind, asset = text(row, "incomeType"), text(row, "asset")
+    if len(kind) > 40 or len(asset) > 20:
+        raise BadData("incomeType")
+    return Income(kind, str(tran), maybe("symbol"), asset, amount, from_epoch_ms(at),
+                  maybe("tradeId"))
+
+
 def _side(position_side: str, amount: Decimal) -> Side:
     if position_side == "BOTH":
         return Side.LONG if amount > 0 else Side.SHORT

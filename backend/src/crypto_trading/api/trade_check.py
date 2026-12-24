@@ -6,6 +6,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from crypto_trading.account.books import LossBooks
 from crypto_trading.common.enums import BinanceEnv, SourceStatus
 from crypto_trading.common.time import Clock
 from crypto_trading.config.margin_tables import WEB_TABLES
@@ -34,7 +35,8 @@ def _fresh(v: RulesView) -> bool:
 
 
 def router(profiles: RiskProfileStore, gate: EntryGate, feed: RulesFeed | None,
-           prices: LivePrices | None, jobs: JobLogStore, clock: Clock) -> APIRouter:
+           prices: LivePrices | None, jobs: JobLogStore, clock: Clock,
+           books: LossBooks | None = None) -> APIRouter:
     r = APIRouter(prefix="/api/risk", tags=["risk"])
 
     @r.post("/check", response_model=CheckView)
@@ -48,6 +50,9 @@ def router(profiles: RiskProfileStore, gate: EntryGate, feed: RulesFeed | None,
         market = view_at(jobs, body.symbol, now)
         profile = next(iter(profiles.history(limit=1)), None)
         coming, blocks = gate.coming(AHEAD), gate.blocks()
+        ledger = books.view() if books is not None else None
+        # Tài khoản thử không nói gì về tiền thật.
+        book = ledger.book if ledger is not None and ledger.env is BinanceEnv.MAINNET else None
         # Giá đổi nhanh nhất nên đọc sau cùng.
         mark, status = prices.mark(body.symbol) if prices is not None else (None, None)
         fresh = mark is not None and status is SourceStatus.HEALTHY
@@ -55,6 +60,6 @@ def router(profiles: RiskProfileStore, gate: EntryGate, feed: RulesFeed | None,
             profile=profile, rules=rules.rules if rules is not None else None,
             rules_fresh=rules is not None and _fresh(rules),
             table=WEB_TABLES[body.symbol], mark=mark.mark if fresh else None, blocks=blocks,
-            coming=coming), now=now))
+            coming=coming, book=book), now=now))
 
     return r

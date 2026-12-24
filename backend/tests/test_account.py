@@ -530,12 +530,13 @@ def test_many_positions_are_read_less_often_then_refused():
     x = Exchange()
     x.risks = [risk(f"C{i}USDT") for i in range(MAX_SYMBOLS)]
     f = x.feed()
-    assert f.run_once() == weight(MAX_SYMBOLS) / 5 == 45
+    assert f.run_once() == (weight(MAX_SYMBOLS) + 30) * 60 / 330  # 30: lịch sử lãi lỗ
+    assert weight(MAX_SYMBOLS) == 225 and 225 * 60 / 330 < 60  # chậm hơn 1 phút là số đã cũ
     assert f.view().status is St.OK
     x.risks.append(risk("NUAUSDT"))
     f.run_once()
     assert f.view().problem is P.TOO_MANY
-    assert (weight(0), weight(1), weight(5)) == (15, 22, 50)  # 5 cặp: vừa 300 lượt mỗi phút
+    assert (weight(0), weight(1), weight(5)) == (15, 22, 50)
 
 
 # --- quyền khóa trên sàn thật ----------------------------------------------------------------

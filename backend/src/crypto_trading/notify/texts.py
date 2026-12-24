@@ -53,6 +53,19 @@ def money(v: Decimal) -> str:
     return number(v.quantize(Decimal("0.01"), ROUND_UP))
 
 
+def signed(v: Decimal) -> str:
+    """Số tiền có dấu, 2 số lẻ, không bao giờ nhỏ đi."""
+    return ("+" if v > 0 else "-" if v < 0 else "") + money(abs(v))
+
+
+def result(v: Decimal) -> str:
+    """``lỗ 3,21 USDT`` (làm tròn lên) hoặc ``lãi 3,20 USDT`` (làm tròn xuống)."""
+    if v < 0:
+        return f"lỗ {money(-v)} USDT"
+    gain = v.quantize(Decimal("0.01"), ROUND_DOWN)
+    return f"lãi {number(gain)} USDT" if gain > 0 else "chưa lãi, chưa lỗ"
+
+
 def percent(v: Decimal, digits: int = 1) -> str:
     """Nhỏ hơn mức hiện được thì nói vậy, không ghi 0."""
     least = Decimal(1).scaleb(-digits)
@@ -219,6 +232,11 @@ TITLES = {
     "HEDGE": ("TÀI KHOẢN Ở CHẾ ĐỘ HAI CHIỀU", "ĐÃ TẮT CHẾ ĐỘ HAI CHIỀU"),
     "MULTI": ("KÝ QUỸ BẰNG NHIỀU LOẠI TÀI SẢN", "ĐÃ TẮT KÝ QUỸ NHIỀU LOẠI TÀI SẢN"),
     "FUNDING": ("ĐANG TRẢ FUNDING CAO", "HẾT PHẢI TRẢ FUNDING CAO"),
+    "LOSS_DAY": ("CHẠM MỨC LỖ NGÀY", "SANG NGÀY MỚI, MỨC LỖ NGÀY TÍNH LẠI"),
+    "LOSS_WEEK": ("CHẠM MỨC LỖ TUẦN", "SANG TUẦN MỚI, MỨC LỖ TUẦN TÍNH LẠI"),
+    "NEAR_DAY": ("GẦN CHẠM MỨC LỖ NGÀY", "LỖ NGÀY ĐÃ XA MỨC HƠN"),
+    "NEAR_WEEK": ("GẦN CHẠM MỨC LỖ TUẦN", "LỖ TUẦN ĐÃ XA MỨC HƠN"),
+    "NO_LEDGER": ("BOT CHƯA CHẮC BẠN ĐÃ LỖ BAO NHIÊU", "BOT TÍNH LẠI ĐƯỢC LÃI LỖ"),
     "ACCOUNT_BLIND": ("BOT KHÔNG CANH ĐƯỢC LỆNH", "BOT CANH LỆNH LẠI ĐƯỢC"),
     "ACCOUNT_IDLE": ("BOT KHÔNG ĐỌC ĐƯỢC TÀI KHOẢN", "BOT ĐỌC LẠI ĐƯỢC TÀI KHOẢN"),
 }
@@ -251,6 +269,10 @@ READ_PROBLEM = {
     "LATE": "Binance trả lời quá chậm.",
     "OTHER": "Bot gặp lỗi lạ khi đọc tài khoản.",
 }
+#: Cùng các mã đó khi đọc **lịch sử lãi lỗ**.
+HISTORY_PROBLEM = READ_PROBLEM | {
+    "TOO_MANY": "Tuần này có hơn 5.000 dòng lãi lỗ, bot đọc không kịp.",
+    "OTHER": "Bot gặp lỗi lạ khi đọc lịch sử lãi lỗ."}
 JOB = {"TECHNICAL": "Phân tích kỹ thuật", "REGIME": "Trạng thái thị trường",
        "EVENT": "Phân tích sự kiện", "POSITIONING": "Vị thế thị trường",
        "NEWS": "Đọc tin Fed", "STRATEGY": "Tính chiến lược"}

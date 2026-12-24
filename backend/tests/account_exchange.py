@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -57,6 +58,16 @@ def order(order_type="LIMIT", symbol="ETHUSDT", side="BUY", **over: Any) -> dict
             "workingType": "CONTRACT_PRICE", "priceProtect": False} | over
 
 
+def income(amount: str, kind: str, at: datetime, **over: Any) -> dict[str, Any]:
+    """Một dòng lịch sử số dư, dạng gọi thật trên Testnet 2026-12-24."""
+    trade = kind in ("REALIZED_PNL", "COMMISSION")
+    moved = kind in ("TRANSFER", "INTERNAL_TRANSFER")
+    return {"symbol": "" if moved else "ETHUSDT", "incomeType": kind, "income": amount,
+            "asset": "USDT", "time": int(at.timestamp() * 1000),
+            "info": "700100" if trade else kind, "tranId": 90031573254458,
+            "tradeId": "700100" if trade else ""} | over
+
+
 def recorded_short() -> dict[str, Any]:
     """Vị thế BTCUSDT thật trên Testnet, 23:32 ngày 23/12/2026 (tiền thử), chép nguyên."""
     return risk("BTCUSDT", "-0.8306", entryPrice="46819.31194317",
@@ -93,6 +104,8 @@ class Exchange:
         self.key: Any = dict(GOOD_KEY)
         self.rate = "0.00010000"  # funding dự kiến, mọi cặp
         self.funding_due: datetime | int = T0 + timedelta(hours=8)
+        self.incomes: list[dict[str, Any]] = []
+        self.prices: dict[str, str] = {}  # giá đánh dấu theo cặp; không có thì 1.540
         self.answers: dict[str, Any] = {}
         self.calls: list[str] = []
         self.guards: list[RateGuard] = []
@@ -124,14 +137,34 @@ class Exchange:
             "/fapi/v1/openAlgoOrders": lambda: [o for o in self.algos if o["symbol"] == symbol],
             # Dạng phản hồi: gọi thật 2026-12-23.
             "/fapi/v1/premiumIndex": lambda: {
-                "symbol": symbol, "markPrice": "1540.00000000", "indexPrice": "1540.10000000",
+                "symbol": symbol, "markPrice": self.prices.get(symbol, "1540.00000000"),
+                "indexPrice": "1540.10000000",
                 "estimatedSettlePrice": "1540.2", "lastFundingRate": self.rate,
                 "interestRate": "0.00010000", "nextFundingTime": self.funding_due
                 if isinstance(self.funding_due, int) else int(self.funding_due.timestamp() * 1000),
                 "time": int(self.now.timestamp() * 1000)},
+            # Gọi thật 2026-12-24: tăng dần theo giờ, lấy cả hai đầu, cắt ở ``limit``.
+            "/fapi/v1/income": lambda: [
+                r for r in sorted(self.incomes, key=lambda r: r["time"])
+                if int(req.url.params["startTime"]) <= r["time"] <= int(req.url.params["endTime"])
+            ][:int(req.url.params["limit"])],
             "/fapi/v1/openOrders": lambda: [o for o in self.orders if o["symbol"] == symbol],
         }[path]()
         return httpx.Response(200, json=body)
+
+    def pay(self, amount: str, kind: str = "REALIZED_PNL", *, asset: str = "USDT",
+            at: datetime | None = None, wallet: bool = True, row: bool = True, **over: Any) -> None:
+        """Số dư đổi và sàn ghi một dòng. ``wallet`` / ``row`` = ``False``: thiếu một trong hai."""
+        if row:
+            self.incomes.append(income(amount, kind, at or self.now, asset=asset,
+                                       tranId=9000 + len(self.incomes)) | over)
+        if wallet:
+            found = next((a for a in self.assets if a["asset"] == asset), None)
+            if found is None:
+                found = {"asset": asset, "walletBalance": "0", "availableBalance": "0",
+                         "unrealizedProfit": "0"}
+                self.assets.append(found)
+            found["walletBalance"] = str(Decimal(found["walletBalance"]) + Decimal(amount))
 
     def clock(self) -> datetime:
         return self.now
@@ -139,7 +172,7 @@ class Exchange:
     def later(self, seconds: float) -> None:
         self.now += timedelta(seconds=seconds)
 
-    def feed(self, env: BinanceEnv = BinanceEnv.TESTNET) -> AccountFeed:
+    def feed(self, env: BinanceEnv = BinanceEnv.TESTNET, store: Any = None) -> AccountFeed:
         sc = ServerClock(self.clock)
 
         def client(url: str) -> BinanceReadClient:
@@ -149,4 +182,4 @@ class Exchange:
 
         sapi = client("https://api.binance.com") if env is BinanceEnv.MAINNET else None
         return AccountFeed(env, KEYS, client("https://fapi.binance.com"), sapi, clock=self.clock,
-                           pause=self.later)
+                           pause=self.later, store=store)

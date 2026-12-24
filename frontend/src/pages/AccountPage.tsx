@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type AccountPosition, type AccountSnapshot, type AccountView, type BinanceEnv, type ExitOrder, type Status as BotStatus } from "../api/client";
+import { LossCard } from "../components/account/LossCard";
 import { telegramState } from "../components/overview/TelegramCard";
 import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
@@ -38,6 +39,7 @@ export function AccountPage({ botEnv, telegram }: { botEnv: BinanceEnv | null; t
       {v && !stale && (
         <>
           <Account view={v} botEnv={botEnv} />
+          {(v.status === "OK" || v.status === "EMPTY") && <LossCard />}
           {v.setup === "READY" && telegram && <Watching telegram={telegram} />}
           {v.account?.positions.map((p) => <Position key={`${p.symbol}|${p.side}`} position={p} />)}
         </>

@@ -25,6 +25,7 @@ Bot chỉ nêu sự việc. Không khuyên đóng hay giữ, không nêu hướn
 | ⚠️ `OPEN_RISK` có thể lỗ quá mức | Tổng mọi lệnh, mọi cặp có thể mất hơn **2 %** vốn (DEC-36), liền 1 phút. Báo lại khi vượt 4 % và 8 % | Trong mức |
 | ⚠️ `CROSS`, `HEDGE`, `MULTI` | Đang giữ lệnh mà dùng ký quỹ chung, chế độ hai chiều, nhiều loại tài sản ký quỹ | Tắt chế độ đó |
 | ⚠️ `FUNDING` | Người dùng là bên trả và mức dự kiến từ **0,03 %** mỗi kỳ (mức của DEC-25) | Khoảng 30 phút dưới mức |
+| 🚨 `LOSS_DAY`, `LOSS_WEEK`; ⚠️ `NEAR_DAY`, `NEAR_WEEK`, `NO_LEDGER` | Mức lỗ ngày, tuần: xem [26](26-so-lai-lo.md) | |
 | 📅 Nhắc tin Mỹ | Tin nhắc sẵn có, thêm dòng "Bạn đang giữ: …", ghi luôn lệnh nào thiếu SL | |
 
 **Nhắc lại:** thiếu SL, sắp bị thanh lý, không canh được lệnh: mỗi **15 phút** tới khi hết (DEC-75). Tin đầu luôn có chuông. Tin nhắc lại ban đêm (23–7 giờ) không chuông, giống cách container canh app đang làm (DEC-56). Nặng thêm (vd. từ thiếu một phần thành không có SL, còn 1/10 đường tới giá thanh lý) thì báo ngay, có chuông.
@@ -85,6 +86,6 @@ Chưa thử: tin đi qua Telegram thật; nhắc lại 15 phút trên tài kho�
 
 - Tin tới trễ nhất khoảng: 10 giây đọc + thời gian chờ ở bảng trên + Telegram. Giá giật trong vài giây thì tin tới sau khi mọi chuyện đã xong. SL trên sàn mới là thứ bảo vệ.
 - Bot nhìn 10 giây một lần: mở rồi đóng trong khoảng đó thì không thấy.
-- Lệnh đóng mà trước đó không có cảnh báo nào thì không có tin. Sổ lãi lỗ là bước 4.
+- Lệnh đóng mà trước đó không có cảnh báo nào thì không có tin. Lãi lỗ của lệnh đó xem ở trang Lệnh & vị thế ([26](26-so-lai-lo.md)).
 - Trailing không tính là SL, kể cả khi đã chạy: chưa có dữ liệu thật để biết chắc.
 - Số có thể mất là ước tính. Giá nhảy qua SL thì mất nhiều hơn, tối đa bằng ký quỹ của lệnh (isolated).

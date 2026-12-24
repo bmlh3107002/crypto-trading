@@ -944,7 +944,8 @@
   font-weight: 500;
   color: var(--text-muted);
 }
-.risk-form .control-actions {
+.risk-form .control-actions,
+.risk-form__wide {
   grid-column: 1 / -1;
 }
 .check-list {
@@ -959,6 +960,13 @@
 }
 .account-card .live-strip {
   margin-bottom: 0;
+}
+.account-card section > * + * {
+  margin-top: 8px;
+}
+.account-card section + section {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 .account-card__covered {
   margin-bottom: 0;

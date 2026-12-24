@@ -23,6 +23,8 @@ MAX_RISK_PERCENT = Decimal(2)
 MAX_OPEN_RISK_PERCENT = Decimal(2)
 DAILY_LOSS_PERCENT = Decimal(5)
 WEEKLY_LOSS_PERCENT = Decimal(10)
+#: Lệnh tự đánh: đã dùng chừng này phần trăm **của mức** ngày / tuần thì báo sớm (DEC-75).
+NEAR_LOSS_PERCENT = Decimal(80)
 
 #: Hai cặp cùng có tín hiệu ở một nến → chỉ xét cặp đứng trước (DEC-42).
 PREFER = ("ETHUSDT", "BTCUSDT")

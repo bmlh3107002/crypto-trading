@@ -58,12 +58,12 @@ def _pnl(events: Sequence[LedgerEvent]) -> Decimal:
     return sum((e.pnl for e in events if e.pnl is not None), ZERO)
 
 
-def _capital(profiles: Sequence[RiskProfile], inside: Sequence[LedgerEvent]) -> Decimal:
-    """Vốn đã nhập để tính mức của một kỳ. Kỳ đã có lệnh thì **nâng vốn không nới mức** của kỳ đó
-    (không thì lỗ chạm mức rồi vẫn gỡ được bằng cách gõ lại vốn); hạ vốn thì siết ngay."""
-    if not inside:
+def capital_since(profiles: Sequence[RiskProfile], first: datetime | None) -> Decimal:
+    """Vốn đã nhập để tính mức của một kỳ có lệnh đầu tiên lúc ``first``. Kỳ đã có lệnh thì **nâng
+    vốn không nới mức** của kỳ đó (không thì lỗ chạm mức rồi vẫn gỡ được bằng cách gõ lại vốn); hạ
+    vốn thì siết ngay."""
+    if first is None:
         return profiles[-1].paper_capital
-    first = inside[0].at
     # Cùng lúc thì coi như hồ sơ lưu **sau**: phía chặt hơn.
     after = [i for i, p in enumerate(profiles) if p.at >= first]
     known = max(after[0] - 1, 0) if after else len(profiles) - 1
@@ -74,7 +74,7 @@ def _period(profiles: Sequence[RiskProfile], events: Sequence[LedgerEvent], star
             length: timedelta, percent: Decimal, at_risk: Decimal) -> Period:
     inside = [e for e in events if e.at >= start]
     before = events[:len(events) - len(inside)]
-    base = _capital(profiles, inside) + _pnl(before)
+    base = capital_since(profiles, inside[0].at if inside else None) + _pnl(before)
     limit, pnl = max(ZERO, base * percent / 100), _pnl(inside)
     return Period(start=start, until=start + length, base=base, limit=limit, pnl=pnl,
                   left=max(ZERO, limit + pnl - at_risk))

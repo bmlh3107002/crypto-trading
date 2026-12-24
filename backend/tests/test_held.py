@@ -19,12 +19,14 @@ from sqlalchemy import create_engine
 from sqlalchemy.exc import OperationalError
 
 from crypto_trading.account import feed as feed_mod
+from crypto_trading.account.books import LossBooks
 from crypto_trading.account.feed import ReadProblem
 from crypto_trading.api.app import create_app
 from crypto_trading.common.enums import BinanceEnv, Side
 from crypto_trading.common.time import utcnow
 from crypto_trading.contracts.account import AccountPosition, AccountSnapshot, ExitKind, ExitOrder
 from crypto_trading.contracts.account import Protection as Pr
+from crypto_trading.contracts.risk_profile import RiskProfile
 from crypto_trading.notify import held as held_mod
 from crypto_trading.notify import texts, watch
 from crypto_trading.notify.held import HELD_RULES, Held, HeldSources, key
@@ -33,7 +35,7 @@ from crypto_trading.notify.sender import choose
 from crypto_trading.risk.open_risk import open_risk, position_loss
 from crypto_trading.risk.policy import COSTS
 from crypto_trading.storage.repository import SqlRepository
-from tests.account_exchange import Exchange, algo, recorded_exit, recorded_short, risk
+from tests.account_exchange import Exchange, algo, income, recorded_exit, recorded_short, risk
 from tests.telegram_server import fake_telegram
 from tests.test_alerts import STEP, Rig, cfg, db, kinds, one, sender, wait_for  # noqa: F401
 from tests.test_auth import URL
@@ -64,7 +66,9 @@ class HRig(Rig):
         self.x.funding_due = self.now + 8 * H
         self.feed = self.x.feed(self.env)
         self.held = Held(HeldSources(self.feed.view, self.env, self._capital,
-                                     lambda s: self.ends.get(s, (True, None)), self.feed.funding))
+                                     lambda s: self.ends.get(s, (True, None)), self.feed.funding,
+                                     LossBooks(self.feed, self._profiles, clock=lambda: self.now
+                                               ).view))
         self.w._src = replace(self.w._src, held=self.held)
 
     def _capital(self):
@@ -72,10 +76,23 @@ class HRig(Rig):
             raise self.capital
         return self.capital
 
-    def tick(self, n=1):
+    def _profiles(self):
+        capital = self._capital()
+        return [] if capital is None else [RiskProfile(
+            paper_capital=capital, risk_percent=2, max_leverage=30, version=1,
+            at=datetime(2026, 1, 1, tzinfo=UTC), actor="user")]
+
+    def long(self, until):
+        """Nhiều giờ trôi qua: nhịp thưa tới sát ``until``, rồi nhịp thật."""
+        out = []
+        while self.now + timedelta(minutes=3) < until:
+            out += self.tick(step=timedelta(minutes=2))
+        return out + self.tick(int((until - self.now) / STEP))
+
+    def tick(self, n=1, step=STEP):
         out = []
         for _ in range(n):
-            self.now += STEP
+            self.now += step
             self.x.now = self.now
             self.scanner.scanned_at = self.now
             if self.reading and self.now >= self.next_read:
@@ -86,7 +103,7 @@ class HRig(Rig):
     def rich(self):
         """Vốn lớn: mức 2 % không vướng, để xem riêng các luật khác."""
         self.capital = D(100_000)
-        self.x.assets[0]["walletBalance"] = "100000"
+        self.x.pay("99000", "TRANSFER")
         return self
 
     def hold(self, *risks, orders=()):
@@ -811,7 +828,10 @@ def test_counts_are_changed_only_on_purpose():
         "OPEN_RISK": (2, 2, 6, False, False), "CROSS": (2, 2, 6, False, False),
         "HEDGE": (2, 2, 6, False, False), "MULTI": (2, 2, 6, False, False),
         "FUNDING": (1, 6, 12, False, False), "ACCOUNT_BLIND": (6, 6, 30, True, True),
-        "ACCOUNT_IDLE": (90, 6, 30, False, False)}
+        "ACCOUNT_IDLE": (90, 6, 30, False, False),
+        "LOSS_DAY": (1, 2, 2, True, True), "LOSS_WEEK": (1, 2, 2, True, True),
+        "NEAR_DAY": (2, 2, 30, False, False), "NEAR_WEEK": (2, 2, 30, False, False),
+        "NO_LEDGER": (2, 6, 30, False, False)}
 
 
 def test_near_liquidation_edges(h):
@@ -861,13 +881,13 @@ def test_stop_behind_liquidation_and_take_profit_are_not_mixed_up(h):
 
 
 def test_empty_wallet_makes_no_percentage(h):
-    h.x.assets[0]["walletBalance"] = "0"
+    h.x.pay("-1000", "TRANSFER")
     h.hold(risk())
     n = one(h.mins(5))
     assert "Giá đi ngược tới cùng thì mất khoảng 31,35 USDT.\n" in n.body
-    h.x.assets[0]["walletBalance"] = "0.5"
+    h.x.pay("0.5", "TRANSFER")
     h.x.algos = [SL]
-    assert "0,5 USDT, 100 % vốn" in one([n for n in h.mins(3) if "MỨC" in n.title]).body
+    assert "0,5 USDT, 100 % vốn" in one([n for n in h.mins(3) if n.kind == "OPEN_RISK:M"]).body
 
 
 def test_exactly_at_the_limit_is_within_it(h):
@@ -899,7 +919,7 @@ def test_many_positions_are_cut_short(h, count, rest):
     coins = [f"C{i}USDT" for i in range(count)]
     h.hold(*(risk(c) for c in coins), risk("WINUSDT", markPrice="1700"),
            orders=[*(algo(symbol=c) for c in coins), algo(symbol="WINUSDT", trigger="1650")])
-    n = one(h.mins(2))
+    n = one([n for n in h.mins(2) if n.kind == "OPEN_RISK:M"])
     assert n.body.count("• C") == 8 and "WIN" not in n.body  # SL đã qua giá vào thì không góp
     assert (rest in n.body) if rest else ("lệnh nữa" not in n.body)
 
@@ -1048,6 +1068,229 @@ def test_total_open_risk():
     assert open_risk(snap(position(), wallet="-3"), COSTS).total == 0
 
 
+# --- mức lỗ ngày, tuần (MAN-05, CL-C58, CL-C59) ---------------------------------------------------
+# ``h`` bắt đầu 12:04 giờ VN thứ Tư 23/12; vốn 1.000: mức ngày 50, mức tuần 100.
+
+
+def test_daily_limit_is_told_at_once(h):
+    h.hold(risk(), orders=[SL])
+    h.mins(5)
+    h.x.pay("-51")
+    h.x.pay("-1.2", "COMMISSION")
+    n = one(h.tick())
+    assert n.urgent and n.kind == "LOSS_DAY:M"
+    assert n.body == (
+        "🚨 CHẠM MỨC LỖ NGÀY\n\n"
+        "Hôm nay đã lỗ 52,2 USDT, 5,3 % vốn. Mức của bạn là 5 %, tức 50 USDT.\n"
+        "Trong đó phí giao dịch 1,2 USDT.\n"
+        "Đang giữ: ETH (mua). Các lệnh này còn có thể mất khoảng 19,02 USDT.\n"
+        "Ngày mới bắt đầu lúc 07:00 24/12. Theo luật bạn đặt ra thì không vào lệnh mới trước lúc "
+        "đó.\n"
+        "Bot không khóa được tài khoản của bạn.\n\n🕒 12:09 · 23/12/2026 · Tài khoản thật")
+
+
+def test_limit_is_repeated_only_while_something_is_open(h):
+    h.rich().hold(risk(), orders=[SL])
+    h.mins(5)
+    h.x.pay("-5100")
+    assert names(h.tick(2)) == ["LOSS_DAY"]
+    assert names(h.mins(46)) == ["lại"] * 3
+    h.hold()
+    assert h.mins(120) == []  # không còn lệnh: không lỗ thêm được
+    h.hold(risk(), orders=[SL])  # vào lệnh mới dù đã chạm mức
+    assert "lại" in names(h.mins(16))
+
+
+def test_winning_it_back_does_not_end_the_day(h):
+    h.x.pay("-60")
+    one(h.mins(1))
+    h.x.pay("80")
+    assert h.mins(60) == []
+    h.hold(risk(), orders=[SL])
+    again = next(n for n in h.mins(20) if n.body[0] == "🔁")
+    assert "Hôm nay đã lỗ 60 USDT, 6 % vốn." in again.body
+    assert "Đó là lúc lỗ nhiều nhất. Giờ còn lãi 20 USDT" in again.body
+    assert "phí" not in again.body
+
+
+def test_cheaper_bnb_does_not_undo_a_limit_already_reached(h):
+    h.x.prices["BNBUSDT"] = "600"
+    h.x.pay("-0.1", "COMMISSION", asset="BNB")
+    assert names(h.mins(5)) == ["LOSS_DAY"]
+    h.x.prices["BNBUSDT"] = "300"
+    got = h.mins(30)
+    assert h.held._src.ledger().book.day.fees == -30 and "LOSS_DAY/hết" not in names(got)
+    assert "LOSS_DAY/hết" in names(h.long(h.now.replace(day=24, hour=0, minute=0)) + h.mins(5))
+
+
+def test_a_much_bigger_loss_is_told_again(h):
+    h.x.pay("-50")
+    assert names(h.mins(5)) == ["LOSS_DAY"]
+    h.x.pay("-24.99")
+    assert "nặng" not in names(h.mins(5))
+    h.x.pay("-0.01")
+    assert "nặng" in names(h.mins(2))
+    # Gấp đôi mức (cả tuần cũng chạm lúc này nên chỉ nhìn tin của ngày).
+    h.x.pay("-24.99")
+    assert "nặng" not in names(h.mins(5))
+    h.x.pay("-0.01")
+    assert any("CHẠM MỨC LỖ NGÀY (CẬP NHẬT)" in n.body for n in h.mins(2))
+
+
+def test_the_next_morning_ends_it_with_one_message(h):
+    h.x.pay("-45")
+    assert names(h.mins(5)) == ["NEAR_DAY"]
+    h.x.pay("-7")
+    assert names(h.mins(5)) == ["LOSS_DAY"]
+    out = sent(h.long(h.now.replace(day=24, hour=0, minute=0))) + sent(h.mins(30))
+    n = one([n for n in out if n.closes])
+    assert n.title == "✅ SANG NGÀY MỚI, MỨC LỖ NGÀY TÍNH LẠI" and f"{n.at:%H:%M}" == "00:00"
+    assert "Hôm nay chưa lãi, chưa lỗ. Mức lỗ là 47,4 USDT." in n.body
+
+
+def test_weekly_limit_lasts_until_monday(h):
+    h.x.pay("-60", at=h.now - 30 * H)
+    h.x.pay("-46", at=h.now)
+    got = h.mins(5)
+    week = next(n for n in got if n.kind == "LOSS_WEEK:M")
+    assert week.urgent and "Tuần này đã lỗ 106 USDT, 10,6 % vốn." in week.body
+    assert "Tuần mới bắt đầu lúc 07:00 28/12." in week.body
+    monday = h.now.replace(day=28, hour=0, minute=0)
+    out = sent(h.long(monday)) + sent(h.mins(5))
+    end = one([n for n in out if n.kind == "LOSS_WEEK:M" and n.closes])
+    assert end.at.strftime("%d %H:%M") == "28 00:00"
+
+
+@pytest.mark.parametrize("realized,floating,told", [
+    ("-39.99", "0", False), ("-40", "0", True), ("-20", "-19.99", False), ("-20", "-20", True),
+    ("0", "-40", True), ("30", "-60", False), ("30", "-70", True)])
+def test_near_the_limit_counts_floating_losses(h, realized, floating, told):
+    if D(realized):
+        h.x.pay(realized)
+    h.hold(risk(unRealizedProfit=floating), orders=[SL])
+    got = [n for n in h.mins(5) if n.kind == "NEAR_DAY:M"]
+    assert len(got) == told
+    if told:
+        assert not got[0].urgent
+
+
+def test_near_message_and_going_past_it(h):
+    h.x.pay("-20")
+    h.hold(risk(unRealizedProfit="-21.5"), orders=[SL])
+    n = one([n for n in h.mins(5) if n.kind == "NEAR_DAY:M"])
+    assert ("⚠️ GẦN CHẠM MỨC LỖ NGÀY\n\n"
+            "Hôm nay lỗ 20 USDT, các lệnh đang mở treo lỗ 21,5 USDT.\n"
+            "Cộng lại là 83 % của mức lỗ 5 % (50 USDT).\n"
+            "Còn 8,5 USDT là chạm mức.\n") in n.body
+    h.x.risks = [risk(unRealizedProfit="-29.99")]
+    assert "nặng" not in names(h.mins(2))
+    h.x.risks = [risk(unRealizedProfit="-30")]
+    worse = one([n for n in h.mins(2) if n.body.startswith("⚠️ GẦN CHẠM MỨC LỖ NGÀY (CẬP")])
+    assert "Các lệnh đang treo lỗ mà đóng ở giá này là chạm mức." in worse.body
+
+
+@pytest.mark.parametrize("loss,left", [("-45", "5"), ("-49.505", "0,49")])
+def test_near_with_nothing_open(h, loss, left):
+    h.x.pay(loss)
+    n = one(h.mins(5))
+    assert f"Hôm nay lỗ {texts.money(-D(loss))} USDT.\nCộng lại là" in n.body
+    assert f"Còn {left} USDT là chạm mức." in n.body
+
+
+def test_empty_wallet_does_not_break_the_other_alarms(h):
+    h.x.pay("-1000", "TRANSFER", at=h.now)
+    h.hold(risk())
+    got = names(h.mins(5))
+    assert "NO_STOP" in got and not {"NEAR_DAY", "NEAR_WEEK", "LOSS_DAY", "LOSS_WEEK"} & set(got)
+    h.x.pay("-5")  # không còn vốn: mức là 0, lỗ đồng nào cũng là quá mức
+    n = next(n for n in h.mins(5) if n.kind == "LOSS_DAY:M")
+    assert "Hôm nay đã lỗ 5 USDT. Mức của bạn là 5 %, tức 0 USDT." in n.body
+
+
+def test_near_ends_only_well_below(h):
+    h.hold(risk(unRealizedProfit="-41"), orders=[SL])
+    h.mins(5)
+
+    def ends(floating):
+        h.x.risks = [risk(unRealizedProfit=floating)]
+        return [n.title for n in h.mins(5) if n.closes and n.kind == "NEAR_DAY:M"]
+    assert ends("-39") == ends("-35") == []
+    assert ends("-34.9") == ["✅ LỖ NGÀY ĐÃ XA MỨC HƠN"]
+
+
+def test_reached_limit_silences_the_near_one(h):
+    h.x.pay("-60")
+    h.hold(risk(unRealizedProfit="-10"), orders=[SL])
+    assert "NEAR_DAY" not in names(h.mins(30))
+
+
+def test_missing_history_for_a_quarter_of_an_hour(h):
+    h.mins(1)
+    h.x.pay("-60", row=False)
+    assert h.mins(14) == []
+    n = one(h.mins(2))
+    assert not n.urgent and n.body.startswith(
+        "⚠️ BOT CHƯA CHẮC BẠN ĐÃ LỖ BAO NHIÊU\n\n"
+        "Số dư đổi thêm -60 USDT mà lịch sử của Binance chưa có dòng nào giải thích.\n")
+    h.x.pay("-60", at=h.now, wallet=False)
+    assert names(h.mins(5)) == ["LOSS_DAY", "NO_LEDGER/hết"]
+
+
+def test_unreadable_history_does_not_close_or_hide_anything(h):
+    h.hold(risk())
+    h.x.pay("-60")
+    assert sorted(names(h.mins(2))) == ["LOSS_DAY", "NO_STOP"]
+    h.x.answers["/fapi/v1/income"] = httpx.Response(500, json={"code": -1000, "msg": "x"})
+    got = h.mins(60) + h.long(h.now + 19 * H)  # qua cả 7 giờ sáng
+    assert not [n for n in got if n.closes]
+    assert "NO_LEDGER" in names(got)
+    assert "Không kết nối được Binance." in next(n for n in got if n.kind == "NO_LEDGER:M").body
+    h.x.answers.clear()
+    assert "LOSS_DAY/hết" in names(h.mins(10))
+
+
+def test_too_much_history_is_not_called_too_many_positions(h):
+    h.x.incomes = [income("-0.0001", "COMMISSION", h.now - 2 * H + timedelta(seconds=i), tranId=i)
+                   for i in range(5100)]
+    n = one(h.mins(30))
+    assert n.kind == "NO_LEDGER:M" and "hơn 5.000 dòng lãi lỗ" in n.body
+
+
+def test_incomplete_history_may_warn_but_never_reassure(h):
+    h.x.pay("-60")
+    one(h.mins(2))
+    h.x.pay("1", "LOAI_LA")
+    assert not [n for n in h.long(h.now + 20 * H) if n.closes]
+
+
+def test_ledger_crash_keeps_the_stop_alarm(h, caplog):
+    def boom():
+        raise RuntimeError("x")
+    h.held._src = replace(h.held._src, ledger=boom)
+    h.hold(risk())
+    assert names(h.mins(5)) == ["NO_STOP"]
+    assert [x.getMessage() for x in caplog.records].count("không tính được sổ lãi lỗ") == 1
+
+
+def test_without_a_profile_the_wallet_is_the_capital(h):
+    h.capital = None
+    h.x.pay("-50")
+    assert "5 % vốn" in one(h.mins(2)).body
+
+
+def test_money_words():
+    assert [texts.signed(D(x)) for x in ("0.5", "0", "-0.5")] == ["+0,5", "0", "-0,5"]
+    assert [texts.result(D(x)) for x in ("0.5", "0", "-0.5")] \
+        == ["lãi 0,5 USDT", "chưa lãi, chưa lỗ", "lỗ 0,5 USDT"]
+
+
+def test_deposits_make_no_noise(h):
+    h.x.pay("500", "TRANSFER")
+    h.mins(5)
+    h.x.pay("-700", "TRANSFER")
+    assert h.mins(60) == []
+
+
 # --- nối vào app thật ----------------------------------------------------------------------------
 
 class LiveExchange(Exchange):
@@ -1056,6 +1299,7 @@ class LiveExchange(Exchange):
 
 def test_missing_stop_reaches_telegram_through_the_real_app(db, cfg, monkeypatch):  # noqa: F811
     for mod, name, value in ((watch, "TICK", 0.05), (feed_mod, "EVERY", 0.05),
+                             (feed_mod, "WEIGHT_PER_MINUTE", 10 ** 6),  # sàn giả: không phải giãn
                              (held_mod, "SETTLE", timedelta(seconds=0.2))):
         monkeypatch.setattr(mod, name, value)
     x = LiveExchange()

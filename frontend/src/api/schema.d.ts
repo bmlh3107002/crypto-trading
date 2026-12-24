@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ledger */
+        get: operations["ledger_api_account_ledger_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analysis/events": {
         parameters: {
             query?: never;
@@ -1251,6 +1268,13 @@ export interface components {
             /** Trade Id */
             trade_id: string;
         };
+        /** LedgerView */
+        LedgerView: {
+            book?: components["schemas"]["LossBook"] | null;
+            env?: components["schemas"]["BinanceEnv"] | null;
+            problem?: components["schemas"]["ReadProblem"] | null;
+            status: components["schemas"]["AccountStatus"];
+        };
         /** LevelOut */
         LevelOut: {
             /** Distance Atr */
@@ -1279,6 +1303,50 @@ export interface components {
             /** Symbol */
             symbol: string;
         };
+        /** LossBook */
+        LossBook: {
+            /** Capital */
+            capital: string | null;
+            day: components["schemas"]["LossPeriod"];
+            env: components["schemas"]["BinanceEnv"];
+            /** Equity */
+            equity: string;
+            /** Floating */
+            floating: string;
+            /**
+             * History At
+             * Format: date-time
+             */
+            history_at: string;
+            /** Open Risk */
+            open_risk: string;
+            /**
+             * Open Risk Partial
+             * @default false
+             */
+            open_risk_partial: boolean;
+            /**
+             * Read At
+             * Format: date-time
+             */
+            read_at: string;
+            /**
+             * Unexplained
+             * @default 0
+             */
+            unexplained: string;
+            /**
+             * Unknown Kinds
+             * @default []
+             */
+            unknown_kinds: string[];
+            /**
+             * Unpriced
+             * @default []
+             */
+            unpriced: string[];
+            week: components["schemas"]["LossPeriod"];
+        };
         /**
          * LossLock
          * @description Đã chạm mức lỗ của ngày hoặc tuần: không có lệnh mới, không mở lại được trước ``until``.
@@ -1295,6 +1363,42 @@ export interface components {
              * Format: date-time
              */
             until: string;
+        };
+        /**
+         * LossPeriod
+         * @description Ngày hoặc tuần đang chạy (DEC-58). Mọi số tiền là USDT.
+         */
+        LossPeriod: {
+            /** Base */
+            base: string;
+            /** Fees */
+            fees: string;
+            /** Funding */
+            funding: string;
+            /** Hit */
+            hit: boolean;
+            /** Left */
+            left: string;
+            /** Limit */
+            limit: string;
+            /** Moved */
+            moved: string;
+            /** Realized */
+            realized: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+            /** Used */
+            used: string;
+            /** Worst */
+            worst: string;
         };
         /** MarkOut */
         MarkOut: {
@@ -2337,6 +2441,8 @@ export interface components {
         Timeframe: "1h" | "4h" | "1d";
         /** TradeCheck */
         TradeCheck: {
+            /** Account At */
+            account_at?: string | null;
             /**
              * At
              * Format: date-time
@@ -2535,6 +2641,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountView"];
+                };
+            };
+        };
+    };
+    ledger_api_account_ledger_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerView"];
                 };
             };
         };

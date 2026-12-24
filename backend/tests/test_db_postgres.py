@@ -13,6 +13,7 @@ from sqlalchemy import create_engine, insert, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.pool import NullPool
 
+from crypto_trading.account.parse import income as parse_income
 from crypto_trading.common.enums import BinanceEnv, Metric, OfficialSource, Side
 from crypto_trading.contracts.risk_profile import RiskSettings
 from crypto_trading.ingestion.sources.fed_news import NewsItem
@@ -20,6 +21,7 @@ from crypto_trading.notify.notice import Notice
 from crypto_trading.orchestrator.events import Event, EventType
 from crypto_trading.orchestrator.jobs import JobRow, JobState
 from crypto_trading.storage import notices as notices_store
+from crypto_trading.storage.account_income import IncomeStore
 from crypto_trading.storage.block_log import BlockLogStore, LogRow
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.job_log import JobLogStore
@@ -75,6 +77,8 @@ def seed(repo: SqlRepository) -> None:
         conn.execute(insert(trade_decisions).values(
             decision_id="d", mode="PAPER", proposal_id="0" * 40, strategy="x", symbol="BTCUSDT",
             outcome="REFUSED", at=T0, body={}))
+    from tests.account_exchange import income
+    IncomeStore(repo).add(BinanceEnv.TESTNET, "a", [parse_income(income("1", "COMMISSION", T0))])
     n = Notice("n", "X", T0, "x")
     NoticeStore(repo).add([n])
     NoticeStore(repo).write([notices_store.LogRow(n.notice_id, 1, notices_store.SENDING, T0)])

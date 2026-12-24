@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { api, type CheckFinding, type CheckView, type RiskView, type TradeToCheck } from "../../api/client";
+import { api, type CheckFinding, type CheckView, type LossBook, type RiskView, type TradeToCheck } from "../../api/client";
+import { usePolling } from "../../hooks/usePolling";
 import { formatMoney, formatNumber, formatPrice, formatShort, formatTime, parseAmount } from "../../lib/format";
+import { incomplete } from "../account/LossCard";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { Choice } from "../ui/Choice";
@@ -28,6 +30,10 @@ export function TradeCheckCard({ view }: { view: RiskView }) {
   const [pending, setPending] = useState<string | null>(null);
   const [got, setGot] = useState<{ key: string; view: CheckView | null; deadline: number } | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // MAN-05: đọc đủ số từ tài khoản thật thì không bắt khai tay. Máy chủ tự lấy lại số mới nhất lúc kiểm.
+  const { data: ledger, stale } = usePolling(api.accountLedger, 10_000, 40_000);
+  const book = !stale && ledger?.env === "MAINNET" ? (ledger.book ?? null) : null;
+  const auto = book !== null && !incomplete(book) && !book.open_risk_partial;
 
   // So với giờ máy mỗi giây thay vì hẹn giờ: máy ngủ dậy thì kết quả cũ mất ngay.
   useEffect(() => {
@@ -51,11 +57,21 @@ export function TradeCheckCard({ view }: { view: RiskView }) {
     lostToday: lost(v.lostToday),
     lostWeek: lost(v.lostWeek),
   };
+  // Ô đang ẩn thì không được âm thầm góp số đã gõ trước đó.
+  const shown = auto ? (["entry", "stop"] as Key[]) : (Object.keys(v) as Key[]);
   const wrong = (k: Key) => v[k].trim() !== "" && n[k] === null;
   const idea: TradeToCheck | null =
-    n.entry === null || n.stop === null || (Object.keys(v) as Key[]).some(wrong)
+    n.entry === null || n.stop === null || shown.some(wrong)
       ? null
-      : { symbol, side, entry: n.entry, stop: n.stop, open_risk: n.openRisk, lost_today: n.lostToday, lost_week: n.lostWeek };
+      : {
+          symbol,
+          side,
+          entry: n.entry,
+          stop: n.stop,
+          open_risk: auto ? null : n.openRisk,
+          lost_today: auto ? null : n.lostToday,
+          lost_week: auto ? null : n.lostWeek,
+        };
   // Hồ sơ đổi thì vốn đổi: kết quả tính theo vốn cũ cũng phải mất.
   const key = idea && `${view.profile?.version ?? 0}|${JSON.stringify(idea)}`;
   const mine = got !== null && got.key === key ? got : null;
@@ -122,9 +138,14 @@ export function TradeCheckCard({ view }: { view: RiskView }) {
       <form className="risk-form" onSubmit={(e) => void submit(e)}>
         {field("entry", t("risk.calc.entry"), t(noLive ? "risk.calc.noLive" : "risk.calc.entryHint"), true)}
         {field("stop", t("risk.calc.stop"), "", true)}
-        {field("openRisk", t("risk.check.openRisk"), t("risk.check.openRiskHint"))}
-        {field("lostToday", t("risk.check.lostToday"), t("risk.check.lostTodayHint"))}
-        {field("lostWeek", t("risk.check.lostWeek"), t("risk.check.lostWeekHint"))}
+        {book && (auto ? <FromAccount book={book} /> : <p className="card__desc risk-form__wide">{t("risk.check.autoPartly")}</p>)}
+        {!auto && (
+          <>
+            {field("openRisk", t("risk.check.openRisk"), t("risk.check.openRiskHint"))}
+            {field("lostToday", t("risk.check.lostToday"), t("risk.check.lostTodayHint"))}
+            {field("lostWeek", t("risk.check.lostWeek"), t("risk.check.lostWeekHint"))}
+          </>
+        )}
         <div className="control-actions">
           <Button variant="primary" type="submit" disabled={!key || busy}>
             {t("risk.check.submit")}
@@ -160,6 +181,22 @@ export function TradeCheckCard({ view }: { view: RiskView }) {
         )}
       </div>
     </Card>
+  );
+}
+
+function FromAccount({ book: b }: { book: LossBook }) {
+  const { t } = useTranslation();
+  const said = (v: string) => {
+    const n = Number(v);
+    const kind = Math.abs(n) < 0.005 ? "even" : n < 0 ? "lost" : "won";
+    return t(`risk.check.autoResult.${kind}`, { amount: usdt(String(Math.abs(n))) });
+  };
+  return (
+    <p className="card__desc risk-form__wide" data-testid="from-account">
+      {t("risk.check.auto", { day: said(b.day.realized), week: said(b.week.realized), open: usdt(b.open_risk) })}
+      {b.day.hit && <> {t("risk.check.autoHit.day")}</>}
+      {b.week.hit && <> {t("risk.check.autoHit.week")}</>}
+    </p>
   );
 }
 
@@ -216,10 +253,11 @@ function Result({ view: { check: c, market } }: { view: CheckView }) {
       )}
       {c.room !== null && c.capital !== null && (
         <p className="card__desc">
-          {t("risk.check.room", { room: usdt(c.room), capital: usdt(c.capital) })}
+          {t(c.account_at ? "risk.check.roomLive" : "risk.check.room", { room: usdt(c.room), capital: usdt(c.capital) })}
           {c.limited_by && c.limited_by !== "PER_TRADE" && ` ${t(`risk.check.shrunk.${c.limited_by}`)}`}
         </p>
       )}
+      {c.account_at && <p className="card__desc">{t("risk.check.usedAccount", { at: formatTime(c.account_at) })}</p>}
       <p className="card__desc">
         {market.state
           ? t("risk.check.market", {

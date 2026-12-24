@@ -111,7 +111,7 @@ Người dùng duyệt cả bộ 2026-12-23. Mọi tin một khung, cách nhau b
 🕒 HH:MM · dd/mm/yyyy · <Testnet | Sàn thật>
 ```
 
-Cảnh báo về lệnh người dùng tự đánh ([25](25-canh-lenh-dang-mo.md)) ghi **Tài khoản thử / Tài khoản thật** ở chân tin.
+Cảnh báo về lệnh người dùng tự đánh ([25](25-canh-lenh-dang-mo.md)) và mức lỗ ngày, tuần ([26](26-so-lai-lo.md)) ghi **Tài khoản thử / Tài khoản thật** ở chân tin.
 
 - **Biểu tượng đầu tin:** 🚨 nặng · ⚠️ vừa · ✅ đã hết · 🔔 chào, lệnh đã đóng · 🔁 chưa hết · 📋 tóm tắt · 📅 sắp có tin Mỹ · 💡 đề xuất lệnh · 🧪 tin thử.
 - **Trong nội dung:** ⛔ bot tạm không mở lệnh · 👉 việc bạn cần làm · 🔁 nhắc lại · ⏱ tin tới trễ · ♻️ có thể trùng.

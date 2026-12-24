@@ -2,7 +2,7 @@
 
 Bước 2 của [kế hoạch canh lệnh](../ke-hoach/canh-lenh-ke-hoach.md). Code: `binance_gateway/client.py` (đường đọc), `config/account.py`, `account/` (đọc hiểu, luồng nền), `api/account.py`, `ops/account_check.py` (lệnh `ct-account check`), trang **Lệnh & vị thế**.
 
-Bot đọc số dư, vị thế, SL đang có trên sàn rồi hiện lên. **Chỉ GET**, không lưu DB, chưa có cảnh báo (bước 3). Không đụng phần tự động: khóa riêng, không đổi `CT_BINANCE_ENV`.
+Bot đọc số dư, vị thế, SL đang có trên sàn rồi hiện lên. **Chỉ GET**. Số dư, vị thế, SL không lưu DB; riêng lịch sử lãi lỗ có cất lại ([26](26-so-lai-lo.md)). Cảnh báo ở [25](25-canh-lenh-dang-mo.md). Không đụng phần tự động: khóa riêng, không đổi `CT_BINANCE_ENV`.
 
 ## Cấu hình
 
@@ -27,8 +27,9 @@ Thẻ luôn ghi **Tài khoản thật** hoặc **Testnet, tiền thử**. Nhãn 
 | `/fapi/v1/symbolConfig` | Isolated hay cross, đòn bẩy (`positionRisk` không có) | 5 mỗi cặp |
 | `/fapi/v1/openAlgoOrders` | SL, TP, trailing | 1 mỗi cặp |
 | `/fapi/v1/openOrders` | Lệnh chờ thường | 1 mỗi cặp |
+| `/fapi/v1/income` | Lịch sử lãi lỗ, phí, funding, nạp rút ([26](26-so-lai-lo.md)) | 30, thường 5 phút một lần |
 
-Đọc mỗi **10 giây**. Nhiều cặp thì tự giãn ra để không quá 300 lượt mỗi phút (giới hạn của sàn là 2.400, dùng chung với phần lấy giá); quá 30 cặp thì báo không đọc kịp. Dùng chung bộ chống gọi quá nhiều của cùng địa chỉ: 429 thì cùng lùi, 418 thì cùng dừng và HALT.
+Đọc mỗi **10 giây**. Nhiều cặp thì tự giãn ra để không quá 330 lượt mỗi phút (giới hạn của sàn là 2.400, dùng chung với phần lấy giá); quá 30 cặp thì báo không đọc kịp. Dùng chung bộ chống gọi quá nhiều của cùng địa chỉ: 429 thì cùng lùi, 418 thì cùng dừng và HALT.
 
 Hỏng thì thử lại sau 10, 20, 40 rồi 60 giây. Khóa bị từ chối thì 5 phút một lần, vì gửi mãi khóa sai có thể bị cấm IP.
 

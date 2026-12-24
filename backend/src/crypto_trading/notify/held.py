@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import ROUND_FLOOR, Decimal
 
+from crypto_trading.account.books import LedgerView
 from crypto_trading.account.feed import AccountStatus, AccountView
 from crypto_trading.account.parse import Funding
 from crypto_trading.common.enums import BinanceEnv, Side
@@ -24,10 +25,17 @@ from crypto_trading.contracts.account import (
     ExitNote,
     Protection,
 )
+from crypto_trading.contracts.account_ledger import LossBook, LossPeriod
 from crypto_trading.notify import texts
 from crypto_trading.notify.incident import FINE, UNKNOWN, WHOLE, Rule, Seen
 from crypto_trading.risk.open_risk import open_risk, position_loss
-from crypto_trading.risk.policy import COSTS, MAX_OPEN_RISK_PERCENT
+from crypto_trading.risk.policy import (
+    COSTS,
+    DAILY_LOSS_PERCENT,
+    MAX_OPEN_RISK_PERCENT,
+    NEAR_LOSS_PERCENT,
+    WEEKLY_LOSS_PERCENT,
+)
 from crypto_trading.risk.sizing import LIQUIDATION_BUFFER
 from crypto_trading.safety.entry_gate import FUNDING_LIMIT
 
@@ -42,6 +50,10 @@ SETTLE, EDITING = _MIN, timedelta(seconds=30)
 #: Quá chừng này chưa đọc được tài khoản thì ``AccountFeed`` thôi trả số, rồi đếm thêm 1 phút.
 _READS_LOST = 6
 _HOLD = 2  # hai lần đọc khác nhau cùng thấy
+#: Lịch sử lãi lỗ hỏng chừng này thì báo; ngắn hơn thì số lỗ chỉ chậm vài phút.
+NO_LEDGER = 15 * _MIN
+#: Đang báo gần chạm mức: phải xuống dưới chừng này phần trăm của mức mới tính là hết.
+NEAR_AGAIN = NEAR_LOSS_PERCENT - 10
 
 #: Đếm theo **lần đọc** tài khoản (khoảng 10 giây), trừ hai loại ``ACCOUNT_`` đếm theo nhịp.
 HELD_RULES: Mapping[str, Rule] = {
@@ -54,6 +66,12 @@ HELD_RULES: Mapping[str, Rule] = {
     "HEDGE": Rule(_HOLD, good=2, relapse_good=6),
     "MULTI": Rule(_HOLD, good=2, relapse_good=6),
     "FUNDING": Rule(good=6, relapse_good=12),  # đếm theo lần hỏi funding, 5 phút một lần
+    # MAN-05.
+    "LOSS_DAY": Rule(good=2, urgent=True, relapse_good=2, repeat=REPEAT),
+    "LOSS_WEEK": Rule(good=2, urgent=True, relapse_good=2, repeat=REPEAT),
+    "NEAR_DAY": Rule(_HOLD, good=2, relapse_good=30),
+    "NEAR_WEEK": Rule(_HOLD, good=2, relapse_good=30),
+    "NO_LEDGER": Rule(_HOLD, good=6, relapse_good=30),
     "ACCOUNT_BLIND": Rule(_READS_LOST, good=6, urgent=True, relapse_good=30, repeat=REPEAT),
     "ACCOUNT_IDLE": Rule(15 * 6, good=6, relapse_good=30),
 }
@@ -78,6 +96,8 @@ class HeldSources:
     ends_at: Callable[[str], tuple[bool, datetime | None]]
     #: Funding dự kiến và lúc hỏi; ``None`` = chưa hỏi được, hoặc số đã cũ.
     funding: Callable[[str], tuple[Funding | None, datetime] | None]
+    #: Sổ lãi lỗ ngày, tuần (MAN-05).
+    ledger: Callable[[], LedgerView]
 
 
 def key(kind: str, env: BinanceEnv, symbol: str = "", side: Side | None = None) -> str:
@@ -100,7 +120,9 @@ class Held:
         self._src = src
         self._last: AccountSnapshot | None = None
         self._capital: Decimal | None = None
-        self._capital_error = False
+        self._capital_error = self._ledger_error = False
+        #: Ngày, tuần nào đã chạm mức: không báo hết trước khi kỳ đó qua (DEC-61).
+        self._reached: dict[str, datetime] = {}
         #: Lệnh nào từng có SL che hết, trong lúc luồng này chạy.
         self._had_stop: set[tuple[str, Side]] = set()
 
@@ -138,7 +160,7 @@ class Held:
         mine: dict[str, Seen] = {}
         for p in a.positions:
             mine |= self._position(p, a, equity, now)
-        mine |= self._whole(a, equity)
+        mine |= self._whole(a, equity) | self._losses(self._ledger(), a, now)
         self._had_stop = {(p.symbol, p.side) for p in a.positions if (p.symbol, p.side)
                           in self._had_stop or p.protection is Protection.FULL}
         closed = {k: Seen(False, _CLOSED, ended="LỆNH ĐÃ ĐÓNG", group=k.partition(":")[2])
@@ -162,6 +184,17 @@ class Held:
                             extra={"error_type": type(e).__name__})
             self._capital_error = True
         return a.wallet if self._capital is None else min(a.wallet, self._capital)
+
+    def _ledger(self) -> LedgerView:
+        """Tính sổ hỏng không được làm mất cảnh báo thiếu SL."""
+        try:
+            got, self._ledger_error = self._src.ledger(), False
+            return got
+        except Exception as e:  # noqa: BLE001
+            if not self._ledger_error:
+                log.error("không tính được sổ lãi lỗ", extra={"error_type": type(e).__name__})
+            self._ledger_error = True
+            return LedgerView(status=AccountStatus.UNREADABLE)
 
     # --- có đọc được tài khoản không -------------------------------------------------------------
 
@@ -365,3 +398,84 @@ class Held:
             f"{texts.share(share)} vốn. Mức của bạn là {texts.number(limit)} %.",
             *parts[:8], *rest, *some), hold=SETTLE,
             level=1 + (share > 2 * limit) + (share > 4 * limit))
+
+    # --- lỗ ngày, lỗ tuần (MAN-05) ----------------------------------------------------------------
+
+    def _losses(self, view: LedgerView, a: AccountSnapshot, now: datetime) -> dict[str, Seen]:
+        env, b = self._src.env, view.book
+        if b is None or b.unexplained:
+            why = [f"Số dư đổi thêm {texts.signed(b.unexplained)} USDT mà lịch sử của Binance chưa "
+                   "có dòng nào giải thích."] if b is not None else \
+                [texts.HISTORY_PROBLEM[view.problem.value]] if view.problem is not None else []
+            blind = Seen(True, (
+                *why, "Bot vẫn thấy lệnh và SL của bạn, nhưng chưa chắc biết hôm nay và tuần này "
+                "đã lỗ bao nhiêu.", "👉 Tự xem lãi lỗ trên app Binance."), hold=NO_LEDGER)
+        else:
+            blind = FINE
+        out = {key("NO_LEDGER", env): blind}
+        if b is None:
+            return out
+        for kind, x, percent, name, over in (
+                ("DAY", b.day, DAILY_LOSS_PERCENT, "Hôm nay", "Ngày mới"),
+                ("WEEK", b.week, WEEKLY_LOSS_PERCENT, "Tuần này", "Tuần mới")):
+            hit = self._hit(x, b, a, percent, name, over, now)
+            near = UNKNOWN if hit.bad else self._near_limit(x, b, percent, name)
+            # Sổ còn thiếu thì chỉ được báo xấu, không được báo là đã ổn.
+            out |= {key(f"{k}_{kind}", env): replace(s, group=f"loss-{kind}") if s.bad or b.complete
+                    else UNKNOWN for k, s in (("LOSS", hit), ("NEAR", near))}
+        return out
+
+    def _hit(self, x: LossPeriod, b: LossBook, a: AccountSnapshot, percent: Decimal, name: str,
+             over: str, now: datetime) -> Seen:
+        """Lỗ **đã chốt** tới mức. Đã chạm thì giữ tới hết kỳ, kể cả sau đó có lãi (DEC-61)."""
+        if x.hit:
+            self._reached[name] = x.start
+        elif self._reached.get(name) == x.start:
+            return UNKNOWN  # phí bằng BNB quy theo giá đang chạy nên số lỗ có thể lùi lại một chút
+        else:
+            return Seen(False, (self._so_far(x, name),))
+        lines = [f"{name} đã lỗ {self._lost(-x.worst, x)}. Mức của bạn là {texts.number(percent)} "
+                 f"%, tức {texts.money(x.limit)} USDT."]
+        if x.realized > x.worst:
+            lines.append(f"Đó là lúc lỗ nhiều nhất. Giờ còn {texts.result(x.realized)}, nhưng mức "
+                         "đã chạm thì tính tới hết kỳ.")
+        if x.fees < 0:
+            lines.append(f"Trong đó phí giao dịch {texts.money(-x.fees)} USDT.")
+        if a.positions:
+            some = "ít nhất " if b.open_risk_partial else ""
+            lines.append(f"Đang giữ: {', '.join(label(p) for p in a.positions)}. Các lệnh này còn "
+                         f"có thể mất {some}khoảng {texts.money(b.open_risk)} USDT.")
+        lines += [f"{over} bắt đầu lúc {texts.clock(x.until, now)}. Theo luật bạn đặt ra thì không "
+                  "vào lệnh mới trước lúc đó.", "Bot không khóa được tài khoản của bạn."]
+        # Không còn lệnh nào thì không lỗ thêm được: báo một lần là đủ, không nhắc.
+        return Seen(True, tuple(lines), repeat=bool(a.positions),
+                    level=1 + (-2 * x.worst >= 3 * x.limit) + (-x.worst >= 2 * x.limit))
+
+    def _near_limit(self, x: LossPeriod, b: LossBook, percent: Decimal, name: str) -> Seen:
+        """DEC-75: đã dùng 80 % mức, tính cả lỗ đang treo."""
+        if x.limit <= 0:
+            return UNKNOWN
+        share = x.used / x.limit * 100
+        if share < NEAR_LOSS_PERCENT:
+            return Seen(False, (self._so_far(x, name),)) if share < NEAR_AGAIN else UNKNOWN
+        settled = f"{name} {texts.result(x.realized)}"
+        lines = [f"{settled}, các lệnh đang mở treo lỗ {texts.money(-b.floating)} USDT."
+                 if b.floating < 0 else f"{settled}.",
+                 f"Cộng lại là {texts.share(share)} của mức lỗ {texts.number(percent)} % "
+                 f"({texts.money(x.limit)} USDT)."]
+        lines.append(f"Còn {texts.number(round_down_cent(x.left))} USDT là chạm mức." if x.left > 0
+                     else "Các lệnh đang treo lỗ mà đóng ở giá này là chạm mức.")
+        return Seen(True, tuple(lines), level=1 + (share >= 100))
+
+    @staticmethod
+    def _lost(amount: Decimal, x: LossPeriod) -> str:
+        money = f"{texts.money(amount)} USDT"
+        return f"{money}, {texts.share(amount / x.base * 100)} vốn" if x.base > 0 else money
+
+    @staticmethod
+    def _so_far(x: LossPeriod, name: str) -> str:
+        return f"{name} {texts.result(x.realized)}. Mức lỗ là {texts.money(x.limit)} USDT."
+
+
+def round_down_cent(x: Decimal) -> Decimal:
+    return x.quantize(Decimal("0.01"), ROUND_FLOOR)

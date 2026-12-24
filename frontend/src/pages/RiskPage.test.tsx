@@ -67,7 +67,7 @@ function server(views: RiskView[], post: Record<string, number | "offline"> = {}
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
       // Giá hiện tại của thẻ tính thử: không lấy mất lượt của danh sách hồ sơ.
-      if (url.startsWith("/api/market/live")) return Promise.resolve(new Response("{}", { status: 500 }));
+      if (url.startsWith("/api/market/live") || url === "/api/account/ledger") return Promise.resolve(new Response("{}", { status: 500 }));
       if (init?.method !== "POST") {
         const v = queue.length > 1 ? queue.shift() : queue[0];
         return Promise.resolve(new Response(JSON.stringify(v), { status: v ? 200 : 500 }));

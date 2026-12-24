@@ -51,7 +51,7 @@ Lệnh được lỗ tối đa số **nhỏ nhất** trong bốn số. Ví dụ 
 
 ## Giới hạn
 
-- Ba ô đã lỗ và đang mở do người dùng tự khai; sai thì kết quả sai theo. Bước 4 mới tự điền.
+- Ba ô đã lỗ và đang mở: đọc được tài khoản thật thì bot tự lấy, vốn là số nhỏ hơn giữa số dư ví và vốn trong hồ sơ ([26](26-so-lai-lo.md)). Chưa có khóa hoặc đọc chưa đủ thì người dùng tự khai; sai thì kết quả sai theo.
 - Chưa trừ ký quỹ các lệnh đang mở, nên có thể ra lệnh mà ví không còn đủ ký quỹ.
 - Số chỉ đúng với ký quỹ **isolated**. Bậc ký quỹ chép từ web, trượt giá là số giả định.
 - Vốn trong hồ sơ dùng chung với phần giả lập: GĐ8 bật giả lập thì phải tách.

@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from crypto_trading.account.books import LossBooks
 from crypto_trading.account.feed import AccountFeed
 from crypto_trading.api import account as account_api
 from crypto_trading.api import analysis as analysis_api
@@ -247,6 +248,8 @@ def create_app(
     def last_profile() -> RiskProfile | None:
         return next(iter(RiskProfileStore(repo).history(1)), None)
 
+    books = LossBooks(account, lambda: RiskProfileStore(repo).history(200)[::-1],
+                      clock=clock) if account is not None else None
     quote = live_feed.prices.quote if live_feed is not None else \
         lambda _: (None, SourceStatus.MISSING)
     approver = Approver(repo, ledger, ApprovalSources(
@@ -272,7 +275,7 @@ def create_app(
         held = Held(HeldSources(
             account.view, account.env, capital,
             lambda s: rules_feed.ends_at(account.env, s) if rules_feed is not None
-            else (False, None), account.funding)) if account is not None else None
+            else (False, None), account.funding, books.view)) if account is not None else None
         alerts = AlertWatcher(
             Sources(gate, rules_feed, guards, key_monitor, clock_monitor, backup, disks,
                     jobs, job_log, events, recorder, SYMBOLS, held),
@@ -400,10 +403,10 @@ def create_app(
     app.include_router(strategy_api.router(job_log, DecisionStore(repo), clock))
     app.include_router(risk_api.router(repo, RiskProfileStore(repo), ledger, job_log,
                                        RulesStore(repo), auth, clock))
-    app.include_router(account_api.router(account, account_setup))
+    app.include_router(account_api.router(account, account_setup, books))
     app.include_router(trade_check_api.router(
         RiskProfileStore(repo), gate, rules_feed,
-        live_feed.prices if live_feed is not None else None, job_log, clock))
+        live_feed.prices if live_feed is not None else None, job_log, clock, books))
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,
                                          SpreadStore(repo), positioning, MetricStore(repo)))
     app.include_router(official_api.router(CalendarStore(repo), official, clock,

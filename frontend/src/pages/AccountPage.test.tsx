@@ -1,14 +1,16 @@
 import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AccountPosition, AccountView, BinanceEnv, ExitOrder, Status } from "../api/client";
+import type { AccountPosition, AccountView, BinanceEnv, ExitOrder, LedgerView, Status } from "../api/client";
 import openapi from "../../../contracts/openapi.json?raw";
 import vi_ from "../i18n/vi";
 import { formatTime } from "../lib/format";
+import { lossView } from "../test/lossBook";
 import { AccountPage } from "./AccountPage";
 
 const AT = "2026-12-23T16:00:05Z";
 beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => {
+  ledger = lossView();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -69,6 +71,7 @@ const view = (over: Partial<AccountView> = {}, positions: AccountPosition[] = []
 const bad = (over: Partial<AccountView>) => view({ account: null, ...over });
 
 let answer: AccountView | null;
+let ledger: LedgerView = lossView();
 const telegram = (over: Partial<Status["telegram"]> = {}): Status["telegram"] => ({
   setup: "READY",
   watching: true,
@@ -88,8 +91,9 @@ async function show(
   answer = v;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => {
+    vi.fn(async (url: string) => {
       if (!answer) throw new TypeError("mạng");
+      if (url === "/api/account/ledger") return new Response(JSON.stringify(ledger));
       return new Response(JSON.stringify(answer));
     }),
   );
@@ -364,5 +368,25 @@ describe("Telegram canh lệnh (MAN-04)", () => {
     await show(view());
     expect(text()).not.toMatch(ON);
     expect(text()).not.toMatch(OFF);
+  });
+});
+
+describe("thẻ lãi lỗ (MAN-05)", () => {
+  const card = () => screen.queryByRole("heading", { name: "Lãi lỗ hôm nay và tuần này" });
+
+  it("nằm giữa thẻ tài khoản và các lệnh đang mở", async () => {
+    await show(view({}, [position()]));
+    const order = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(order).toEqual(["Tài khoản", "Lãi lỗ hôm nay và tuần này", "ETHUSDT · Mua"]);
+  });
+
+  it("chưa đọc được tài khoản thì không có thẻ này; số dư 0 thì vẫn có", async () => {
+    for (const status of ["OFF", "BAD_CONFIG", "PENDING", "KEY_UNSAFE", "UNREADABLE"] as const) {
+      const r = await show(bad({ status }));
+      expect(card()).toBeNull();
+      r.unmount();
+    }
+    await show(bad({ status: "EMPTY" }));
+    expect(card()).not.toBeNull();
   });
 });

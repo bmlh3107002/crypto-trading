@@ -30,6 +30,9 @@ export type TradeIdea = components["schemas"]["TradeIdea"];
 export type TradeMath = components["schemas"]["TradeMath"];
 export type CalcView = components["schemas"]["CalcView"];
 export type TradeToCheck = components["schemas"]["TradeToCheck"];
+export type LedgerView = components["schemas"]["LedgerView"];
+export type LossBook = components["schemas"]["LossBook"];
+export type LossPeriod = components["schemas"]["LossPeriod"];
 export type CheckView = components["schemas"]["CheckView"];
 export type CheckFinding = components["schemas"]["Finding"];
 export type AccountView = components["schemas"]["AccountView"];
@@ -143,6 +146,7 @@ export const api = {
   calcTrade: (body: TradeIdea) => request<CalcView>("/api/risk/calc", post(body)),
   checkTrade: (body: TradeToCheck) => request<CheckView>("/api/risk/check", post(body)),
   account: () => request<AccountView>("/api/account"),
+  accountLedger: () => request<LedgerView>("/api/account/ledger"),
   safety: () => request<SafetyView>("/api/safety"),
   safetyCommand: (action: SafetyCommand["action"]) => request<SafetyView>("/api/safety", post({ action })),
 };

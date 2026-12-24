@@ -1,6 +1,6 @@
 # Kế hoạch: bot canh lệnh tự đánh
 
-> 2026-12-23. **Người dùng đã duyệt** (DEC-71..76). Bước 1 xong; bước 2 đã chạy với tài khoản thật, còn người dùng đối chiếu; bước 3 xong code và đã thử trên demo, chưa cài lên Windows; bước 4–5 chưa làm. Theo dõi: [`../giai-doan/CL-canh-lenh.md`](../giai-doan/CL-canh-lenh.md).
+> 2026-12-23. **Người dùng đã duyệt** (DEC-71..76). Bước 1 xong; bước 2 đã chạy với tài khoản thật, còn người dùng đối chiếu; bước 3 và 4 xong code, chưa cài lên Windows (bước 3 đã thử trên demo); bước 5 chưa làm. Theo dõi: [`../giai-doan/CL-canh-lenh.md`](../giai-doan/CL-canh-lenh.md).
 > Người dùng tự quyết hướng và tự đặt lệnh trên Binance. Bot tính toán, kiểm luật, cảnh báo. Bot **không** gửi, sửa, hủy lệnh nào và **không** nêu hướng mua / bán.
 > Vì sao có việc này: đã dừng tìm chiến lược tự động (DEC-70).
 
@@ -149,7 +149,7 @@ Mỗi bước theo đúng quy trình: code → test cả trường hợp xấu �
 - **Kiểm:** trên Testnet, tôi hướng dẫn, bạn mở lệnh tiền thử không SL, xóa SL, đặt SL thiếu khối lượng, rồi bấm giờ tin tới. Phát lại chuỗi vị thế giả để đếm số tin.
 - **Xấu:** vừa vào chưa kịp đặt SL; SL đặt bằng lệnh giới hạn (có thể không khớp) hoặc trailing chưa kích hoạt; SL sai chiều; đóng một phần, nhồi thêm; đóng rồi mở lại ngay; sàn trả số chậm; bot khởi động lại giữa lúc giữ lệnh; mất mạng rồi có lại.
 
-### Bước 4. Sổ lãi lỗ ngày / tuần
+### Bước 4. Sổ lãi lỗ ngày / tuần (code xong 2026-12-24, chưa cài lên Windows)
 
 - **Làm:** lưu lãi lỗ, phí, funding từ sàn; tính mức còn được lỗ; báo gần chạm và chạm mức; tự điền ba ô của bước 1.
 - **Kiểm:** chương trình riêng tính lại từ dữ liệu gốc; tổng của bot khớp với lịch sử giao dịch bạn tải từ Binance, không lệch.

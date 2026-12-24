@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from crypto_trading.common.enums import EconomicEvent, Side
 from crypto_trading.config.margin_tables import WEB_TABLES
+from crypto_trading.contracts.account_ledger import LossBook, LossPeriod
 from crypto_trading.contracts.risk_ledger import Cap
 from crypto_trading.contracts.risk_profile import RiskSettings
 from crypto_trading.risk.check import (
@@ -428,3 +429,106 @@ def test_the_amount_named_is_really_enough():
     up = need.quantize(D("0.01"), ROUND_CEILING)
     assert run(facts(profile=settings(str(up)))).order is not None
     assert run(facts(profile=settings(str(up - D("0.02"))))).order is None
+
+
+# --- số lấy từ tài khoản (MAN-05, CL-C60) ---------------------------------------------------------
+
+
+def period(base="1000", percent=5, realized="0", worst=None, days=1) -> LossPeriod:
+    base, realized = D(base), D(realized)
+    worst = min(realized, D(0)) if worst is None else D(worst)
+    limit, start = base * percent / 100, datetime(2026, 12, 23 if days == 1 else 21, tzinfo=UTC)
+    hit = worst < 0 and worst + limit <= 0
+    return LossPeriod(start=start, until=start + timedelta(days=days), base=base, limit=limit,
+                      realized=realized, fees=D(0), funding=D(0), worst=worst, hit=hit,
+                      used=max(-realized, D(0)), left=D(0) if hit else max(limit + realized, D(0)),
+                      moved=D(0))
+
+
+def account(equity="1000", day=None, week=None, open_risk="0", **over) -> LossBook:
+    return LossBook(**{
+        "env": "MAINNET", "read_at": NOW, "history_at": NOW, "equity": D(equity),
+        "capital": D(1000), "floating": D(0), "open_risk": D(open_risk), "day": day or period(),
+        "week": week or period(percent=10, days=7)} | over)
+
+
+BLANK = {"open_risk": None, "lost_today": None, "lost_week": None}
+
+
+def with_book(b, **over) -> TradeCheck:
+    t = idea(**BLANK | over)
+    return check(t, facts(book=b), now=NOW)
+
+
+def test_blank_boxes_are_filled_from_the_account():
+    c = with_book(account())
+    assert c.verdict is Verdict.CLEAR and not c.unchecked and c.account_at == NOW
+    assert (c.capital, c.room, c.limited_by) == (1000, 20, Cap.PER_TRADE)
+    assert c.order == run().order  # vốn và mức như khi tự khai toàn số 0
+
+
+def test_account_numbers_by_hand():
+    # Ví còn 950, đang mở 5, hôm nay lỗ 40 (vốn đầu ngày 990), tuần lỗ 50 (vốn đầu tuần 1.000).
+    # Mỗi lệnh 19; tổng 19 − 5 = 14; ngày 49,5 − 40 − 5 = 4,5; tuần 100 − 50 − 5 = 45.
+    c = with_book(account("950", period("990", realized="-40"),
+                          period(percent=10, realized="-50", days=7), "5"))
+    assert (c.capital, c.room, c.limited_by) == (950, D("4.5"), Cap.DAY)
+
+
+def test_typed_numbers_only_ever_make_it_tighter():
+    b = account(day=period(realized="-10"), week=period(percent=10, realized="-10", days=7),
+                open_risk="2")
+    assert with_book(b).room == 18
+    assert with_book(b, open_risk="0", lost_today="0", lost_week="0").room == 18
+    assert with_book(b, open_risk="15").room == 5
+    assert with_book(b, lost_today="45").room == 3  # 50 − 45 − 2
+    assert with_book(b, lost_week="95").room == 3
+
+
+@pytest.mark.parametrize("day,week,code,until", [
+    (period(realized="-60"), None, "CAP_DAY", datetime(2026, 12, 24, tzinfo=UTC)),
+    (period(realized="30", worst="-60"), None, "CAP_DAY", datetime(2026, 12, 24, tzinfo=UTC)),
+    (None, period(percent=10, realized="5", worst="-100", days=7), "CAP_WEEK",
+     datetime(2026, 12, 28, tzinfo=UTC))])
+def test_a_limit_reached_blocks_every_check_until_the_period_ends(day, week, code, until):
+    """DEC-61: kể cả khi sau đó đã gỡ lại."""
+    c = with_book(account(day=day, week=week))
+    assert c.verdict is Verdict.BLOCKED and c.order is None and c.room == 0
+    (f,) = c.blocked
+    assert (f.code, f.left, f.until) == (code, 0, until)
+
+
+def test_a_limit_reached_blocks_even_without_a_profile():
+    c = check(idea(**BLANK), facts(profile=None, book=account(day=period(realized="-60"))),
+              now=NOW)
+    assert codes(c.blocked) == ["CAP_DAY"] and codes(c.unchecked) == ["NO_PROFILE"]
+    assert (c.capital, c.room, c.order) == (None, None, None)
+    free = check(idea(**BLANK), facts(profile=None, book=account()), now=NOW)
+    assert not free.blocked and codes(free.unchecked) == ["NO_PROFILE"] and free.order is None
+
+
+def test_room_too_small_for_the_smallest_order_is_a_block():  # DEC-63
+    c = with_book(account(day=period(realized="-49.9")))
+    assert codes(c.blocked) == ["CAP_DAY"] and c.blocked[0].left == D("0.1")
+    assert c.blocked[0].need > c.blocked[0].left
+
+
+@pytest.mark.parametrize("over", [
+    {"unexplained": D(-3)}, {"unexplained": D(3)}, {"unpriced": ("BNB",)},
+    {"unknown_kinds": ("X",)}])
+def test_an_incomplete_ledger_is_never_clear(over):
+    c = with_book(account(**over))
+    assert c.verdict is Verdict.INCOMPLETE and codes(c.unchecked) == ["LEDGER_INCOMPLETE"]
+
+
+def test_open_risk_that_cannot_be_counted_is_not_clear():
+    c = with_book(account(open_risk="3", open_risk_partial=True))
+    assert codes(c.unchecked) == ["NO_OPEN_RISK"] and c.room == 17
+    assert not with_book(account(open_risk_partial=True), open_risk="4").unchecked
+
+
+def test_empty_wallet_has_no_order():
+    c = with_book(account("0", period("0"), period("0", 10, days=7)))
+    assert c.order is None and c.verdict is not Verdict.CLEAR
+    assert with_book(account("-5", period("0"), period("0", 10, days=7))).order is None
+
