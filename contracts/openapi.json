@@ -1312,6 +1312,47 @@
         "title": "EntryBlockOut",
         "type": "object"
       },
+      "EntryRules": {
+        "additionalProperties": false,
+        "properties": {
+          "broken": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Broken",
+            "type": "array"
+          },
+          "settled": {
+            "title": "Settled",
+            "type": "boolean"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "unknown": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown",
+            "type": "array"
+          }
+        },
+        "required": [
+          "broken",
+          "unknown",
+          "settled"
+        ],
+        "title": "EntryRules",
+        "type": "object"
+      },
       "EventCount": {
         "properties": {
           "count": {
@@ -3828,6 +3869,300 @@
         "title": "RegimeView",
         "type": "object"
       },
+      "Review": {
+        "additionalProperties": false,
+        "properties": {
+          "assumed_slip": {
+            "title": "Assumed Slip",
+            "type": "string"
+          },
+          "booked": {
+            "title": "Booked",
+            "type": "string"
+          },
+          "broke": {
+            "minimum": 0.0,
+            "title": "Broke",
+            "type": "integer"
+          },
+          "closed": {
+            "minimum": 0.0,
+            "title": "Closed",
+            "type": "integer"
+          },
+          "days": {
+            "exclusiveMinimum": 0.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "enough": {
+            "title": "Enough",
+            "type": "boolean"
+          },
+          "env": {
+            "$ref": "#/components/schemas/BinanceEnv"
+          },
+          "fees": {
+            "title": "Fees",
+            "type": "string"
+          },
+          "funding": {
+            "title": "Funding",
+            "type": "string"
+          },
+          "judged": {
+            "minimum": 0.0,
+            "title": "Judged",
+            "type": "integer"
+          },
+          "losses": {
+            "minimum": 0.0,
+            "title": "Losses",
+            "type": "integer"
+          },
+          "missing": {
+            "minimum": 0.0,
+            "title": "Missing",
+            "type": "integer"
+          },
+          "more": {
+            "minimum": 0.0,
+            "title": "More",
+            "type": "integer"
+          },
+          "need": {
+            "minimum": 0.0,
+            "title": "Need",
+            "type": "integer"
+          },
+          "odd": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Odd",
+            "type": "array"
+          },
+          "partial": {
+            "minimum": 0.0,
+            "title": "Partial",
+            "type": "integer"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleCount"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "slips": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SlipStats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "trades": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewTrade"
+            },
+            "title": "Trades",
+            "type": "array"
+          },
+          "wins": {
+            "minimum": 0.0,
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "env",
+          "days",
+          "start",
+          "read_at",
+          "closed",
+          "wins",
+          "losses",
+          "result",
+          "fees",
+          "funding",
+          "enough",
+          "need",
+          "booked",
+          "slips",
+          "assumed_slip",
+          "judged",
+          "broke",
+          "rules",
+          "trades",
+          "more",
+          "partial",
+          "missing",
+          "odd"
+        ],
+        "title": "Review",
+        "type": "object"
+      },
+      "ReviewTrade": {
+        "additionalProperties": false,
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry"
+          },
+          "exit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit"
+          },
+          "fees": {
+            "title": "Fees",
+            "type": "string"
+          },
+          "funding": {
+            "title": "Funding",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "qty": {
+            "title": "Qty",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryRules"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side"
+          },
+          "stops": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StopSlip"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "unpriced": {
+            "title": "Unpriced",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "symbol",
+          "side",
+          "opened_at",
+          "closed_at",
+          "qty",
+          "entry",
+          "exit",
+          "result",
+          "fees",
+          "funding",
+          "unpriced"
+        ],
+        "title": "ReviewTrade",
+        "type": "object"
+      },
+      "ReviewView": {
+        "additionalProperties": false,
+        "properties": {
+          "env": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BinanceEnv"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ReviewView",
+        "type": "object"
+      },
       "RiskBudget": {
         "additionalProperties": false,
         "properties": {
@@ -4109,6 +4444,31 @@
           "examples"
         ],
         "title": "RiskView",
+        "type": "object"
+      },
+      "RuleCount": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "trades": {
+            "minimum": 0.0,
+            "title": "Trades",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "trades",
+          "result"
+        ],
+        "title": "RuleCount",
         "type": "object"
       },
       "RulesOut": {
@@ -4491,6 +4851,37 @@
         "title": "SizedOrder",
         "type": "object"
       },
+      "SlipStats": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "string"
+          },
+          "over": {
+            "minimum": 0.0,
+            "title": "Over",
+            "type": "integer"
+          },
+          "worst": {
+            "title": "Worst",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "mean",
+          "worst",
+          "over"
+        ],
+        "title": "SlipStats",
+        "type": "object"
+      },
       "SourceStatus": {
         "description": "Trạng thái một nguồn dữ liệu tại thời điểm đánh giá.",
         "enum": [
@@ -4687,6 +5078,31 @@
           "telegram"
         ],
         "title": "Status",
+        "type": "object"
+      },
+      "StopSlip": {
+        "additionalProperties": false,
+        "description": "Một SL đã chạm: giá đặt và giá khớp thật.",
+        "properties": {
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "slip": {
+            "title": "Slip",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trigger",
+          "price",
+          "slip"
+        ],
+        "title": "StopSlip",
         "type": "object"
       },
       "StrategyPair": {
@@ -6108,6 +6524,49 @@
           }
         },
         "summary": "Ledger",
+        "tags": [
+          "account"
+        ]
+      }
+    },
+    "/api/account/review": {
+      "get": {
+        "operationId": "review_api_account_review_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review",
         "tags": [
           "account"
         ]

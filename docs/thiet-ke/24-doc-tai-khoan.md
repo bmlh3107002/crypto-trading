@@ -28,6 +28,7 @@ Thẻ luôn ghi **Tài khoản thật** hoặc **Testnet, tiền thử**. Nhãn 
 | `/fapi/v1/openAlgoOrders` | SL, TP, trailing | 1 mỗi cặp |
 | `/fapi/v1/openOrders` | Lệnh chờ thường | 1 mỗi cặp |
 | `/fapi/v1/income` | Lịch sử lãi lỗ, phí, funding, nạp rút ([26](26-so-lai-lo.md)) | 30, thường 5 phút một lần |
+| `/fapi/v1/userTrades`, `/fapi/v1/allAlgoOrders` | Từng lần khớp, SL đã chạm ([27](27-nhin-lai.md)) | 5 mỗi lần, chỉ khi có lần khớp mới |
 
 Đọc mỗi **10 giây**. Nhiều cặp thì tự giãn ra để không quá 330 lượt mỗi phút (giới hạn của sàn là 2.400, dùng chung với phần lấy giá); quá 30 cặp thì báo không đọc kịp. Dùng chung bộ chống gọi quá nhiều của cùng địa chỉ: 429 thì cùng lùi, 418 thì cùng dừng và HALT.
 

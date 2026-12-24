@@ -16,6 +16,7 @@ from datetime import datetime, time, timedelta
 
 from crypto_trading.common.enums import TradingMode
 from crypto_trading.notify import texts
+from crypto_trading.notify.my_day import MyDay
 from crypto_trading.notify.notice import REPEAT, VN, Notice, notice_id
 from crypto_trading.notify.orders import ORDER, enabled
 from crypto_trading.ops.backup_status import BackupInfo
@@ -33,6 +34,8 @@ log = logging.getLogger("crypto_trading.alerts")
 
 SUMMARY, REMIND = "SUMMARY", "REMIND"
 AT, LATE = time(7, 0), timedelta(hours=3)
+#: 07:00 cũng là lúc ngày của sổ lãi lỗ vừa hết: chờ đọc xong ngày đó, nhưng không quá chừng này.
+WAIT = timedelta(minutes=10)
 DAY, AHEAD = timedelta(hours=24), timedelta(hours=48)
 BEFORE = TOGETHER = timedelta(minutes=30)
 #: Ngày đổi giờ mùa đông ở New York dài 25 giờ.
@@ -57,6 +60,8 @@ class DailySources:
     key: KeyCheckMonitor | None = None
     #: Một dòng về các lệnh người dùng đang giữ; ``None`` = không giữ lệnh nào.
     holding: Callable[[], str | None] | None = None
+    #: Lệnh người dùng tự đánh (MAN-06); ``None`` = chưa cài khóa xem tài khoản.
+    mine: MyDay | None = None
 
 
 def episodes(rows: Sequence[LogRow], group: Callable[[LogRow], str | None], now: datetime, *,
@@ -166,13 +171,17 @@ class Daily:
         nid = notice_id(SUMMARY, "", day.isoformat())
         if not start <= now < start + LATE or not self._once.new([nid]):
             return []
+        mine = self._src.mine
+        if mine is not None and now < start + WAIT and not mine.ready(now):
+            return []
         lines: list[str] = []
         for name, part in (
                 ("🤖 Bot", self._safety), ("🔔 Cảnh báo", lambda t: self._alerts(t, open_)),
                 ("📈 Dữ liệu giá", self._data), ("🧠 Phân tích", self._jobs),
                 ("💾 Sao lưu", self._backup),
                 ("💽 Ổ đĩa", self._disk), ("🔑 Khóa Binance", self._key),
-                ("📅 Tin Mỹ", self._calendar)):
+                ("📅 Tin Mỹ", self._calendar),
+                *((("💰 Lệnh của bạn", mine.lines),) if mine is not None else ())):
             try:
                 lines += part(now)
             except Exception as e:  # noqa: BLE001 — tin này là dấu hiệu bot còn sống
@@ -188,7 +197,7 @@ class Daily:
         last = self._src.facts.safety_after(mark - 1)[-1:] if mark else []
         return [texts.safety_now(last[0] if last else None, now),
                 f"💼 Chế độ: {texts.MODE[self._src.mode().value]}. Bot chưa có phần đặt lệnh nên "
-                "không có lệnh nào.",
+                "không tự vào lệnh nào.",
                 f"🎯 Chiến lược đã đạt bài kiểm: {', '.join(sorted(enabled())) or 'chưa có'}."]
 
     def _alerts(self, now: datetime, open_: Mapping[str, Notice]) -> list[str]:

@@ -186,7 +186,7 @@ Chưa có hồ sơ rủi ro thì các dòng khối lượng, đòn bẩy, thanh 
 📋 TÓM TẮT 24 GIỜ
 
 🤖 Bot: đang tạm dừng, chưa mở lần nào.
-💼 Chế độ: giả lập. Bot chưa có phần đặt lệnh nên không có lệnh nào.
+💼 Chế độ: giả lập. Bot chưa có phần đặt lệnh nên không tự vào lệnh nào.
 🎯 Chiến lược đã đạt bài kiểm: chưa có.
 🔔 Cảnh báo: 3 tin, không có tin nặng.
 ❗ Chưa hết: Ổ ĐĨA GẦN ĐẦY, báo lúc 22:14 22/12.
@@ -205,6 +205,7 @@ Chưa có hồ sơ rủi ro thì các dòng khối lượng, đòn bẩy, thanh 
 - Một nguồn hỏng thì dòng đó ghi "không đọc được", tin vẫn đi: đây là dấu hiệu duy nhất cho biết bot còn sống (DEC-50).
 - "Đứt N lần" đếm **số lần**, không cộng số phút: máy ngủ giữa chừng thì không biết đứt bao lâu. Hai cặp cùng đứt là một lần; lúc bot đang nạp giá sau khi khởi động (3 phút đầu) thì không tính. Thử trên nhật ký thật 21 giờ: 255 dòng còn 12 lần.
 - Câu "chưa có phần đặt lệnh" phải sửa khi GĐ8–GĐ9 có lệnh.
+- Đã cài phần xem tài khoản thì cuối tin có thêm phần **💰 Lệnh bạn tự đánh** (MAN-06, thiết kế [27](27-nhin-lai.md)). Tin chờ tối đa 10 phút cho lịch sử ngày vừa hết đọc xong.
 
 ```
 📅 SẮP CÓ TIN KINH TẾ MỸ

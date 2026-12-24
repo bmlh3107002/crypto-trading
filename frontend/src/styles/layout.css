@@ -68,18 +68,6 @@
   background: var(--gold-bg);
   font-weight: 600;
 }
-.nav__item[aria-disabled="true"] {
-  color: var(--text-disabled);
-  cursor: not-allowed;
-}
-.nav__soon {
-  margin-left: auto;
-  font-size: 10px;
-  color: var(--text-disabled);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 0 5px;
-}
 .sidebar__footer {
   margin-top: auto;
   padding: 12px 10px 0;

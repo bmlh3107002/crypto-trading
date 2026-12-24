@@ -28,7 +28,12 @@ from crypto_trading.contracts.account import (
 from crypto_trading.contracts.account_ledger import LossBook, LossPeriod
 from crypto_trading.notify import texts
 from crypto_trading.notify.incident import FINE, UNKNOWN, WHOLE, Rule, Seen
-from crypto_trading.risk.open_risk import open_risk, position_loss
+from crypto_trading.risk.open_risk import (
+    liquidation_too_close,
+    open_risk,
+    position_loss,
+    stop_and_liquidation,
+)
 from crypto_trading.risk.policy import (
     COSTS,
     DAILY_LOSS_PERCENT,
@@ -308,12 +313,11 @@ class Held:
 
     def _close(self, p: AccountPosition) -> Seen:
         """Giá thanh lý phải xa hơn SL ít nhất ``LIQUIDATION_BUFFER`` lần, đo từ giá vào."""
-        sign = p.side.sign
-        far = [sign * (p.entry - e.trigger) for e in p.exits if e.counted]
-        if p.liquidation is None or not far:
+        sign, far = p.side.sign, stop_and_liquidation(p)
+        if far is None:
             return UNKNOWN  # thiếu SL đã có tin riêng
-        stop, liquidation = max(far), sign * (p.entry - p.liquidation)
-        if stop <= 0 or liquidation <= 0 or liquidation >= LIQUIDATION_BUFFER * stop:
+        stop, liquidation = far
+        if not liquidation_too_close(stop, liquidation):
             return Seen(False, about=label(p))
         return Seen(True, (
             f"Giá vào {texts.price(p.entry)}, SL {texts.price(p.entry - sign * stop)}, giá thanh "

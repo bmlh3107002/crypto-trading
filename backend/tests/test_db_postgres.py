@@ -13,6 +13,7 @@ from sqlalchemy import create_engine, insert, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.pool import NullPool
 
+from crypto_trading.account.parse import Fill, StopHit
 from crypto_trading.account.parse import income as parse_income
 from crypto_trading.common.enums import BinanceEnv, Metric, OfficialSource, Side
 from crypto_trading.contracts.risk_profile import RiskSettings
@@ -22,6 +23,7 @@ from crypto_trading.orchestrator.events import Event, EventType
 from crypto_trading.orchestrator.jobs import JobRow, JobState
 from crypto_trading.storage import notices as notices_store
 from crypto_trading.storage.account_income import IncomeStore
+from crypto_trading.storage.account_trades import Entry, TradeStore
 from crypto_trading.storage.block_log import BlockLogStore, LogRow
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.job_log import JobLogStore
@@ -79,6 +81,11 @@ def seed(repo: SqlRepository) -> None:
             outcome="REFUSED", at=T0, body={}))
     from tests.account_exchange import income
     IncomeStore(repo).add(BinanceEnv.TESTNET, "a", [parse_income(income("1", "COMMISSION", T0))])
+    one = Decimal(1)
+    TradeStore(repo).add(BinanceEnv.TESTNET, "a",
+                         [Fill("BTCUSDT", 1, 1, True, "BOTH", one, one, one, T0)],
+                         [StopHit("BTCUSDT", 1, 1, one, T0)])
+    TradeStore(repo).add_entry(BinanceEnv.TESTNET, "a", Entry("BTCUSDT", Side.LONG, T0, {}))
     n = Notice("n", "X", T0, "x")
     NoticeStore(repo).add([n])
     NoticeStore(repo).write([notices_store.LogRow(n.notice_id, 1, notices_store.SENDING, T0)])
@@ -112,7 +119,8 @@ def test_append_only_enforced_by_db(pg_repo, table, stmt):
             column = {"candles": "close", "candle_quarantine": "reason",
                       "spread_minutes": "samples", "symbol_rules": "env",
                       "market_metrics": "value", "calendar_events": "event",
-                      "official_news": "title", "event_log": "version"}.get(table, "at")
+                      "official_news": "title", "event_log": "version",
+                      "account_entries": "seen_at"}.get(table, "at")
             conn.execute(text(stmt.format(t=table, c=column)))
     with pg_repo.engine.connect() as conn:
         assert conn.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 1

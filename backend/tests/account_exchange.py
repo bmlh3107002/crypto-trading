@@ -106,6 +106,9 @@ class Exchange:
         self.funding_due: datetime | int = T0 + timedelta(hours=8)
         self.incomes: list[dict[str, Any]] = []
         self.prices: dict[str, str] = {}  # giá đánh dấu theo cặp; không có thì 1.540
+        self.trades: list[dict[str, Any]] = []
+        self.last_id = 573000000
+        self.old_algos: list[dict[str, Any]] = []
         self.answers: dict[str, Any] = {}
         self.calls: list[str] = []
         self.guards: list[RateGuard] = []
@@ -122,6 +125,13 @@ class Exchange:
             if a is not None:
                 return a
         symbol = req.url.params.get("symbol")
+        span = int(req.url.params.get("endTime", 0)) - int(req.url.params.get("startTime", 0))
+        if path in ("/fapi/v1/userTrades", "/fapi/v1/allAlgoOrders") and span > 7 * 24 * 3600_000:
+            return httpx.Response(400, json={"code": -4165, "msg": "Invalid time interval."})
+
+        def between(rows: list[dict[str, Any]], at: str) -> list[dict[str, Any]]:
+            return [r for r in rows if r["symbol"] == symbol
+                    and int(req.url.params["startTime"]) <= r[at] <= int(req.url.params["endTime"])]
         used = self.used_margin or ("31.14" if self.risks else "0.00000000")
         body = {
             "/fapi/v1/time": lambda: {"serverTime": int(self.now.timestamp() * 1000)},
@@ -148,6 +158,14 @@ class Exchange:
                 r for r in sorted(self.incomes, key=lambda r: r["time"])
                 if int(req.url.params["startTime"]) <= r["time"] <= int(req.url.params["endTime"])
             ][:int(req.url.params["limit"])],
+            # Gọi thật 2026-12-24: lần khớp cũ → mới; SL, TP theo lần đổi cuối, mới → cũ.
+            "/fapi/v1/userTrades": lambda: sorted(
+                between(self.trades, "time"), key=lambda r: (r["time"], r["id"])
+            )[:int(req.url.params["limit"])],
+            "/fapi/v1/allAlgoOrders": lambda: sorted(
+                between(self.old_algos, "updateTime"),
+                key=lambda r: (-r["updateTime"], -r["algoId"])
+            )[:int(req.url.params["limit"])],
             "/fapi/v1/openOrders": lambda: [o for o in self.orders if o["symbol"] == symbol],
         }[path]()
         return httpx.Response(200, json=body)
@@ -166,13 +184,67 @@ class Exchange:
                 self.assets.append(found)
             found["walletBalance"] = str(Decimal(found["walletBalance"]) + Decimal(amount))
 
+    def deal(self, amt: str, price: str, symbol: str = "ETHUSDT", *, side: str = "BOTH",
+             fee: str = "0.0005", fee_asset: str = "USDT", order_id: int | None = None,
+             row: bool = True, **over: Any) -> int:
+        """Một lần khớp như sàn thật: đổi vị thế, tính lãi lỗ theo giá vào trung bình, trừ phí, ghi
+        các dòng lịch sử. ``amt`` > 0 là mua. Trả mã lần khớp."""
+        q, p = Decimal(amt), Decimal(price)
+        old = next((r for r in self.risks if (r["symbol"], r["positionSide"]) == (symbol, side)),
+                   None)
+        have = Decimal(old["positionAmt"]) if old else Decimal(0)
+        mean = Decimal(old["entryPrice"]) if old else Decimal(0)
+        out = min(abs(q), abs(have)) if have * q < 0 else Decimal(0)
+        pnl = ((p - mean) * out * (1 if have > 0 else -1)).quantize(Decimal("0.00000001"))
+        left = have + q
+        if have * q >= 0:
+            mean = (mean * abs(have) + p * abs(q)) / abs(left)
+        elif abs(q) > abs(have):
+            mean = p
+        if old:
+            self.risks.remove(old)
+        if left:
+            self.risks.append(risk(symbol, str(left), side, entryPrice=f"{mean:.11f}",
+                                   notional=str(left * p), markPrice=str(p),
+                                   liquidationPrice=str(p * (2 if left < 0 else 1) / 2),
+                                   isolatedMargin="27.71"))
+        self.last_id += 1
+        n = self.last_id
+        paid = (abs(q) * p * Decimal(fee)).quantize(Decimal("0.00000001"))
+        self.trades.append({
+            "symbol": symbol, "id": n, "orderId": order_id or 28000000000 + n, "pair": symbol,
+            "side": "BUY" if q > 0 else "SELL", "price": price, "qty": str(abs(q)),
+            "realizedPnl": f"{pnl:f}" if pnl else "0", "quoteQty": str(abs(q) * p),
+            "commission": f"{paid:f}", "commissionAsset": fee_asset,
+            "time": int(self.now.timestamp() * 1000), "buyer": q > 0, "maker": False,
+            "positionSide": side, "baseQty": "0", "marginAsset": "USDT"} | over)
+        if paid:
+            self.pay(f"{-paid:f}", "COMMISSION", asset=fee_asset, symbol=symbol, tradeId=str(n),
+                     row=row)
+        if pnl:
+            self.pay(f"{pnl:f}", symbol=symbol, tradeId=str(n), row=row)
+        return n
+
+    def stop_hit(self, trigger: str, amt: str, price: str, symbol: str = "ETHUSDT",
+                 **over: Any) -> int:
+        """SL chạm và khớp ngay ở ``price``."""
+        n = len(self.old_algos)
+        self.deal(amt, price, symbol, order_id=29000000000 + n)
+        ms = int(self.now.timestamp() * 1000)
+        self.old_algos.append(algo(
+            "STOP_MARKET", trigger, symbol, "BUY" if Decimal(amt) > 0 else "SELL",
+            algoId=1000000341000000 + n, algoStatus="FINISHED", actualOrderId=str(29000000000 + n),
+            actualPrice=price, createTime=ms - 60000, triggerTime=ms, updateTime=ms + 14) | over)
+        return n
+
     def clock(self) -> datetime:
         return self.now
 
     def later(self, seconds: float) -> None:
         self.now += timedelta(seconds=seconds)
 
-    def feed(self, env: BinanceEnv = BinanceEnv.TESTNET, store: Any = None) -> AccountFeed:
+    def feed(self, env: BinanceEnv = BinanceEnv.TESTNET, store: Any = None,
+             trades: Any = None) -> AccountFeed:
         sc = ServerClock(self.clock)
 
         def client(url: str) -> BinanceReadClient:
@@ -182,4 +254,4 @@ class Exchange:
 
         sapi = client("https://api.binance.com") if env is BinanceEnv.MAINNET else None
         return AccountFeed(env, KEYS, client("https://fapi.binance.com"), sapi, clock=self.clock,
-                           pause=self.later, store=store)
+                           pause=self.later, store=store, trades=trades)

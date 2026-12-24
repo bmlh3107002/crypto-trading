@@ -10,10 +10,10 @@ const PAGES = [
   { key: "overview", icon: LayoutDashboard },
   { key: "market", icon: CandlestickChart },
   { key: "orders", icon: ListOrdered },
+  { key: "journal", icon: BookOpenText },
   { key: "risk", icon: ShieldAlert },
   { key: "orchestrator", icon: Workflow },
 ] as const;
-const SOON = [{ key: "journal", icon: BookOpenText }] as const;
 
 export const connectionTone: Record<ConnectionState, string> = {
   connecting: "neutral",
@@ -69,14 +69,6 @@ export function Sidebar({
               <Icon size={17} aria-hidden="true" />
               {t(`nav.${key}`)}
             </a>
-          ))}
-          <div className="nav__section">{t("nav.sectionSoon")}</div>
-          {SOON.map(({ key, icon: Icon }) => (
-            <span key={key} className="nav__item" aria-disabled="true" title={t("nav.soonHint")}>
-              <Icon size={17} aria-hidden="true" />
-              {t(`nav.${key}`)}
-              <span className="nav__soon">{t("nav.soon")}</span>
-            </span>
           ))}
         </nav>
         <div className="sidebar__footer">

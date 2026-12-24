@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review */
+        get: operations["review_api_account_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analysis/events": {
         parameters: {
             query?: never;
@@ -961,6 +978,17 @@ export interface components {
             /** Until */
             until: string | null;
         };
+        /** EntryRules */
+        EntryRules: {
+            /** Broken */
+            broken: string[];
+            /** Settled */
+            settled: boolean;
+            /** Share */
+            share?: string | null;
+            /** Unknown */
+            unknown: string[];
+        };
         /** EventCount */
         EventCount: {
             /** Count */
@@ -1864,6 +1892,95 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** Review */
+        Review: {
+            /** Assumed Slip */
+            assumed_slip: string;
+            /** Booked */
+            booked: string;
+            /** Broke */
+            broke: number;
+            /** Closed */
+            closed: number;
+            /** Days */
+            days: number;
+            /** Enough */
+            enough: boolean;
+            env: components["schemas"]["BinanceEnv"];
+            /** Fees */
+            fees: string;
+            /** Funding */
+            funding: string;
+            /** Judged */
+            judged: number;
+            /** Losses */
+            losses: number;
+            /** Missing */
+            missing: number;
+            /** More */
+            more: number;
+            /** Need */
+            need: number;
+            /** Odd */
+            odd: string[];
+            /** Partial */
+            partial: number;
+            /** Read At */
+            read_at: string | null;
+            /** Result */
+            result: string;
+            /** Rules */
+            rules: components["schemas"]["RuleCount"][];
+            slips: components["schemas"]["SlipStats"] | null;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Trades */
+            trades: components["schemas"]["ReviewTrade"][];
+            /** Wins */
+            wins: number;
+        };
+        /** ReviewTrade */
+        ReviewTrade: {
+            /** Closed At */
+            closed_at: string | null;
+            /** Entry */
+            entry: string | null;
+            /** Exit */
+            exit: string | null;
+            /** Fees */
+            fees: string;
+            /** Funding */
+            funding: string;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Qty */
+            qty: string;
+            /** Result */
+            result: string;
+            rules?: components["schemas"]["EntryRules"] | null;
+            side: components["schemas"]["Side"];
+            /**
+             * Stops
+             * @default []
+             */
+            stops: components["schemas"]["StopSlip"][];
+            /** Symbol */
+            symbol: string;
+            /** Unpriced */
+            unpriced: boolean;
+        };
+        /** ReviewView */
+        ReviewView: {
+            env?: components["schemas"]["BinanceEnv"] | null;
+            review?: components["schemas"]["Review"] | null;
+            status: components["schemas"]["AccountStatus"];
+        };
         /** RiskBudget */
         RiskBudget: {
             /** Allowed */
@@ -1983,6 +2100,15 @@ export interface components {
             profile: components["schemas"]["RiskProfile"] | null;
             /** Trades */
             trades: components["schemas"]["LedgerTrade"][];
+        };
+        /** RuleCount */
+        RuleCount: {
+            /** Code */
+            code: string;
+            /** Result */
+            result: string;
+            /** Trades */
+            trades: number;
         };
         /**
          * RulesOut
@@ -2113,6 +2239,17 @@ export interface components {
             /** Symbol */
             symbol: string;
         };
+        /** SlipStats */
+        SlipStats: {
+            /** Count */
+            count: number;
+            /** Mean */
+            mean: string;
+            /** Over */
+            over: number;
+            /** Worst */
+            worst: string;
+        };
         /**
          * SourceStatus
          * @description Trạng thái một nguồn dữ liệu tại thời điểm đánh giá.
@@ -2172,6 +2309,18 @@ export interface components {
             official_sources: components["schemas"]["OfficialSourceView"][];
             safety: components["schemas"]["SafetyState"];
             telegram: components["schemas"]["TelegramView"];
+        };
+        /**
+         * StopSlip
+         * @description Một SL đã chạm: giá đặt và giá khớp thật.
+         */
+        StopSlip: {
+            /** Price */
+            price: string;
+            /** Slip */
+            slip: string;
+            /** Trigger */
+            trigger: string;
         };
         /** StrategyPair */
         StrategyPair: {
@@ -2661,6 +2810,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LedgerView"];
+                };
+            };
+        };
+    };
+    review_api_account_review_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

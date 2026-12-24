@@ -52,6 +52,9 @@ SeqId = BigInteger().with_variant(Integer(), "sqlite")
 #: Bảng chỉ-thêm: migration gắn trigger chặn UPDATE/DELETE/TRUNCATE cho đúng các bảng này.
 APPEND_ONLY_TABLES: tuple[str, ...] = (
     "account_income",
+    "account_fills",
+    "account_stops",
+    "account_entries",
     "safety_transitions",
     "mode_changes",
     "audit_log",
@@ -470,6 +473,56 @@ account_income = Table(
                      name="uq_account_income_row"),
 )
 Index("ix_account_income_at", account_income.c.env, account_income.c.account, account_income.c.at)
+
+# --- Nhìn lại lệnh tự đánh (MAN-06) ---------------------------------------------------------------
+# ``account_fills``: từng lần khớp. ``account_stops``: SL đã chạm, để đo trượt giá.
+account_fills = Table(
+    "account_fills",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    Column("env", String(16), nullable=False),
+    Column("account", String(16), nullable=False),
+    Column("symbol", String(40), nullable=False),
+    Column("fill_id", BigInteger, nullable=False),
+    Column("order_id", BigInteger, nullable=False),
+    Column("buy", Boolean, nullable=False),
+    Column("position_side", String(8), nullable=False),
+    Column("price", Numeric(36, 18), nullable=False),
+    Column("qty", Numeric(36, 18), nullable=False),
+    Column("realized", Numeric(36, 18), nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    UniqueConstraint("env", "account", "symbol", "fill_id", name="uq_account_fills_row"),
+    CheckConstraint("price > 0 AND qty > 0", name="ck_account_fills_positive"),
+)
+
+account_stops = Table(
+    "account_stops",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    Column("env", String(16), nullable=False),
+    Column("account", String(16), nullable=False),
+    Column("symbol", String(40), nullable=False),
+    Column("algo_id", BigInteger, nullable=False),
+    Column("order_id", BigInteger, nullable=False),
+    Column("trigger", Numeric(36, 18), nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    UniqueConstraint("env", "account", "symbol", "algo_id", name="uq_account_stops_row"),
+)
+
+# Lúc bot thấy một lệnh mới mở thì có vướng luật nào không. Ghi lúc đó, không dựng lại về sau: SL đã
+# hủy thì sàn chỉ giữ 3 ngày, còn lịch tin và mức lỗ thì đổi theo thời gian.
+account_entries = Table(
+    "account_entries",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    Column("env", String(16), nullable=False),
+    Column("account", String(16), nullable=False),
+    Column("symbol", String(40), nullable=False),
+    Column("side", String(8), nullable=False),
+    Column("seen_at", DateTime(timezone=True), nullable=False),
+    Column("detail", JsonType, nullable=False),
+    UniqueConstraint("env", "account", "symbol", "side", "seen_at", name="uq_account_entries_row"),
+)
 
 # --- Tin gửi Telegram (NTF-01) -------------------------------------------------------------------
 # ``notices``: một dòng = một sự việc, ``notice_id`` tất định nên không có hai tin cho một sự việc.

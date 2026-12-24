@@ -1,7 +1,7 @@
 """Luồng nền đọc tài khoản (MAN-03). Quy tắc hiện số: ``docs/thiet-ke/24-doc-tai-khoan.md``.
 
-Chỉ ghi DB lịch sử số dư (MAN-05), không đụng Safety (trừ 418: guard chung của host HALT như mọi nơi
-khác). Log chỉ có mã lỗi, không có số dư hay vị thế.
+Chỉ ghi DB lịch sử số dư (MAN-05) và từng lần khớp (MAN-06), không đụng Safety (trừ 418: guard chung
+của host HALT như mọi nơi khác). Log chỉ có mã lỗi, không có số dư hay vị thế.
 """
 
 from __future__ import annotations
@@ -20,7 +20,8 @@ from binance_gateway.errors import (
     RateLimitedError,
 )
 
-from crypto_trading.account.income import IncomeFeed, TooManyRows
+from crypto_trading.account.fills import FillFeed, FillState
+from crypto_trading.account.income import IncomeFeed, TooManyRows, account_id
 from crypto_trading.account.ledger import Facts
 from crypto_trading.account.parse import Funding, funding
 from crypto_trading.account.reader import (
@@ -42,6 +43,7 @@ from crypto_trading.security.api_key_check import (
     evaluate_view_key,
 )
 from crypto_trading.storage.account_income import IncomeStore
+from crypto_trading.storage.account_trades import TradeStore
 
 log = logging.getLogger("crypto_trading.account")
 
@@ -131,7 +133,7 @@ class AccountFeed:
     def __init__(self, env: BinanceEnv, credentials: BinanceCredentials, fapi: BinanceReadClient,
                  sapi: BinanceReadClient | None, *, clock: Clock = utcnow,
                  pause: Callable[[float], object] | None = None,
-                 store: IncomeStore | None = None) -> None:
+                 store: IncomeStore | None = None, trades: TradeStore | None = None) -> None:
         """``sapi``: để kiểm quyền khóa; bắt buộc với MAINNET, Testnet không có."""
         if env is BinanceEnv.MAINNET and sapi is None:
             raise ValueError("MAINNET phải kiểm quyền khóa")
@@ -150,6 +152,11 @@ class AccountFeed:
         self._key_next: datetime | None = None
         self._failures = 0
         self._income = IncomeFeed(fapi, credentials, env, clock=clock, store=store)
+        self._fills = FillFeed(fapi, credentials, env, trades, clock=clock) \
+            if store is not None and trades is not None else None
+        #: Gọi sau mỗi lần đọc trọn, trong luồng này (``EntryWatch.look``).
+        self.on_read: Callable[[AccountSnapshot], None] | None = None
+        self._on_read_error: str | None = None
         self._funding: dict[str, tuple[Funding | None, datetime]] = {}
         self._funding_next: dict[str, datetime] = {}
 
@@ -194,6 +201,20 @@ class AccountFeed:
         facts, error = self._income.facts()
         return facts, classify(error) if error is not None else None
 
+    @property
+    def account(self) -> str:
+        """Dấu của khóa, để tra lịch sử trong DB."""
+        return account_id(self._keys)
+
+    @property
+    def saved_at(self) -> datetime | None:
+        """Mọi dòng lãi lỗ tới lúc này đã nằm trong DB."""
+        return self._income.saved_at
+
+    @property
+    def fills(self) -> FillState | None:
+        return self._fills.state if self._fills is not None else None
+
     # --- chạy --------------------------------------------------------------------------------
 
     def run_once(self) -> float:
@@ -213,7 +234,21 @@ class AccountFeed:
             log.info("đọc lại được tài khoản")
         self._read_funding({p.symbol for p in snap.positions})
         cost = weight(len({p.symbol for p in snap.positions})) + self._income.update(snap)
+        if self._fills is not None:
+            cost += self._fills.update(snap, self.saved_at)
+        self._tell(snap)
         return max(EVERY, cost * 60 / WEIGHT_PER_MINUTE)
+
+    def _tell(self, snap: AccountSnapshot) -> None:
+        if self.on_read is None:
+            return
+        try:
+            self.on_read(snap)
+            self._on_read_error = None
+        except Exception as e:  # noqa: BLE001
+            if self._on_read_error != (name := type(e).__name__):
+                log.warning("chưa xét được luật lúc vào lệnh", extra={"error_type": name})
+            self._on_read_error = name
 
     def _read_funding(self, held: set[str]) -> None:
         """Hỏng thì chỉ mất phần funding, không làm hỏng lần đọc tài khoản."""

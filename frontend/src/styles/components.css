@@ -986,6 +986,78 @@
   display: block;
 }
 
+/* Nhật ký lệnh (MAN-06): mỗi lệnh một hàng, điện thoại thì các số xuống dòng. */
+.trade-list,
+.trade-row__rules,
+.rule-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.trade-row {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.trade-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.trade-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.trade-row__pnl {
+  margin-left: auto;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.trade-row small {
+  font-size: 11px;
+  font-weight: 500;
+}
+.trade-row__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 8px 0 0;
+}
+.trade-row__facts dt {
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+.trade-row__facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.trade-row__note {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+}
+.trade-row__rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.rule-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(110px, auto);
+  gap: 4px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.rule-list li:first-child {
+  border-top: 0;
+}
+.rule-list strong {
+  text-align: right;
+}
+
 /* Mỗi vị thế một ô, có thước giá (MAN-03). */
 .position-grid {
   display: grid;

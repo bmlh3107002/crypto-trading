@@ -155,7 +155,7 @@ Mỗi bước theo đúng quy trình: code → test cả trường hợp xấu �
 - **Kiểm:** chương trình riêng tính lại từ dữ liệu gốc; tổng của bot khớp với lịch sử giao dịch bạn tải từ Binance, không lệch.
 - **Xấu:** nạp, rút, chuyển ví (không phải lãi lỗ); phí trả bằng BNB; bot tắt nhiều ngày; trùng dòng, thiếu dòng; lệnh đóng sát 7 giờ sáng; hơn 1.000 dòng một lần đọc; lỗ vượt mức vì trượt giá.
 
-### Bước 5. Nhìn lại
+### Bước 5. Nhìn lại (code xong 2026-12-24, chưa cài lên Windows)
 
 - **Làm:** thêm lệnh của bạn vào tin 07:00; trang thống kê: số lệnh, lãi lỗ, phí, trượt giá thật so với mức giả định 0,10 %, lệnh nào vướng luật lúc vào.
 - **Kiểm:** khớp sổ bước 4; ít lệnh thì ghi "chưa đủ để kết luận", không có tỉ lệ thắng dự báo.

@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal as D
 from types import SimpleNamespace
 
 import pytest
 from sqlalchemy.exc import OperationalError
 
+from crypto_trading.account.books import LedgerView
+from crypto_trading.account.feed import AccountStatus
+from crypto_trading.account.review import DayResult
 from crypto_trading.api.app import create_app
-from crypto_trading.common.enums import EconomicEvent, OfficialSource, TradingMode
+from crypto_trading.common.enums import BinanceEnv, EconomicEvent, OfficialSource, TradingMode
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
 from crypto_trading.ingestion.sources.base import CalendarEntry
 from crypto_trading.notify import texts
 from crypto_trading.notify.daily import Daily, DailySources, clusters, episodes
+from crypto_trading.notify.my_day import MyDay
 from crypto_trading.notify.notice import VN, Notice
 from crypto_trading.ops.backup_status import BackupInfo
 from crypto_trading.ops.disk import DiskUsage
@@ -52,7 +57,7 @@ class DRig(Rig):
 
     def __init__(self, start="06:50", day=23):
         self.calendar, self.log, self.job_rows, self.boom = [], [], [], set()
-        self.holding = None
+        self.holding = self.mine = None
         super().__init__(None)
         self.now = vn(start, day)
         self.backup = BackupInfo("OK", vn("03:10", day), "a.dump", 3, 24)
@@ -74,7 +79,7 @@ class DRig(Rig):
             SimpleNamespace(recent=lambda **k: self._get("jobs", self.job_rows)),
             lambda: self._get("mode", TradingMode.PAPER), lambda: self._get("backup", self.backup),
             lambda: self._get("disk", self.disks), self.key,
-            lambda: self._get("holding", self.holding)), "TESTNET")
+            lambda: self._get("holding", self.holding), self.mine), "TESTNET")
 
     def _read(self, *, as_of, start, end):
         return self._get("calendar", sorted((r for r in self.calendar if start <= r.event_at < end),
@@ -104,7 +109,7 @@ def test_summary_of_a_good_day(day):
     assert n.body == (
         "📋 TÓM TẮT 24 GIỜ\n\n"
         "🤖 Bot: đang tạm dừng, chưa mở lần nào.\n"
-        "💼 Chế độ: giả lập. Bot chưa có phần đặt lệnh nên không có lệnh nào.\n"
+        "💼 Chế độ: giả lập. Bot chưa có phần đặt lệnh nên không tự vào lệnh nào.\n"
         "🎯 Chiến lược đã đạt bài kiểm: chưa có.\n"
         "🔔 Cảnh báo: không có.\n"
         "📈 Dữ liệu giá: đang đủ, không đứt lần nào.\n"
@@ -405,3 +410,119 @@ def test_through_the_real_backend(db):  # noqa: F811
         assert want in text, (want, text)
     assert "không đọc được" not in text
     assert AlertFacts(db).blocks_since(now - 3 * H)[0].log_id == "b"
+
+
+# --- lệnh người dùng tự đánh (MAN-06, CL-C73) -----------------------------------------------------
+
+
+class FakeReviews:
+    def __init__(self):
+        self.ready_at, self.boom = vn("06:00"), False
+        self.day = DayResult(D("-5.2051"), D("-0.401"), D("0.05"), 3, True)
+        self.week = None
+
+    def ready(self, now):
+        if self.boom:
+            raise OperationalError("SELECT bí mật", {}, Exception())
+        return now >= self.ready_at
+
+    def before(self, now):
+        return self.day, self.week
+
+
+def mine(reviews, *, env=BinanceEnv.MAINNET, complete=True, book=True, holding=None):
+    left = SimpleNamespace(day=SimpleNamespace(left=D("31.639")),
+                           week=SimpleNamespace(left=D("80")), complete=complete)
+    view = SimpleNamespace(book=left) if book else LedgerView(status=AccountStatus.UNREADABLE)
+    return MyDay(reviews, lambda: view, lambda: holding, env)
+
+
+def use(day, m):
+    day.mine = m
+    day.boot()
+
+
+def told(day) -> str:
+    n = one([x for x in day.until("07:20") if x.kind == "SUMMARY"])
+    return n.body[n.body.index("💰"):].rpartition("\n\n")[0]
+
+
+def test_summary_tells_my_trades(day):
+    use(day, mine(FakeReviews(), holding="📌 Bạn đang giữ: BTC (mua)."))
+    assert told(day) == (
+        "💰 Lệnh bạn tự đánh, tài khoản thật:\n"
+        "• 24 giờ qua: đóng 3 lệnh, lỗ 5,21 USDT (đã tính phí 0,41 USDT, funding nhận 0,05 USDT)."
+        "\n• Còn được lỗ: hôm nay 31,63 USDT, tuần này 80 USDT.\n"
+        "📌 Bạn đang giữ: BTC (mua).")
+
+
+@pytest.mark.parametrize("result, said", [
+    (DayResult(D(0), D(0), D(0), 0, False), "không có lệnh nào."),
+    (DayResult(D("-0.4"), D("-0.4"), D(0), 0, True),
+     "chưa đóng lệnh nào, lỗ 0,4 USDT (đã tính phí 0,4 USDT)."),
+    (DayResult(D("7.999"), D(0), D("-0.001"), 1, True),
+     "đóng 1 lệnh, lãi 7,99 USDT (đã tính funding trả 0,01 USDT)."),
+    (DayResult(D(0), D(0), D(0), 2, True), "đóng 2 lệnh, chưa lãi, chưa lỗ."),
+    (DayResult(D(5), D(0), D(0), 1, True, True),
+     "đóng 1 lệnh, lãi 5 USDT. Còn thiếu khoản tính bằng đồng khác, chưa quy ra USDT được.")])
+def test_day_wording(day, result, said):
+    r = FakeReviews()
+    r.day = result
+    use(day, mine(r, env=BinanceEnv.TESTNET))
+    text = told(day)
+    assert "tài khoản thử:" in text and f"• 24 giờ qua: {said}\n" in text
+
+
+def test_monday_also_tells_last_week(day):
+    r = FakeReviews()
+    r.week = DayResult(D("-12"), D(0), D(0), 9, True)
+    use(day, mine(r))
+    assert "• Tuần vừa hết: đóng 9 lệnh, lỗ 12 USDT.\n" in told(day)
+
+
+def test_summary_waits_for_the_day_to_be_read(day):
+    r = FakeReviews()
+    r.ready_at = vn("07:03")
+    use(day, mine(r))
+    assert day.until("07:02") == []
+    assert "đóng 3 lệnh" in one(day.until("07:05")).body
+
+
+def test_summary_does_not_wait_forever(day):
+    r = FakeReviews()
+    r.ready_at = vn("23:00")
+    use(day, mine(r, book=False))
+    assert day.until("07:09") == []
+    n = one(day.until("07:12"))
+    assert "• Chưa đọc đủ lịch sử nên chưa tổng kết được 24 giờ qua." in n.body
+    assert "Còn được lỗ" not in n.body and "🤖 Bot" in n.body
+
+
+def test_broken_history_costs_only_its_own_line(day):
+    r = FakeReviews()
+    r.boom = True
+    use(day, mine(r))
+    n = one(day.until("07:02"))
+    assert n.body.count("💰") == 1 and "💰 Lệnh của bạn: không đọc được." in n.body
+    assert "🤖 Bot: đang" in n.body and "bí mật" not in n.body
+
+
+def test_incomplete_ledger_is_said(day):
+    use(day, mine(FakeReviews(), complete=False))
+    assert "tuần này 80 USDT. Số này có thể còn thiếu." in told(day)
+
+
+@pytest.mark.parametrize("at, told_", [
+    ("06:59:59", False), ("07:00:00", True), ("09:59:59", True), ("10:00:00", False)])
+def test_exact_hours_of_the_summary(day, at, told_):
+    *hm, sec = at.split(":")
+    now = vn(":".join(hm)) + timedelta(seconds=int(sec))
+    assert bool(day.w._daily.summary(now, {})) is told_
+
+
+@pytest.mark.parametrize("sec, waits", [(599, True), (600, False)])
+def test_exactly_how_long_it_waits(day, sec, waits):
+    r = FakeReviews()
+    r.ready_at = vn("23:00")
+    use(day, mine(r))
+    assert (day.w._daily.summary(vn("07:00") + timedelta(seconds=sec), {}) == []) is waits

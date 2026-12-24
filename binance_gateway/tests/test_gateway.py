@@ -524,7 +524,9 @@ def test_allowed_paths_are_exactly_read_only():
                                     # Funding dự kiến của một cặp, công khai (MAN-04).
                                     "/fapi/v1/premiumIndex",
                                     # Lịch sử số dư, chỉ GET (MAN-05).
-                                    "/fapi/v1/income"}
+                                    "/fapi/v1/income",
+                                    # Từng lần khớp, SL / TP đã xong, chỉ GET (MAN-06).
+                                    "/fapi/v1/userTrades", "/fapi/v1/allAlgoOrders"}
 
 
 # --- tài khoản (MAN-03) --------------------------------------------------------------------------
@@ -782,3 +784,42 @@ def test_income_address_is_not_logged(caplog):
         cl.income(K, S, start_ms=5, end_ms=9)
     said = [r.getMessage() for r in caplog.records if r.name == "binance_gateway"]
     assert said and not any("signature" in x or "startTime" in x or "K" * 64 in x for x in said)
+
+
+# --- lịch sử lệnh (MAN-06) -----------------------------------------------------------------------
+
+WEEK_MS = 7 * 24 * 3600 * 1000
+HISTORY = [("user_trades", "/fapi/v1/userTrades"), ("all_algo_orders", "/fapi/v1/allAlgoOrders")]
+
+
+@pytest.mark.parametrize("name, path", HISTORY)
+def test_order_history_is_a_signed_get_for_one_pair(name, path):
+    cl, _, seen = account_client([{"id": 1}])
+    assert getattr(cl, name)("BTCUSDT", K, S, start_ms=5, end_ms=5 + WEEK_MS) == [{"id": 1}]
+    (req,) = seen
+    q = req.url.params
+    assert (req.method, req.url.path) == ("GET", path) and READ_ONLY_PATHS[path] == 5
+    assert (q["symbol"], q["startTime"], q["endTime"], q["limit"]) == (
+        "BTCUSDT", "5", str(5 + WEEK_MS), "1000")
+    assert "signature" in q and "S" * 64 not in str(req.url)
+    assert getattr(cl, name)("BTCUSDT", K, S, start_ms=0, end_ms=0, limit=1) == [{"id": 1}]
+
+
+@pytest.mark.parametrize("name, _", HISTORY)
+@pytest.mark.parametrize("symbol, over", [
+    ("BTCUSDT", {"start_ms": -1}), ("BTCUSDT", {"start_ms": 10}), ("BTCUSDT", {"start_ms": True}),
+    ("BTCUSDT", {"end_ms": 9.0}), ("BTCUSDT", {"end_ms": 6 + WEEK_MS}), ("BTCUSDT", {"limit": 0}),
+    ("BTCUSDT", {"limit": 1001}), ("BTC&x=1", {}), ("", {}), (None, {})])
+def test_order_history_refuses_a_bad_question_before_calling(name, _, symbol, over):
+    cl, _, seen = account_client([])
+    with pytest.raises(ValueError):
+        getattr(cl, name)(symbol, K, S, **{"start_ms": 5, "end_ms": 9} | over)
+    assert not seen
+
+
+@pytest.mark.parametrize("name, _", HISTORY)
+@pytest.mark.parametrize("answer", [{}, "x", [{}] * 3])
+def test_order_history_refuses_a_strange_answer(name, _, answer):
+    cl, *_rest = account_client(answer)
+    with pytest.raises(GatewayError, match="BAD_ACCOUNT_DATA"):
+        getattr(cl, name)("BTCUSDT", K, S, start_ms=5, end_ms=9, limit=2)

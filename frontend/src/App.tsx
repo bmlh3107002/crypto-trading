@@ -13,6 +13,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { MarketPage } from "./pages/MarketPage";
 import { OrchestratorPage } from "./pages/OrchestratorPage";
 import { OverviewPage } from "./pages/OverviewPage";
+import { ReviewPage } from "./pages/ReviewPage";
 import { RiskPage } from "./pages/RiskPage";
 
 export default function App() {
@@ -75,6 +76,7 @@ function AuthedApp({ onLogout }: { onLogout: () => void }) {
               telegram={(!status.stale && status.data?.telegram) || null}
             />
           )}
+          {page === "journal" && <ReviewPage />}
           {page === "risk" && <RiskPage />}
           {page === "orchestrator" && <OrchestratorPage />}
           {page === "overview" && <OverviewPage status={status} safety={safety} refresh={refresh} />}

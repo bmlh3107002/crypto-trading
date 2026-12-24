@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from crypto_trading.contracts.account import AccountPosition, AccountSnapshot, Protection
-from crypto_trading.risk.sizing import Costs
+from crypto_trading.risk.sizing import LIQUIDATION_BUFFER, Costs
 
 ZERO = Decimal(0)
 
@@ -32,6 +32,21 @@ def position_loss(p: AccountPosition, wallet: Decimal, costs: Costs) -> Decimal 
     if p.isolated:
         return min(loss + p.margin * left / p.qty, p.margin)
     return max(loss, wallet) if left > 0 else loss
+
+
+def stop_and_liquidation(p: AccountPosition) -> tuple[Decimal, Decimal] | None:
+    """Khoảng cách từ giá vào tới SL xa nhất và tới giá thanh lý (âm = phía có lãi). ``None``: thiếu
+    một trong hai."""
+    sign = p.side.sign
+    far = [sign * (p.entry - e.trigger) for e in p.exits if e.counted]
+    if p.liquidation is None or not far:
+        return None
+    return max(far), sign * (p.entry - p.liquidation)
+
+
+def liquidation_too_close(stop: Decimal, liquidation: Decimal) -> bool:
+    """DEC-35: giá thanh lý phải xa hơn SL ít nhất ``LIQUIDATION_BUFFER`` lần."""
+    return stop > 0 and 0 < liquidation < LIQUIDATION_BUFFER * stop
 
 
 @dataclass(frozen=True)

@@ -21,7 +21,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from crypto_trading.account.books import LossBooks
+from crypto_trading.account.entries import EntrySources, EntryWatch
 from crypto_trading.account.feed import AccountFeed
+from crypto_trading.account.review import Reviews
 from crypto_trading.api import account as account_api
 from crypto_trading.api import analysis as analysis_api
 from crypto_trading.api import blocks as blocks_api
@@ -58,6 +60,7 @@ from crypto_trading.ingestion.spread import SpreadRecorder
 from crypto_trading.modes.manager import ModeManager
 from crypto_trading.notify.daily import Daily, DailySources
 from crypto_trading.notify.held import Held, HeldSources
+from crypto_trading.notify.my_day import MyDay
 from crypto_trading.notify.orders import Orders, OrderSources, enabled, recent_proposals
 from crypto_trading.notify.sender import SenderState, TelegramSender
 from crypto_trading.notify.watch import AlertWatcher, Sources
@@ -73,6 +76,8 @@ from crypto_trading.orchestrator.scanner import EventScanner
 from crypto_trading.safety.block_recorder import BlockRecorder
 from crypto_trading.safety.entry_gate import BlockReason, EntryGate
 from crypto_trading.safety.supervisor import SafetySupervisor
+from crypto_trading.storage.account_income import IncomeStore
+from crypto_trading.storage.account_trades import TradeStore
 from crypto_trading.storage.alerts import AlertFacts
 from crypto_trading.storage.block_log import BlockLogStore
 from crypto_trading.storage.candles import CandleStore
@@ -250,6 +255,13 @@ def create_app(
 
     books = LossBooks(account, lambda: RiskProfileStore(repo).history(200)[::-1],
                       clock=clock) if account is not None else None
+    reviews = None
+    if account is not None:
+        trade_store = TradeStore(repo)
+        reviews = Reviews(account, IncomeStore(repo), trade_store, clock=clock)
+        account.on_read = EntryWatch(EntrySources(
+            gate.blocks, lambda: books.view().book, last_profile,
+            lambda e: trade_store.add_entry(account.env, account.account, e))).look
     quote = live_feed.prices.quote if live_feed is not None else \
         lambda _: (None, SourceStatus.MISSING)
     approver = Approver(repo, ledger, ApprovalSources(
@@ -282,7 +294,9 @@ def create_app(
             facts, notice_store, telegram, env, clock=clock,
             daily=Daily(DailySources(gate, CalendarStore(repo), facts, notice_store, job_log,
                                      lambda: modes.mode, backup, disks, key_monitor,
-                                     held.summary if held is not None else None), env.value),
+                                     held.summary if held is not None else None,
+                                     MyDay(reviews, books.view, held.summary, account.env)
+                                     if held is not None else None), env.value),
             orders=Orders(OrderSources(
                 gate, lambda: safety.state, lambda name, at: recent_proposals(job_log, name, at),
                 quote, last_profile, rules_of),
@@ -403,7 +417,7 @@ def create_app(
     app.include_router(strategy_api.router(job_log, DecisionStore(repo), clock))
     app.include_router(risk_api.router(repo, RiskProfileStore(repo), ledger, job_log,
                                        RulesStore(repo), auth, clock))
-    app.include_router(account_api.router(account, account_setup, books))
+    app.include_router(account_api.router(account, account_setup, books, reviews))
     app.include_router(trade_check_api.router(
         RiskProfileStore(repo), gate, rules_feed,
         live_feed.prices if live_feed is not None else None, job_log, clock, books))

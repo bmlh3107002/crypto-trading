@@ -160,6 +160,79 @@ def income(row: Mapping[str, Any]) -> Income:
                   maybe("tradeId"))
 
 
+@dataclass(frozen=True)
+class Fill:
+    """Một lần khớp. Tiền trong thống kê lấy từ ``Income`` cùng ``trade_id``, không lấy ở đây, để
+    luôn cộng lại đúng bằng sổ lãi lỗ; ``realized`` chỉ để biết có thiếu lần khớp nào không."""
+    symbol: str
+    fill_id: int
+    order_id: int
+    buy: bool
+    #: ``BOTH`` (một chiều), ``LONG`` hoặc ``SHORT`` (hai chiều).
+    position_side: str
+    price: Decimal
+    qty: Decimal
+    #: Lãi lỗ sàn tính ở lần khớp này, theo đồng ký quỹ. Khác 0 = nó đóng bớt vị thế; 0 = mở thêm,
+    #: hoặc đóng đúng giá vào.
+    realized: Decimal
+    at: datetime
+
+
+@dataclass(frozen=True)
+class StopHit:
+    """SL đã chạm và thành lệnh thật ``order_id``."""
+    symbol: str
+    algo_id: int
+    order_id: int
+    trigger: Decimal
+    at: datetime
+
+
+def _id(v: Any, name: str) -> int:
+    if isinstance(v, bool) or not isinstance(v, int) or not 0 < v < 2 ** 63:
+        raise BadData(name)
+    return v
+
+
+def fill(row: Mapping[str, Any], symbol: str) -> Fill:
+    if row.get("symbol") != symbol:
+        raise BadData("symbol")
+    if (side := row.get("side")) not in ("BUY", "SELL"):
+        raise BadData("side")
+    if (where := row.get("positionSide")) not in ("BOTH", "LONG", "SHORT"):
+        raise BadData("positionSide")
+    return Fill(symbol, _id(row.get("id"), "id"), _id(row.get("orderId"), "orderId"),
+                side == "BUY", where, _kept(_positive(row, "price"), "price"),
+                _kept(_positive(row, "qty"), "qty"),
+                _kept(num(row, "realizedPnl"), "realizedPnl"),
+                from_epoch_ms(_id(row.get("time"), "time")))
+
+
+def stop_hit(row: Mapping[str, Any], symbol: str) -> StopHit | None:
+    """``None``: không phải SL đã chạm. Trailing không tính: giá kích hoạt của nó chạy theo giá."""
+    if row.get("symbol") != symbol:
+        raise BadData("symbol")
+    if _STOPS.get(row.get("orderType")) is not ExitKind.STOP or not row.get("actualOrderId"):
+        return None
+    if not isinstance(o := row["actualOrderId"], str) or not o.isascii() or not o.isdigit():
+        raise BadData("actualOrderId")
+    return StopHit(symbol, _id(row.get("algoId"), "algoId"), _id(int(o), "actualOrderId"),
+                   _kept(_positive(row, "triggerPrice"), "triggerPrice"),
+                   from_epoch_ms(_id(row.get("triggerTime"), "triggerTime")))
+
+
+def changed_ms(row: Mapping[str, Any]) -> int:
+    """Lần đổi cuối của một SL / TP: sàn lọc và xếp ``allAlgoOrders`` theo mốc này."""
+    return _id(row.get("updateTime"), "updateTime")
+
+
+def _kept(v: Decimal, name: str) -> Decimal:
+    """Vừa cột ``Numeric(36, 18)``."""
+    if -v.as_tuple().exponent > INCOME_PLACES or abs(v) >= Decimal(10) ** 18:
+        raise BadData(name)
+    return v
+
+
 def _side(position_side: str, amount: Decimal) -> Side:
     if position_side == "BOTH":
         return Side.LONG if amount > 0 else Side.SHORT

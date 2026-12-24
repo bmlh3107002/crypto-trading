@@ -73,6 +73,7 @@ from crypto_trading.ops.key_monitor import KeyCheckMonitor, binance_guard, binan
 from crypto_trading.ops.logging import configure_logging
 from crypto_trading.safety.supervisor import SafetySupervisor
 from crypto_trading.storage.account_income import IncomeStore
+from crypto_trading.storage.account_trades import TradeStore
 from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.market_facts import RulesStore, SpreadStore
 from crypto_trading.storage.metrics import MetricStore
@@ -192,7 +193,7 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
     if acc is not None and acc.env is not None and acc.credentials is not None:
         guard = guards.setdefault(acc.env, binance_guard(safety))
         account = account_feed(acc.env, acc.credentials, guard, sapi_guard, max_skew,
-                               IncomeStore(repo))
+                               IncomeStore(repo), TradeStore(repo))
     return Monitors(key_monitor, ClockMonitor(binance_time_client(benv, fapi_guard, max_skew)),
                     candle_feed, live_feed, rules, spread, positioning,
                     official_feed(CalendarStore(repo), NewsStore(repo), CheckStore(repo), system,
@@ -203,14 +204,15 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
 
 def account_feed(aenv: BinanceEnv, keys: BinanceCredentials, guard: RateGuard,
                  sapi_guard: RateGuard, max_skew: timedelta,
-                 store: IncomeStore | None = None) -> AccountFeed:
+                 store: IncomeStore | None = None,
+                 trades: TradeStore | None = None) -> AccountFeed:
     """Hai client dùng chung một số đo giờ. Kiểm quyền khóa chỉ có ở sàn thật."""
     fapi = binance_time_client(aenv, guard, max_skew)
     host = endpoints_for(aenv).sapi_rest
     sapi = public_client(host, sapi_guard, max_skew) if host else None
     if sapi is not None:
         sapi.server_clock = fapi.server_clock
-    return AccountFeed(aenv, keys, fapi, sapi, store=store)
+    return AccountFeed(aenv, keys, fapi, sapi, store=store, trades=trades)
 
 
 def binance_time_client(benv: BinanceEnv, guard: RateGuard, max_skew: timedelta,

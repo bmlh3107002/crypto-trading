@@ -26,7 +26,7 @@ DEC-71..76: người dùng duyệt cả bảng ngày 2026-12-23, lý do ở kế
 | MAN-03 | Đọc tài khoản bằng khóa chỉ để xem (bước 2) | `[~]` | Code xong: `binance_gateway/client.py` (6 đường GET), `account/`, `config/account.py`, `api/account.py`, `AccountPage.tsx`, lệnh `ct-account check`; thiết kế [24](../thiet-ke/24-doc-tai-khoan.md). Đã thử khóa Testnet và khóa thật 23/12. **Còn:** người dùng đối chiếu với app Binance |
 | MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[~]` | Code xong: `notify/held.py`, `notify/incident.py`, `risk/open_risk.py`, `notify/watch.py`; thiết kế [25](../thiet-ke/25-canh-lenh-dang-mo.md). Đã thử trên demo 24/12. **Còn:** cài lên máy Windows, xem tin thật qua Telegram |
 | MAN-05 | Sổ lãi lỗ ngày / tuần lấy từ sàn (bước 4) | `[~]` | Code xong: `account/ledger.py`, `account/income.py`, `account/books.py`, `storage/account_income.py` (migration 0016), `notify/held.py`, `api/account.py`, `api/trade_check.py`, `LossCard.tsx`, `TradeCheckCard.tsx`; thiết kế [26](../thiet-ke/26-so-lai-lo.md). **Còn:** cài lên máy Windows cùng bước 3, người dùng so tổng với lịch sử tải từ Binance |
-| MAN-06 | Nhìn lại: tin tóm tắt, thống kê (bước 5) | `[ ]` | |
+| MAN-06 | Nhìn lại: tin tóm tắt, thống kê (bước 5) | `[~]` | Code xong: `account/trades.py`, `account/fills.py`, `account/entries.py`, `account/review.py`, `storage/account_trades.py` (migration 0017), `notify/my_day.py`, `api/account.py`, `ReviewPage.tsx`, `TradeRow.tsx`; thiết kế [27](../thiet-ke/27-nhin-lai.md). **Còn:** cài lên máy Windows, người dùng so vài lệnh với app Binance |
 
 ## Bảng case (bước 1)
 
@@ -116,16 +116,49 @@ Test: `tests/test_ledger.py` (đối chiếu: `tests/ledger_oracle.py`), `tests/
 | CL-C59 | Không đọc được sổ, sổ chưa đủ | Nhắc sau 15 phút; được báo xấu, không được báo "đã ổn" |
 | CL-C60 | Tự điền thẻ Kiểm lệnh; khóa của tài khoản thử | Chỉ dùng tài khoản thật; chưa đủ thì hiện lại ba ô |
 
+## Bảng case (bước 5)
+
+Test: `tests/test_review.py` (đối chiếu: `tests/trades_oracle.py`), `tests/test_daily.py`, `binance_gateway/tests/test_gateway.py`, `ReviewPage.test.tsx`.
+
+| Mã | Case | Hành vi |
+| --- | --- | --- |
+| CL-C61 | Chưa có lệnh nào; dưới 30 lệnh | Nói "không có lệnh nào"; ghi "chưa đủ để kết luận", không có tỉ lệ thắng |
+| CL-C62 | Một lệnh chia nhiều lần khớp, vào ra nhiều lần | Vẫn là một lệnh, giá vào và giá ra là trung bình |
+| CL-C63 | Lệnh kéo qua nhiều ngày; đóng sát 7 giờ sáng | Tính vào ngày đóng; funding các ngày gộp vào lệnh |
+| CL-C64 | Một lần khớp làm đảo chiều; đóng đúng giá vào | Tách làm hai lệnh, phí chia theo khối lượng, không mất số lẻ nào |
+| CL-C65 | Hai chiều cùng mở, nhiều cặp cùng lúc | Không lẫn nhau; funding không rõ của ai thì để riêng |
+| CL-C66 | Thiếu một lần khớp bất kỳ; vị thế mở từ trước lịch sử | Lệnh đó không tính vào đâu, chỉ đếm là thiếu; lệnh khác vẫn đúng |
+| CL-C67 | SL khớp xấu hơn, tốt hơn, đúng giá, khớp nhiều lần; TP, trailing | So với 0,10 %; TP và trailing không tính; chưa có thì để trống |
+| CL-C68 | Tắt máy nhiều tháng, ngày có hàng nghìn lần khớp | Tự lấp dần, cũ trước, nhiều trang |
+| CL-C69 | Sàn không trả lần khớp, trả dòng sai kiểu, 429, mất mạng | Nói thiếu bao nhiêu, một giờ sau hỏi lại; không ảnh hưởng phần canh lệnh |
+| CL-C70 | DB hỏng; đổi khóa; tài khoản thử và thật | Không làm hỏng việc đọc tài khoản; không lẫn sổ |
+| CL-C71 | Vướng luật lúc vào: đúng ngưỡng, chưa đọc được, bot không thấy, đóng trong phút đầu | Đúng ngưỡng thì không vướng; bốn trường hợp nói bốn cách khác nhau |
+| CL-C72 | Tổng ngày hôm qua, tuần vừa hết | Khớp sổ bước 4; chưa đọc hết ngày thì chưa tổng kết |
+| CL-C73 | Tin 07:00: lịch sử chưa xong, DB hỏng, sáng thứ Hai | Chờ tối đa 10 phút; hỏng chỉ mất dòng của nó |
+
 ## Việc tiếp theo
 
 1. Người dùng dùng thử bước 1 trên máy Windows, báo chỗ nào khó hiểu hoặc sai.
 2. Bước 2 (MAN-03): người dùng so số trên trang Lệnh & vị thế với app Binance, nhất là SL đặt từ app điện thoại.
 3. Bước 4 (MAN-05): sau khi cài, người dùng tải lịch sử giao dịch từ Binance, so tổng ngày và tuần với Dashboard.
 4. Bước 3 (MAN-04): hỏi người dùng có muốn giãn nhịp nhắc 15 phút cho lệnh nhỏ cố ý không SL không, trước khi cài.
-5. Cài bước 3, 4 và trang mới lên máy Windows khi CI xanh, không phải đợi ngày nào (DEC-77).
-6. Làm bước 5 (MAN-06), cài lần cuối, rồi mới bắt đầu đếm 5 ngày của Gate GĐ1.
+5. Bước 5 (MAN-06): sau khi cài, người dùng so vài lệnh trên trang Nhật ký lệnh với app Binance.
+6. Cài bước 3, 4, 5 lên máy Windows khi CI xanh (DEC-77), rồi mới bắt đầu đếm 5 ngày của Gate GĐ1.
 
 ## Nhật ký
+
+### 2026-12-24 — Bước 5: nhìn lại, phần code (MAN-06)
+
+- **Có gì mới:** trang **Nhật ký lệnh** (7, 30, 90 ngày) và phần "Lệnh bạn tự đánh" trong tin 07:00. Hai đường đọc mới của Binance, đều chỉ xem.
+- **Số tiền:** lấy từ chính các dòng của sổ bước 4 rồi chia về từng lệnh, nên tổng luôn đối chiếu được; phần không gắn được vào lệnh nào thì nói ra, không giấu.
+- **Tự phát hiện thiếu:** mỗi lần đóng, bot so lãi lỗ mình tính với số của sàn. Lệch thì lệnh đó không vào thống kê.
+- **Đối chiếu:** 250 tài khoản ngẫu nhiên khớp chương trình viết riêng tới từng lệnh; 300 lượt bỏ mất một lần khớp bất kỳ, không lượt nào ra số sai. Lịch sử demo thật: 9 lần khớp thành 2 lệnh, tổng bằng sổ bước 4.
+- **Lỗi tự tìm ra:** (1) thiếu một lần khớp ở giữa từng sinh ra "lệnh ma" ngược chiều; (2) lúc đọc hỏng, trang từng hiện như đã đủ; (3) phí bằng đồng chưa quy đổi được từng bị bỏ qua im lặng trong tin 07:00, nay nói rõ là còn thiếu; (4) sang ngày mới bot đọc lại sớm hơn mức "đã đủ" vài giây nên tin 07:00 trễ tới 07:05, nay ra trong phút đầu.
+- **Đột biến:** phía máy chủ 540 chỗ. Lượt đầu lọt nhiều ở đúng ngưỡng 2 %, đòn bẩy, giá thanh lý, nhịp hỏi sàn và đọc nhiều trang; đã thêm hơn 60 bài. Phần còn lọt là đổi mà kết quả không khác, lệch đúng một khoảnh khắc ở biên, hoặc code cũ đã có test ở file khác. Giao diện 71 chỗ, lượt đầu lọt 19 (đáng kể nhất: đảo màu lãi và lỗ), sau khi thêm test còn 2 chỗ không đổi kết quả.
+- **Chạy đủ test:** backend 3.722 (TimescaleDB thật, có Docker), phần đọc Binance 208, giao diện 372, đều đạt; bản dựng giao diện đạt. Test của phần này nay dùng lại kết nối DB, vì mở mới từng câu hỏi từng làm cạn cổng mạng của máy.
+- **Đã xem trên trình duyệt** với sàn giả, nền sáng, nền tối, khổ 375 px, không tràn ngang. Mở một lệnh không SL rồi cho SL chạm: trang ghi đúng số tiền tính tay và đúng hai luật bị vướng.
+- **Đổi so với kế hoạch:** trượt giá chỉ đo được ở SL đã chạm, không đo được ở lệnh vào vì không có giá tham chiếu.
+- **Chưa thử:** tài khoản thật, tin 07:00 thật qua Telegram.
 
 ### 2026-12-24 — Trang Lệnh & vị thế gọn lại, mỗi vị thế một ô (MAN-03)
 

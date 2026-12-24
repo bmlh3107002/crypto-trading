@@ -42,6 +42,8 @@ MAX_PAGES, FILL_PAGES = 5, 2
 #: Sàn giữ 3 tháng. Đọc bù lùi thêm một ngày, phòng dòng ghi trễ lúc app tắt.
 KEEP, OVERLAP = timedelta(days=89), timedelta(days=1)
 STORE_RETRY = timedelta(minutes=5)
+#: Ngày vừa hết coi là đã ghi xong sau chừng này: sàn có thể ghi trễ vài giây.
+DAY_LAG = timedelta(seconds=30)
 _MS, _AHEAD = timedelta(milliseconds=1), timedelta(minutes=1)
 
 
@@ -71,6 +73,7 @@ class IncomeFeed:
         self._mark: _Mark | None = None
         self._mark_start: datetime | None = None
         self._balances: dict[str, Decimal] = {}
+        self._day: datetime | None = None
         self._next: datetime | None = None
         self._failures = self._odd = 0
         self._used = 0
@@ -79,6 +82,8 @@ class IncomeFeed:
         self._filled_to: datetime | None = None
         self._store_next: datetime | None = None
         self._store_error: str | None = None
+        #: Mọi dòng tới lúc này đã nằm trong DB; ``None`` = chưa đủ lần nào.
+        self.saved_at: datetime | None = None
 
     # --- xem ---------------------------------------------------------------------------------
 
@@ -96,7 +101,9 @@ class IncomeFeed:
         self._used, now = 0, self._clock()
         balances = {USDT: a.wallet} | {b.asset: b.wallet for b in a.other_assets}
         start = week_start(now)
-        changed = balances != self._balances or start != self._mark_start
+        # Sang ngày mới cũng đọc lại: tin 07:00 cần đủ mọi dòng của ngày vừa hết (MAN-06).
+        changed = balances != self._balances or start != self._mark_start \
+            or self._day != day_start(now - DAY_LAG)
         wait = self._next is not None and timedelta(0) < self._next - now <= RETRY_MAX
         if wait and (self._failures or not changed):
             return 0
@@ -111,6 +118,7 @@ class IncomeFeed:
         if self._error is not None:
             log.info("đọc lại được lịch sử lãi lỗ")
         self._failures, self._error, self._balances = 0, None, balances
+        self._day = day_start(now - DAY_LAG)
         if changed:
             self._odd = 0
         settled = self._settle(start, rows, prices, opening(a.wallet, rows), now)
@@ -215,7 +223,7 @@ class IncomeFeed:
                     return
             new = [r for r in rows if r.key not in self._saved]
             self._store.add(self._env, self._account, new)
-            self._saved = {r.key for r in rows}
+            self._saved, self.saved_at = {r.key for r in rows}, now
         except Exception as e:  # noqa: BLE001
             self._store_next = now + STORE_RETRY
             if self._store_error != type(e).__name__:

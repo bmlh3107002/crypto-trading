@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-const PAGES = ["overview", "market", "orders", "risk", "orchestrator"] as const;
+const PAGES = ["overview", "market", "orders", "journal", "risk", "orchestrator"] as const;
 export type Page = (typeof PAGES)[number];
 
 const read = (): Page => PAGES.find((p) => window.location.hash === `#${p}`) ?? "overview";

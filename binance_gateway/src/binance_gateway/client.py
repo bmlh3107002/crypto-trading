@@ -60,6 +60,9 @@ READ_ONLY_PATHS: dict[str, int] = {
     "/fapi/v1/openAlgoOrders": 1,
     # Lịch sử lãi lỗ, phí, funding, nạp rút (MAN-05). Đo thật 2026-12-24: 30 mỗi lần.
     "/fapi/v1/income": 30,
+    # Từng lần khớp; SL / TP đã xong (MAN-06), theo cặp. Đo thật 2026-12-24: 5 mỗi lần.
+    "/fapi/v1/userTrades": 5,
+    "/fapi/v1/allAlgoOrders": 5,
     # Công khai (MAN-04). Đo thật 2026-12-23 khi hỏi một cặp; bỏ cặp thì tốn hơn.
     "/fapi/v1/premiumIndex": 1,
 }
@@ -73,6 +76,8 @@ KLINE_INTERVALS = ("5m", "1h", "4h", "1d")
 MAX_KLINES = 1500
 #: Sàn từ chối số lớn hơn (-1130, gọi thật 2026-12-24).
 MAX_INCOME = 1000
+#: Lịch sử lệnh: mỗi lần hỏi tối đa 7 ngày (-4165) và 1.000 dòng (-1130), gọi thật 2026-12-24.
+MAX_HISTORY, HISTORY_SPAN_MS = 1000, 7 * 24 * 3600 * 1000
 #: Thống kê theo giờ → đường dẫn.
 FUTURES_STATS = {
     "OPEN_INTEREST": "/futures/data/openInterestHist",
@@ -347,3 +352,34 @@ class BinanceReadClient:
         if len(data) > limit:
             raise GatewayError("BAD_ACCOUNT_DATA")
         return data
+
+    def _history(self, path: str, symbol: str, api_key: Revealable, api_secret: Revealable,
+                 start_ms: int, end_ms: int, limit: int) -> list[Any]:
+        self._check_symbol(symbol)
+        for v in (start_ms, end_ms, limit):
+            if isinstance(v, bool) or not isinstance(v, int):
+                raise ValueError("khoảng thời gian không hợp lệ")
+        if not 0 <= start_ms <= end_ms <= start_ms + HISTORY_SPAN_MS \
+                or not 1 <= limit <= MAX_HISTORY:
+            raise ValueError("khoảng thời gian không hợp lệ")
+        data = self._account_get(path, api_key, api_secret, list, (
+            ("symbol", symbol), ("startTime", str(start_ms)), ("endTime", str(end_ms)),
+            ("limit", str(limit))))
+        if len(data) > limit:
+            raise GatewayError("BAD_ACCOUNT_DATA")
+        return data
+
+    def user_trades(self, symbol: str, api_key: Revealable, api_secret: Revealable, *,
+                    start_ms: int, end_ms: int, limit: int = MAX_HISTORY) -> list[Any]:
+        """``GET /fapi/v1/userTrades``: từng lần khớp của một cặp trong ``[start_ms, end_ms]``,
+        **cũ → mới**. Đủ ``limit`` dòng nghĩa là còn nữa."""
+        return self._history("/fapi/v1/userTrades", symbol, api_key, api_secret, start_ms, end_ms,
+                             limit)
+
+    def all_algo_orders(self, symbol: str, api_key: Revealable, api_secret: Revealable, *,
+                        start_ms: int, end_ms: int, limit: int = MAX_HISTORY) -> list[Any]:
+        """``GET /fapi/v1/allAlgoOrders``: SL, TP của một cặp kể cả đã xong, **mới → cũ**. Khoảng
+        thời gian lọc theo lần đổi cuối (lúc chạm, lúc hủy), không theo lúc tạo. Lệnh đã hủy mà
+        chưa khớp thì sàn chỉ giữ 3 ngày."""
+        return self._history("/fapi/v1/allAlgoOrders", symbol, api_key, api_secret, start_ms,
+                             end_ms, limit)
