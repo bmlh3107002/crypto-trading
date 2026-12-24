@@ -270,3 +270,32 @@ def test_windows_script_encoding_and_safety():
     assert "Invoke-Docker compose -f $canh" not in text
     # Sao lưu trước khi build bản mới.
     assert text.index("backup.sh once") < text.index("Invoke-Docker compose build")
+
+
+@pytest.mark.skipif(shutil.which("pwsh") is None, reason="cần PowerShell (runner CI có sẵn)")
+@pytest.mark.parametrize(("old", "listed", "skip", "saved", "code"), [
+    ("cu", (0, "ct-backup"), False, True, 0),
+    ("cu", (1, "failed to connect to the docker API"), False, False, 1),  # Docker tắt giữa chừng
+    ("cu", (1, "failed to connect to the docker API"), True, False, 1),
+    ("cu", (0, ""), False, False, 1),  # ct-backup đang dừng
+    ("cu", (0, ""), True, False, 0),
+    ("moi", (0, ""), False, False, 0),  # chạy lại đúng bản đang có
+    ("", (0, ""), False, False, 0)])  # cài lần đầu
+def test_windows_update_never_skips_the_backup_silently(tmp_path, old, listed, skip, saved, code):
+    text = (ROOT / "deploy" / "cap-nhat.ps1").read_bytes().decode("utf-8-sig")
+    block = text[text.index("# --- 5. "):text.index("# --- 6. ")]
+    script = tmp_path / "thu.ps1"
+    script.write_text(f"""$ErrorActionPreference = "Stop"
+function Step([string]$m) {{ Write-Host "== $m" }}
+function Fail([string]$m) {{ Write-Host "LOI: $m"; exit 1 }}
+function Invoke-DockerQuiet {{
+    $ps = [pscustomobject]@{{ Code = {listed[0]}; Lines = @("{listed[1]}") }}
+    if ($args[0] -eq "ps") {{ return $ps }}
+    return [pscustomobject]@{{ Code = 0; Lines = @("DA SAO LUU") }}
+}}
+$old = "{old}"; $sha = "moi"; $BoQuaSaoLuu = ${str(skip).lower()}
+{block}
+""", encoding="utf-8-sig")
+    r = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-File", str(script)],
+                       capture_output=True, text=True)
+    assert (r.returncode, "DA SAO LUU" in r.stdout) == (code, saved), r.stdout + r.stderr

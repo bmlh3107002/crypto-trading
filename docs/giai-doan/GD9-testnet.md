@@ -97,6 +97,13 @@ Test: `backend/tests/test_auto.py`, `test_keeper_exit.py`, `test_bot_api.py` (b�
 
 ## Nhật ký
 
+### 2026-12-24 — EXE-07: cài lên máy Windows (20:03)
+
+- Bản `c5f1632`, CI Run 100 xanh. `ct-backend` khỏe từ 20:03:53, đồng hồ lệch 78 ms (trước khi khởi động lại Docker Desktop: khoảng 0,5 giây), hai cặp `TRADING`, đọc được tài khoản thật, không có dòng lỗi hay cảnh báo trong log.
+- **Lần cài đầu dừng giữa chừng:** Docker tắt sau bước kiểm Docker, script hiểu "không hỏi được" là "phần sao lưu không chạy" nên bỏ qua sao lưu, rồi dừng ở bước build. Đã sửa `cap-nhat.ps1`: không hỏi được Docker, hoặc `ct-backup` không chạy, thì dừng. Có test chạy đúng đoạn PowerShell đó (trên CI).
+- **Sau khi cài, bot báo thiếu khóa bí mật xem tài khoản** (`NO_SECRET`); khoảng 5 phút sau, backend chạy lại thì đọc được. Chưa rõ vì sao dòng đó trống.
+- **Còn mở:** `ct-canh-app` mới ở trạng thái `Created`, chưa chạy. Bot tiền giả chưa được bật, chưa thấy lệnh tập nào.
+
 ### 2026-12-24 — EXE-04, EXE-05, EXE-06: bot tự đánh bằng tiền giả (bước 3, 4, 5)
 
 - **Có gì:** bot tự vào lệnh tập mỗi giờ, đủ 100 lệnh thì chuyển sang phá vỡ giá theo năm số người dùng nhập; tự dời SL, thoát theo giờ, đóng khi dừng khẩn; lãi lỗ lấy từ sàn; trang "Bot tự đánh", tin Telegram, bảng lịch lãi lỗ ở hai trang. Thiết kế: [30](../thiet-ke/30-bot-tu-danh.md).

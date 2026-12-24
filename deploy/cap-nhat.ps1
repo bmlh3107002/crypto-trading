@@ -154,7 +154,13 @@ $needPassword = $DoiMatKhau -or -not $hash
 if ($needPassword) { $env:CT_DASHBOARD_PASSWORD_HASH = "scrypt:1:1:1:chua:co" }  # chỉ để build
 
 # --- 5. Sao lưu trước khi cập nhật -----------------------------------------------------------------
-$running = ((Invoke-DockerQuiet ps --filter "name=^ct-backup$" --format "{{.Names}}").Lines -join "").Trim() -eq "ct-backup"
+$ps = Invoke-DockerQuiet ps --filter "name=^ct-backup$" --format "{{.Names}}"
+# Docker tắt giữa chừng: "không hỏi được" không phải là "không chạy" (gặp thật tối 24/12: bỏ qua sao lưu).
+if ($ps.Code -ne 0) { Fail "Docker ngừng trả lời. Đợi Docker Desktop báo 'running' rồi chạy lại." }
+$running = ($ps.Lines -join "").Trim() -eq "ct-backup"
+if ($old -and $old -ne $sha -and -not $running -and -not $BoQuaSaoLuu) {
+    Fail "ct-backup không chạy nên không sao lưu được — không cập nhật. Chạy 'docker compose up -d' rồi thử lại. (Chấp nhận rủi ro: thêm -BoQuaSaoLuu)"
+}
 if ($running -and $old -ne $sha) {
     Step "Sao lưu trước khi cập nhật"
     $r = Invoke-DockerQuiet exec ct-backup /usr/local/bin/ct/backup.sh once
