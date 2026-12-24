@@ -23,10 +23,10 @@ DEC-71..76: người dùng duyệt cả bảng ngày 2026-12-23, lý do ở kế
 | --- | --- | --- | --- |
 | MAN-01 | Kiểm lệnh trước khi vào: phép tính và luật | `[x]` | `risk/check.py`, `api/trade_check.py`, `EntryGate.coming`; thiết kế [23](../thiet-ke/23-kiem-lenh.md) |
 | MAN-02 | Thẻ "Kiểm lệnh" trên trang Rủi ro | `[x]` | `TradeCheckCard.tsx` |
-| MAN-03 | Đọc tài khoản bằng khóa chỉ để xem (bước 2) | `[~]` | Code xong: `binance_gateway/client.py` (6 đường GET), `account/`, `config/account.py`, `api/account.py`, `AccountPage.tsx`, lệnh `ct-account check`; thiết kế [24](../thiet-ke/24-doc-tai-khoan.md). Đã thử khóa Testnet và khóa thật 23/12. **Còn:** người dùng đối chiếu với app Binance |
-| MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[~]` | Code xong: `notify/held.py`, `notify/incident.py`, `risk/open_risk.py`, `notify/watch.py`; thiết kế [25](../thiet-ke/25-canh-lenh-dang-mo.md). Đã thử trên demo 24/12. **Còn:** cài lên máy Windows, xem tin thật qua Telegram |
-| MAN-05 | Sổ lãi lỗ ngày / tuần lấy từ sàn (bước 4) | `[~]` | Code xong: `account/ledger.py`, `account/income.py`, `account/books.py`, `storage/account_income.py` (migration 0016), `notify/held.py`, `api/account.py`, `api/trade_check.py`, `LossCard.tsx`, `TradeCheckCard.tsx`; thiết kế [26](../thiet-ke/26-so-lai-lo.md). **Còn:** cài lên máy Windows cùng bước 3, người dùng so tổng với lịch sử tải từ Binance |
-| MAN-06 | Nhìn lại: tin tóm tắt, thống kê (bước 5) | `[~]` | Code xong: `account/trades.py`, `account/fills.py`, `account/entries.py`, `account/review.py`, `storage/account_trades.py` (migration 0017), `notify/my_day.py`, `api/account.py`, `ReviewPage.tsx`, `TradeRow.tsx`; thiết kế [27](../thiet-ke/27-nhin-lai.md). **Còn:** cài lên máy Windows, người dùng so vài lệnh với app Binance |
+| MAN-03 | Đọc tài khoản bằng khóa chỉ để xem (bước 2) | `[~]` | Code xong: `binance_gateway/client.py` (6 đường GET), `account/`, `config/account.py`, `api/account.py`, `AccountPage.tsx`, lệnh `ct-account check`; thiết kế [24](../thiet-ke/24-doc-tai-khoan.md). Đã thử khóa Testnet và khóa thật 23/12; đọc được SL đang đặt trên tài khoản thật 24/12. **Còn:** người dùng đối chiếu với app Binance |
+| MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[~]` | Code xong: `notify/held.py`, `notify/incident.py`, `risk/open_risk.py`, `notify/watch.py`; thiết kế [25](../thiet-ke/25-canh-lenh-dang-mo.md). Đã thử trên demo 24/12. Trên máy Windows từ 24/12. **Còn:** xem tin thật qua Telegram |
+| MAN-05 | Sổ lãi lỗ ngày / tuần lấy từ sàn (bước 4) | `[~]` | Code xong: `account/ledger.py`, `account/income.py`, `account/books.py`, `storage/account_income.py` (migration 0016), `notify/held.py`, `api/account.py`, `api/trade_check.py`, `LossCard.tsx`, `TradeCheckCard.tsx`; thiết kế [26](../thiet-ke/26-so-lai-lo.md). Trên máy Windows từ 24/12. **Còn:** người dùng so tổng với lịch sử tải từ Binance |
+| MAN-06 | Nhìn lại: tin tóm tắt, thống kê (bước 5) | `[~]` | Code xong: `account/trades.py`, `account/fills.py`, `account/entries.py`, `account/review.py`, `storage/account_trades.py` (migration 0017), `notify/my_day.py`, `api/account.py`, `ReviewPage.tsx`, `TradeRow.tsx`; thiết kế [27](../thiet-ke/27-nhin-lai.md). Trên máy Windows từ 24/12. **Còn:** người dùng so vài lệnh với app Binance |
 
 ## Bảng case (bước 1)
 
@@ -140,12 +140,19 @@ Test: `tests/test_review.py` (đối chiếu: `tests/trades_oracle.py`), `tests/
 
 1. Người dùng dùng thử bước 1 trên máy Windows, báo chỗ nào khó hiểu hoặc sai.
 2. Bước 2 (MAN-03): người dùng so số trên trang Lệnh & vị thế với app Binance, nhất là SL đặt từ app điện thoại.
-3. Bước 4 (MAN-05): sau khi cài, người dùng tải lịch sử giao dịch từ Binance, so tổng ngày và tuần với Dashboard.
-4. Bước 3 (MAN-04): hỏi người dùng có muốn giãn nhịp nhắc 15 phút cho lệnh nhỏ cố ý không SL không, trước khi cài.
-5. Bước 5 (MAN-06): sau khi cài, người dùng so vài lệnh trên trang Nhật ký lệnh với app Binance.
-6. Cài bước 3, 4, 5 lên máy Windows khi CI xanh (DEC-77), rồi mới bắt đầu đếm 5 ngày của Gate GĐ1.
+3. Bước 4 (MAN-05): người dùng tải lịch sử giao dịch từ Binance, so tổng ngày và tuần với Dashboard.
+4. Bước 3 (MAN-04): người dùng xem tin thật qua Telegram. Nhịp nhắc 15 phút giữ nguyên theo DEC-75; đã hỏi có muốn giãn cho lệnh cố ý không SL không, người dùng chưa trả lời.
+5. Bước 5 (MAN-06): người dùng so vài lệnh trên trang Nhật ký lệnh với app Binance.
+6. Cho máy Windows tự chỉnh giờ mỗi giờ (`deploy/README.md` mục 1), rồi kiểm lại độ lệch.
+7. Không cập nhật máy Windows tới 13:13 ngày 29/12, trừ lỗi nặng: cập nhật thì 5 ngày của Gate GĐ1 đếm lại.
 
 ## Nhật ký
+
+### 2026-12-24 — Cài bước 3, 4, 5 lên máy Windows (13:13)
+
+- Bản `f23986a`: 5 container chạy, `ct-backend` khỏe, hai cặp `TRADING`, không có dòng lỗi hay cảnh báo nào trong log. Đọc được tài khoản thật, thấy SL trên sàn che hết khối lượng. Mốc đếm Gate GĐ1: 13:13.
+- **Đồng hồ:** lệch 502 ms, tối 23/12 là 126 ms, tức mỗi giờ lệch thêm khoảng 28 ms. Cứ đà này thì sáng 25/12 vượt 1.000 ms: bot không ký request nên ngừng đọc tài khoản, không canh được lệnh (có nhắn Telegram). Thêm vào hướng dẫn cài cách cho Windows tự chỉnh giờ mỗi giờ.
+- **Chưa biết:** tin Telegram thật về lệnh đang mở, số trên trang Nhật ký lệnh và sổ lãi lỗ so với Binance.
 
 ### 2026-12-24 — Bước 5: nhìn lại, phần code (MAN-06)
 
