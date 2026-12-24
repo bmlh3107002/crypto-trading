@@ -8,13 +8,14 @@
 ## Trạng thái hiện tại
 
 - **GĐ0** — [`GD0`](docs/giai-doan/GD0-nen-mong.md): code xong, chạy trên máy Windows từ 23/12. Còn Gate: chạy cùng bot vàng, HALT trên web, 2 case một phần (0-C16, 0-C22) → người dùng xác nhận.
-- **GĐ1** — [`GD1`](docs/giai-doan/GD1-du-lieu-vao.md) (DEC-13): code xong. Còn Gate 5 ngày, **đếm từ 20:48 ngày 24/12** (`b504830`), sớm nhất đủ 20:48 ngày 29/12. Trong lúc đó không cập nhật máy Windows trừ lỗi nặng.
+- **GĐ1** — [`GD1`](docs/giai-doan/GD1-du-lieu-vao.md) (DEC-13): code xong. Còn Gate 5 ngày, **đếm từ 22:23 ngày 24/12** (`67636f0`), sớm nhất đủ 22:23 ngày 29/12. Trong lúc đó không cập nhật máy Windows trừ lỗi nặng.
 - **GĐ2** [`GD2`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md), **GĐ3** [`GD3`](docs/giai-doan/GD3-analyst.md), **GĐ4** [`GD4`](docs/giai-doan/GD4-nhan-dinh.md), **GĐ5** [`GD5`](docs/giai-doan/GD5-ke-hoach-giao-dich.md): code xong, còn Gate. Bot không nêu hướng mua/bán cho người dùng (DEC-31). Cổng duyệt chỉ duyệt cho bot **tiền giả** (DEC-80).
 - **GĐ6** — [`GD6`](docs/giai-doan/GD6-backtest.md): bốn chiến lược đã kiểm, **cả bốn KHÔNG ĐẠT, đã bỏ** (thiết kế 13, 16, 21, 22). Đã dùng 4 / 5 lần thử; **dừng tìm, giữ lại lần thứ 5 (DEC-70).**
 - **GĐ8** — [`GD8`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng Telegram): code xong, gửi từ máy Windows. App ở máy Mac đã tắt, không bật lại. App chết thì `ct-canh-app` nhắn; mất điện thì healthchecks.io nhắn. Báo tín hiệu vào lệnh đang tắt.
 - **GĐ9** — [`GD9`](docs/giai-doan/GD9-testnet.md) (mở sớm phần Testnet, DEC-78..85): bot tự đặt lệnh bằng **tiền giả** trên sàn demo, bước 1–5 code xong, chạy trên máy Windows từ 24/12 (đang 100 lệnh tập). Tiếp: bước 6, đủ 100 lệnh tập rồi ≥ 14 ngày. **Không có đường gửi lệnh tiền thật**; thay khóa là chưa đủ.
 - **Canh lệnh tự đánh** — [`CL`](docs/giai-doan/CL-canh-lenh.md) (DEC-71..77, 86, 87): cả 5 bước chạy trên máy Windows bằng khóa thật chỉ có quyền đọc.
-  - **Mới, chưa cài lên Windows:** giao diện chung cho tiền thật và tiền giả, menu bốn mục ([31](docs/thiet-ke/31-giao-dien-chung.md)); năm số cho tiền thật, lệnh tự đánh không còn khóa 2 % / x30 ([23](docs/thiet-ke/23-kiem-lenh.md)). Cài sau 20:48 ngày 29/12, cài xong người dùng nhập năm số.
+  - Chạy từ 22:23 ngày 24/12: giao diện chung cho tiền thật và tiền giả, menu bốn mục ([31](docs/thiet-ke/31-giao-dien-chung.md)); năm số cho tiền thật, lệnh tự đánh không còn khóa 2 % / x30 ([23](docs/thiet-ke/23-kiem-lenh.md)). Chờ người dùng nhập năm số.
+  - **Đồng hồ máy Windows trôi khoảng 35 ms mỗi giờ**, quá 1 giây thì bot ngừng đọc tài khoản: xem mục "Việc tiếp theo" của CL.
   - Còn người dùng: đối chiếu SL, tổng ngày và tuần, vài lệnh với app Binance.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions 5 job, có TimescaleDB thật và dựng cả hệ thống — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).

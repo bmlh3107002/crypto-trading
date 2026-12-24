@@ -31,8 +31,8 @@ DEC-71..76: người dùng duyệt cả bảng ngày 2026-12-23, lý do ở kế
 | MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[~]` | Code xong: `notify/held.py`, `notify/incident.py`, `risk/open_risk.py`, `notify/watch.py`; thiết kế [25](../thiet-ke/25-canh-lenh-dang-mo.md). Đã thử trên demo 24/12. Trên máy Windows từ 24/12. **Còn:** xem tin thật qua Telegram |
 | MAN-05 | Sổ lãi lỗ ngày / tuần lấy từ sàn (bước 4) | `[~]` | Code xong: `account/ledger.py`, `account/income.py`, `account/books.py`, `storage/account_income.py` (migration 0016), `notify/held.py`, `api/account.py`, `api/trade_check.py`, `LossCard.tsx`, `TradeCheckCard.tsx`; thiết kế [26](../thiet-ke/26-so-lai-lo.md). Trên máy Windows từ 24/12. **Còn:** người dùng so tổng với lịch sử tải từ Binance |
 | MAN-06 | Nhìn lại: tin tóm tắt, thống kê (bước 5) | `[~]` | Code xong: `account/trades.py`, `account/fills.py`, `account/entries.py`, `account/review.py`, `storage/account_trades.py` (migration 0017), `notify/my_day.py`, `api/account.py`, `ReviewPage.tsx`, `TradeRow.tsx`; thiết kế [27](../thiet-ke/27-nhin-lai.md). Trên máy Windows từ 24/12. **Còn:** người dùng so vài lệnh với app Binance |
-| MAN-07 | Giao diện chung, menu bốn mục (DEC-86) | `[~]` | Code xong: `components/money/`, `components/system/`, `lib/health.ts`, `SystemPage.tsx`; thiết kế [31](../thiet-ke/31-giao-dien-chung.md). **Còn:** cài lên máy Windows |
-| MAN-08 | Năm số cho tiền thật (DEC-87) | `[~]` | Code xong: `contracts/risk_profile.py`, `risk/check.py`, `account/ledger.py`, `notify/held.py`, migration 0020, `NumbersForm.tsx`. **Còn:** cài lên máy Windows; người dùng nhập năm số |
+| MAN-07 | Giao diện chung, menu bốn mục (DEC-86) | `[~]` | Code xong: `components/money/`, `components/system/`, `lib/health.ts`, `SystemPage.tsx`; thiết kế [31](../thiet-ke/31-giao-dien-chung.md). Đã cài lên máy Windows 22:23 ngày 24/12. **Còn:** người dùng xem thử |
+| MAN-08 | Năm số cho tiền thật (DEC-87) | `[~]` | Code xong: `contracts/risk_profile.py`, `risk/check.py`, `account/ledger.py`, `notify/held.py`, migration 0020, `NumbersForm.tsx`. Đã cài lên máy Windows 22:23 ngày 24/12. **Còn:** người dùng nhập năm số |
 
 ## Bảng case (bước 1)
 
@@ -156,16 +156,22 @@ Test: `tests/test_trade_check.py`, `tests/test_risk_profile.py`, `tests/test_app
 
 ## Việc tiếp theo
 
-0. MAN-07, MAN-08: cài lên máy Windows sau 20:48 ngày 29/12 (hoặc sớm hơn nếu người dùng muốn, đổi lại 5 ngày của Gate GĐ1 đếm lại). Cài xong người dùng nhập năm số cho tiền thật.
+0. MAN-07, MAN-08: đã cài. Người dùng xem trang Lệnh & vị thế trên máy thật và nhập năm số cho tiền thật.
 1. Người dùng dùng thử bước 1 trên máy Windows, báo chỗ nào khó hiểu hoặc sai.
 2. Bước 2 (MAN-03): người dùng so số trên trang Lệnh & vị thế với app Binance, nhất là SL đặt từ app điện thoại.
 3. Bước 4 (MAN-05): người dùng tải lịch sử giao dịch từ Binance, so tổng ngày và tuần với Dashboard.
 4. Bước 3 (MAN-04): người dùng xem tin thật qua Telegram. Nhịp nhắc 15 phút giữ nguyên theo DEC-75; đã hỏi có muốn giãn cho lệnh cố ý không SL không, người dùng chưa trả lời.
 5. Bước 5 (MAN-06): người dùng so vài lệnh ở khối Lệnh đã đóng với app Binance.
-6. Đồng hồ: Windows đã lấy giờ từ `time.windows.com` (24/12), nhưng đo từ 13:46 tới 13:58 bot vẫn chậm đều khoảng 0,42 giây so với Binance. Còn tìm xem lệch ở Windows hay ở máy ảo của Docker; quá 1 giây thì bot ngừng đọc tài khoản.
+6. Đồng hồ: Windows đã lấy giờ từ `time.windows.com` (24/12), nhưng đo từ 13:46 tới 13:58 bot vẫn chậm đều khoảng 0,42 giây so với Binance. Còn tìm xem lệch ở Windows hay ở máy ảo của Docker; quá 1 giây thì bot ngừng đọc tài khoản. **Đo thêm tối 24/12:** Docker khởi động lại lúc 19:59 thì lệch còn 72 ms, rồi 78 (20:04), 102 (20:49), 157 ms (22:24), tức trôi khoảng 35 ms mỗi giờ; giữ đà này thì quá 1 giây vào khoảng 22:45 ngày 25/12. Cập nhật app không kéo giờ về, khởi động lại Docker thì có, nên nghi máy ảo của Docker trôi, chưa chứng minh. Cần cách chỉnh không phải khởi động lại, để không mất lượt đếm 5 ngày.
 7. ~~Không cập nhật máy Windows tới 13:13 ngày 29/12.~~ Thay bằng DEC-85 (GĐ9): cài bản có bot tiền giả tối 24/12, 5 ngày của Gate GĐ1 đếm lại.
 
 ## Nhật ký
+
+### 2026-12-24 — Cài giao diện chung và năm số lên máy Windows (22:23)
+
+- Bản `67636f0`, CI xanh cả 5 phần. Người dùng chọn cài ngay (*"CI xanh thì gửi câu lệnh cài tối nay luôn"*) thay vì đợi 29/12, nên 5 ngày của Gate GĐ1 đếm lại từ 22:23.
+- Đủ 5 container `Up`, `ct-backend` khỏe từ 22:23:20, đọc được tài khoản thật, thấy SL che hết khối lượng, không có dòng lỗi hay cảnh báo trong log, giao diện mới đã được phục vụ. Đồng hồ lệch 157 ms.
+- **Còn mở:** bot tiền giả tạm dừng sau khi cài, chờ người dùng bấm Mở lại; chưa xem được các trang sau đăng nhập trên máy thật.
 
 ### 2026-12-24 — Giao diện chung và năm số cho tiền thật (MAN-07, MAN-08, DEC-86, DEC-87)
 

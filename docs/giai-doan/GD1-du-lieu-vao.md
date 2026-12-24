@@ -90,7 +90,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 ## Gate GĐ1
 
 1. Mọi việc `[x]` (trừ việc người dùng hoãn), mọi case có test, CI xanh.
-2. Trên máy chạy thật: ≥ 5 ngày liên tục, nến H1 của hai cặp không thiếu, đối chiếu REST khớp 100 %. **Đang đếm từ 20:48 ngày 24/12/2026** (`StartedAt` của `ct-backend` là 13:48:10 UTC, bản `b504830`: bot tiền giả và trang gộp, DEC-85 ở [GD9-testnet.md](GD9-testnet.md)); sớm nhất đủ lúc 20:48 ngày 29/12. Cập nhật app hay tắt máy trong lúc này thì đếm lại. Các lượt đếm trên máy Windows từ 22:03, 22:55, 23:46 ngày 23/12, 13:13 và 20:03 ngày 24/12/2026 đều bỏ vì cập nhật app. Lúc 22:03: đủ 17.520 nến H1, 4.380 nến H4, 730 nến D1 cho mỗi cặp.
+2. Trên máy chạy thật: ≥ 5 ngày liên tục, nến H1 của hai cặp không thiếu, đối chiếu REST khớp 100 %. **Đang đếm từ 22:23 ngày 24/12/2026** (`StartedAt` của `ct-backend` là 15:23:20 UTC, bản `67636f0`: giao diện chung và năm số cho tiền thật, nhật ký ở [CL-canh-lenh.md](CL-canh-lenh.md)); sớm nhất đủ lúc 22:23 ngày 29/12. Cập nhật app hay tắt máy trong lúc này thì đếm lại. Các lượt đếm trên máy Windows từ 22:03, 22:55, 23:46 ngày 23/12, 13:13, 20:03 và 20:48 ngày 24/12/2026 đều bỏ vì cập nhật app. Lúc 22:03: đủ 17.520 nến H1, 4.380 nến H4, 730 nến D1 cho mỗi cặp.
 3. Rút mạng / tắt máy vài giờ rồi bật lại: tự nạp bù đủ.
 4. Gate GĐ0 đã đóng.
 5. Người dùng xác nhận.
