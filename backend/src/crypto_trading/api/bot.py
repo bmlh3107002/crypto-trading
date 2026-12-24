@@ -1,5 +1,6 @@
 """API phần Tiền giả của trang "Lệnh & vị thế" (EXE-06): xem, và lưu năm số của người dùng
-(DEC-81). Bật, tạm dừng, dừng khẩn dùng chung ``/api/safety``. Không có đường nào đặt một lệnh cụ thể."""
+(DEC-81). Bật, tạm dừng, dừng khẩn dùng chung ``/api/safety``. Không có đường nào đặt một lệnh
+cụ thể."""
 
 from __future__ import annotations
 
