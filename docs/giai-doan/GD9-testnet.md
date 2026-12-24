@@ -98,6 +98,12 @@ Test: `backend/tests/test_auto.py`, `test_keeper_exit.py`, `test_bot_api.py` (b�
 
 ## Nhật ký
 
+### 2026-12-24 — Rà các nhóm chiến lược, đề xuất thử ba luật trên demo (chờ duyệt)
+
+- Người dùng: *"hãy tìm hiểu tất cả các chiến lược và thử chạy demo đi"*. Đề xuất: [32](../thiet-ke/32-thu-nhieu-chien-luoc-demo.md). **Chưa có code, bot chưa đổi.**
+- Không tìm được nhóm nào có bằng chứng đủ chắc là còn lãi sau phí cho BTC và ETH. Đề xuất chạy luân phiên theo tuần `breakout-1`, `reversal-1`, `range-1` để thử máy, không để chọn chiến lược cho tiền thật.
+- Đếm tín hiệu trên nến H4 sàn thật 12/2024 – 11/2026, cố ý không tính lãi lỗ nên không dùng lượt thử thứ năm (DEC-70).
+
 ### 2026-12-24 — EXE-06: phần tiền giả dùng khung chung (DEC-86)
 
 - Lệnh bot đang giữ vẽ bằng cùng ô có thước giá như lệnh thật, thêm giờ vào và giờ tự đóng. Trang nói rõ "Hôm nay", "Tuần này" gồm cả lệnh tập, còn mức lỗ thì không. Chi tiết và kết quả kiểm: nhật ký [CL](CL-canh-lenh.md) cùng ngày.
