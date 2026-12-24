@@ -104,6 +104,7 @@ Test: `backend/tests/test_auto.py`, `test_keeper_exit.py`, `test_bot_api.py` (b�
 - **Kiểm:** đủ bộ test; xem trên trình duyệt ở 1280 px và 375 px, nền sáng và tối, với sàn giả. Bấm dừng khẩn trên web lúc bot đang giữ lệnh: 0,7 giây sau lệnh đã đóng.
 - **Thử đột biến:** cố ý làm sai 115 chỗ phía máy chủ và 76 chỗ giao diện. Lúc đầu test không bắt được 42 và 24 chỗ; đã thêm test hoặc bỏ code thừa rồi thử lại, nay bắt hết trừ một chỗ vô hại: bỏ phép so mức giá trong `Keeper._covers` thì `_shift` vẫn đặt lại SL đúng mức, giữ cả hai lớp.
 - **Lỗi tự tìm ra và đã sửa:** ngày còn thiếu chi tiết khớp từng ghi "đóng 0 lệnh" dù có lỗ, nay ghi "chưa rõ số lệnh"; phần quét bí mật của CI chưa biết hai khóa demo mới.
+- **CI bắt được:** Run 98 và 99 đỏ vì `BotPage.test.tsx` nhập thẳng `contracts/openapi.json`, mà Docker chỉ có thư mục `frontend/` nên không dựng được image; `npm run build` ở máy có đủ repo nên không thấy. Đã đổi sang `?raw` như các file khác. `ci_stack.sh` nay ghi rõ chỗ hỏng ra ghi chú của lần chạy.
 - **Một bài học về cách kiểm:** lượt đột biến đầu coi bài chạy quá 90 giây là "đã bắt", mà lúc máy quá tải thì bài đúng cũng quá giờ. Đã bỏ lượt đó, chạy lại từ đầu và ghi riêng lần quá giờ.
 - **Chưa biết:** chưa chạy với sàn demo thật và Telegram thật. Chưa làm phần ghi rõ lệnh bị quét SL bởi giá chỉ có trên sàn demo.
 - **Còn người dùng:** cài lên máy Windows, chép hai dòng khóa demo vào `.env`, nhập năm số, bấm Mở lại.

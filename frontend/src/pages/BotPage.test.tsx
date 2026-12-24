@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BotTrade, BotView, OpenTrade, SafetyView } from "../api/client";
-import openapi from "../../../contracts/openapi.json";
+import openapi from "../../../contracts/openapi.json?raw";
 import auto from "../../../backend/src/crypto_trading/execution/auto.py?raw";
 import keeper from "../../../backend/src/crypto_trading/execution/keeper.py?raw";
 import { MAX } from "../components/bot/NumbersForm";
@@ -256,7 +256,7 @@ describe("bật, tạm dừng, dừng khẩn", () => {
 
 describe("năm số", () => {
   it("giới hạn trên màn hình đúng bằng của máy chủ", () => {
-    const p = openapi.components.schemas.SaveDemo.properties as unknown as Record<string, { maximum?: number; anyOf?: { maximum?: number }[] }>;
+    const p = JSON.parse(openapi).components.schemas.SaveDemo.properties as Record<string, { maximum?: number; anyOf?: { maximum?: number }[] }>;
     const max = (k: string) => p[k]!.maximum ?? p[k]!.anyOf?.find((x) => x.maximum !== undefined)?.maximum;
     expect([max("paper_capital"), max("risk_percent"), max("max_leverage"), max("daily_loss_percent"), max("weekly_loss_percent")]).toEqual([
       MAX.capital,
