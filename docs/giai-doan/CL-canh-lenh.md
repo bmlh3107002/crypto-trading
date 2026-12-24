@@ -143,7 +143,7 @@ Test: `tests/test_review.py` (đối chiếu: `tests/trades_oracle.py`), `tests/
 3. Bước 4 (MAN-05): người dùng tải lịch sử giao dịch từ Binance, so tổng ngày và tuần với Dashboard.
 4. Bước 3 (MAN-04): người dùng xem tin thật qua Telegram. Nhịp nhắc 15 phút giữ nguyên theo DEC-75; đã hỏi có muốn giãn cho lệnh cố ý không SL không, người dùng chưa trả lời.
 5. Bước 5 (MAN-06): người dùng so vài lệnh trên trang Nhật ký lệnh với app Binance.
-6. Cho máy Windows tự chỉnh giờ mỗi giờ (`deploy/README.md` mục 1), rồi kiểm lại độ lệch.
+6. Đồng hồ: Windows đã lấy giờ từ `time.windows.com` (24/12), nhưng đo từ 13:46 tới 13:58 bot vẫn chậm đều khoảng 0,42 giây so với Binance. Còn tìm xem lệch ở Windows hay ở máy ảo của Docker; quá 1 giây thì bot ngừng đọc tài khoản.
 7. Không cập nhật máy Windows tới 13:13 ngày 29/12, trừ lỗi nặng: cập nhật thì 5 ngày của Gate GĐ1 đếm lại.
 
 ## Nhật ký
