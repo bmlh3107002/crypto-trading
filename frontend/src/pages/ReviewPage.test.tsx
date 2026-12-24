@@ -6,7 +6,7 @@ import entries from "../../../backend/src/crypto_trading/account/entries.py?raw"
 import check from "../../../backend/src/crypto_trading/risk/check.py?raw";
 import gate from "../../../backend/src/crypto_trading/safety/entry_gate.py?raw";
 import vi_ from "../i18n/vi";
-import { formatShort } from "../lib/format";
+import { formatShort, formatTime } from "../lib/format";
 import { ReviewPage } from "./ReviewPage";
 
 const OPENED = "2026-12-23T16:29:24Z";
@@ -200,7 +200,7 @@ describe("tổng kết", () => {
     await show(ok({ judged: 0, broke: 0 }));
     expect(summary()).not.toHaveTextContent("funding 0");
     expect(summary()).toHaveTextContent("Vướng luật lúc vào— 1 lệnh không rõ");
-    expect(summary()).toHaveTextContent("Lịch sử đọc lúc 10:00:00.");
+    expect(summary()).toHaveTextContent(`Lịch sử đọc lúc ${formatTime("2026-12-24T03:00:00Z")}.`);
   });
 
   it("đủ dữ liệu thì không có lời báo thiếu", async () => {
