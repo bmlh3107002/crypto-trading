@@ -6,6 +6,7 @@ import keeper from "../../../backend/src/crypto_trading/execution/keeper.py?raw"
 import registry from "../../../backend/src/crypto_trading/strategy/registry.py?raw";
 import { SECTIONS } from "../components/money/MoneyFrame";
 import vi_ from "../i18n/vi";
+import { formatShort } from "../lib/format";
 import { budget } from "../test/riskBudget";
 import { BotPage } from "./BotPage";
 
@@ -262,7 +263,7 @@ describe("bot đang làm gì", () => {
     const now = card("Bot tự đánh");
     expect(now).toHaveTextContent("Tuần này: Đảo chiều");
     expect(now).toHaveTextContent("Mua khi giá rớt quá mạnh");
-    expect(now).toHaveTextContent("Từ 07:00 28/12 đổi sang Phá khung đầu ngày.");
+    expect(now).toHaveTextContent(`Từ ${formatShort("2026-12-28T00:00:00Z")} đổi sang Phá khung đầu ngày.`);
     expect(now).toHaveTextContent("Chưa luật nào chứng minh được là có lãi");
     expect(now).not.toHaveTextContent("Lệnh tập");
     expect(now).toHaveTextContent("Chưa có năm số nên bot chưa vào lệnh nào");

@@ -132,6 +132,7 @@ Test: `backend/tests/test_rules_demo.py` (luật), `test_rotation_bot.py` (từ 
 - **Kiểm:** hai luật khớp chương trình viết riêng trên 421 cửa sổ nến ngẫu nhiên, lịch khớp 1.600 ngày. Thử đột biến 51 chỗ: ban đầu sót 7; 5 chỗ đã thêm test và bắt được, 2 chỗ còn lại đổi mà không đổi hành vi (nến khung không thể tự phá chính nó; tín hiệu sống 60 phút nên xét theo giờ nến hay giờ xét đều cùng tuần).
 - Đủ bộ trên TimescaleDB thật: backend 4231 passed, 7 bỏ qua (cần PowerShell, CI chạy), frontend 469 passed. Một test khôi phục sao lưu đỏ khi chạy chung vì DB test sót chiếm hết 16 worker; chạy lại trên DB sạch thì đạt cả 21.
 - Đã xem trang Tiền giả và Tổng quan với sàn giả, 1280 px và 375 px, nền tối và nền sáng.
+- CI của `3c8df12` đỏ ở job giao diện: một test viết cứng "07:00", chỉ đúng ở giờ Việt Nam. Đã sửa test; trang không sai.
 - **Chưa kiểm được:** hai luật chưa chạy với sàn demo thật lần nào, và chưa có bằng chứng nào là chúng có lãi.
 
 ### 2026-12-24 — Rà các nhóm chiến lược, đề xuất thử ba luật trên demo (chờ duyệt)

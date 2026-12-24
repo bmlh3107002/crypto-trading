@@ -85,6 +85,10 @@ Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_
 - Luồng nền mới (monitor) nối vào `lifespan` của `create_app`; test khởi động không được gọi mạng thật (patch `check`).
 - Lỗi DB ở route → để `SQLAlchemyError` nổi lên: handler chung trả 503 "CHƯA có hiệu lực", log chỉ loại lỗi.
 
+## Test giao diện và múi giờ
+
+Trang hiện giờ theo múi giờ của trình duyệt; CI chạy ở UTC. Test không viết cứng giờ như "07:00" mà gọi `formatShort` / `formatTime`. Kiểm trước khi push: `TZ=UTC npm run check` trong `frontend/` (2026-12-24: test đạt trên máy Mac nhưng CI đỏ vì chuyện này).
+
 ## Test DB
 
 Test Postgres chạy khi có `CT_TEST_DATABASE_URL`; CI đặt thêm `CT_REQUIRE_PG_TESTS=1` (thiếu DB → đỏ, không bỏ qua). Trên máy dev:
