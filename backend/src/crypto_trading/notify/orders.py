@@ -82,7 +82,7 @@ class Orders:
         rules = self._src.rules(p.symbol)
         stop = stop_on_tick(side, p.stop, rules.tick_size) if rules is not None else p.stop
         lines = [
-            f"📌 {p.symbol} · {'MUA' if side is Side.LONG else 'BÁN'} · chiến lược {p.strategy}",
+            f"📌 {p.symbol} · {texts.SIDE_FULL[side]} · chiến lược {p.strategy}",
             f"💵 Giá lúc {texts.clock(now, now)}: "
             + (texts.number(price) if price is not None else "THIẾU, giá đang đứng"),
             f"🛑 SL: {texts.number(stop)}",

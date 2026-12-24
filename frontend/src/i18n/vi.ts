@@ -42,8 +42,10 @@ const vi = {
     stale: "Dữ liệu đã cũ",
     disconnected: "Mất kết nối",
   },
+  /** Nhãn ở đầu mọi trang: nói về bot, không phải về trang đang xem. */
+  botEnv: { TESTNET: "Bot: tiền giả", MAINNET: "Bot: sàn thật" },
   banner: {
-    testnet: "TESTNET — bot chỉ đánh bằng tiền giả trên sàn demo của Binance.",
+    testnet: "Bot chỉ đánh bằng tiền giả trên sàn demo của Binance (TESTNET).",
     mainnet: "MAINNET — tài khoản Binance thật.",
     noData: "Chưa có đủ dữ liệu giá. Hệ thống chưa thể tạo tín hiệu hay đặt lệnh.",
     stale: "Dữ liệu trên trang đã cũ — đang thử kết nối lại.",
@@ -1084,8 +1086,8 @@ const vi = {
     lost: "Mất kết nối với bot nên không hiện số liệu. Mở app Binance để xem lệnh của bạn.",
     env: { MAINNET: "Tài khoản thật", TESTNET: "Testnet, tiền thử" },
     otherEnv: {
-      MAINNET: "Đây là tiền thật. Nhãn {{bot}} ở đầu trang là của phần tự động, không phải của tài khoản này.",
-      TESTNET: "Đây là tiền thử. Nhãn {{bot}} ở đầu trang là của phần tự động, không phải của tài khoản này.",
+      MAINNET: "Đây là tiền thật. Nhãn \"{{bot}}\" ở đầu trang nói về bot, không phải về tài khoản này.",
+      TESTNET: "Đây là tiền thử. Nhãn \"{{bot}}\" ở đầu trang nói về bot, không phải về tài khoản này.",
     },
     status: {
       OFF: "Chưa cài phần xem tài khoản thật. Tạo một khóa API riêng chỉ có quyền đọc, điền CT_ACCOUNT_ENV, CT_ACCOUNT_API_KEY và CT_ACCOUNT_API_SECRET vào file .env trên máy chạy bot, rồi khởi động lại.",

@@ -64,8 +64,17 @@ class BotSources:
     reading: Callable[[], tuple[bool, datetime | None]]
 
 
-def _way(side: Side) -> str:
-    return "MUA" if side is Side.LONG else "BÁN"
+def _what(side: Side, symbol: str) -> str:
+    """``SHORT ETH``: phần của tiêu đề, để đọc thông báo trên điện thoại là biết ngay chiều."""
+    return f"{texts.SIDE[side]} {texts.coin(symbol)}"
+
+
+def _moved_by(entry: Decimal, out: Decimal) -> str:
+    """Giá đi bao nhiêu từ lúc vào tới lúc ra; không phải lãi lỗ."""
+    if out == entry or entry <= 0:
+        return ""
+    way = "tăng" if out > entry else "giảm"
+    return f" ({way} {texts.percent(abs(out - entry) / entry * 100, 2)})"
 
 
 def _at_stop(side: Side, entry: Decimal, stop: Decimal, qty: Decimal) -> Decimal:
@@ -114,29 +123,30 @@ class BotTrades:
         # Không gửi tin cũ dồn lại lúc Telegram vừa có mạng: quá nửa ngày thì bỏ.
         kind = BOT_DRILL if tiny else BOT
         return Notice(notice_id(BOT, "", e.event_id), kind, e.at,
-                      texts.message(mark, title, self._env, e.at, lines,
-                                    texts.coin(t.plan.symbol)), expires_at=e.at + OLD)
+                      texts.message(mark, title, self._env, e.at, lines), expires_at=e.at + OLD)
 
     def _opened(self, t: Trade, seen: Held | None,
                 now: datetime) -> tuple[str, str, list[str]]:
         p, qty = t.plan, t.filled or t.plan.qty
         entry = seen.entry if seen is not None else None
-        lines = [f"📌 {_way(p.side)} {p.symbol}, đòn bẩy x{p.leverage}",
-                 f"📐 Luật: {texts.RULE.get(p.source, p.source)}",
+        lines = [f"📌 {texts.SIDE_FULL[p.side]} {p.symbol}, đòn bẩy x{p.leverage}",
                  f"💵 Giá vào: {texts.price(entry) if entry else 'sàn chưa cho biết'}",
-                 f"📦 Khối lượng: {texts.number(qty)} {texts.coin(p.symbol)}"
-                 + (f" ({texts.money(entry * qty)} USDT)" if entry else "")]
-        if seen is not None and seen.margin:
-            lines.append(f"💰 Ký quỹ (margin): {texts.money(seen.margin)} USDT")
-        lines.append(f"🛑 SL: {texts.price(t.stop)}, đã đặt trên sàn")
-        if seen is not None and seen.liquidation:
-            lines.append(f"💥 Giá thanh lý: {texts.price(seen.liquidation)}")
+                 f"🛑 SL: {texts.price(t.stop)}, đã đặt trên sàn"]
         if entry:
             lines.append("📉 Nếu chạm SL: khoảng "
                          f"{texts.result(_at_stop(p.side, entry, t.stop, qty))}")
+        lines += ["", f"📦 Khối lượng: {texts.number(qty)} {texts.coin(p.symbol)}"
+                  + (f" ({texts.money(entry * qty)} USDT)" if entry else "")]
+        if seen is not None and seen.margin:
+            lines.append(f"💰 Ký quỹ (margin): {texts.money(seen.margin)} USDT")
+        if seen is not None and seen.liquidation:
+            lines.append(f"💥 Giá thanh lý: {texts.price(seen.liquidation)}")
+        lines.append(f"📐 Luật: {texts.RULE.get(p.source, p.source)}")
         if p.exit_at is not None:
             lines.append(f"⏰ Chậm nhất {texts.clock(p.exit_at, now)} thì bot tự đóng")
-        return "🟢", "ĐÃ VÀO LỆNH", lines
+        # Màu theo chiều lệnh, như trên app Binance; không phải lãi hay lỗ.
+        mark = "🟢" if p.side is Side.LONG else "🔴"
+        return mark, f"{_what(p.side, p.symbol)} · ĐÃ VÀO LỆNH", lines
 
     def _moved(self, upto: Sequence[TradeEvent], t: Trade) -> tuple[str, str, list[str]] | None:
         """Tin lúc **thấy** SL mới trên sàn; SL đặt lại ở mức cũ thì không phải là dời."""
@@ -150,22 +160,21 @@ class BotTrades:
         if seen is not None and seen.entry is not None and t.filled is not None:
             got = _at_stop(t.plan.side, seen.entry, new, t.filled)
             lines.append(f"Nếu chạm SL mới: khoảng {texts.result(got)}.")
-        return "🔁", "ĐÃ DỜI SL", lines
+        return "🔁", f"{_what(t.plan.side, t.plan.symbol)} · ĐÃ DỜI SL", lines
 
     def _closed(self, upto: Sequence[TradeEvent], e: TradeEvent,
                 tiny: bool) -> tuple[str, str, list[str]]:
         s, got = summary(upto), net(e)
-        title = "ĐÃ ĐÓNG LỆNH TẬP" if tiny else "ĐÃ ĐÓNG LỆNH"
-        if got is None:
-            mark, title = "⚠️", f"{title}, CHƯA RÕ LÃI LỖ"
-        else:
-            mark = "❌" if got < 0 else "✅"
-            title += f", {texts.result(got).upper()}"
-        lines = [f"📌 {_way(s.side)} {s.symbol}, giữ {texts.span(e.at - s.sent_at)}"]
+        mark, much = "⚠️", "CHƯA RÕ LÃI LỖ"
+        if got is not None:
+            mark, much = "❌" if got < 0 else "✅", texts.result(got).upper()
+        title = f"{much} · {_what(s.side, s.symbol)} · ĐÃ ĐÓNG LỆNH" + (" TẬP" if tiny else "")
+        lines = [f"📌 {texts.SIDE_FULL[s.side]} {s.symbol}, giữ {texts.span(e.at - s.sent_at)}"]
         if not tiny:
             lines.append(f"📐 Luật: {texts.RULE.get(s.source, s.source)}")
         if e.entry is not None and e.price is not None:
-            lines.append(f"💵 Giá vào {texts.price(e.entry)} → giá ra {texts.price(e.price)}")
+            lines.append(f"💵 Giá vào {texts.price(e.entry)} → giá ra {texts.price(e.price)}"
+                         + _moved_by(e.entry, e.price))
         if got is not None:
             lines.append(f"💰 Sau phí {texts.money(e.fee)} USDT"
                          + (f" và funding {texts.signed(e.funding)} USDT" if e.funding else "")

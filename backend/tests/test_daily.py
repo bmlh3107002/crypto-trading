@@ -253,9 +253,9 @@ def test_reminder_half_an_hour_before(eve):
 
 
 def test_reminder_names_what_the_user_holds(eve):
-    eve.calendar, eve.holding = [PCE], "📌 Bạn đang giữ: ETH (mua)."
+    eve.calendar, eve.holding = [PCE], "📌 Bạn đang giữ: ETH (LONG)."
     body = one(eve.until("20:29")).body
-    assert "tới 20:45.\n📌 Bạn đang giữ: ETH (mua).\n\n🕒 20:00" in body
+    assert "tới 20:45.\n📌 Bạn đang giữ: ETH (LONG).\n\n🕒 20:00" in body
 
 
 def test_reminder_goes_out_even_when_the_account_part_breaks(eve):
@@ -456,12 +456,12 @@ def told(day) -> str:
 
 
 def test_summary_tells_my_trades(day):
-    use(day, mine(FakeReviews(), holding="📌 Bạn đang giữ: BTC (mua)."))
+    use(day, mine(FakeReviews(), holding="📌 Bạn đang giữ: BTC (LONG)."))
     assert told(day) == (
         "💰 Lệnh bạn tự đánh, tài khoản thật:\n"
         "• 24 giờ qua: đóng 3 lệnh, lỗ 5,21 USDT (đã tính phí 0,41 USDT, funding nhận 0,05 USDT)."
         "\n• Còn được lỗ: hôm nay 31,63 USDT, tuần này 80 USDT.\n"
-        "📌 Bạn đang giữ: BTC (mua).")
+        "📌 Bạn đang giữ: BTC (LONG).")
 
 
 @pytest.mark.parametrize("result, said", [

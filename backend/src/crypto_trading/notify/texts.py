@@ -26,7 +26,9 @@ CLOCK = "🕒"
 #: Tin về lệnh người dùng tự đánh ghi tài khoản nào, vì có thể khác sàn của phần tự động.
 WHERE = {"TESTNET": "Testnet", "MAINNET": "Sàn thật",
          "ACCOUNT_TESTNET": "Tài khoản thử", "ACCOUNT_MAINNET": "Tài khoản thật"}
-SIDE = {Side.LONG: "mua", Side.SHORT: "bán"}
+SIDE = {Side.LONG: "LONG", Side.SHORT: "SHORT"}
+#: Kèm nghĩa, dùng ở dòng đầu của phần nội dung.
+SIDE_FULL = {Side.LONG: "LONG (mua)", Side.SHORT: "SHORT (bán)"}
 #: ``Notice`` giữ tối đa 3000 ký tự; cắt ở phần giữa để dòng thời gian không bao giờ mất.
 MAX_CONTENT = 2700
 

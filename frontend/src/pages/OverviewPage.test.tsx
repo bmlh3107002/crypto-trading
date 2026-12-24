@@ -40,7 +40,7 @@ function stubFetch(responses: Record<string, number>) {
 describe("OverviewPage", () => {
   it("hiện trạng thái thật, banner TESTNET + chưa có dữ liệu giá", () => {
     renderPage(status());
-    expect(screen.getByText(/TESTNET — bot chỉ đánh bằng tiền giả/)).toBeInTheDocument();
+    expect(screen.getByText(/Bot chỉ đánh bằng tiền giả trên sàn demo của Binance \(TESTNET\)/)).toBeInTheDocument();
     expect(screen.getByText(/Chưa có đủ dữ liệu giá/)).toBeInTheDocument();
     expect(screen.getByText("Tạm dừng", { selector: ".badge" })).toBeInTheDocument();
     expect(screen.getByText(/^Chặn lệnh mới\. Mở lại khi đã kiểm tra/)).toBeInTheDocument();

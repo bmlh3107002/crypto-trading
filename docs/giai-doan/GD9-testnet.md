@@ -123,6 +123,14 @@ Test: `backend/tests/test_rules_demo.py` (luật), `test_rotation_bot.py` (từ 
 
 ## Nhật ký
 
+### 2026-12-25 — EXE-06: tin Telegram ghi rõ LONG / SHORT và lãi lỗ, nhãn "Bot: tiền giả"
+
+- Người dùng: *"thông báo vào lệnh sẽ rõ ràng hơn nữa, Hiển thị rõ sshort hay long, lãi lỗ"*. Mẫu mới ở [14](../thiet-ke/14-thong-bao-telegram.md): tiêu đề có chiều lệnh, tin đóng có số tiền lãi hay lỗ ngay đầu, tin vào lệnh có số tiền mất nếu chạm SL. Lệnh tập vẫn chỉ báo lúc đóng.
+- Tin về lệnh tự đánh cũng ghi LONG / SHORT thay cho mua / bán.
+- Nhãn `TESTNET` ở đầu trang thành **Bot: tiền giả**; xem trên khổ máy tính và 375 px, chữ "Đã kết nối" hết bị xuống dòng.
+- **Kiểm:** thử đột biến 65 chỗ, ban đầu lọt 5. Bốn chỗ đã thêm test; chỗ còn lại (SL lấy từ lệnh hay từ kế hoạch lúc vừa vào) đổi mà kết quả không khác.
+- Chưa cài lên máy Windows (DEC-92).
+
 ### 2026-12-24 — EXE-08: hai luật mới và lịch luân phiên, code xong, chưa cài
 
 - Người dùng: *"Duyệt cả năm điều"* (DEC-88..92). Chi tiết cách làm: [32](../thiet-ke/32-thu-nhieu-chien-luoc-demo.md) mục "Đã làm".

@@ -31,7 +31,7 @@ export function Header({
             <Menu size={18} aria-hidden="true" />
           </IconButton>
         </span>
-        {env && <Badge tone={env === "MAINNET" ? "loss" : "info"}>{env}</Badge>}
+        {env && <Badge tone={env === "MAINNET" ? "loss" : "gold"}>{t(`botEnv.${env}`)}</Badge>}
       </div>
       <div className="header__actions">
         <span className={`sidebar__status tone-${connectionTone[connection]}`}>

@@ -148,7 +148,7 @@ def test_no_stop_after_one_minute(h):
     n = one(h.tick())
     assert n.urgent and n.expires_at is None
     assert n.body == (
-        "🚨 LỆNH THIẾU SL · ETH (mua)\n\n"
+        "🚨 LỆNH THIẾU SL · ETH (LONG)\n\n"
         "Giá vào 1.550, giá hiện tại 1.540.\n"
         "Trên sàn không có SL nào che được lệnh này.\n"
         "Giá thanh lý: 1.469,75.\n"
@@ -171,7 +171,7 @@ def test_stop_added_later_ends_it(h):
     assert h.tick() == []
     end = one(h.tick())
     assert end.closes == n.notice_id and end.urgent
-    assert end.title == "✅ LỆNH ĐÃ CÓ ĐỦ SL · ETH (mua)"
+    assert end.title == "✅ LỆNH ĐÃ CÓ ĐỦ SL · ETH (LONG)"
     assert "SL ở 1.500, che hết 0,364 ETH." in end.body
     assert h.mins(60) == []
 
@@ -202,7 +202,7 @@ def test_partial_stop_and_getting_worse(h):
     h.x.algos = []  # mất nốt phần còn lại: báo ngay, không đợi lượt nhắc
     assert h.tick() == []
     worse = one(h.tick())
-    assert worse.urgent and worse.title == "🚨 LỆNH THIẾU SL (CẬP NHẬT) · ETH (mua)"
+    assert worse.urgent and worse.title == "🚨 LỆNH THIẾU SL (CẬP NHẬT) · ETH (LONG)"
     assert "Trên sàn không có SL nào" in worse.body
     h.x.algos = [algo(quantity="0.200")]  # đỡ hơn: không phải việc gấp, đợi lượt nhắc
     assert h.mins(5) == []
@@ -249,11 +249,11 @@ def test_recorded_take_profit_below_a_short_is_not_a_stop():
     h = HRig(env=TEST).ready()
     h.hold(recorded_short(), orders=[recorded_exit("TAKE_PROFIT_MARKET", "46600.00")])
     n = one([n for n in h.mins(2) if n.kind.startswith("NO_STOP")])
-    assert n.title == "🚨 LỆNH THIẾU SL · BTC (bán)" and n.body.endswith("· Tài khoản thử")
+    assert n.title == "🚨 LỆNH THIẾU SL · BTC (SHORT)" and n.body.endswith("· Tài khoản thử")
     assert "Có chốt lời ở 46.600, nhưng đó không phải SL." in n.body
     assert "Giá thanh lý: 51.305,424." in n.body
     h.x.algos.append(recorded_exit("STOP_MARKET", "47750.00"))
-    assert [n.title for n in h.mins(1) if n.closes] == ["✅ LỆNH ĐÃ CÓ ĐỦ SL · BTC (bán)"]
+    assert [n.title for n in h.mins(1) if n.closes] == ["✅ LỆNH ĐÃ CÓ ĐỦ SL · BTC (SHORT)"]
 
 
 # --- nhắc lại (CL-C33, CL-C34) -------------------------------------------------------------------
@@ -264,7 +264,7 @@ def test_repeats_every_15_minutes(h):
     got = h.mins(60)
     assert names(got) == ["lại"] * 4
     assert [n.at - first.at for n in got] == [15 * MIN * i for i in range(1, 5)]
-    assert got[0].title == "🔁 CHƯA HẾT: LỆNH THIẾU SL · ETH (mua)"
+    assert got[0].title == "🔁 CHƯA HẾT: LỆNH THIẾU SL · ETH (LONG)"
     assert "Bắt đầu từ 12:04.\nNhắc lại mỗi 15 phút tới khi hết." in got[0].body
     assert all(not n.urgent and n.expires_at == n.at + 15 * MIN for n in got)
 
@@ -358,7 +358,7 @@ def test_closed_position_is_not_called_protected(h):
     n = one(h.tick(7))
     h.hold()
     end = one(h.mins(1))
-    assert end.closes == n.notice_id and end.title == "🔔 LỆNH ĐÃ ĐÓNG · ETH (mua)"
+    assert end.closes == n.notice_id and end.title == "🔔 LỆNH ĐÃ ĐÓNG · ETH (LONG)"
     assert "Sàn không còn lệnh này" in end.body and "SL ở" not in end.body
     assert h.mins(60) == []
 
@@ -381,7 +381,7 @@ def test_closing_the_last_position_does_not_say_within_the_limit(h):
     h.hold()
     got = h.mins(5)
     assert sorted(names(got)) == ["NO_STOP/hết", "OPEN_RISK/hết"]
-    assert one(sent(got)).title == "🔔 LỆNH ĐÃ ĐÓNG · ETH (mua)"
+    assert one(sent(got)).title == "🔔 LỆNH ĐÃ ĐÓNG · ETH (LONG)"
     assert h.store.still_open(tuple(HELD_RULES)) == []
 
 
@@ -391,11 +391,11 @@ def test_last_of_two_positions_closed_much_later(h):
     h.hold(risk(), sol, orders=[algo(trigger="1470.5")])
     h.mins(3)
     h.x.risks = [risk()]
-    assert "🔔 LỆNH ĐÃ ĐÓNG · SOL (mua)" in [n.title for n in sent(h.mins(10))]
+    assert "🔔 LỆNH ĐÃ ĐÓNG · SOL (LONG)" in [n.title for n in sent(h.mins(10))]
     h.x.algos = []
     h.mins(2)
     h.hold()
-    assert [n.title for n in sent(h.mins(5))] == ["🔔 LỆNH ĐÃ ĐÓNG · ETH (mua)"]
+    assert [n.title for n in sent(h.mins(5))] == ["🔔 LỆNH ĐÃ ĐÓNG · ETH (LONG)"]
 
 
 def test_over_the_limit_with_stops_then_all_closed(h):
@@ -413,7 +413,7 @@ def test_near_liquidation_without_stop_repeats_once_not_twice(h):
     got = h.mins(30)
     assert names(got) == ["lại", "lại"] and all("SẮP BỊ THANH LÝ" in n.title for n in got)
     h.x.risks = [risk()]  # giá quay lại: tới lượt nhắc thiếu SL
-    assert "🔁 CHƯA HẾT: LỆNH THIẾU SL · ETH (mua)" in [n.title for n in h.mins(20)]
+    assert "🔁 CHƯA HẾT: LỆNH THIẾU SL · ETH (LONG)" in [n.title for n in h.mins(20)]
 
 
 def test_reopened_position_gets_its_own_minute(h):
@@ -430,14 +430,15 @@ def test_flipping_side_closes_one_and_opens_the_other(h):
     h.tick(7)
     h.hold(short())
     got = h.mins(2)
-    assert [n.title for n in got] == ["🔔 LỆNH ĐÃ ĐÓNG · ETH (mua)", "🚨 LỆNH THIẾU SL · ETH (bán)"]
+    assert [n.title for n in got] == ["🔔 LỆNH ĐÃ ĐÓNG · ETH (LONG)",
+                                      "🚨 LỆNH THIẾU SL · ETH (SHORT)"]
 
 
 def test_two_positions_have_separate_messages(h):
     h.hold(risk(), risk("SOLUSDT", "10", entryPrice="100", markPrice="101", liquidationPrice="92",
                         notional="1010", isolatedWallet="100"), orders=[SL])
     h.rich()
-    assert one(h.mins(3)).title == "🚨 LỆNH THIẾU SL · SOL (mua)"
+    assert one(h.mins(3)).title == "🚨 LỆNH THIẾU SL · SOL (LONG)"
 
 
 # --- giá thanh lý (CL-C36, CL-C37) ---------------------------------------------------------------
@@ -449,7 +450,7 @@ def test_near_liquidation_at_two_thirds(h):
     assert [n for n in h.mins(5) if n.kind.startswith("NEAR")] == []
     h.x.risks = [risk(markPrice="1496.5")]
     n = one(h.tick())
-    assert n.urgent and n.title == "🚨 LỆNH SẮP BỊ THANH LÝ · ETH (mua)"
+    assert n.urgent and n.title == "🚨 LỆNH SẮP BỊ THANH LÝ · ETH (LONG)"
     assert content(n.body) == (
         "Giá hiện tại 1.496,5, giá thanh lý 1.469,75.\n"
         "Đã đi 66 % quãng đường từ giá vào tới giá thanh lý. Giá chạy thêm 1,8 % nữa là bị thanh "
@@ -464,7 +465,7 @@ def test_near_liquidation_ends_only_when_clearly_away(h):
     assert h.mins(10) == []
     h.x.risks = [risk(markPrice="1520")]
     end = one(h.mins(2))
-    assert end.title == "✅ GIÁ ĐÃ RỜI XA GIÁ THANH LÝ · ETH (mua)"
+    assert end.title == "✅ GIÁ ĐÃ RỜI XA GIÁ THANH LÝ · ETH (LONG)"
 
 
 def test_very_near_liquidation_is_told_again_at_once(h):
@@ -503,13 +504,13 @@ def test_liquidation_closer_than_one_and_a_half_stops(h):
     assert h.mins(10) == []
     h.x.algos = [algo(trigger="1496.40")]
     n = one([n for n in h.mins(2) if n.kind.startswith("LIQ")])
-    assert not n.urgent and n.title == "⚠️ GIÁ THANH LÝ QUÁ GẦN SL · ETH (mua)"
+    assert not n.urgent and n.title == "⚠️ GIÁ THANH LÝ QUÁ GẦN SL · ETH (LONG)"
     assert content(n.body).startswith(
         "Giá vào 1.550, SL 1.496,4, giá thanh lý 1.469,75.\n"
         "Giá thanh lý chỉ xa bằng 1,49 lần SL. Luật của bạn là ít nhất 1,5 lần.")
     assert [n for n in h.mins(60) if n.kind.startswith("LIQ")] == []  # không phải tin nặng
     h.x.algos = [algo(trigger="1500.00")]
-    assert "✅ GIÁ THANH LÝ ĐÃ ĐỦ XA SL · ETH (mua)" in [n.title for n in h.mins(1)]
+    assert "✅ GIÁ THANH LÝ ĐÃ ĐỦ XA SL · ETH (LONG)" in [n.title for n in h.mins(1)]
 
 
 def test_stop_in_profit_is_never_too_close(h):
@@ -527,7 +528,7 @@ def test_open_risk_over_two_percent(h):
     assert not n.urgent and n.title == "⚠️ LỆNH ĐANG MỞ CÓ THỂ LỖ QUÁ MỨC"
     assert content(n.body).startswith(
         "Mọi lệnh cùng đi ngược thì mất khoảng 20,11 USDT, 2,1 % vốn. Mức của bạn là 2 %.\n"
-        "• ETH (mua): khoảng 20,11 USDT.")
+        "• ETH (LONG): khoảng 20,11 USDT.")
     h.x.algos = [SL]
     assert one(h.mins(1)).title == "✅ LỆNH ĐANG MỞ ĐÃ TRONG MỨC LỖ"
 
@@ -537,7 +538,7 @@ def test_open_risk_counts_every_pair_and_names_the_ones_without_stop(h):
                         notional="202", isolatedWallet="18.5"), orders=[SL])
     n = one([n for n in h.mins(3) if n.kind.startswith("OPEN")])
     assert "mất khoảng 37,52 USDT, 3,8 % vốn" in n.body
-    assert "• ETH (mua): khoảng 19,02 USDT.\n• SOL (mua): khoảng 18,5 USDT, thiếu SL." in n.body
+    assert "• ETH (LONG): khoảng 19,02 USDT.\n• SOL (LONG): khoảng 18,5 USDT, thiếu SL." in n.body
 
 
 def test_open_risk_grows_a_lot_is_told_again(h):
@@ -594,12 +595,12 @@ def test_cross_margin(h):
     h.hold(risk(isolatedWallet="0"), orders=[SL])
     n = one(h.mins(5))
     assert not n.urgent and n.title == "⚠️ LỆNH DÙNG KÝ QUỸ CHUNG"
-    assert "Đang dùng ký quỹ chung (cross): ETH (mua)." in n.body
+    assert "Đang dùng ký quỹ chung (cross): ETH (LONG)." in n.body
     h.x.algos = []
     bad = one(h.mins(2))
     assert "Giá đi ngược tới cùng thì mất khoảng 1.000 USDT, 100 % vốn" in bad.body
     h.hold()
-    assert [n.title for n in sent(h.mins(2))] == ["🔔 LỆNH ĐÃ ĐÓNG · ETH (mua)"]
+    assert [n.title for n in sent(h.mins(2))] == ["🔔 LỆNH ĐÃ ĐÓNG · ETH (LONG)"]
     assert h.store.still_open(tuple(HELD_RULES)) == []
 
 
@@ -629,7 +630,7 @@ def test_hedged_sides_are_watched_apart(h):
     h.x.config["dualSidePosition"] = True
     h.hold(risk(side="LONG"), short() | {"positionSide": "SHORT"},
            orders=[algo(positionSide="LONG")])
-    assert [n.title for n in h.mins(3) if n.urgent] == ["🚨 LỆNH THIẾU SL · ETH (bán)"]
+    assert [n.title for n in h.mins(3) if n.urgent] == ["🚨 LỆNH THIẾU SL · ETH (SHORT)"]
 
 
 # --- cặp sắp bị gỡ, funding (CL-C40, CL-C41) -----------------------------------------------------
@@ -640,7 +641,7 @@ def test_held_pair_to_be_delisted(h):
     assert h.mins(5) == []
     h.ends["ETHUSDT"] = (True, h.now + 26 * H)
     n = one(h.tick())
-    assert n.urgent and n.title == "🚨 CẶP ĐANG GIỮ SẮP BỊ GỠ · ETH (mua)"
+    assert n.urgent and n.title == "🚨 CẶP ĐANG GIỮ SẮP BỊ GỠ · ETH (LONG)"
     assert "Binance sẽ gỡ ETH lúc 14:09 24/12, còn 1 ngày 1 giờ." in n.body
     assert h.mins(100) == []  # không nhắc 15 phút một lần
     assert names(h.mins(30)) == ["nặng"]  # còn 24 giờ
@@ -648,7 +649,7 @@ def test_held_pair_to_be_delisted(h):
     assert h.mins(19) == []
     assert "còn 59 phút" in one(h.mins(5)).body
     h.ends["ETHUSDT"] = (True, None)
-    assert one(h.mins(2)).title == "✅ CẶP ĐANG GIỮ KHÔNG BỊ GỠ NỮA · ETH (mua)"
+    assert one(h.mins(2)).title == "✅ CẶP ĐANG GIỮ KHÔNG BỊ GỠ NỮA · ETH (LONG)"
 
 
 def test_delisting_of_a_pair_not_held_is_silent(h):
@@ -676,7 +677,7 @@ def test_funding_calms_down_slowly(h):
     h.mins(10)
     h.x.rate = "0.00010000"
     assert h.mins(20) == []
-    assert one(h.mins(20)).title == "✅ HẾT PHẢI TRẢ FUNDING CAO · ETH (mua)"
+    assert one(h.mins(20)).title == "✅ HẾT PHẢI TRẢ FUNDING CAO · ETH (LONG)"
 
 
 def test_contract_without_funding_or_unanswered(h):
@@ -706,12 +707,12 @@ def test_blind_while_holding(h):
     n = one(h.mins(1))
     assert n.urgent and n.title == "🚨 BOT KHÔNG CANH ĐƯỢC LỆNH"
     assert content(n.body) == (
-        "Không kết nối được Binance.\nLần cuối đọc được lúc 12:09, lúc đó đang giữ: ETH (mua).\n"
+        "Không kết nối được Binance.\nLần cuối đọc được lúc 12:09, lúc đó đang giữ: ETH (LONG).\n"
         "Lúc này bot không biết SL còn hay mất.\n👉 Tự xem lệnh trên app Binance.")
     assert names(h.mins(30)) == ["lại", "lại"]
     cut(h, False)
     end = one(h.mins(3))
-    assert end.title == "✅ BOT CANH LỆNH LẠI ĐƯỢC" and "Đang giữ: ETH (mua)." in end.body
+    assert end.title == "✅ BOT CANH LỆNH LẠI ĐƯỢC" and "Đang giữ: ETH (LONG)." in end.body
 
 
 def test_short_cut_says_nothing_and_does_not_reset_the_count(h):
@@ -731,7 +732,7 @@ def test_blind_never_ends_a_missing_stop(h):
     got = h.mins(20)
     assert "NO_STOP/hết" not in names(got) and names(got).count("ACCOUNT_BLIND") == 1
     cut(h, False)
-    assert "🔔 LỆNH ĐÃ ĐÓNG · ETH (mua)" in [n.title for n in h.mins(3)]
+    assert "🔔 LỆNH ĐÃ ĐÓNG · ETH (LONG)" in [n.title for n in h.mins(3)]
 
 
 def test_blind_without_positions_is_lighter_and_later(h):
@@ -795,7 +796,7 @@ def test_account_no_longer_watched(gone):
         h.w._src = replace(h.w._src, held=None)
     got = h.mins(5)
     assert {n.closes for n in got} == {n.notice_id for n in first}
-    assert [n.title for n in sent(got)] == ["⚠️ BOT KHÔNG CÒN CANH LỆNH NÀY · ETH (mua)"]
+    assert [n.title for n in sent(got)] == ["⚠️ BOT KHÔNG CÒN CANH LỆNH NÀY · ETH (LONG)"]
     assert h.store.still_open(tuple(HELD_RULES)) == []
 
 
@@ -805,7 +806,7 @@ def test_restart_while_bad_does_not_look_worse(h):
     h.boot()
     assert h.mins(10) == []
     h.hold()
-    assert one(h.mins(1)).title == "🔔 LỆNH ĐÃ ĐÓNG · ETH (mua)"
+    assert one(h.mins(1)).title == "🔔 LỆNH ĐÃ ĐÓNG · ETH (LONG)"
 
 
 # --- nhắc tin Mỹ (CL-C44) ------------------------------------------------------------------------
@@ -816,12 +817,12 @@ def test_what_is_held_in_one_line(h):
     h.hold(risk(), short() | {"symbol": "SOLUSDT"}, risk("BTCUSDT"),
            orders=[SL, algo(symbol="BTCUSDT", quantity="0.1")])
     h.mins(1)
-    assert h.held.summary() == ("📌 Bạn đang giữ: ETH (mua), SOL (bán, không có SL), "
-                                "BTC (mua, SL không che hết).")
+    assert h.held.summary() == ("📌 Bạn đang giữ: ETH (LONG), SOL (SHORT, không có SL), "
+                                "BTC (LONG, SL không che hết).")
     t = HRig(env=TEST).ready()
     t.hold(risk(), orders=[SL])
     t.mins(1)
-    assert t.held.summary() == "📌 Bạn đang giữ trên tài khoản thử: ETH (mua)."
+    assert t.held.summary() == "📌 Bạn đang giữ trên tài khoản thử: ETH (LONG)."
 
 
 # --- đúng ngưỡng (đột biến chỉ ra) ---------------------------------------------------------------
@@ -1104,7 +1105,7 @@ def test_daily_limit_is_told_at_once(h):
         "🚨 CHẠM MỨC LỖ NGÀY\n\n"
         "Hôm nay đã lỗ 52,2 USDT, 5,3 % vốn. Mức của bạn là 5 %, tức 50 USDT.\n"
         "Trong đó phí giao dịch 1,2 USDT.\n"
-        "Đang giữ: ETH (mua). Các lệnh này còn có thể mất khoảng 19,02 USDT.\n"
+        "Đang giữ: ETH (LONG). Các lệnh này còn có thể mất khoảng 19,02 USDT.\n"
         "Ngày mới bắt đầu lúc 07:00 24/12. Theo luật bạn đặt ra thì không vào lệnh mới trước lúc "
         "đó.\n"
         "Bot không khóa được tài khoản của bạn.\n\n🕒 12:09 · 23/12/2026 · Tài khoản thật")
@@ -1335,7 +1336,7 @@ def test_missing_stop_reaches_telegram_through_the_real_app(db, cfg, monkeypatch
         app = create_app(db, cfg, binance_env=TEST, disk_paths=(), telegram=sender(db, tg.url),
                          account=x.feed(), rules_feed=ends)
         with TestClient(app, base_url=URL):
-            assert wait_for(lambda: any("LỆNH THIẾU SL · ETH (mua)" in t for t in tg.texts), 30)
+            assert wait_for(lambda: any("LỆNH THIẾU SL · ETH (LONG)" in t for t in tg.texts), 30)
             assert wait_for(lambda: any("CẶP ĐANG GIỮ SẮP BỊ GỠ" in t for t in tg.texts), 30)
             x.algos = [SL]
             assert wait_for(lambda: any("LỆNH ĐÃ CÓ ĐỦ SL" in t for t in tg.texts), 30)

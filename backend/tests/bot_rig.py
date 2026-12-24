@@ -128,5 +128,10 @@ class BotRig:
         return {s: q for s, q in self.ex.amt.items() if q}
 
     @property
+    def closed(self) -> Any:
+        """Dòng đóng lệnh gần nhất trong sổ lệnh."""
+        return self.bot.store.history()[-1][-1]
+
+    @property
     def book(self) -> list[Any]:
         return self.bot.ledger.events()

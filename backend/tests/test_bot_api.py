@@ -371,10 +371,13 @@ def test_messages_of_one_trade(rig):
     loss = F(qty) * (F(entry) - out + F(5, 10000) * (F(entry) + out))
     assert n.kind == BOT and not n.urgent
     assert timedelta(hours=11, minutes=59) < n.expires_at - ex.clock() <= timedelta(hours=12)
-    assert n.body.startswith("🟢 ĐÃ VÀO LỆNH · ETH\n\n")
-    assert f"MUA ETHUSDT, đòn bẩy x{sent_leverage(ex)}" in n.body
-    assert "Giá vào: 1.546,32" in n.body and "SL: 1.463,16, đã đặt trên sàn" in n.body
-    assert f"lỗ {vn(loss)} USDT" in n.body
+    # Bốn dòng đầu đủ để biết chiều, giá vào, SL và mất bao nhiêu.
+    assert n.body.startswith(
+        "🟢 LONG ETH · ĐÃ VÀO LỆNH\n\n"
+        f"📌 LONG (mua) ETHUSDT, đòn bẩy x{sent_leverage(ex)}\n"
+        "💵 Giá vào: 1.546,32\n"
+        "🛑 SL: 1.463,16, đã đặt trên sàn\n"
+        f"📉 Nếu chạm SL: khoảng lỗ {vn(loss)} USDT\n\n📦 Khối lượng: ")
     assert mail.due() == []
     mail.boot()  # khởi động lại: không gửi lại
     assert mail.due() == []
@@ -383,10 +386,53 @@ def test_messages_of_one_trade(rig):
     rig.run(30)
     [n] = mail.due()
     lost = rig.book[-1].pnl
-    assert n.body.startswith("❌ ĐÃ ĐÓNG LỆNH, LỖ ") and "Lý do đóng: chạm SL." in n.body
-    assert f"LỖ {vn(-lost)} USDT" in n.body and f": lỗ {vn(-lost)} USDT" in n.body
+    assert n.title == f"❌ LỖ {vn(-lost)} USDT · LONG ETH · ĐÃ ĐÓNG LỆNH"
+    assert f": lỗ {vn(-lost)} USDT" in n.body and "Lý do đóng: chạm SL." in n.body
+    left = fell(entry, rig.closed.price)
+    assert f"Giá vào 1.546,32 → giá ra {texts.price(rig.closed.price)} (giảm {left} %)" in n.body
     share = str((lost / 2).quantize(D("0.01"))).replace(".", ",")
     assert f" ({share} % vốn bạn nhập)" in n.body, n.body
+
+
+def fell(entry, out) -> str:
+    """Phần trăm giá giảm, tính riêng bằng phân số, làm tròn tới 0,01."""
+    cents = round((F(entry) - F(out)) / F(entry) * 10000)
+    return f"{cents // 100},{cents % 100:02d}".rstrip("0").rstrip(",")
+
+
+def test_a_winning_short_reads_as_short_and_as_a_win(rig):
+    """Lệnh bán có lãi khi giá **giảm**: tiêu đề phải là LÃI và SHORT, không lẫn với chiều giá."""
+    mail, ex = Mail(rig), rig.ex
+    rig.save()
+    rig.signal(side=Side.SHORT)
+    rig.run(12, approve=True)
+    [n] = mail.due()
+    assert n.title == "🔴 SHORT ETH · ĐÃ VÀO LỆNH"
+    assert "📌 SHORT (bán) ETHUSDT, đòn bẩy x" in n.body and "Nếu chạm SL: khoảng lỗ " in n.body
+    ex.price[ETH] = D(1450)
+    rig.bot.keeper.move_stop(D(1500))
+    rig.run(12)
+    [n] = mail.due()
+    assert n.title == "🔁 SHORT ETH · ĐÃ DỜI SL" and "Nếu chạm SL mới: khoảng lãi " in n.body
+    ex.go(ETH, "1501")
+    rig.run(30)
+    [n] = mail.due()
+    won, c = rig.book[-1].pnl, rig.closed
+    assert won > 0
+    cents = F(won) * 100 // 1  # tiền lãi làm tròn xuống
+    shown = f"{cents // 100},{cents % 100:02d}".rstrip("0").rstrip(",")
+    assert n.title == f"✅ LÃI {shown} USDT · SHORT ETH · ĐÃ ĐÓNG LỆNH"
+    assert f"→ giá ra {texts.price(c.price)} (giảm {fell(c.entry, c.price)} %)" in n.body
+
+
+@pytest.mark.parametrize(("entry", "out", "words"), [
+    ("1550", "1550", ""), ("1550", "1550.01", " (tăng chưa tới 0,01 %)"),
+    ("2000", "1990", " (giảm 0,5 %)"),
+    ("2000", "2025", " (tăng 1,25 %)"), ("0", "5", "")])
+def test_how_far_the_price_went(entry, out, words):
+    """Giá không đổi thì không ghi chiều nào; tính theo giá **vào**."""
+    from crypto_trading.notify.bot_trades import _moved_by
+    assert _moved_by(D(entry), D(out)) == words
 
 
 def vn(loss) -> str:
@@ -409,7 +455,7 @@ def test_moved_stop_is_told_once(rig):
     rig.bot.keeper.move_stop(D(1550))
     rig.run(12)
     [n] = mail.due()
-    assert n.body.startswith("🔁 ĐÃ DỜI SL · ETH\n\n🛑 SL: 1.463,16 → 1.550")
+    assert n.body.startswith("🔁 LONG ETH · ĐÃ DỜI SL\n\n🛑 SL: 1.463,16 → 1.550")
     rig.ex.algos[-1]["algoStatus"] = "CANCELED"  # SL mất, bot đặt lại ở mức cũ: không phải dời
     rig.run(30)
     assert mail.due() == []
@@ -433,7 +479,8 @@ def test_entry_is_told_even_if_the_exchange_stays_silent(rig):
     assert rig.bot.keeper.trade.safe and mail.due() == []
     rig.run(45)
     [n] = mail.due()
-    assert n.body.startswith("🟢 ĐÃ VÀO LỆNH") and "Giá vào: sàn chưa cho biết" in n.body
+    assert n.title == "🟢 LONG ETH · ĐÃ VÀO LỆNH"
+    assert "Giá vào: sàn chưa cho biết" in n.body and "Nếu chạm SL" not in n.body
 
 
 def test_drill_gives_one_silent_message(sqlite_file_repo):
@@ -443,7 +490,8 @@ def test_drill_gives_one_silent_message(sqlite_file_repo):
     assert mail.due() == []
     rig.run(HOUR - 120)
     [n] = mail.due()
-    assert n.kind == BOT_DRILL and "ĐÃ ĐÓNG LỆNH TẬP, " in n.body
+    way = "LONG" if rig.entries[0]["side"] == "BUY" else "SHORT"
+    assert n.kind == BOT_DRILL and n.title.endswith(f" · {way} ETH · ĐÃ ĐÓNG LỆNH TẬP")
     assert "hết 30 phút giữ" in n.body and "vốn bạn nhập" not in n.body
 
 
@@ -466,7 +514,7 @@ def test_only_the_recent_part_of_a_long_trade_is_told(rig):
     rig.ex.go(ETH, "1463")
     rig.run(30)
     [n] = Mail(rig).due()
-    assert n.body.startswith("❌ ĐÃ ĐÓNG LỆNH")
+    assert n.title.startswith("❌ LỖ ") and n.title.endswith(" · LONG ETH · ĐÃ ĐÓNG LỆNH")
 
 
 def test_unknown_result_is_not_invented(rig):
@@ -479,7 +527,8 @@ def test_unknown_result_is_not_invented(rig):
     rig.run(200)
     n = mail.due()[-1]
     assert rig.ex.flat
-    assert "CHƯA RÕ LÃI LỖ" in n.body and "Sau phí" not in n.body
+    assert n.title == "⚠️ CHƯA RÕ LÃI LỖ · LONG ETH · ĐÃ ĐÓNG LỆNH"
+    assert "Sau phí" not in n.body
     [t] = rig.bot.view().history
     assert t.result is None and rig.bot.view().days[0].partial
     assert rig.book[-1].pnl < 0  # sổ vẫn khóa theo mức dự phòng

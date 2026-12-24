@@ -147,7 +147,7 @@ def test_full_message(w):
     # 31,563882) / (0,227 × 0,996) = 1413,1439. x12 thì 1424,9, quá gần SL (DEC-35).
     assert w.text() == (
         "💡 ĐỀ XUẤT LỆNH, CHƯA GỬI LÊN SÀN\n\n"
-        "📌 ETHUSDT · MUA · chiến lược v9\n"
+        "📌 ETHUSDT · LONG (mua) · chiến lược v9\n"
         "💵 Giá lúc 11:01: 1.546,23\n"
         "🛑 SL: 1.463,16\n"
         "📦 Khối lượng: 0,227 ETH (351 USDT)\n"
@@ -164,7 +164,7 @@ def test_full_message(w):
 def test_short_uses_the_bid_and_rounds_the_stop_down(w):
     w.list = [offer(side=Side.SHORT, close="1547", stop="1628.849")]
     text = w.text()
-    assert "ETHUSDT · BÁN · " in text and "Giá lúc 11:01: 1.546,22\n" in text
+    assert "ETHUSDT · SHORT (bán) · " in text and "Giá lúc 11:01: 1.546,22\n" in text
     assert "SL: 1.628,84\n" in text
     liq = D(text.split("thanh lý: ")[1].split("\n")[0].replace(".", "").replace(",", "."))
     assert liq > D("1628.84")
@@ -286,6 +286,6 @@ def test_through_the_real_backend(db, monkeypatch):  # noqa: F811
     watcher, got = run()
     assert len(got) == 1 and watcher._errors == {}
     body = got[0].body
-    for want in ("ETHUSDT · MUA · chiến lược v9", "THIẾU, giá đang đứng", "SL: 1.463,16",
+    for want in ("ETHUSDT · LONG (mua) · chiến lược v9", "THIẾU, giá đang đứng", "SL: 1.463,16",
                  "THIẾU: không có giá lúc này nên", "bot đang tạm dừng", "thiếu dữ liệu"):
         assert want in body, want

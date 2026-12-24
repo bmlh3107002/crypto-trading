@@ -240,49 +240,54 @@ Từ EXE-08, tin vào lệnh và đóng lệnh có thêm dòng `📐 Luật: Đ�
 
 Dòng cuối ghi rõ tiền gì: "Testnet (tiền thử)" hoặc "Sàn thật (TIỀN THẬT)". Số là ví dụ; khi làm phải lấy giá khớp, phí, lãi / lỗ **từ sàn**, thiếu số nào thì ghi thiếu.
 
-```
-🟢 ĐÃ VÀO LỆNH · ETH
+**Từ 25/12/2026 (người dùng yêu cầu "hiển thị rõ short hay long, lãi lỗ"):** tiêu đề ghi ngay LONG / SHORT; tin đóng lệnh đặt lãi lỗ lên đầu tiêu đề, vì thông báo trên điện thoại chỉ hiện dòng đó. Chấm 🟢 / 🔴 ở tin vào lệnh là **chiều** lệnh, ✅ / ❌ ở tin đóng lệnh là **lãi / lỗ**. Lúc vừa vào chưa có lãi lỗ thật nên tin vào lệnh ghi số mất nếu chạm SL. Tin về lệnh người dùng tự đánh cũng ghi LONG / SHORT thay cho mua / bán.
 
-📌 MUA ETHUSDT, đòn bẩy x11
+```
+🟢 LONG ETH · ĐÃ VÀO LỆNH
+
+📌 LONG (mua) ETHUSDT, đòn bẩy x11
 💵 Giá vào: 1.546,23
+🛑 SL: 1.463,16, đã đặt trên sàn
+📉 Nếu chạm SL: khoảng lỗ 19,96 USDT
+
 📦 Khối lượng: 0,227 ETH (351 USDT)
 💰 Ký quỹ (margin): 31,91 USDT
-🛑 SL: 1.463,16, đã đặt trên sàn
 💥 Giá thanh lý: 1.413,15
-📉 Lỗ nếu chạm SL: khoảng 19,96 USDT
+📐 Luật: Phá vỡ giá
 
-🕒 11:01 · 23/12/2026 · Testnet (tiền thử)
+🕒 11:01 · 23/12/2026 · Testnet
 ```
 
 ```
-🔁 ĐÃ DỜI SL · ETH
+🔁 LONG ETH · ĐÃ DỜI SL
 
 🛑 SL: 1.463,16 → 1.600
-Nếu chạm SL mới: lãi khoảng 11,85 USDT.
+Nếu chạm SL mới: khoảng lãi 11,85 USDT.
 
-🕒 18:20 · 23/12/2026 · Testnet (tiền thử)
+🕒 18:20 · 23/12/2026 · Testnet
 ```
 
 ```
-✅ ĐÃ ĐÓNG LỆNH, LÃI 11,85 USDT · ETH
+✅ LÃI 11,85 USDT · LONG ETH · ĐÃ ĐÓNG LỆNH
 
-📌 MUA ETHUSDT, giữ 10 giờ 39 phút
-💵 Giá vào 1.546,23 → giá ra 1.600
-💰 Lãi 11,85 USDT (1,18 % vốn), đã trừ phí 0,36 USDT
+📌 LONG (mua) ETHUSDT, giữ 10 giờ 39 phút
+📐 Luật: Phá vỡ giá
+💵 Giá vào 1.546,23 → giá ra 1.600 (tăng 3,48 %)
+💰 Sau phí 0,36 USDT: lãi 11,85 USDT (1,18 % vốn bạn nhập)
 Lý do đóng: chạm SL đã dời.
 
-🕒 21:40 · 23/12/2026 · Testnet (tiền thử)
+🕒 21:40 · 23/12/2026 · Testnet
 ```
 
 ```
-❌ ĐÃ ĐÓNG LỆNH, LỖ 19,20 USDT · ETH
+❌ LỖ 0,05 USDT · SHORT ETH · ĐÃ ĐÓNG LỆNH TẬP
 
-📌 MUA ETHUSDT, giữ 3 giờ 12 phút
-💵 Giá vào 1.546,23 → giá ra 1.463,16
-💸 Lỗ 19,20 USDT (1,92 % vốn), gồm phí 0,34 USDT
-Lý do đóng: chạm SL.
+📌 SHORT (bán) ETHUSDT, giữ 30 phút
+💵 Giá vào 1.546,23 → giá ra 1.548,15 (tăng 0,12 %)
+💰 Sau phí 0,02 USDT: lỗ 0,05 USDT
+Lý do đóng: hết 30 phút giữ.
 
-🕒 14:13 · 23/12/2026 · Testnet (tiền thử)
+🕒 14:13 · 23/12/2026 · Testnet
 ```
 
 Tin nặng, luôn có chuông:

@@ -164,7 +164,7 @@ describe("Lệnh & vị thế (MAN-03)", () => {
 
   it("nhãn đầu trang của phần tự động khác tài khoản đang xem: nói rõ", async () => {
     const r = await show(view(), "TESTNET");
-    expect(screen.getByText(/Đây là tiền thật\. Nhãn TESTNET ở đầu trang là của phần tự động/)).toBeInTheDocument();
+    expect(screen.getByText(/Đây là tiền thật\. Nhãn "Bot: tiền giả" ở đầu trang nói về bot/)).toBeInTheDocument();
     r.unmount();
     for (const same of ["MAINNET", null] as const) {
       const again = await show(view(), same);
@@ -175,7 +175,7 @@ describe("Lệnh & vị thế (MAN-03)", () => {
 
   it("Testnet ghi rõ là tiền thử", async () => {
     await show(view({ env: "TESTNET" }));
-    expect(screen.getByText(/Đây là tiền thử\. Nhãn MAINNET/)).toBeInTheDocument();
+    expect(screen.getByText(/Đây là tiền thử\. Nhãn "Bot: sàn thật"/)).toBeInTheDocument();
     expect(screen.getAllByText("Testnet, tiền thử")).toHaveLength(SECTIONS.length);
     expect(screen.queryByText("Tài khoản thật")).toBeNull();
   });

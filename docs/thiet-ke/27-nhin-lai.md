@@ -59,7 +59,7 @@ Dưới **30 lệnh** đã đóng thì trang ghi "chưa đủ để kết luận
 💰 Lệnh bạn tự đánh, tài khoản thật:
 • 24 giờ qua: đóng 3 lệnh, lỗ 5,21 USDT (đã tính phí 0,41 USDT, funding nhận 0,05 USDT).
 • Còn được lỗ: hôm nay 31,63 USDT, tuần này 80 USDT.
-📌 Bạn đang giữ: BTC (mua).
+📌 Bạn đang giữ: BTC (LONG).
 ```
 
 Sáng thứ Hai thêm dòng "Tuần vừa hết". Tiền lỗ làm tròn lên, tiền lãi và phần còn được lỗ làm tròn xuống. Tin chờ tối đa 10 phút cho lịch sử của ngày vừa hết đọc xong; quá thì vẫn gửi và nói là chưa đọc đủ. Phần này hỏng chỉ mất dòng của nó, vì tin 07:00 là dấu hiệu bot còn sống.

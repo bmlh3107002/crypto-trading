@@ -214,7 +214,7 @@ function Account({ view: v, botEnv, ledger }: {
       )}
       {/* Nhãn ở đầu trang là môi trường của phần tự động: khác thì phải nói rõ, không để hiểu nhầm. */}
       {v.env && botEnv && v.env !== botEnv && (
-        <p className="card__desc">{t(`account.otherEnv.${v.env}`, { bot: botEnv })}</p>
+        <p className="card__desc">{t(`account.otherEnv.${v.env}`, { bot: t(`botEnv.${botEnv}`) })}</p>
       )}
       {v.key_warnings.includes("ENABLEFUTURES_ON") && <Banner tone="warn">{t("account.canTrade")}</Banner>}
       {v.key_warnings.some((w) => w !== "ENABLEFUTURES_ON") && <Banner tone="warn">{t("account.extraRights")}</Banner>}

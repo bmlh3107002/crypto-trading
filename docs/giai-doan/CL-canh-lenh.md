@@ -156,7 +156,7 @@ Test: `tests/test_trade_check.py`, `tests/test_risk_profile.py`, `tests/test_app
 
 ## Việc tiếp theo
 
-0. MAN-07, MAN-08: đã cài. Bốn trang mở được trên máy thật, không thấy lỗi (xem 24/12 lúc 22:45); hồ sơ tiền thật đã có đủ năm số. Người dùng dùng thử và góp ý. Bản sau: đổi nhãn `TESTNET` ở đầu trang thành "Bot: tiền giả", người dùng hỏi nhãn đó là gì.
+0. MAN-07, MAN-08: đã cài. Bốn trang mở được trên máy thật, không thấy lỗi (xem 24/12 lúc 22:45); hồ sơ tiền thật đã có đủ năm số. Người dùng dùng thử và góp ý. Nhãn `TESTNET` ở đầu trang đã đổi thành "Bot: tiền giả" (25/12), có trên máy Windows từ bản cài sau 22:23 ngày 29/12.
 1. Người dùng dùng thử bước 1 trên máy Windows, báo chỗ nào khó hiểu hoặc sai.
 2. Bước 2 (MAN-03): người dùng so số trên trang Lệnh & vị thế với app Binance, nhất là SL đặt từ app điện thoại.
 3. Bước 4 (MAN-05): người dùng tải lịch sử giao dịch từ Binance, so tổng ngày và tuần với Dashboard.

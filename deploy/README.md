@@ -51,7 +51,7 @@ Script sẽ:
 
 Mở **http://localhost:8090** và đăng nhập bằng mật khẩu vừa đặt. Trang Tổng quan phải hiện:
 
-- banner **TESTNET**;
+- nhãn **Bot: tiền giả** ở đầu trang;
 - Safety **Tạm dừng** (hoặc HALT);
 - Chế độ **Paper**;
 - Kiểm quyền khóa **Không áp dụng (Testnet)**;
