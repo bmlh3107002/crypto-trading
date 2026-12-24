@@ -10,6 +10,7 @@ from decimal import Decimal as D
 
 import httpx
 import pytest
+from binance_gateway.announcements import Announcement, AnnouncementError, Heard
 
 from crypto_trading.account import feed as feed_mod
 from crypto_trading.account.feed import AccountStatus as St
@@ -803,6 +804,71 @@ def test_check_on_the_real_exchange_and_bad_config(capsys):
     assert code == 2 and "BAD_KEY" in text
     assert account_check.main(["check"], {}) == 2 and "OFF" in capsys.readouterr().out
     assert account_check.main([]) == account_check.main(["gui-lenh"]) == 2
+    assert account_check.main(["news"], {}) == 2 and "OFF" in capsys.readouterr().out
+
+
+# --- thử kênh thông báo của Binance (ING-11) -----------------------------------------------------
+
+def news(heard=None, *, env=MAIN, x=None, items=(), setup=AccountSetup.READY):
+    x, calls, out = x or Exchange(), [], io.StringIO()
+
+    def listen(url, key, secret, *, clock, guard, seconds, on_news):
+        calls.append((url, key.reveal(), secret.reveal(), clock.status(), seconds))
+        for n in items:
+            on_news(n)
+        if isinstance(heard, Exception):
+            raise heard
+        return heard
+    cfg = AccountConfig(setup, env, KEYS) if setup is AccountSetup.READY else AccountConfig(setup)
+    code = account_check.run_news(cfg, out, transport=httpx.MockTransport(x), clock=x.clock,
+                                  listen=listen)
+    text = out.getvalue()
+    assert "KKKK" not in text and "SSSS" not in text
+    return code, text, calls, x
+
+
+def test_news_channel_works():
+    item = Announcement(157, "Maintenance Updates", 1753257631403, "Futures Maintenance", "...")
+    code, text, calls, x = news(Heard(True, 2, 1, ("tin lạ",)), items=[item])
+    assert code == 0 and calls == [("wss://api.binance.com", KEYS.api_key.reveal(),
+                                    KEYS.api_secret.reveal(), "OK", 40.0)]
+    assert "đáp lại 2 lần" in text and "Sàn xác nhận đã đăng ký." in text
+    assert "[157 Maintenance Updates] Futures Maintenance" in text and "tin lạ" in text
+    assert x.calls == ["/fapi/v1/time"]  # chỉ đo giờ, không đọc tài khoản
+
+
+@pytest.mark.parametrize(("heard", "code"), [
+    (Heard(), 1), (Heard(pongs=1), 0), (Heard(confirmed=True), 0), (Heard(other=("x",)), 1)])
+def test_news_channel_needs_proof_of_life(heard, code):
+    got = news(heard)
+    assert got[0] == code and ("không gửi lời xác nhận" in got[1]) is not heard.confirmed
+
+
+def test_news_channel_refused_is_tried_once():
+    code, text, calls, _ = news(AnnouncementError("HTTP_401_-2015"))
+    assert code == 1 and "KHÔNG NGHE ĐƯỢC: HTTP_401_-2015" in text and len(calls) == 1
+
+
+def test_news_channel_is_not_opened_when_the_exchange_does_not_answer():
+    """Không đo được giờ thì chữ ký có thể sai: không nối, và không vỡ ra ngoài."""
+    x = Exchange()
+    x.answers["/fapi/v1/time"] = httpx.ConnectError("mất mạng")
+    code, text, calls, _ = news(Heard(pongs=9), x=x)
+    assert code == 1 and "KHÔNG NGHE ĐƯỢC" in text and calls == []
+
+
+def test_the_news_word_listens_and_does_not_read_the_account(monkeypatch):
+    ran = []
+    monkeypatch.setattr(account_check, "run_news", lambda cfg, out: ran.append(cfg) or 0)
+    monkeypatch.setattr(account_check, "run_check", lambda cfg, out: pytest.fail("đọc tài khoản"))
+    monkeypatch.setattr(account_check, "configure_logging", lambda *a, **k: None)
+    assert account_check.main(["news"], {}) == 0 and len(ran) == 1
+
+
+def test_news_channel_is_not_opened_without_a_real_key_or_a_good_clock():
+    code, text, calls, x = news(Heard(pongs=9), env=TEST)
+    assert code == 2 and "tài khoản thật" in text and calls == [] and x.calls == []
+    assert news(Heard(pongs=9), setup=AccountSetup.NO_KEY)[0] == 2
 
 
 def test_view_is_json_without_floats():

@@ -4,6 +4,9 @@
 In thêm số liệu gốc của từng lệnh chờ (không có mã lệnh) và giá thanh lý theo công thức của bot để
 so với số của sàn.
 
+``ct-account news`` (ING-11, DEC-18): thử kênh thông báo của Binance bằng chính khóa đó, nghe 40
+giây rồi thôi. Chỉ nhận, không đọc tài khoản.
+
 Mã thoát: 0 đọc được · 1 không đọc được hoặc khóa có quyền không được phép · 2 cấu hình sai.
 """
 
@@ -17,6 +20,8 @@ from decimal import Decimal
 from typing import Any, TextIO
 
 import httpx
+from binance_gateway import announcements
+from binance_gateway.announcements import Announcement, AnnouncementError
 from binance_gateway.client import BinanceReadClient
 from binance_gateway.clock import ServerClock
 from binance_gateway.errors import GatewayError
@@ -124,13 +129,57 @@ def run_check(cfg: AccountConfig, out: TextIO, *, transport: httpx.BaseTransport
         feed.stop()
 
 
+#: Đủ cho hai lần PING (mỗi 25 giây) mà vẫn chưa phải đợi lâu.
+LISTEN = 40.0
+
+
+def run_news(cfg: AccountConfig, out: TextIO, *, transport: httpx.BaseTransport | None = None,
+             clock: Clock = utcnow, seconds: float = LISTEN,
+             listen: Callable[..., announcements.Heard] = announcements.listen) -> int:
+    """Nối **đúng một lần**: nối lại nhiều lần có thể bị sàn cấm IP."""
+    def say(text: str) -> None:
+        print(text, file=out, flush=True)
+
+    if cfg.setup is not AccountSetup.READY or cfg.env is None or cfg.credentials is None:
+        say(f"Chưa dùng được cấu hình: {cfg.setup.value} (xem CT_ACCOUNT_* trong .env)")
+        return 2
+    ep, keys, sc, guard = endpoints_for(cfg.env), cfg.credentials, ServerClock(clock), \
+        RateGuard(clock)
+    if ep.sapi_rest is None:
+        say("Sàn thử nghiệm không có kênh thông báo, phải dùng khóa của tài khoản thật.")
+        return 2
+    seen: list[Announcement] = []
+    http = BinanceReadClient(ep.futures_rest, guard=guard, server_clock=sc, clock=clock,
+                             transport=transport)
+    try:
+        http.sync_time()
+        say(f"Đang nghe kênh thông báo của Binance, đợi {seconds:.0f} giây...")
+        heard = listen(ep.sapi_rest.replace("https://", "wss://", 1), keys.api_key,
+                       keys.api_secret, clock=sc, guard=guard, seconds=seconds,
+                       on_news=seen.append)
+    except (AnnouncementError, GatewayError) as e:
+        say(f"KHÔNG NGHE ĐƯỢC: {e}")
+        return 1
+    finally:
+        http.close()
+    say(f"Nối được. Sàn đáp lại {heard.pongs} lần hỏi thăm.")
+    say("Sàn xác nhận đã đăng ký." if heard.confirmed else "Sàn không gửi lời xác nhận đăng ký.")
+    say(f"Thông báo nhận được: {len(seen)} (thường là 0, vì mỗi ngày chỉ có vài thông báo).")
+    for n in seen:
+        say(f"  [{n.catalog_id} {n.catalog}] {n.title}")
+    for raw in heard.other:
+        say(f"  tin chưa hiểu: {raw}")
+    return 0 if heard.pongs or heard.confirmed or seen else 1
+
+
 def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if args != ["check"]:
-        print("Cách dùng: ct-account check", file=sys.stderr)
+    run = {("check",): run_check, ("news",): run_news}.get(tuple(args))
+    if run is None:
+        print("Cách dùng: ct-account check | news", file=sys.stderr)
         return 2
     configure_logging("WARNING", stream=sys.stderr)
-    return run_check(load_account(os.environ if env is None else env), sys.stdout)
+    return run(load_account(os.environ if env is None else env), sys.stdout)
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -46,7 +46,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
 | ING-10 | Lịch kinh tế Mỹ (FOMC, CPI, NFP, PCE, GDP) | `[x]` | `ingestion/sources/` (Fed, BEA gọi thật; BLS bảng chép tay), `ingestion/official_feed.py`, bảng `calendar_events` có phiên bản, `GET /api/official/calendar`, thẻ trên Tổng quan. Nguồn hỏng → `unknown_events`. **Chưa** chặn lệnh (GĐ2). `tests/test_calendar.py` |
-| ING-11 | Tin chính thức: thông báo Binance (bảo trì, delist), Fed | `[~]` | Xong: tin Fed (2 RSS), sàn **đang** bảo trì hay không (hỏi mỗi phút), lịch gỡ cặp (`SymbolRules.delist_at`); bảng `official_news`, `GET /api/official/news`, thẻ Tin chính thức. **Còn:** thông báo bảo trì hẹn trước và nội dung thông báo gỡ cặp (cần khóa API, DEC-15). Chưa chặn lệnh. `tests/test_official_news.py` |
+| ING-11 | Tin chính thức: thông báo Binance (bảo trì, delist), Fed | `[~]` | Xong: tin Fed (2 RSS), sàn **đang** bảo trì hay không (hỏi mỗi phút), lịch gỡ cặp (`SymbolRules.delist_at`); bảng `official_news`, `GET /api/official/news`, thẻ Tin chính thức. **Còn:** thông báo bảo trì hẹn trước và nội dung thông báo gỡ cặp (DEC-15, DEC-18): phần nghe đã viết (`binance_gateway/announcements.py`, lệnh thử `ct-account news`), chờ người dùng thử bằng khóa thật trên máy Windows rồi mới lưu vào DB và hiện lên trang. Chưa chặn lệnh. `tests/test_official_news.py` |
 
 ### 1E — Chung
 
@@ -206,6 +206,14 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 ### 2026-12-22 — Người dùng chốt DEC-16..18 (cho GĐ2)
 
 Khoảng chặn quanh giờ ra tin, chặn cặp có lịch gỡ, thêm kênh thông báo Binance khi có khóa API: xem [`01-chan-lenh-theo-tin.md`](../thiet-ke/01-chan-lenh-theo-tin.md). Chưa có trong code. Thay cho các mục "Chưa chốt (GĐ2)" / "người dùng quyết, GĐ2" ở nhật ký ING-10, ING-11.
+
+### 2026-12-25 — ING-11: phần nghe kênh thông báo Binance (DEC-18), chưa gắn vào bot
+
+- **Theo tài liệu Binance** (đọc 25/12): WebSocket có ký `wss://api.binance.com/sapi/wss`, chủ đề `com_announcement_en`, phải tự gửi PING mỗi 30 giây; ngắt nối lại nhiều lần có thể bị cấm IP. Sàn thử nghiệm không có kênh này.
+- **Đã viết:** `announcements.py` chỉ nhận, một lần gọi là một kết nối, hỏng thì không tự nối lại; 418 / 429 báo vào bộ đếm chung; lỗi chỉ mang mã ngắn, không lộ chữ ký. Lệnh `ct-account news` nối đúng một lần, nghe 40 giây, không đọc tài khoản.
+- **Tài liệu nói hai cách xếp tham số để ký.** URL xếp sẵn theo tên nên hai cách ra cùng một chữ ký; ví dụ trong tài liệu có trong test.
+- **Kiểm:** 37 test, có một lượt với máy chủ WebSocket thật ở máy; thử đột biến cùng mẫu tin Telegram, bắt đủ sau khi thêm test. **Chưa thử với sàn thật.**
+- **Bước sau, khi sàn trả lời đúng:** lưu vào `official_news`, hiện ở thẻ Tin chính thức, chạy tách khỏi luồng tin Fed để hỏng cũng không chặn lệnh.
 
 ### 2026-12-22 — ING-04 sửa lỗi: nến vừa đóng bị lưu khi sàn chưa chốt số
 
