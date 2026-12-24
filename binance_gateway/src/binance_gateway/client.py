@@ -142,6 +142,7 @@ class BinanceReadClient:
         server_clock: ServerClock,
         clock: Callable[[], datetime] = _utcnow,
         transport: httpx.BaseTransport | None = None,
+        timeout: httpx.Timeout = DEFAULT_TIMEOUT,
     ) -> None:
         if not base_url.startswith("https://"):
             raise ValueError("base_url phải là https")
@@ -149,7 +150,7 @@ class BinanceReadClient:
         self.guard = guard
         self.server_clock = server_clock
         self._clock = clock
-        self._http = httpx.Client(base_url=self.base_url, timeout=DEFAULT_TIMEOUT,
+        self._http = httpx.Client(base_url=self.base_url, timeout=timeout,
                                   transport=transport, follow_redirects=False)
 
     def close(self) -> None:

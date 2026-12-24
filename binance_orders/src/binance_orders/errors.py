@@ -14,7 +14,8 @@ from __future__ import annotations
 
 from binance_gateway.errors import BINANCE_CODES, GatewayError
 
-#: Mã của phần đặt lệnh (trang Error Codes, đọc 2026-12-24). -4130 không có trong trang đó.
+#: Mã của phần đặt lệnh (trang Error Codes, đọc 2026-12-24). -4130 không có trong trang đó. -4130 và
+#: -4509 đặt tên theo lần thử thật trên sàn demo cùng ngày (thiết kế 28).
 ORDER_CODES: dict[int, str] = BINANCE_CODES | {
     -1008: "OVERLOADED",
     -1111: "BAD_PRECISION",
@@ -30,9 +31,11 @@ ORDER_CODES: dict[int, str] = BINANCE_CODES | {
     -4047: "OPEN_ORDERS_EXIST",
     -4048: "POSITION_EXISTS",
     -4116: "DUPLICATED_ID",
+    -4130: "CLOSE_STOP_EXISTS",  # đã có một SL đóng-hết đang chờ
     -4131: "MARKET_PRICE_TOO_FAR",
     -4142: "WOULD_TRIGGER_NOW",
     -4164: "MIN_NOTIONAL",
+    -4509: "NO_POSITION",  # đặt SL đóng-hết khi chưa có vị thế
 }
 #: Sàn trả mã lỗi nhưng lệnh **vẫn có thể đã được nhận**. -1006, -1007 ghi rõ "execution status
 #: unknown"; -1000, -1001 là lỗi nội bộ, tài liệu không nói lệnh ra sao nên coi là không biết.

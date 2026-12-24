@@ -36,6 +36,7 @@ from crypto_trading.storage.risk_ledger import RiskLedger
 from crypto_trading.storage.risk_profile import RiskProfileStore
 from crypto_trading.storage.schema import (
     APPEND_ONLY_TABLES,
+    demo_trade_log,
     event_log,
     metadata,
     mode_changes,
@@ -76,6 +77,8 @@ def seed(repo: SqlRepository) -> None:
         actor="user")
     RiskLedger(repo, clock=lambda: T0).reserve("0" * 40, "BTCUSDT", Side.LONG, Decimal(1))
     with repo.engine.begin() as conn:
+        conn.execute(insert(demo_trade_log).values(
+            event_id="tr_1", env="TESTNET", trade_id="a", step="SEND", at=T0, body={}))
         conn.execute(insert(trade_decisions).values(
             decision_id="d", mode="PAPER", proposal_id="0" * 40, strategy="x", symbol="BTCUSDT",
             outcome="REFUSED", at=T0, body={}))

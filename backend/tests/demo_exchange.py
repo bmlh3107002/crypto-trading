@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -47,12 +47,18 @@ class DemoExchange:
         self.fault: dict[tuple[str, str], list[Any]] = defaultdict(list)
         self.calls: list[tuple[str, str, dict[str, str]]] = []
         self.next_id = 100
-        # Cách sàn thật xử chưa biết: chọn theo từng test.
-        self.stop_needs_position = False
+        # Mặc định như sàn demo thật ngày 2026-12-24 (thiết kế 28).
+        self.stop_needs_position = True
         self.one_close_all = True
         self.unique_order_ids = False
-        self.stop_dies_with_position = False
+        self.stop_dies_with_position = True
+        self.gives_avg_price = False
+        self.stops_block_closing = False  # -2022 "conflicts with existing open orders"
+        self.fill_ratio = D(1)  # thị trường cạn: lệnh chỉ khớp một phần rồi hết hiệu lực
         self.position_lag = 0.0  # vị thế trên danh sách trễ bao lâu
+        self.fills_lag = 0.0  # lịch sử khớp trễ bao lâu
+        self.limits: list[dict[str, Any]] = []  # lệnh chờ của người khác
+        self.naked = self.naked_run = self.worst_naked = 0.0  # số giây vị thế không có SL che
         self.moves: list[tuple[float, str, Decimal]] = []
         self.on_call: Any = None
 
@@ -65,7 +71,19 @@ class DemoExchange:
         return self.t
 
     def pause(self, s: float) -> None:
+        self.pass_time(s)
+
+    def pass_time(self, s: float) -> None:
         self.t += s
+        bare = any(q != 0 and not self.covered(sym, q) for sym, q in self.amt.items())
+        self.naked += s if bare else 0
+        self.naked_run = self.naked_run + s if bare else 0.0
+        self.worst_naked = max(self.worst_naked, self.naked_run)
+
+    def covered(self, symbol: str, held: Decimal) -> bool:
+        side = "SELL" if held > 0 else "BUY"
+        return any(a["symbol"] == symbol and a["algoStatus"] == "NEW" and a["side"] == side
+                   and (a["closePosition"] or D(a["quantity"]) >= abs(held)) for a in self.algos)
 
     def ms(self) -> int:
         return int(self.clock().timestamp() * 1000)
@@ -76,7 +94,7 @@ class DemoExchange:
         self.next_id += 1
         return self.next_id
 
-    def fill(self, symbol: str, side: str, qty: Decimal, reduce: bool) -> tuple[Decimal, Decimal]:
+    def fill(self, symbol: str, side: str, qty: Decimal, order_id: int) -> Decimal:
         px = self.price[symbol] + (self.slip if side == "BUY" else -self.slip)
         way = D(1) if side == "BUY" else D(-1)
         held = self.amt[symbol]
@@ -91,14 +109,15 @@ class DemoExchange:
         self.moves.append((self.t, symbol, self.amt[symbol]))
         fee = qty * px * FEE
         self.wallet += pnl - fee
-        self.trades.append({"symbol": symbol, "side": side, "qty": str(qty), "price": str(px),
+        self.trades.append({"id": self._id(), "orderId": order_id, "positionSide": "BOTH",
+                            "symbol": symbol, "side": side, "qty": str(qty), "price": str(px),
                             "realizedPnl": str(pnl), "commission": str(fee),
                             "commissionAsset": "USDT", "time": self.ms()})
         if self.amt[symbol] == 0 and self.stop_dies_with_position:
             for a in self.algos:
                 if a["symbol"] == symbol and a["closePosition"] and a["algoStatus"] == "NEW":
                     a["algoStatus"] = "EXPIRED"
-        return qty, px
+        return px
 
     def new_order(self, p: dict[str, str]) -> Any:
         qty, symbol, held = D(p["quantity"]), p["symbol"], self.amt[p["symbol"]]
@@ -108,18 +127,59 @@ class DemoExchange:
             return bad(-4116)
         reduce = p["reduceOnly"] == "true"
         if reduce:
-            if held == 0 or (held > 0) == (p["side"] == "BUY"):
+            if held == 0 or (held > 0) == (p["side"] == "BUY") or (
+                    self.stops_block_closing and any(
+                        a["symbol"] == symbol and a["algoStatus"] == "NEW" for a in self.algos)):
                 return bad(-2022)
             qty = min(qty, abs(held))
         elif qty * self.price[symbol] < 20:
             return bad(-4164)
-        done, px = self.fill(symbol, p["side"], qty, reduce)
-        o = {"orderId": self._id(), "clientOrderId": p["newClientOrderId"], "symbol": symbol,
-             "side": p["side"], "status": "FILLED", "origQty": p["quantity"],
-             "executedQty": str(done), "avgPrice": str(px), "reduceOnly": reduce,
+        done = (qty * self.fill_ratio).quantize(D("0.001"), ROUND_CEILING)
+        return self.book(p["newClientOrderId"], symbol, p["side"], done, reduce, asked=qty)
+
+    def book(self, client_id: str, symbol: str, side: str, qty: Decimal, reduce: bool, *,
+             asked: Decimal | None = None) -> dict[str, Any]:
+        number = self._id()
+        px = self.fill(symbol, side, qty, number) if qty else D(0)
+        o = {"orderId": number, "clientOrderId": client_id, "symbol": symbol, "side": side,
+             "status": "FILLED" if asked in (None, qty) else "EXPIRED",
+             "origQty": str(asked or qty), "executedQty": str(qty),
+             "avgPrice": str(px) if self.gives_avg_price else "0.00", "reduceOnly": reduce,
              "updateTime": self.ms(), "type": "MARKET"}
         self.orders.append(o)
         return o
+
+    # --- người khác và sàn chen vào ---------------------------------------------------------------
+
+    def by_hand(self, symbol: str, side: str, qty: str) -> None:
+        self.book(f"web_{self.next_id}", symbol, side, D(qty), False)
+
+    def go(self, symbol: str, price: str) -> None:
+        """Giá chạy tới đây; SL nào chạm thì khớp."""
+        self.price[symbol] = D(price)
+        for a in self.algos:
+            trig, held = D(a["triggerPrice"]), self.amt[symbol]
+            if a["symbol"] != symbol or a["algoStatus"] != "NEW" or held == 0 \
+                    or not (self.price[symbol] <= trig if a["side"] == "SELL"
+                            else self.price[symbol] >= trig):
+                continue
+            a["algoStatus"] = "FINISHED"
+            qty = abs(held) if a["closePosition"] else min(abs(held), D(a["quantity"]))
+            o = self.book(f"sl_{a['algoId']}", symbol, a["side"], qty, True)
+            a["actualOrderId"] = str(o["orderId"])
+
+    def liquidate(self, symbol: str, name: str = "autoclose-1") -> None:
+        held = self.amt[symbol]
+        self.book(name, symbol, "SELL" if held > 0 else "BUY", abs(held), True)
+
+    def wipe(self) -> None:
+        """Sàn xóa tài khoản demo: vị thế biến mất, không có lần khớp nào."""
+        for s in list(self.amt):
+            self.amt[s] = D(0)
+            self.moves.append((self.t, s, D(0)))
+        for a in self.algos:
+            if a["algoStatus"] == "NEW":
+                a["algoStatus"] = "EXPIRED"
 
     def new_algo(self, p: dict[str, str]) -> Any:
         assert (p["type"], p["workingType"], p["priceProtect"]) == (
@@ -139,7 +199,8 @@ class DemoExchange:
              "orderType": "STOP_MARKET", "symbol": p["symbol"], "side": p["side"],
              "algoStatus": "NEW", "triggerPrice": p["triggerPrice"], "closePosition": whole,
              "reduceOnly": True, "quantity": p.get("quantity", "0"), "workingType": "MARK_PRICE",
-             "priceProtect": False, "createTime": self.ms(), "updateTime": self.ms()}
+             "priceProtect": False, "createTime": self.ms(), "updateTime": self.ms(),
+             "actualOrderId": ""}
         self.algos.append(a)
         return a
 
@@ -149,6 +210,9 @@ class DemoExchange:
 
     def act(self, method: str, path: str, p: dict[str, str]) -> Any:
         sym = p.get("symbol", "")
+        if "timestamp" in p and not (
+                self.ms() - int(p["recvWindow"]) <= int(p["timestamp"]) <= self.ms() + 1000):
+            return bad(-1021)
         if (method, path) == ("POST", "/fapi/v1/order"):
             return self.new_order(p)
         if (method, path) == ("POST", "/fapi/v1/algoOrder"):
@@ -170,7 +234,9 @@ class DemoExchange:
             return {"leverage": int(p["leverage"]), "symbol": sym, "maxNotionalValue": "1000000"}
         assert method == "GET", (method, path)
         if path == "/fapi/v1/order":
-            found = [o for o in self.orders if o["clientOrderId"] == p["origClientOrderId"]]
+            found = [o for o in self.orders if o["symbol"] == sym and (
+                str(o["orderId"]) == p["orderId"] if "orderId" in p
+                else o["clientOrderId"] == p["origClientOrderId"])]
             return found[-1] if found else bad(-2013)
         if path == "/fapi/v1/algoOrder":
             found = [a for a in self.algos if a["clientAlgoId"] == p["clientAlgoId"]]
@@ -184,19 +250,22 @@ class DemoExchange:
                 {"asset": "USDT", "walletBalance": str(self.wallet)}], "positions": []},
             "/fapi/v3/positionRisk": lambda: [{"symbol": s, "positionAmt": str(self.shown(s))}
                                               for s in self.price if self.shown(s) != 0],
-            "/fapi/v1/openOrders": lambda: [],
+            "/fapi/v1/openOrders": lambda: [o for o in self.limits if o["symbol"] == sym],
             "/fapi/v1/openAlgoOrders": lambda: [a for a in self.algos if a["symbol"] == sym
                                                 and a["algoStatus"] == "NEW"],
             "/fapi/v1/premiumIndex": lambda: {"symbol": sym, "markPrice": str(self.price[sym])},
             "/fapi/v1/symbolConfig": lambda: [{"symbol": sym} | self.margin],
-            "/fapi/v1/userTrades": lambda: [r for r in self.trades if r["symbol"] == sym],
+            "/fapi/v1/userTrades": lambda: [
+                r for r in self.trades if r["symbol"] == sym
+                and int(p["startTime"]) <= r["time"] <= int(p["endTime"])
+                and r["time"] <= self.ms() - self.fills_lag * 1000],
         }[path]()
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         assert (req.url.scheme, req.url.host) == ("https", "demo-fapi.binance.com")
         method, path, p = req.method, req.url.path, dict(req.url.params)
         self.calls.append((method, path, p))
-        self.t += self.latency
+        self.pass_time(self.latency)
         if self.on_call is not None:
             self.on_call(method, path, p)
         todo = self.fault[method, path]

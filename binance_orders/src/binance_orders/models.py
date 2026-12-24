@@ -10,6 +10,7 @@ from typing import Any
 
 #: Lệnh thường đã xong hẳn, không khớp thêm được nữa.
 ORDER_DONE = frozenset({"FILLED", "CANCELED", "EXPIRED", "EXPIRED_IN_MATCH", "REJECTED"})
+STOP_GONE = frozenset({"CANCELED", "EXPIRED", "REJECTED"})
 
 
 @dataclass(frozen=True)
@@ -48,11 +49,19 @@ class StopState:
     price_protect: bool
     created_ms: int
     updated_ms: int
+    #: Lệnh thật sinh ra khi SL chạm; ``None`` = chưa chạm, hoặc sàn chưa ghi.
+    fired_order: int | None = None
 
     @property
     def waiting(self) -> bool:
         """Đang nằm chờ trên sàn. Mọi trạng thái khác (kể cả lạ) không được coi là có SL."""
         return self.status == "NEW"
+
+    @property
+    def gone(self) -> bool:
+        """Đã mất mà **không** đóng gì (Algo Status, đọc 2026-12-24). Không ``waiting`` cũng không
+        ``gone`` (``TRIGGERING``, ``TRIGGERED``, ``FINISHED``, chữ lạ) = đang hoặc đã chạm."""
+        return self.status in STOP_GONE and self.fired_order is None
 
 
 class _BadError(ValueError):
@@ -114,6 +123,10 @@ def parse_stop(d: Any) -> StopState | None:
     try:
         whole = _flag(d, "closePosition")
         qty = d.get("quantity")
+        fired = d.get("actualOrderId") or None  # chưa chạm: sàn trả ""
+        if fired is not None and not (isinstance(fired, str) and fired.isascii()
+                                      and fired.isdigit()):
+            raise _BadError
         return StopState(
             algo_id=_int(d, "algoId"), client_id=_text(d, "clientAlgoId"),
             symbol=_text(d, "symbol"), side=_text(d, "side"), kind=_text(d, "orderType"),
@@ -122,6 +135,7 @@ def parse_stop(d: Any) -> StopState | None:
             # Lệnh đóng hết: tài liệu không nói ``quantity`` là "0", trống hay thiếu.
             qty=Decimal(0) if whole and not qty else _dec(qty),
             working_type=_text(d, "workingType"), price_protect=_flag(d, "priceProtect"),
-            created_ms=_int(d, "createTime"), updated_ms=_int(d, "updateTime"))
+            created_ms=_int(d, "createTime"), updated_ms=_int(d, "updateTime"),
+            fired_order=int(fired) if fired else None)
     except _BadError:
         return None

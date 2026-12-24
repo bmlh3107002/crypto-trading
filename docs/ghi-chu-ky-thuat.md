@@ -13,7 +13,8 @@ Chú thích: ✅ xong khung có test · 🟡 có một phần · ⬜ chưa làm
 | Safety / Mode | ✅ | `safety/supervisor.py`, `modes/manager.py` | SAF-01, MOD-01..02: đọc DB mỗi lần; LIVE cần `LiveGates` (mặc định chặn) + mật khẩu + câu xác nhận + checklist |
 | Bí mật / log / môi trường Binance | ✅ | `ops/logging.py`, `common/secrets.py`, `config/binance.py` | SEC-03, SEC-05: che log theo giá trị + mẫu Binance; `Secret`; URL cố định theo `CT_BINANCE_ENV` |
 | Binance gateway (chỉ đọc) + kiểm khóa | ✅ | `binance_gateway/`, `security/api_key_check.py`, `ops/gateway_check.py` | BNG-01/02, SEC-04: ký HMAC, đồng hồ server, weight/429/418, 3 GET; `ct-gateway check` |
-| Gửi lệnh (chỉ sàn demo) | 🟡 | `binance_orders/`, `ops/order_try.py`, `config/demo_trade.py` | EXE-01/02, thiết kế `thiet-ke/28`. Khóa riêng `CT_DEMO_TRADE_*`. App chưa dùng, chỉ `ct-order thu`. Sàn giả có trạng thái: `tests/demo_exchange.py` |
+| Gửi lệnh (chỉ sàn demo) | 🟡 | `binance_orders/`, `ops/order_try.py`, `config/demo_trade.py` | EXE-01/02, thiết kế `thiet-ke/28`. Khóa riêng `CT_DEMO_TRADE_*`. App chưa dùng, chỉ `ct-order thu`. Sàn giả có trạng thái, chỉnh theo sàn thật: `tests/demo_exchange.py` |
+| Giữ một lệnh an toàn | 🟡 | `execution/`, `storage/execution.py`, `contracts/execution.py` | EXE-03, thiết kế `thiet-ke/29`. App chưa dùng. Bàn thử giết chương trình ở từng điểm: `tests/keeper_rig.py` |
 | Đăng nhập + khung API | ✅ | `security/password.py`, `config/auth.py`, `auth/`, `api/app.py` | SEC-01/02: một mật khẩu (scrypt), phiên bộ nhớ, khóa tạm, reauth một lần; mọi route cần đăng nhập trừ `/api/health`, `/api/auth/login` |
 | Kill switch | ✅ | `api/safety.py`, `safety/break_glass.py` | SAF-02 (API), SAF-03: HALT không cần reauth; thoát HALTED cần reauth; `ct-break-glass` chỉ HALT |
 | Frontend | 🟡 | `frontend/` | DSH-01: Đăng nhập, Tổng quan, kill switch; theme CutlotDesk; type TS sinh từ `contracts/openapi.json` |
@@ -68,7 +69,8 @@ Người dùng duyệt 2026-12-14. Chép có chọn lọc: đổi package `gold_
 - Bí mật mới: giữ trong `Secret` (tự đăng ký che log); loại bí mật mới có dạng riêng → thêm mẫu vào `ops/logging.py::_PATTERNS` + test. Lỗi gọi dịch vụ ngoài → `error_code_for_http` / `error_code_for_exception`, không ghi thông điệp gốc.
 - URL Binance chỉ lấy từ `config/binance.py::endpoints_for`; đổi URL phải ghi nguồn tài liệu + ngày đọc.
 - `binance_gateway` **chỉ GET** tới `READ_ONLY_PATHS`. Gửi lệnh ở `binance_orders`, chỉ sàn demo (DEC-79): thêm đường = sửa `ALLOWED` + test. Backend dùng cả hai qua phụ thuộc đường dẫn (`[tool.uv.sources]`), Docker phải chép cả ba thư mục.
-- Gửi lệnh mà gặp `OutcomeUnknownError` thì gọi `binance_orders.confirm`, **không gửi lại**. Phần nào dùng `binance_orders` phải thêm vào test `test_only_the_trial_command_can_reach_the_order_package`.
+- Gửi lệnh mà gặp `OutcomeUnknownError` thì gọi `binance_orders.confirm`, **không gửi lại**. Riêng SL thì đặt cái mới ngay (thừa không hại). Phần nào dùng `binance_orders` phải thêm vào test `test_the_running_app_cannot_reach_the_order_package`.
+- Lệnh vào chỉ đi qua `execution.Keeper.open`: sổ ghi `SEND` trước, sàn **không** chống gửi trùng.
 - Bộ lọc sàn / giới hạn weight **khác nhau giữa testnet và mainnet** (đo 2026-12-15) → luôn đọc từ `exchangeInfo` của môi trường đang dùng.
 - Route mới mặc định cần đăng nhập. Thêm route công khai = sửa `auth/web.py::PUBLIC_PATHS` **và** test `test_public_paths_are_exactly_the_allowed_ones`. Thao tác nguy hiểm gọi `app.state.auth.require_reauth(request)`.
 - Test API: `TestClient(app, base_url=CT_PUBLIC_URL, headers={"Origin": CT_PUBLIC_URL})`; băm mật khẩu test dùng `n=2**14` cho nhanh.

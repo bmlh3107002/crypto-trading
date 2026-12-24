@@ -42,6 +42,7 @@ from crypto_trading.common.enums import (
     Timeframe,
     TradingMode,
 )
+from crypto_trading.contracts.execution import Step
 
 metadata = MetaData()
 
@@ -75,6 +76,7 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "notice_log",
     "risk_ledger",
     "trade_decisions",
+    "demo_trade_log",
 )
 
 
@@ -567,3 +569,26 @@ Index("uq_notice_log_end", notice_log.c.notice_id, notice_log.c.attempt, unique=
 Index("uq_notice_log_final", notice_log.c.notice_id, unique=True,
       postgresql_where=text("state IN ('SENT', 'DROPPED')"),
       sqlite_where=text("state IN ('SENT', 'DROPPED')"))
+
+# --- Lệnh bot tự đặt trên sàn demo (EXE-03) ------------------------------------------------------
+# Mỗi việc đã xảy ra với một lệnh là một dòng. ``SEND`` ghi **trước** khi gửi lệnh vào và chỉ được
+# một dòng mỗi lệnh: sàn không chống gửi trùng (thử thật 2026-12-24), chỗ này chống. ``env`` chỉ
+# nhận ``TESTNET`` (DEC-79).
+demo_trade_log = Table(
+    "demo_trade_log",
+    metadata,
+    Column("seq", SeqId, Identity(), primary_key=True),
+    Column("event_id", String(64), nullable=False, unique=True),
+    Column("env", String(16), nullable=False),
+    Column("trade_id", String(40), nullable=False),
+    Column("step", String(16), nullable=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("body", JsonType, nullable=False),
+    CheckConstraint("env = 'TESTNET'", name="ck_demo_trade_log_env"),
+    CheckConstraint(_in("step", Step), name="ck_demo_trade_log_step"),
+)
+Index("ix_demo_trade_log_trade", demo_trade_log.c.trade_id, demo_trade_log.c.seq)
+Index("uq_demo_trade_log_send", demo_trade_log.c.trade_id, unique=True,
+      postgresql_where=text("step = 'SEND'"), sqlite_where=text("step = 'SEND'"))
+Index("uq_demo_trade_log_closed", demo_trade_log.c.trade_id, unique=True,
+      postgresql_where=text("step = 'CLOSED'"), sqlite_where=text("step = 'CLOSED'"))

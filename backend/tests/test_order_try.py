@@ -65,12 +65,15 @@ def test_every_position_gets_a_stop_right_after_the_fill():
 
 
 def test_stop_is_on_the_safe_side_and_on_the_price_step():
-    ex = DemoExchange()
-    run(ex)
-    sl = {p["clientAlgoId"].split("-")[-1]: p for p in ex.sent(*ALGO)}
-    # Mua khớp 1.550,10, bán khớp 1.549,90; cách 2 %, làm tròn về phía giá vào.
-    assert (sl["sl1"]["side"], D(sl["sl1"]["triggerPrice"])) == ("SELL", D("1519.10"))
-    assert (sl["sl2"]["side"], D(sl["sl2"]["triggerPrice"])) == ("BUY", D("1580.89"))
+    for given, first, second in ((True, "1519.10", "1580.89"), (False, "1519.00", "1581.00")):
+        ex = DemoExchange()
+        ex.gives_avg_price = given
+        run(ex)
+        sl = {p["clientAlgoId"].split("-")[-1]: p for p in ex.sent(*ALGO)}
+        # Mua khớp 1.550,10, bán khớp 1.549,90; cách 2 %, làm tròn về phía giá vào. Sàn demo thật
+        # không trả giá khớp: lấy giá đánh dấu 1.550.
+        assert (sl["sl1"]["side"], D(sl["sl1"]["triggerPrice"])) == ("SELL", D(first))
+        assert (sl["sl2"]["side"], D(sl["sl2"]["triggerPrice"])) == ("BUY", D(second))
 
 
 @pytest.mark.parametrize(("price", "want"), [("1550", "0.015"), ("22", "1.000"),
@@ -83,22 +86,24 @@ def test_smallest_quantity(price, want):
 
 
 def test_answers_follow_what_the_exchange_does():
+    """``a`` trả lời y như sàn demo thật ngày 2026-12-24, ``b`` thì ngược lại."""
     a = DemoExchange()
-    _, text = run(a)
-    assert "Đặt SL trước khi có vị thế được không? ĐƯỢC" in text
+    code, text = run(a)
+    assert code == 0 and a.flat
+    assert "Đặt SL trước khi có vị thế được không? KHÔNG" in text and "-4509" in text
     assert "Đặt SL đóng-hết mới khi SL cũ còn đó được không? KHÔNG" in text and "-4130" in text
     assert "Đặt thêm SL theo khối lượng khi SL đóng-hết còn đó được không? ĐƯỢC" in text
     assert "Gửi lại lệnh vào đã khớp, cùng mã, sàn có nhận không? ĐƯỢC" in text
     assert "Vị thế lúc này: 0.03 (0.015 là một lệnh" in text
-    assert "SL có tự mất không? KHÔNG" in text
+    assert "SL có tự mất không? CÓ" in text and "giá khớp không có" in text
     b = DemoExchange()
-    b.stop_needs_position = b.unique_order_ids = b.stop_dies_with_position = True
-    b.one_close_all = False
+    b.stop_needs_position = b.stop_dies_with_position = b.one_close_all = False
+    b.unique_order_ids = b.gives_avg_price = True
     code, text = run(b)
     assert code == 0 and b.flat
-    assert "Đặt SL trước khi có vị thế được không? KHÔNG" in text and "-4509" in text
+    assert "Đặt SL trước khi có vị thế được không? ĐƯỢC" in text
     assert "Đặt SL đóng-hết mới khi SL cũ còn đó được không? ĐƯỢC" in text
-    assert "cùng mã, sàn có nhận không? KHÔNG" in text and "SL có tự mất không? CÓ" in text
+    assert "cùng mã, sàn có nhận không? KHÔNG" in text and "SL có tự mất không? KHÔNG" in text
 
 
 # --- chưa được gửi gì ------------------------------------------------------------------------
@@ -462,7 +467,8 @@ def test_other_stops_are_never_cancelled():
         if (method, path) == ORDER and len(ex.algos) < 5 and \
                 not any(a["clientAlgoId"] == "cua-ban" for a in ex.algos):
             ex.algos.append({"algoId": 1, "symbol": "ETHUSDT", "clientAlgoId": "cua-ban",
-                             "algoStatus": "NEW", "closePosition": False})
+                             "algoStatus": "NEW", "closePosition": False, "side": "SELL",
+                             "quantity": "0.001", "triggerPrice": "1"})
     ex.on_call = hook
     assert run(ex)[0] == 0
     assert [a["algoStatus"] for a in ex.algos if a["clientAlgoId"] == "cua-ban"] == ["NEW"]
@@ -571,10 +577,15 @@ def test_trial_never_talks_to_another_host():
     t.close()
 
 
-def test_only_the_trial_command_can_reach_the_order_package():
-    """Bước 1: app đang chạy không có đường nào tới phần gửi lệnh."""
+def test_the_running_app_cannot_reach_the_order_package():
+    """Bước 2: phần giữ lệnh có rồi nhưng app đang chạy chưa có đường nào tới đó."""
     import crypto_trading
     root = Path(crypto_trading.__file__).parent
-    users = {f.relative_to(root).as_posix() for f in root.rglob("*.py")
-             if "binance_orders" in f.read_text(encoding="utf-8")}
-    assert users == {"ops/order_try.py"}
+
+    def users(name: str) -> set[str]:
+        return {f.relative_to(root).as_posix() for f in root.rglob("*.py")
+                if name in f.read_text(encoding="utf-8")}
+    assert users("binance_orders") == {"ops/order_try.py", "execution/desk.py",
+                                       "execution/keeper.py"}
+    for name in ("crypto_trading.execution", "storage.execution", "ops.order_try"):
+        assert {f.split("/")[0] for f in users(name)} <= {"execution"}, name

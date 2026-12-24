@@ -265,7 +265,9 @@ def test_already_isolated_is_fine_but_other_refusals_are_not():
     (400, {"code": -2019, "msg": "Margin is insufficient."}, "MARGIN_NOT_SUFFICIENT"),
     (400, {"code": -2021, "msg": "x"}, "WOULD_TRIGGER_NOW"),
     (400, {"code": -4164, "msg": "x"}, "MIN_NOTIONAL"),
-    (400, {"code": -4130, "msg": "x"}, "BINANCE_-4130"),
+    (400, {"code": -4130, "msg": "x"}, "CLOSE_STOP_EXISTS"),
+    (400, {"code": -4509, "msg": "x"}, "NO_POSITION"),
+    (400, {"code": -9999, "msg": "x"}, "BINANCE_-9999"),
     (400, {"code": -1021, "msg": "x"}, "TIMESTAMP_OUT_OF_WINDOW"),
     (401, {"code": -2015, "msg": "x"}, "KEY_REJECTED"),
     (503, {"code": -1008, "msg": "Request throttled"}, "OVERLOADED"),
@@ -508,3 +510,42 @@ def test_no_secret_in_logs_or_errors(caplog):
     text = "\n".join(json.dumps(r.__dict__, default=str) for r in caplog.records
                      if r.name == "binance_orders")
     assert text and KEY not in text and "signature" not in text and "0.014" not in text
+
+
+@pytest.mark.parametrize(("status", "fired", "waiting", "gone"), [
+    ("NEW", "", True, False), ("CANCELED", "", False, True), ("EXPIRED", "", False, True),
+    ("REJECTED", "", False, True), ("TRIGGERING", "", False, False),
+    ("TRIGGERED", "88", False, False), ("FINISHED", "88", False, False),
+    ("LA_LAM", "", False, False), ("CANCELED", "88", False, False)])
+def test_a_stop_is_waiting_gone_or_fired(status, fired, waiting, gone):
+    c, *_ = make(lambda r: httpx.Response(200, json=algo(algoStatus=status, actualOrderId=fired)))
+    s = c.stop_state("ct-sl")
+    assert (s.waiting, s.gone, s.fired_order) == (waiting, gone, int(fired) if fired else None)
+
+
+@pytest.mark.parametrize("fired", ["x", "-1", "1.5", 88, True, ["1"], "²"])
+def test_strange_fired_order_is_unknown(fired):
+    c, *_ = make(lambda r: httpx.Response(200, json=algo(actualOrderId=fired)))
+    with pytest.raises(OutcomeUnknownError):
+        c.stop_state("ct-sl")
+
+
+def test_asking_who_closed_by_order_number():
+    c, sent, *_ = make(lambda r: httpx.Response(200, json=order(clientOrderId="autoclose-1")))
+    assert c.order_by_id("ETHUSDT", 7).client_id == "autoclose-1"
+    assert (sent[0].method, sent[0].url.path) == ("GET", "/fapi/v1/order")
+    assert q(sent[0])["orderId"] == "7" and "origClientOrderId" not in q(sent[0])
+    c, *_ = make(lambda r: httpx.Response(400, json={"code": -2013, "msg": "x"}))
+    assert c.order_by_id("ETHUSDT", 7) is None
+    for body in (order(orderId=8), order(symbol="BTCUSDT"), {}):
+        c, *_ = make(lambda r, body=body: httpx.Response(200, json=body))
+        with pytest.raises(OutcomeUnknownError):
+            c.order_by_id("ETHUSDT", 7)
+    c, sent, *_ = make(lambda r: httpx.Response(200, json=order()))
+    for bad_id in (0, -1, True, "7", None):
+        with pytest.raises(ValueError):
+            c.order_by_id("ETHUSDT", bad_id)
+    c2, *_ = make(lambda r: httpx.Response(400, json={"code": -1121, "msg": "x"}))
+    with pytest.raises(OrderRejectedError):
+        c2.order_by_id("ETHUSDT", 7)
+    assert not sent

@@ -1,6 +1,6 @@
 # Kế hoạch: bot tự đặt lệnh bằng tiền giả (Testnet)
 
-> 2026-12-24. **Người dùng đã duyệt cả kế hoạch và DEC-78..84** (*"Duyệt, làm bước 1"*). Tiến độ: [`../giai-doan/GD9-testnet.md`](../giai-doan/GD9-testnet.md). Bước 1: code xong, chờ thử bằng khóa demo.
+> 2026-12-24. **Người dùng đã duyệt cả kế hoạch và DEC-78..84** (*"Duyệt, làm bước 1"*). Tiến độ: [`../giai-doan/GD9-testnet.md`](../giai-doan/GD9-testnet.md). Bước 1: **xong**, đã thử thật trên sàn demo. Bước 2: **code xong**.
 > Người dùng: *"t là muốn bot tự đặt lệnh đó chứ không phải t đặt đâu"*, sau đó *"Viết kế hoạch"*.
 > Bot tự vào lệnh, tự đặt SL, tự dời SL, tự thoát, báo Telegram. Người dùng chỉ nhập vốn, mức lỗ, đòn bẩy và bấm bật / tắt. Chỉ chạy trên sàn thử của Binance, **không có đường nào gửi lệnh tiền thật**.
 
@@ -98,14 +98,14 @@ Mỗi bước theo đúng quy trình: code → test cả trường hợp xấu �
 
 **Cách thử trên sàn demo:** câu lệnh nào gửi lệnh thì **bạn tự chạy**, tôi đọc kết quả. Thử trên máy Mac bằng câu lệnh riêng, không bật app, không đụng Telegram và healthchecks.io.
 
-### Bước 1. Tay gửi lệnh
+### Bước 1. Tay gửi lệnh ✅
 
 - **Làm:** package `binance_orders` với đúng các việc: đặt đòn bẩy, đặt isolated, gửi lệnh thị trường, gửi SL, hủy SL, hỏi trạng thái. Câu lệnh `ct-order thu` vào lệnh nhỏ nhất, đặt SL, đọc lại, đóng.
 - **Trả lời bằng lần gọi thật:** đặt SL trước khi có vị thế được không; đặt SL mới trước rồi hủy SL cũ được không; từ lúc khớp tới lúc có SL mất bao lâu; gửi trùng mã lệnh thì sàn làm gì.
 - **Kiểm:** quét code không có địa chỉ sàn thật; khóa sàn thật bị từ chối; số lệnh, giá, phí khớp với trang demo.
 - **Xấu:** hết giờ chờ, 429, 418, 5xx, sai chữ ký, lệch giờ, bộ lọc sàn vừa đổi, SL bị từ chối vì giá đã vượt qua.
 
-### Bước 2. Giữ một lệnh cho an toàn
+### Bước 2. Giữ một lệnh cho an toàn ✅
 
 - **Làm:** vòng đời lệnh lưu trong DB (bảng chỉ-thêm), đối soát lúc khởi động và mỗi 10 giây.
 - **Kiểm:** giết chương trình ở **từng** điểm giữa hai bước rồi chạy lại; sàn giả trả kết quả trễ, trùng, thiếu.

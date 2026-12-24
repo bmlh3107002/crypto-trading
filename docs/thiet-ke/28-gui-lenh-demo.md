@@ -1,6 +1,6 @@
 # 28. Gửi lệnh lên sàn demo (EXE-01, EXE-02)
 
-> 2026-12-24. Bước 1 của [kế hoạch GĐ9](../ke-hoach/GD9-ke-hoach.md). App đang chạy **chưa** dùng phần này: chỉ câu lệnh `ct-order thu` gọi được (có test quét).
+> 2026-12-24. Bước 1 của [kế hoạch GĐ9](../ke-hoach/GD9-ke-hoach.md). App đang chạy **chưa** dùng phần này (có test quét): chỉ câu lệnh `ct-order thu` và phần giữ lệnh ([29](29-giu-lenh-an-toan.md), chưa nối vào app).
 
 ## Vì sao không ra được lệnh tiền thật
 
@@ -26,24 +26,28 @@ Tài liệu Binance (General Info, đọc 2026-12-24): 503 "Unknown error..." l�
 
 ## `ct-order thu`
 
-Người dùng tự chạy trên máy Mac, gõ `CO` mới gửi. Hai vòng (mua, bán) với khối lượng nhỏ nhất, x10, SL cách 2 %. Từ lệnh vào đầu tiên, mọi đường ra đều qua bước đóng và dọn: xong, lỗi, lỗi code, Ctrl+C, màn hình bị đóng. Không đóng được thì in 🚨 và thoát mã 3.
+Người dùng tự chạy, gõ `CO` mới gửi. Trên Windows chạy bằng image riêng, không đụng tới bot đang chạy. Hai vòng (mua, bán) với khối lượng nhỏ nhất, x10, SL cách 2 %. Từ lệnh vào đầu tiên, mọi đường ra đều qua bước đóng và dọn: xong, lỗi, lỗi code, Ctrl+C, màn hình bị đóng. Không đóng được thì in 🚨 và thoát mã 3.
 
 - Sàn báo "không có vị thế" phải ba lần liền nhau, và không tính trong 6 giây sau lần gửi lệnh vào gần nhất.
 - Khối lượng làm tròn **lên** vì là mức nhỏ nhất đủ điều kiện. Khối lượng theo rủi ro (bước 3) vẫn làm tròn xuống.
 - Cuối cùng tính lại lãi lỗ từ từng lần khớp, so với số sàn ghi và số dư ví (lệch dưới 0,01 USDT).
 
-## Câu hỏi tài liệu không trả lời (chờ kết quả thử)
+## Câu hỏi tài liệu không trả lời
+
+Người dùng chạy trên máy Windows ngày 2026-12-24, ETHUSDT, hai vòng: xong, sổ khớp với sàn (5 lần khớp, phí 0,0400 %).
 
 | Câu hỏi | Kết quả | Ảnh hưởng tới |
 | --- | --- | --- |
-| Đặt SL trước khi có vị thế được không? | | Khoảng hở lúc vào lệnh (bước 2) |
-| Từ lúc khớp tới lúc có SL mất bao lâu? | | Hạn 5 giây (DEC-82) |
-| Đặt SL mới khi SL cũ còn đó được không? | | Cách dời SL (bước 4) |
-| Gửi lại lệnh đã khớp cùng mã thì sao? | | Chống trùng bằng DB (bước 2) |
-| Đóng vị thế rồi SL có tự mất không? | | Dọn SL thừa (bước 2) |
-| Hỏi SL không có thì sàn trả mã nào? | | `stop_state` chỉ hiểu -2013 |
+| Đặt SL trước khi có vị thế được không? | Không, -4509 | Có khoảng hở lúc vào lệnh, không bỏ được |
+| Từ lúc khớp tới lúc có SL mất bao lâu? | 167 và 169 mili giây theo giờ sàn; 0,26 giây tới lúc đọc lại thấy | Hạn 5 giây (DEC-82) dư nhiều |
+| Đặt SL mới khi SL cũ còn đó được không? | SL đóng-hết thứ hai: không, -4130. SL theo khối lượng thêm vào: được | Cách dời SL (bước 4): đặt SL theo khối lượng ở mức mới rồi hủy SL cũ |
+| Gửi lại lệnh đã khớp cùng mã thì sao? | **Sàn nhận, vị thế gấp đôi** | Chống trùng bằng DB (bước 2) |
+| Gửi lại SL đang chờ, cùng mã? | Không, -4116 | |
+| Đóng vị thế rồi SL có tự mất không? | SL đóng-hết: có, cả hai vòng. SL theo khối lượng: chưa thử | Bot vẫn tự dọn SL của mình |
+| Hỏi SL không có thì sàn trả mã nào? | -2013, giống lệnh thường | `stop_state` hiểu đúng |
+| Lệnh khớp xong sàn có trả giá khớp không? | Không, dù trạng thái là FILLED | Giá khớp lấy từ lịch sử khớp |
 
 ## Giới hạn
 
-- Chưa có gì giữ trạng thái qua lần sập máy: máy tắt giữa lúc thử thì phải tự vào trang demo xem. Bước 2 làm phần này.
+- `ct-order thu` không giữ trạng thái qua lần sập máy: máy tắt giữa lúc thử thì phải tự vào trang demo xem. Phần giữ lệnh ở thiết kế 29.
 - Bị cấm IP (418) lúc đang giữ lệnh thì bot không đóng được; chỉ còn SL trên sàn.

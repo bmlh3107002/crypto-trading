@@ -842,3 +842,24 @@ def test_urgent_requests_use_the_reserved_part_but_not_more():
     g.after_response(418, {})
     with pytest.raises(IpBannedError):
         g.before_request(1, urgent=True)
+
+
+def test_timeout_can_be_shortened_for_the_order_side():
+    import httpx
+
+    from binance_gateway.client import DEFAULT_TIMEOUT, BinanceReadClient
+    from binance_gateway.clock import ServerClock
+    from binance_gateway.ratelimit import RateGuard
+
+    def seen(**kw):
+        got = []
+
+        def h(req):
+            got.append(req.extensions["timeout"])
+            return httpx.Response(200, json={"serverTime": 1})
+        now = lambda: datetime(2026, 12, 24, tzinfo=UTC)  # noqa: E731
+        c = BinanceReadClient("https://demo-fapi.binance.com", guard=RateGuard(now), clock=now,
+                              server_clock=ServerClock(now), transport=httpx.MockTransport(h), **kw)
+        c.sync_time()
+        return got[0]["read"]
+    assert (seen(), seen(timeout=httpx.Timeout(3.0))) == (DEFAULT_TIMEOUT.read, 3.0)

@@ -145,6 +145,15 @@ REASON = {
     "WEEKLY_LOSS_NO_ROOM": "mức lỗ còn lại trong tuần không đủ cho lệnh nhỏ nhất, từ 7 giờ sáng "
                            "thứ Hai mới mở lại được",
     "WEEKLY_LOSS_LIMIT": "đã lỗ tới mức tối đa trong tuần, từ 7 giờ sáng thứ Hai mới mở lại được",
+    # Lệnh bot tự đặt trên sàn demo (EXE-03).
+    "EXEC_NO_STOP": "bot vào lệnh tiền giả mà không đặt được cắt lỗ (SL) trong 5 giây nên đã đóng "
+                    "lệnh",
+    "EXEC_STOP_LOST": "cắt lỗ (SL) của lệnh tiền giả bị mất trên sàn, bot đang đặt lại",
+    "EXEC_STOP_STUCK": "cắt lỗ (SL) của lệnh tiền giả đã chạm mà lệnh chưa đóng, bot tự đóng",
+    "EXEC_FOREIGN": "trên tài khoản demo có vị thế không phải do bot mở",
+    "EXEC_LATE_ENTRY": "một lệnh tiền giả tới sàn quá trễ, bot đóng ngay",
+    "EXEC_UNEXPLAINED": "lệnh tiền giả biến mất trên sàn mà không có lần khớp nào",
+    "EXEC_LIQUIDATED": "lệnh tiền giả bị sàn thanh lý trước khi chạm cắt lỗ (SL)",
 }
 STATE = {SafetyState.HALTED: "dừng khẩn", SafetyState.PAUSED: "tạm dừng",
          SafetyState.ACTIVE: "hoạt động"}

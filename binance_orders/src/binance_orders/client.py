@@ -200,6 +200,24 @@ class DemoOrderClient:
             raise
         return self._own(parse_order(data), symbol, None, client_id)
 
+    def order_by_id(self, symbol: str, order_id: int) -> OrderState | None:
+        """Hỏi một lệnh theo số của sàn, để biết **ai** đã đóng vị thế: sàn thanh lý thì mã lệnh bắt
+        đầu bằng ``autoclose-``. ``None`` = sàn nói không có."""
+        _check(symbol)
+        if isinstance(order_id, bool) or not isinstance(order_id, int) or order_id <= 0:
+            raise ValueError("số lệnh không hợp lệ")
+        try:
+            data = self._call("GET", "/fapi/v1/order",
+                              (("symbol", symbol), ("orderId", order_id)))
+        except OrderRejectedError as e:
+            if e.code == "NO_SUCH_ORDER":
+                return None
+            raise
+        got = parse_order(data)
+        if got is None or got.order_id != order_id or got.symbol != symbol:
+            raise OutcomeUnknownError("ECHO_MISMATCH", http_status=200, expires_ms=None)
+        return got
+
     # --- SL trên sàn --------------------------------------------------------------------------
 
     def stop(self, symbol: str, side: Side, trigger: Decimal, client_id: str, *,
