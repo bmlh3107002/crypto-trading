@@ -27,7 +27,7 @@ Lý do từng dòng ở kế hoạch. Tất cả đã chốt 2026-12-24.
 | EXE-03 | Vòng đời lệnh trong DB, đối soát (bước 2) | `[x]` | `execution/`, `storage/execution.py`, bảng `demo_trade_log` (migration 0018); thiết kế [29](../thiet-ke/29-giu-lenh-an-toan.md). Nối vào app ở bước 3. Chưa thử với sàn demo thật |
 | EXE-04 | Hồ sơ năm ô, sổ riêng, nối cổng duyệt, hai nguồn tín hiệu (bước 3) | `[x]` | `execution/auto.py`, `strategy/drill.py`, `contracts/demo_profile.py`, migration 0019; thiết kế [30](../thiet-ke/30-bot-tu-danh.md) |
 | EXE-05 | Dời SL, thoát, tạm dừng, dừng khẩn (bước 4) | `[x]` | `execution/keeper.py` |
-| EXE-06 | Trang "Bot tự đánh", bảng lịch lãi lỗ, Telegram (bước 5) | `[x]` | `execution/bot.py`, `api/bot.py`, `notify/bot_trades.py`, `BotPage.tsx`, `PnlCalendar.tsx`. Còn thiếu: ghi rõ lệnh bị quét SL bởi giá chỉ có trên sàn demo |
+| EXE-06 | Phần Tiền giả của trang "Lệnh & vị thế", bảng lịch lãi lỗ, Telegram (bước 5) | `[x]` | `execution/bot.py`, `api/bot.py`, `notify/bot_trades.py`, `TradingPage.tsx`, `BotPage.tsx`, `PnlCalendar.tsx`. Còn thiếu: ghi rõ lệnh bị quét SL bởi giá chỉ có trên sàn demo |
 | EXE-07 | Chạy trên máy Windows (bước 6), cài từ tối 24/12 (DEC-85) | `[ ]` | |
 
 ## Bảng case (bước 1)
@@ -97,12 +97,20 @@ Test: `backend/tests/test_auto.py`, `test_keeper_exit.py`, `test_bot_api.py` (b�
 
 ## Nhật ký
 
+### 2026-12-24 — EXE-06, MAN-03: gộp "Bot tự đánh" và "Lệnh & vị thế" thành một trang
+
+- **Người dùng yêu cầu:** *"t muốn menu bot tự đánh và lệnh, vị thế cho vào làm 1 được không, có ô chọn lệnh và vị thế, tiền ... trên demo và trên thật"*.
+- **Có gì:** một mục menu **Lệnh & vị thế**, đầu trang có ô chọn **Tiền thật** (lệnh người dùng tự đánh, chỉ đọc) và **Tiền giả (bot)**. Mỗi lúc chỉ dựng một phần, hai loại tiền không cộng vào nhau; phần tiền giả luôn có chữ TIỀN GIẢ ở tiêu đề. Địa chỉ `#orders` và `#bot` giữ như cũ nên tải lại trang vẫn đúng phần đang xem.
+- **Sửa kèm:** câu "Thua n lệnh là bot dừng" dưới năm số đếm thiếu, vì tính mọi lệnh thua bằng nhau. Bot tính trên vốn còn lại nên lệnh sau mất ít hơn: 15 % mỗi lệnh, mức tuần 70 % là 8 lệnh chứ không phải 5. Chỉ sai câu chữ; mức dừng của bot vẫn đúng.
+- **Kiểm:** 441 test giao diện, xem trên trình duyệt ở 1280 px và 375 px với sàn giả, thử đột biến 15 chỗ (lọt 2: một chỗ đã thêm test, một chỗ là code thừa đã bỏ).
+
 ### 2026-12-24 — EXE-07: cài lên máy Windows (20:03)
 
 - Bản `c5f1632`, CI Run 100 xanh. `ct-backend` khỏe từ 20:03:53, đồng hồ lệch 78 ms (trước khi khởi động lại Docker Desktop: khoảng 0,5 giây), hai cặp `TRADING`, đọc được tài khoản thật, không có dòng lỗi hay cảnh báo trong log.
 - **Lần cài đầu dừng giữa chừng:** Docker tắt sau bước kiểm Docker, script hiểu "không hỏi được" là "phần sao lưu không chạy" nên bỏ qua sao lưu, rồi dừng ở bước build. Đã sửa `cap-nhat.ps1`: không hỏi được Docker, hoặc `ct-backup` không chạy, thì dừng. Có test chạy đúng đoạn PowerShell đó (trên CI).
 - **Sau khi cài, bot báo thiếu khóa bí mật xem tài khoản** (`NO_SECRET`); khoảng 5 phút sau, backend chạy lại thì đọc được. Chưa rõ vì sao dòng đó trống.
-- **Còn mở:** `ct-canh-app` mới ở trạng thái `Created`, chưa chạy. Bot tiền giả chưa được bật, chưa thấy lệnh tập nào.
+- **Sau khi cài:** `ct-canh-app` lúc đầu ở trạng thái `Created`, người dùng chạy lại thì `Up`. Bot đọc được sàn demo thật lần đầu lúc 20:12.
+- **Lệnh tập đầu tiên trên sàn demo thật:** 20:15:29, bán ETHUSDT 0,015 x10, vào 1568,91, SL 1576,76 đã nằm trên sàn. Lãi lỗ tạm tính và giá thanh lý tính tay khớp với trang.
 
 ### 2026-12-24 — EXE-04, EXE-05, EXE-06: bot tự đánh bằng tiền giả (bước 3, 4, 5)
 

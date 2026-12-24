@@ -86,6 +86,6 @@ Chưa thử: tin đi qua Telegram thật; nhắc lại 15 phút trên tài kho�
 
 - Tin tới trễ nhất khoảng: 10 giây đọc + thời gian chờ ở bảng trên + Telegram. Giá giật trong vài giây thì tin tới sau khi mọi chuyện đã xong. SL trên sàn mới là thứ bảo vệ.
 - Bot nhìn 10 giây một lần: mở rồi đóng trong khoảng đó thì không thấy.
-- Lệnh đóng mà trước đó không có cảnh báo nào thì không có tin. Lãi lỗ của lệnh đó xem ở trang Lệnh & vị thế ([26](26-so-lai-lo.md)).
+- Lệnh đóng mà trước đó không có cảnh báo nào thì không có tin. Lãi lỗ của lệnh đó xem ở trang Lệnh & vị thế, phần Tiền thật ([26](26-so-lai-lo.md)).
 - Trailing không tính là SL, kể cả khi đã chạy: chưa có dữ liệu thật để biết chắc.
 - Số có thể mất là ước tính. Giá nhảy qua SL thì mất nhiều hơn, tối đa bằng ký quỹ của lệnh (isolated).

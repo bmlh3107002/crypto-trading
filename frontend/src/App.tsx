@@ -8,14 +8,13 @@ import { useAuth } from "./hooks/useAuth";
 import { usePolling } from "./hooks/usePolling";
 import { usePage } from "./hooks/usePage";
 import { useTheme } from "./hooks/useTheme";
-import { AccountPage } from "./pages/AccountPage";
-import { BotPage } from "./pages/BotPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MarketPage } from "./pages/MarketPage";
 import { OrchestratorPage } from "./pages/OrchestratorPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ReviewPage } from "./pages/ReviewPage";
 import { RiskPage } from "./pages/RiskPage";
+import { TradingPage, isMoney } from "./pages/TradingPage";
 
 export default function App() {
   const { t } = useTranslation();
@@ -71,13 +70,7 @@ function AuthedApp({ onLogout }: { onLogout: () => void }) {
         />
         <main>
           {page === "market" && <MarketPage status={status.data} theme={theme} />}
-          {page === "bot" && <BotPage safety={safety.data} onChanged={refresh} />}
-          {page === "orders" && (
-            <AccountPage
-              botEnv={status.data?.binance_env ?? null}
-              telegram={(!status.stale && status.data?.telegram) || null}
-            />
-          )}
+          {isMoney(page) && <TradingPage money={page} status={status} safety={safety.data} onChanged={refresh} />}
           {page === "journal" && <ReviewPage />}
           {page === "risk" && <RiskPage />}
           {page === "orchestrator" && <OrchestratorPage />}

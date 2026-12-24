@@ -30,7 +30,7 @@ function read(key: Key, text: string): number | null {
   return n !== null && n > 0 && n <= MAX[key] ? n : null;
 }
 
-type Warning = "daySmall" | "weekSmall" | "dayStop" | "weekStop" | "fiveLosses" | "wallet";
+type Warning = "daySmall" | "weekSmall" | "dayStop" | "weekStop" | "neverStop" | "fiveLosses" | "wallet";
 /** Hệ quả của năm số, nói trước khi lưu (DEC-81). */
 function warnings(n: Numbers, balance: number | null): [Warning, Record<string, unknown>][] {
   const room = Math.min(n.risk, n.day, n.week);
@@ -38,10 +38,14 @@ function warnings(n: Numbers, balance: number | null): [Warning, Record<string, 
   if (room < n.risk) {
     out.push([n.week < n.day ? "weekSmall" : "daySmall", { amount: usdt((n.capital * room) / 100), percent: show("risk", room) }]);
   }
-  // Bao nhiêu lệnh thua đủ mức thì hết phần của ngày / tuần.
-  const count = (limit: number) => Math.max(1, Math.ceil(limit / room - 1e-9));
-  if (count(n.week) <= count(n.day)) out.push(["weekStop", { n: count(n.week) }]);
-  else out.push(["dayStop", { n: count(n.day) }]);
+  // Bao nhiêu lệnh thua liên tiếp thì hết phần của ngày / tuần. Mỗi lệnh tính trên vốn **còn lại** nên
+  // lệnh sau mất ít hơn lệnh trước; mức 100 % thì không bao giờ mất tới (log của 0 → vô cực).
+  const count = (limit: number) =>
+    room >= limit ? 1 : Math.ceil(Math.log1p(-limit / 100) / Math.log1p(-room / 100) - 1e-9);
+  const losses = (k: number) => ({ n: k, context: k === 1 ? "one" : undefined });
+  if (Math.min(count(n.day), count(n.week)) === Infinity) out.push(["neverStop", {}]);
+  else if (count(n.week) <= count(n.day)) out.push(["weekStop", losses(count(n.week))]);
+  else out.push(["dayStop", losses(count(n.day))]);
   if (n.risk >= 10) out.push(["fiveLosses", { left: usdt(n.capital * (1 - room / 100) ** 5) }]);
   if (balance !== null && balance < n.capital) out.push(["wallet", { balance: usdt(balance) }]);
   return out;

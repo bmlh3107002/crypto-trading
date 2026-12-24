@@ -31,7 +31,6 @@ const vi = {
     overview: "Tổng quan",
     market: "Thị trường",
     orchestrator: "Bộ điều phối",
-    bot: "Bot tự đánh",
     orders: "Lệnh & vị thế",
     risk: "Rủi ro",
     journal: "Nhật ký lệnh",
@@ -789,9 +788,7 @@ const vi = {
     weekday: { mon: "T2", tue: "T3", wed: "T4", thu: "T5", fri: "T6", sat: "T7", sun: "CN" },
   },
   bot: {
-    title: "Bot tự đánh",
     fake: "TIỀN GIẢ",
-    subtitle: "Bot tự vào lệnh, đặt SL, dời SL và thoát trên sàn demo của Binance. Không dùng tiền thật.",
     loadError: "Không tải được trang bot",
     stale: "Mất kết nối với bot. Số dưới đây là của lần đọc trước.",
     setup: {
@@ -851,8 +848,11 @@ const vi = {
       warn: {
         daySmall: "Lỗ một ngày nhỏ hơn lỗ mỗi lệnh, nên lệnh bị thu nhỏ: chạm SL chỉ mất tối đa {{amount}} ({{percent}} vốn).",
         weekSmall: "Lỗ một tuần nhỏ hơn lỗ mỗi lệnh, nên lệnh bị thu nhỏ: chạm SL chỉ mất tối đa {{amount}} ({{percent}} vốn).",
-        dayStop: "Thua {{n}} lệnh trong ngày là bot dừng tới 7 giờ sáng hôm sau, rồi bạn phải bấm Mở lại.",
-        weekStop: "Thua {{n}} lệnh trong tuần là bot dừng tới 7 giờ sáng thứ Hai, rồi bạn phải bấm Mở lại.",
+        dayStop: "Thua {{n}} lệnh liên tiếp trong ngày là bot dừng tới 7 giờ sáng hôm sau, rồi bạn phải bấm Mở lại.",
+        dayStop_one: "Thua 1 lệnh trong ngày là bot dừng tới 7 giờ sáng hôm sau, rồi bạn phải bấm Mở lại.",
+        weekStop: "Thua {{n}} lệnh liên tiếp trong tuần là bot dừng tới 7 giờ sáng thứ Hai, rồi bạn phải bấm Mở lại.",
+        weekStop_one: "Thua 1 lệnh trong tuần là bot dừng tới 7 giờ sáng thứ Hai, rồi bạn phải bấm Mở lại.",
+        neverStop: "Với mức 100 % cho cả ngày và tuần, bot gần như không tự dừng vì thua lỗ.",
         fiveLosses: "Nếu thua 5 lệnh liên tiếp ở mức này thì vốn còn khoảng {{left}}.",
         wallet: "Ví demo chỉ có {{balance}}, ít hơn vốn bạn nhập. Lệnh lớn có thể bị sàn từ chối.",
       },
@@ -990,9 +990,16 @@ const vi = {
       GATE_ERROR: "luật chặn theo tin",
     },
   },
-  account: {
+  money: {
     title: "Lệnh & vị thế",
-    subtitle: "Lệnh bạn tự đặt trên Binance Futures, đọc từ sàn khoảng 10 giây một lần. Bot chỉ xem: không gửi, sửa hay đóng lệnh nào.",
+    label: "Xem tiền thật hay tiền giả",
+    pick: { orders: "Tiền thật", bot: "Tiền giả (bot)" },
+    subtitle: {
+      orders: "Lệnh bạn tự đặt trên Binance Futures, đọc từ sàn khoảng 10 giây một lần. Bot chỉ xem: không gửi, sửa hay đóng lệnh nào.",
+      bot: "Bot tự vào lệnh, đặt SL, dời SL và thoát trên sàn demo của Binance. Không dùng tiền thật.",
+    },
+  },
+  account: {
     loadError: "Không tải được trang này",
     lost: "Mất kết nối với bot nên không hiện số liệu. Mở app Binance để xem lệnh của bạn.",
     card: "Tài khoản",
@@ -1217,7 +1224,7 @@ const vi = {
         RULES_OLD: "Không đọc lại được quy định khối lượng của sàn, đang dùng bản cũ.",
         NO_OPEN_RISK: "Ô lệnh đang mở để trống: số liệu tính như chưa có lệnh nào.",
         NO_LOST_TODAY: "Ô đã lỗ hôm nay để trống: số liệu tính như hôm nay chưa lỗ.",
-        LEDGER_INCOMPLETE: "Lịch sử lãi lỗ của tài khoản đang thiếu nên số đã lỗ có thể nhiều hơn. Xem trang Lệnh & vị thế.",
+        LEDGER_INCOMPLETE: "Lịch sử lãi lỗ của tài khoản đang thiếu nên số đã lỗ có thể nhiều hơn. Xem trang Lệnh & vị thế, phần Tiền thật.",
         NO_LOST_WEEK: "Ô đã lỗ tuần này để trống: số liệu tính như tuần này chưa lỗ gì trước hôm nay.",
       },
       until: "tới {{at}}",
@@ -1320,7 +1327,7 @@ const vi = {
     },
     ledger: {
       title: "Sổ rủi ro của phần tự động",
-      desc: "Bot tự ghi và tự chặn theo sổ này. Lãi lỗ đã trừ phí, trượt giá và funding. Không gồm lệnh bạn tự đánh: xem lãi lỗ đó ở trang Lệnh & vị thế.",
+      desc: "Bot tự ghi và tự chặn theo sổ này. Lãi lỗ đã trừ phí, trượt giá và funding. Không gồm lệnh bạn tự đánh: xem lãi lỗ đó ở trang Lệnh & vị thế, phần Tiền thật.",
       empty: "Chưa có lệnh nào. Sổ có số khi bot chạy giả lập.",
       equity: "Vốn hiện tại",
       equityNote: "Đã nhập {{capital}}, lãi lỗ đã chốt {{pnl}}",

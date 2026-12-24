@@ -4,7 +4,7 @@
 
 ## Khi nào phần này chạy
 
-Cần đủ hai điều: `CT_BINANCE_ENV=TESTNET`, và có `CT_DEMO_TRADE_API_KEY` + `CT_DEMO_TRADE_API_SECRET` đúng dạng, **khác** mọi khóa sàn thật đã điền. Thiếu một điều thì app chạy như cũ, trang "Bot tự đánh" nói thiếu gì. Khởi động lại thì bot luôn tạm dừng, người dùng bấm **Mở lại** mới vào lệnh mới; lệnh đang giữ vẫn được canh ngay.
+Cần đủ hai điều: `CT_BINANCE_ENV=TESTNET`, và có `CT_DEMO_TRADE_API_KEY` + `CT_DEMO_TRADE_API_SECRET` đúng dạng, **khác** mọi khóa sàn thật đã điền. Thiếu một điều thì app chạy như cũ, phần Tiền giả của trang "Lệnh & vị thế" nói thiếu gì. Khởi động lại thì bot luôn tạm dừng, người dùng bấm **Mở lại** mới vào lệnh mới; lệnh đang giữ vẫn được canh ngay.
 
 ## Các phần
 

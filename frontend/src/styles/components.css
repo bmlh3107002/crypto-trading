@@ -212,7 +212,7 @@
   align-items: center;
   gap: 5px;
 }
-.segmented__item:hover:not(:disabled) {
+.segmented__item:hover:not(:disabled):not([aria-pressed="true"]) {
   color: var(--text);
   background: var(--bg-hover);
 }
@@ -953,6 +953,15 @@
   gap: 4px;
   margin: 4px 0;
   padding-left: 18px;
+}
+/* Ô chọn tiền thật / tiền giả: hai nút chia đều trên điện thoại. */
+.money-choice .segmented {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 720px) {
+  .money-choice {
+    width: 100%;
+  }
 }
 /* Trang Lệnh & vị thế (MAN-03): các phần trong thẻ cách đều nhau, có phần nào thì hiện phần đó. */
 .account-card > * + * {

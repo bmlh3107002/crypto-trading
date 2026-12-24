@@ -1,6 +1,6 @@
 # Đọc tài khoản (MAN-03)
 
-Bước 2 của [kế hoạch canh lệnh](../ke-hoach/canh-lenh-ke-hoach.md). Code: `binance_gateway/client.py` (đường đọc), `config/account.py`, `account/` (đọc hiểu, luồng nền), `api/account.py`, `ops/account_check.py` (lệnh `ct-account check`), trang **Lệnh & vị thế**.
+Bước 2 của [kế hoạch canh lệnh](../ke-hoach/canh-lenh-ke-hoach.md). Code: `binance_gateway/client.py` (đường đọc), `config/account.py`, `account/` (đọc hiểu, luồng nền), `api/account.py`, `ops/account_check.py` (lệnh `ct-account check`), trang **Lệnh & vị thế**, phần **Tiền thật**.
 
 Bot đọc số dư, vị thế, SL đang có trên sàn rồi hiện lên. **Chỉ GET**. Số dư, vị thế, SL không lưu DB; riêng lịch sử lãi lỗ có cất lại ([26](26-so-lai-lo.md)). Cảnh báo ở [25](25-canh-lenh-dang-mo.md). Không đụng phần tự động: khóa riêng, không đổi `CT_BINANCE_ENV`.
 

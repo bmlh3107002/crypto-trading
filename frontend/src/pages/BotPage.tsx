@@ -14,7 +14,7 @@ import { formatMoney, formatTime } from "../lib/format";
 
 const TONE: Record<BotView["safety"], BadgeTone> = { ACTIVE: "profit", PAUSED: "gold", HALTED: "loss" };
 
-/** EXE-06: bot tự đánh bằng tiền giả trên sàn demo. Chữ TIỀN GIẢ luôn hiện. */
+/** EXE-06, phần Tiền giả của trang Lệnh & vị thế: bot tự đánh trên sàn demo. Thẻ nào cũng có chữ TIỀN GIẢ. */
 export function BotPage({ safety, onChanged }: { safety: SafetyView | null; onChanged: () => void }) {
   const { t } = useTranslation();
   const { data: v, loading, stale, refresh } = usePolling(api.bot, 5_000, 20_000);
@@ -23,15 +23,7 @@ export function BotPage({ safety, onChanged }: { safety: SafetyView | null; onCh
     void refresh();
   };
   return (
-    <div className="page">
-      <div className="page__head">
-        <div>
-          <h1 className="page__title">
-            {t("bot.title")} <Badge tone="gold">{t("bot.fake")}</Badge>
-          </h1>
-          <p className="page__subtitle">{t("bot.subtitle")}</p>
-        </div>
-      </div>
+    <>
       {!v && loading && <LoadingState label={t("common.loading")} />}
       {!v && !loading && (
         <ErrorState title={t("bot.loadError")} retryLabel={t("common.retry")} onRetry={() => void refresh()} />
@@ -61,7 +53,7 @@ export function BotPage({ safety, onChanged }: { safety: SafetyView | null; onCh
           </Card>
         </>
       )}
-    </div>
+    </>
   );
 }
 

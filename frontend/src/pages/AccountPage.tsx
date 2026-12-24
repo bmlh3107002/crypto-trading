@@ -20,20 +20,14 @@ const STATUS_TONE: Record<Exclude<Status, "OK">, "info" | "warn" | "error"> = {
   UNREADABLE: "error",
 };
 
-/** MAN-03: số dư, vị thế và SL đang có trên sàn. Chỉ xem. Không bao giờ hiện số đã cũ. */
+/** MAN-03, phần Tiền thật của trang Lệnh & vị thế: số dư, vị thế và SL đang có trên sàn. Chỉ xem. Không bao giờ hiện số đã cũ. */
 export function AccountPage({ botEnv, telegram }: { botEnv: BinanceEnv | null; telegram: BotStatus["telegram"] | null }) {
   const { t } = useTranslation();
   const { data: v, loading, stale, refresh } = usePolling(api.account, 5_000, 20_000);
   /** MAN-04: có tin Telegram về lệnh đang mở hay không. Chỉ nói "đang canh" khi đã từng gửi được và không có lỗi. */
   const watching = v?.setup === "READY" && telegram ? telegramState(telegram) : null;
   return (
-    <div className="page">
-      <div className="page__head">
-        <div>
-          <h1 className="page__title">{t("account.title")}</h1>
-          <p className="page__subtitle">{t("account.subtitle")}</p>
-        </div>
-      </div>
+    <>
       {!v && loading && <LoadingState label={t("common.loading")} />}
       {!v && !loading && (
         <ErrorState title={t("account.loadError")} retryLabel={t("common.retry")} onRetry={() => void refresh()} />
@@ -61,7 +55,7 @@ export function AccountPage({ botEnv, telegram }: { botEnv: BinanceEnv | null; t
           {(v.status === "OK" || v.status === "EMPTY") && <LossCard />}
         </>
       )}
-    </div>
+    </>
   );
 }
 

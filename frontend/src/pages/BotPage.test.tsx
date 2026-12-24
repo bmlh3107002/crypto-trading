@@ -100,10 +100,10 @@ const five = (capital: string, risk: string, leverage: string, day: string, week
 };
 
 describe("bot đang làm gì", () => {
-  it("luôn có chữ TIỀN GIẢ, nói giai đoạn và lý do chưa vào lệnh", async () => {
+  it("thẻ có chữ TIỀN GIẢ, nói giai đoạn và lý do chưa vào lệnh", async () => {
     await show(view());
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("TIỀN GIẢ");
     const now = card("Bot đang làm gì");
+    for (const c of [now, card("Lãi lỗ theo ngày"), card("Các lệnh bot đã đóng")]) expect(c).toHaveTextContent("TIỀN GIẢ");
     expect(now).toHaveTextContent("Lệnh tập 1/100");
     expect(now).toHaveTextContent("Đã xong lệnh tập của giờ này");
     expect(now).toHaveTextContent("12.345,67 USDT");
@@ -119,7 +119,6 @@ describe("bot đang làm gì", () => {
     await show(view({ setup, history: [], days: [] }));
     expect(screen.getByText(new RegExp(text))).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByText("TIỀN GIẢ")).toBeInTheDocument();
   });
 
   it("đang giữ lệnh: thấy SL, giá thanh lý và trạng thái bảo vệ", async () => {
@@ -297,8 +296,24 @@ describe("năm số", () => {
     await show(view());
     five("100", "2", "30", "5", "10");
     const form = card("Năm số của bạn");
-    expect(form).toHaveTextContent("Thua 3 lệnh trong ngày");
+    expect(form).toHaveTextContent("Thua 3 lệnh liên tiếp trong ngày");
     expect(form).not.toHaveTextContent("5 lệnh liên tiếp");
+  });
+
+  // Tính tay, mỗi lệnh 15 % vốn còn lại: 15 + 12,75 = 27,75 rồi mới tới 38,59; bảy lệnh 67,94, tám lệnh 72,75.
+  it.each([
+    ["15", "30", "70", "Thua 3 lệnh liên tiếp trong ngày"],
+    ["15", "80", "70", "Thua 8 lệnh liên tiếp trong tuần"],
+    ["15", "100", "70", "Thua 8 lệnh liên tiếp trong tuần"],
+    ["15", "30", "100", "Thua 3 lệnh liên tiếp trong ngày"],
+    ["15", "100", "100", "bot gần như không tự dừng vì thua lỗ"],
+    ["100", "100", "100", "Thua 1 lệnh trong tuần"],
+  ])("mỗi lệnh %s %, ngày %s %, tuần %s %", async (risk, day, week, said) => {
+    await show(view());
+    five("100", risk, "50", day, week);
+    const form = card("Năm số của bạn");
+    expect(form).toHaveTextContent(said);
+    expect(form).not.toHaveTextContent("Infinity");
   });
 
   it("chưa đổi số nào mà bấm Enter thì không hỏi mật khẩu", async () => {

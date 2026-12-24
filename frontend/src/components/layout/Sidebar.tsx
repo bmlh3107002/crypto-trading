@@ -1,4 +1,4 @@
-import { BookOpenText, Bot, CandlestickChart, LayoutDashboard, ListOrdered, ShieldAlert, Workflow, X } from "lucide-react";
+import { BookOpenText, CandlestickChart, LayoutDashboard, ListOrdered, ShieldAlert, Workflow, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { Page } from "../../hooks/usePage";
@@ -6,10 +6,10 @@ import type { ConnectionState } from "../../lib/connection";
 import { IconButton } from "../ui/Button";
 import { Logo } from "./Logo";
 
+/** ``bot`` nằm trong mục Lệnh & vị thế (chọn Tiền giả), không có mục riêng. */
 const PAGES = [
   { key: "overview", icon: LayoutDashboard },
   { key: "market", icon: CandlestickChart },
-  { key: "bot", icon: Bot },
   { key: "orders", icon: ListOrdered },
   { key: "journal", icon: BookOpenText },
   { key: "risk", icon: ShieldAlert },
@@ -64,7 +64,7 @@ export function Sidebar({
               key={key}
               className="nav__item"
               href={`#${key}`}
-              aria-current={page === key ? "page" : undefined}
+              aria-current={page === key || (key === "orders" && page === "bot") ? "page" : undefined}
               onClick={onClose}
             >
               <Icon size={17} aria-hidden="true" />

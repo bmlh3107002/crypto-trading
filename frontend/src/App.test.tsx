@@ -2,7 +2,8 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import App from "./App";
 
-vi.mock("./pages/AccountPage", () => ({ AccountPage: () => <h1>TRANG LỆNH</h1> }));
+vi.mock("./pages/AccountPage", () => ({ AccountPage: () => <p>PHẦN TÀI KHOẢN</p> }));
+vi.mock("./pages/BotPage", () => ({ BotPage: () => <p>PHẦN BOT</p> }));
 vi.mock("./pages/MarketPage", () => ({ MarketPage: () => <h1>TRANG THỊ TRƯỜNG</h1> }));
 vi.mock("./pages/OrchestratorPage", () => ({ OrchestratorPage: () => <h1>TRANG ĐIỀU PHỐI</h1> }));
 vi.mock("./pages/OverviewPage", () => ({ OverviewPage: () => <h1>TRANG TỔNG QUAN</h1> }));
@@ -38,8 +39,14 @@ it("chuyển trang theo thanh bên; địa chỉ lạ về Tổng quan; chưa đ
   expect(screen.getByText("TRANG ĐIỀU PHỐI")).toBeInTheDocument();
   expect(screen.queryByText("TRANG THỊ TRƯỜNG")).not.toBeInTheDocument();
   await go("#orders");
-  expect(screen.getByText("TRANG LỆNH")).toBeInTheDocument();
+  expect(screen.getByText("PHẦN TÀI KHOẢN")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Lệnh & vị thế" })).toHaveAttribute("aria-current", "page");
+  // Địa chỉ cũ của trang bot vẫn mở được, và menu vẫn sáng đúng mục.
+  await go("#bot");
+  expect(screen.getByText("PHẦN BOT")).toBeInTheDocument();
+  expect(screen.queryByText("PHẦN TÀI KHOẢN")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Lệnh & vị thế" })).toHaveAttribute("aria-current", "page");
+  expect(screen.queryByRole("link", { name: "Bot tự đánh" })).not.toBeInTheDocument();
   await go("#la");
   expect(screen.getByText("TRANG TỔNG QUAN")).toBeInTheDocument();
   r.unmount();

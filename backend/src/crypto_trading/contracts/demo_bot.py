@@ -1,4 +1,5 @@
-"""Những gì trang "Bot tự đánh" hiện (EXE-06). Mọi tiền ở đây là **tiền giả** trên sàn demo."""
+"""Những gì phần Tiền giả của trang "Lệnh & vị thế" hiện (EXE-06).
+Mọi tiền ở đây là **tiền giả** trên sàn demo."""
 
 from __future__ import annotations
 

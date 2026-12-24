@@ -2,7 +2,7 @@
 
 > Bước 4 của [kế hoạch canh lệnh tự đánh](../ke-hoach/canh-lenh-ke-hoach.md). Dựa trên [24](24-doc-tai-khoan.md) (đọc tài khoản), [25](25-canh-lenh-dang-mo.md) (cảnh báo) và [23](23-kiem-lenh.md) (kiểm lệnh). Quyết định: DEC-58, 60, 61, 63, 72, 74, 75.
 
-Bot lấy lãi lỗ thẳng từ lịch sử của Binance, so với mức **5 % ngày**, **10 % tuần**, rồi hiện trên trang Lệnh & vị thế, nhắn Telegram và tự điền thẻ Kiểm lệnh. Bot không khóa được tài khoản và không đóng lệnh hộ.
+Bot lấy lãi lỗ thẳng từ lịch sử của Binance, so với mức **5 % ngày**, **10 % tuần**, rồi hiện trên trang Lệnh & vị thế (phần Tiền thật), nhắn Telegram và tự điền thẻ Kiểm lệnh. Bot không khóa được tài khoản và không đóng lệnh hộ.
 
 Sổ này tách hẳn sổ của phần tự động ([17](17-so-rui-ro.md)): không trộn số, không khóa phần kia.
 

@@ -308,7 +308,7 @@ docker exec ct-canh-app ct-watchdog --check
 
 ## 13. Xem tài khoản của bạn trên Dashboard (tùy chọn)
 
-Trang **Lệnh & vị thế** hiện số dư, vị thế và SL đang có trên sàn. Bot **chỉ xem**: không gửi, sửa hay đóng lệnh. Phần này dùng một khóa API **riêng**, không đổi `CT_BINANCE_ENV`.
+Trang **Lệnh & vị thế**, phần **Tiền thật**, hiện số dư, vị thế và SL đang có trên sàn. Bot **chỉ xem**: không gửi, sửa hay đóng lệnh. Phần này dùng một khóa API **riêng**, không đổi `CT_BINANCE_ENV`.
 
 > **Khóa giống như mật khẩu.** Chỉ dán vào `.env`. Không gửi cho ai, không dán vào chat, không chụp màn hình. Lỡ lộ thì xóa khóa trên Binance ngay.
 
@@ -366,7 +366,7 @@ CT_DEMO_TRADE_API_SECRET=<khóa bí mật demo>
 docker compose up -d
 ```
 
-**Bước 3. Bật.** Mở trang **Bot tự đánh**, nhập năm số rồi lưu, bấm **Mở lại**. Khởi động lại app thì phải bấm Mở lại lần nữa.
+**Bước 3. Bật.** Mở trang **Lệnh & vị thế**, chọn **Tiền giả (bot)**, nhập năm số rồi lưu, bấm **Mở lại**. Khởi động lại app thì phải bấm Mở lại lần nữa.
 
 - Tài khoản demo này chỉ để bot dùng. Bạn tự đặt lệnh trên đó thì bot ngừng vào lệnh mới.
 - Chỉ **một máy** có hai dòng khóa này. Hai máy cùng chạy sẽ giành nhau một tài khoản.

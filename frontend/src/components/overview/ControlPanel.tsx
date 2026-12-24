@@ -9,7 +9,7 @@ import { Card } from "../ui/Card";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
 
-/** Dừng khẩn, tạm dừng, mở lại. Dùng chung cho Tổng quan và trang Bot tự đánh. */
+/** Dừng khẩn, tạm dừng, mở lại. Dùng chung cho Tổng quan và phần Tiền giả của trang Lệnh & vị thế. */
 export function ControlPanel({
   state,
   lock,
