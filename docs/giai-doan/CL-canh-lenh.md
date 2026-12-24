@@ -23,7 +23,7 @@ DEC-71..76: người dùng duyệt cả bảng ngày 2026-12-23, lý do ở kế
 | MAN-01 | Kiểm lệnh trước khi vào: phép tính và luật | `[x]` | `risk/check.py`, `api/trade_check.py`, `EntryGate.coming`; thiết kế [23](../thiet-ke/23-kiem-lenh.md) |
 | MAN-02 | Thẻ "Kiểm lệnh" trên trang Rủi ro | `[x]` | `TradeCheckCard.tsx` |
 | MAN-03 | Đọc tài khoản bằng khóa chỉ để xem (bước 2) | `[~]` | Code xong: `binance_gateway/client.py` (6 đường GET), `account/`, `config/account.py`, `api/account.py`, `AccountPage.tsx`, lệnh `ct-account check`; thiết kế [24](../thiet-ke/24-doc-tai-khoan.md). Đã thử khóa Testnet và khóa thật 23/12. **Còn:** người dùng đối chiếu với app Binance |
-| MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[~]` | Code xong: `notify/held.py`, `notify/incident.py`, `risk/open_risk.py`, `notify/watch.py`; thiết kế [25](../thiet-ke/25-canh-lenh-dang-mo.md). **Còn:** thử trên demo cùng người dùng, cài lên máy Windows sau 28/12 |
+| MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[~]` | Code xong: `notify/held.py`, `notify/incident.py`, `risk/open_risk.py`, `notify/watch.py`; thiết kế [25](../thiet-ke/25-canh-lenh-dang-mo.md). Đã thử trên demo 24/12. **Còn:** cài lên máy Windows sau 28/12, xem tin thật qua Telegram |
 | MAN-05 | Sổ lãi lỗ ngày / tuần lấy từ sàn (bước 4) | `[ ]` | |
 | MAN-06 | Nhìn lại: tin tóm tắt, thống kê (bước 5) | `[ ]` | |
 
@@ -97,7 +97,7 @@ Test: `tests/test_held.py`, `tests/test_daily.py`, `tests/test_account.py`, `tes
 
 1. Người dùng dùng thử bước 1 trên máy Windows, báo chỗ nào khó hiểu hoặc sai.
 2. Bước 2 (MAN-03): người dùng so số trên trang Lệnh & vị thế với app Binance, nhất là SL đặt từ app điện thoại.
-3. Bước 3 (MAN-04): thử trên demo cùng người dùng (lệnh không SL, xóa SL, SL thiếu khối lượng), bấm giờ tin.
+3. Bước 3 (MAN-04): hỏi người dùng có muốn giãn nhịp nhắc 15 phút cho lệnh nhỏ cố ý không SL không, trước khi cài.
 4. **Không cập nhật máy Windows trước 23:47 ngày 28/12**, để không cắt ngang 5 ngày của Gate GĐ1. Sau đó mới cài bước 3.
 
 ## Nhật ký
@@ -109,9 +109,11 @@ Test: `tests/test_held.py`, `tests/test_daily.py`, `tests/test_account.py`, `tes
 - **Đột biến:** 414 chỗ, lượt đầu lọt 115 vì bộ test rút gọn bỏ phần cần DB và thiếu test đúng ngưỡng. Thêm test rồi chạy lại các chỗ lọt; các chỗ còn lại là lệch đúng một khoảnh khắc ở biên hoặc đổi mà kết quả không khác.
 - **Bản thử đột biến từng cho kết quả sai:** thiếu thư mục migration nên test cần DB hỏng sẵn, đột biến nào cũng tính là "bắt được". Đã chạy lại nhóm đó với bản gốc đạt trước.
 - **Test Telegram chập chờn** (`test_hanging_telegram_does_not_slow_the_caller`): do chờ cứng 0,3 giây, đã sửa thành chờ tới khi máy chủ giả nhận tin.
-- **Chạy đủ test:** backend 3.338 (TimescaleDB thật, có Docker), phần đọc Binance 166, giao diện 306, đều đạt. Test khôi phục backup hỏng một lần vì DB tạm của lượt đột biến chiếm hết worker nền; dọn xong thì đạt.
+- **Chạy đủ test:** backend 3.342 (TimescaleDB thật, có Docker), phần đọc Binance 166, giao diện 306, đều đạt. Test khôi phục backup hỏng một lần vì DB tạm của lượt đột biến chiếm hết worker nền; dọn xong thì đạt.
 - **Đã xem trên trình duyệt** với sàn giả và Telegram giả, cả khổ 375 px: trang Lệnh & vị thế nói rõ Telegram có đang canh hay không.
-- **Chưa thử:** lệnh thật trên demo, tin thật qua Telegram.
+- **Thử trên demo cùng người dùng, đạt:** xóa rồi đặt lại SL ngay thì không nhắn oan; bán thêm không SL thì báo sau 33 giây; mất hẳn SL thì báo sau 11 giây; đóng lệnh thì báo sau 11 giây. Bảng giờ ở thiết kế 25.
+- **Lần thử lộ ra:** (1) đóng lệnh xong còn thêm tin "đã trong mức lỗ" mang dấu ✅, đã bỏ; (2) bậc ký quỹ của Testnet khác bảng chép tay của bot, ghi ở thiết kế 24.
+- **Chưa thử:** tin thật qua Telegram.
 
 ### 2026-12-23 — Bước 2: đọc tài khoản, phần code (MAN-03)
 

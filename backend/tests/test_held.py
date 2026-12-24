@@ -347,6 +347,41 @@ def test_closing_with_many_alerts_sends_one_message(h):
     assert len(sent(got)) == 1 and h.store.still_open(tuple(HELD_RULES)) == []
 
 
+def test_closing_the_last_position_does_not_say_within_the_limit(h):
+    """Gặp thật trên demo 24/12: đóng lệnh xong còn thêm tin "đã trong mức lỗ"."""
+    h.hold(risk(), orders=[algo(trigger="1497.00")])
+    assert names(h.mins(2)) == ["OPEN_RISK"]
+    h.x.algos = []
+    assert names(h.mins(2)) == ["NO_STOP"]
+    h.hold()
+    got = h.mins(5)
+    assert sorted(names(got)) == ["NO_STOP/hết", "OPEN_RISK/hết"]
+    assert one(sent(got)).title == "🔔 LỆNH ĐÃ ĐÓNG · ETH (mua)"
+    assert h.store.still_open(tuple(HELD_RULES)) == []
+
+
+def test_last_of_two_positions_closed_much_later(h):
+    sol = risk("SOLUSDT", "2", entryPrice="100", markPrice="101", liquidationPrice="92",
+               notional="202", isolatedWallet="18.5")
+    h.hold(risk(), sol, orders=[algo(trigger="1470.5")])
+    h.mins(3)
+    h.x.risks = [risk()]
+    assert "🔔 LỆNH ĐÃ ĐÓNG · SOL (mua)" in [n.title for n in sent(h.mins(10))]
+    h.x.algos = []
+    h.mins(2)
+    h.hold()
+    assert [n.title for n in sent(h.mins(5))] == ["🔔 LỆNH ĐÃ ĐÓNG · ETH (mua)"]
+
+
+def test_over_the_limit_with_stops_then_all_closed(h):
+    h.hold(risk(), orders=[algo(trigger="1497.00")])
+    h.mins(2)
+    h.hold()
+    end = one(h.mins(5))
+    assert end.title == "🔔 KHÔNG CÒN LỆNH NÀO ĐANG MỞ" and "✅" not in end.body
+    assert "Sàn không còn lệnh nào đang mở nên cảnh báo này đã hết." in end.body
+
+
 def test_near_liquidation_without_stop_repeats_once_not_twice(h):
     h.hold(risk(markPrice="1475.0"))
     h.mins(2)
@@ -539,8 +574,17 @@ def test_cross_margin(h):
     bad = one(h.mins(2))
     assert "Giá đi ngược tới cùng thì mất khoảng 1.000 USDT, 100 % vốn" in bad.body
     h.hold()
-    assert [n.title for n in sent(h.mins(2))] == [
-        "✅ HẾT LỆNH DÙNG KÝ QUỸ CHUNG", "🔔 LỆNH ĐÃ ĐÓNG · ETH (mua)"]
+    assert [n.title for n in sent(h.mins(2))] == ["🔔 LỆNH ĐÃ ĐÓNG · ETH (mua)"]
+    assert h.store.still_open(tuple(HELD_RULES)) == []
+
+
+def test_cross_ends_when_only_isolated_positions_remain(h):
+    h.x.margin["marginType"] = "CROSSED"
+    h.hold(risk(isolatedWallet="0"), orders=[SL])
+    h.mins(5)
+    h.x.margin["marginType"] = "ISOLATED"
+    h.x.risks = [risk()]
+    assert one(h.mins(2)).title == "✅ HẾT LỆNH DÙNG KÝ QUỸ CHUNG"
 
 
 def test_account_modes_only_matter_while_holding(h):

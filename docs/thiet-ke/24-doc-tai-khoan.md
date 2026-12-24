@@ -69,7 +69,7 @@ Chỉ tính là SL khi **đủ cả**: loại `STOP_MARKET` hoặc `STOP`; đún
 - Chưa tính lệnh chờ của cặp không có vị thế, Spot, COIN-M, tài khoản phụ.
 - Số dư chỉ tính USDT; tài sản khác chỉ liệt kê.
 - Giá thanh lý là số của sàn. Lệnh `ct-account check` so với công thức của bot cho BTC, ETH isolated.
-- Bảng bậc ký quỹ vẫn là bản chép từ web, chưa đọc từ sàn.
+- Bảng bậc ký quỹ vẫn là bản chép từ web, chưa đọc từ sàn. Trên Testnet (24/12) lệnh BTC khoảng 73.000 USDT có giá thanh lý lệch 0,031 % so với công thức: khớp đúng nếu bậc đầu của Testnet dừng ở 50.000 USDT thay vì 300.000. Chưa kiểm được sàn thật có như vậy không. Cảnh báo dùng giá thanh lý của sàn nên không bị ảnh hưởng; thẻ Kiểm lệnh dùng bảng của bot, lệnh dưới 50.000 USDT thì hai bên như nhau.
 
 ## Đã xem trên Testnet (23/12/2026)
 

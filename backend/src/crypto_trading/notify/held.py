@@ -25,7 +25,7 @@ from crypto_trading.contracts.account import (
     Protection,
 )
 from crypto_trading.notify import texts
-from crypto_trading.notify.incident import FINE, UNKNOWN, Rule, Seen
+from crypto_trading.notify.incident import FINE, UNKNOWN, WHOLE, Rule, Seen
 from crypto_trading.risk.open_risk import open_risk, position_loss
 from crypto_trading.risk.policy import COSTS, MAX_OPEN_RISK_PERCENT
 from crypto_trading.risk.sizing import LIQUIDATION_BUFFER
@@ -63,6 +63,9 @@ PLACE = {BinanceEnv.MAINNET: "ACCOUNT_MAINNET", BinanceEnv.TESTNET: "ACCOUNT_TES
 _ENV_MARK = {BinanceEnv.MAINNET: "M", BinanceEnv.TESTNET: "T"}
 _CLOSED = ("Sàn không còn lệnh này nên các cảnh báo về nó đã hết.",
            "Đóng vì chốt lời, cắt lỗ hay bị thanh lý: xem lịch sử lệnh trên Binance.")
+#: Hết vì không còn lệnh nào, không phải vì đã trong mức.
+_EMPTY = Seen(False, ("Sàn không còn lệnh nào đang mở nên cảnh báo này đã hết.",),
+              ended="KHÔNG CÒN LỆNH NÀO ĐANG MỞ", group=WHOLE)
 
 
 @dataclass(frozen=True)
@@ -140,7 +143,8 @@ class Held:
                           in self._had_stop or p.protection is Protection.FULL}
         closed = {k: Seen(False, _CLOSED, ended="LỆNH ĐÃ ĐÓNG", group=k.partition(":")[2])
                   for k in known if is_held(k) and self.mine(k) and "|" in k and k not in mine}
-        return self._stamp(out, None) | self._stamp(mine | closed, a.read_at)
+        # Lệnh đã đóng xét trước: tin của nó nói rõ cặp nào, tin chung cho cả tài khoản thì thôi.
+        return self._stamp(out, None) | self._stamp(closed | mine, a.read_at)
 
     def _stamp(self, found: Mapping[str, Seen], at: datetime | None) -> dict[str, Seen]:
         place = PLACE[self._src.env]
@@ -327,7 +331,7 @@ class Held:
             key("CROSS", env): Seen(True, (
                 f"Đang dùng ký quỹ chung (cross): {', '.join(label(p) for p in cross)}.",
                 "Lệnh lỗ nặng thì sàn lấy cả số dư ví Futures để bù, không chỉ phần ký quỹ của "
-                "lệnh đó.")) if cross else FINE,
+                "lệnh đó.")) if cross else FINE if a.positions else _EMPTY,
             key("HEDGE", env): mode(
                 a.hedge_mode, "Tài khoản đang bật chế độ hai chiều (hedge).",
                 "Một cặp có thể vừa mua vừa bán cùng lúc, mỗi chiều cần SL riêng."),
@@ -339,7 +343,7 @@ class Held:
         """DEC-36, DEC-76. Lệnh thiếu SL đã có tin riêng nêu số, nên phải có ít nhất một lệnh đủ SL
         góp vào thì mới báo ở đây."""
         if not a.positions:
-            return FINE
+            return _EMPTY
         r = open_risk(a, COSTS)
         if equity <= 0:
             return UNKNOWN

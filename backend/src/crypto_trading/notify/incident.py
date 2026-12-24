@@ -38,4 +38,6 @@ class Seen:
     place: str | None = None
 
 
+#: ``group`` của sự cố chung cho cả tài khoản: hết cùng lúc với bất kỳ nhóm nào thì khỏi gửi.
+WHOLE = "*"
 UNKNOWN, FINE = Seen(None), Seen(False)

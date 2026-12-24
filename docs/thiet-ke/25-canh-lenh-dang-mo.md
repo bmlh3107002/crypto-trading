@@ -31,6 +31,7 @@ Bot chỉ nêu sự việc. Không khuyên đóng hay giữ, không nêu hướn
 
 **Bớt tin:**
 - Lệnh đóng → một tin "LỆNH ĐÃ ĐÓNG" cho mọi cảnh báo của lệnh đó. Không dùng dấu ✅: bot không biết lệnh chốt lời, cắt lỗ hay bị thanh lý.
+- Đóng lệnh cuối cùng → cảnh báo chung cho cả tài khoản (quá mức lỗ, ký quỹ chung) hết theo, không có tin riêng. Nếu lệnh đó không có cảnh báo nào thì gửi một tin "KHÔNG CÒN LỆNH NÀO ĐANG MỞ". Không bao giờ nói "đã trong mức lỗ" chỉ vì lệnh đã đóng.
 - Vừa thiếu SL vừa sát thanh lý → chỉ nhắc lại tin sát thanh lý, tin đó đã nói lệnh có SL hay không.
 - Lệnh thiếu SL đã nêu số tiền có thể mất → không thêm tin "quá mức" nếu mọi lệnh khác đều không còn rủi ro.
 - Tin nhắc lại có hạn 15 phút: Telegram hỏng lâu thì không dồn. Đã có tin "hết" trong hàng đợi thì tin nhắc lại bị bỏ, để "chưa hết" không tới sau "đã hết".
@@ -64,6 +65,21 @@ Ghi **Tài khoản thật** / **Tài khoản thử** thay cho sàn của phần 
 
 - Khởi động lại: sự cố đang mở lấy lại từ DB, không báo lại từ đầu; lượt nhắc tính từ lúc báo nên không nhắc trùng.
 - Đổi sang tài khoản khác hoặc bỏ khóa: cảnh báo cũ đóng bằng tin "BOT KHÔNG CÒN CANH LỆNH NÀY", không nói là đã ổn.
+
+## Đã thử trên demo (24/12/2026)
+
+Bot đọc tài khoản demo của người dùng, ghi tin ra file (không qua Telegram). Lệnh bán BTCUSDT x10 isolated.
+
+| Người dùng làm | Bot thấy | Bot nhắn |
+| --- | --- | --- |
+| Xóa SL rồi đặt lại ngay | 09:10:25 mất, 09:10:36 có lại | Không nhắn, đúng thiết kế |
+| Bán thêm, không SL cho phần thêm | 09:10:47 | 09:11:20 🚨 SL chỉ che 0,8306 trên 1,4184 BTC. Số có thể mất khớp số tính tay |
+| Xóa hẳn SL | 09:13:20 | 09:13:31 🚨 bản cập nhật, không còn SL nào |
+| Đóng lệnh | 09:23:26 | 09:23:37 🔔 lệnh đã đóng |
+
+Ngay trước lần đọc 09:23:26 có vài lần đọc hỏng, chưa rõ vì sao, liền nhau chưa tới 1 phút. Bot giữ nguyên cảnh báo, đọc lại được rồi mới báo đóng.
+
+Chưa thử: tin đi qua Telegram thật; nhắc lại 15 phút trên tài khoản thật.
 
 ## Giới hạn
 

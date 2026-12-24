@@ -29,7 +29,7 @@ from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.notify import texts
 from crypto_trading.notify.daily import Daily
 from crypto_trading.notify.held import HELD_RULES, Held, is_held
-from crypto_trading.notify.incident import FINE, UNKNOWN, Rule, Seen
+from crypto_trading.notify.incident import FINE, UNKNOWN, WHOLE, Rule, Seen
 from crypto_trading.notify.notice import Notice, notice_id, repeat_kind
 from crypto_trading.notify.orders import Orders
 from crypto_trading.ops.backup_status import BackupInfo
@@ -259,8 +259,10 @@ class AlertWatcher:
         ngay nên bên gửi bỏ qua)."""
         if group is None:
             return end
-        last = self._ended.get(group)
-        if last is not None and timedelta(0) <= end.at - last < SAME_END:
+        last, near = self._ended.get(group), SAME_END
+        if group == WHOLE:
+            last, near = max(self._ended.values(), default=None), _MIN
+        if last is not None and timedelta(0) <= end.at - last < near:
             return replace(end, expires_at=end.at + timedelta(microseconds=1))
         self._ended[group] = end.at
         return end
