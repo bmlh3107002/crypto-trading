@@ -64,6 +64,17 @@ Chỉ tính là SL khi **đủ cả**: loại `STOP_MARKET` hoặc `STOP`; đún
 | Bật bảo vệ giá (`priceProtect`) | Có tính, kèm ghi chú có thể không kích hoạt lúc giá giật |
 | Loại hoặc trạng thái lạ | Không tính, hiện là "lệnh lạ" |
 
+## Cách hiện trên trang
+
+Người dùng chọn mẫu "thước giá" trong ba mẫu (24/12/2026). Code: `PositionTile.tsx`, `lib/priceRuler.ts`.
+
+- **Mỗi vị thế một ô**, màn hình rộng xếp ba ô một hàng, điện thoại một ô một hàng. Tài khoản thu thành một thanh mỏng phía trên.
+- **Thước giá:** giá thấp bên trái. Đoạn xanh từ giá đang chạy tới SL xa nhất. Đoạn đỏ là phần không có SL che, tới giá thanh lý; sàn không nêu giá thanh lý thì đỏ chạy hết thanh. Thước chỉ để nhìn, không tính ra số nào mới.
+- **Một SL** thì giá nằm ở ô số, ghi chú nằm cạnh tình trạng SL. **Nhiều SL** thì ô số ghi "2 mức" và kể từng mức. Chốt lời và lệnh chờ khác kể bên dưới.
+- **Giá làm tròn cho gọn:** từ 1.000 trở lên lấy 2 số lẻ, dưới đó lấy 6 chữ số. Riêng giá SL hiện đúng như đã đặt.
+- Thiếu SL, SL che một phần, ký quỹ chung: dải màu ở đáy ô, không phải bấm mới thấy.
+- Telegram đang canh thì một dòng chữ nhỏ dưới các ô; **chưa** canh thì khung cảnh báo phía trên.
+
 ## Giới hạn
 
 - Biết trễ khoảng 10 giây. Vị thế và SL đọc ở hai lần gọi khác nhau, nên lúc vừa đặt hay đóng lệnh có thể lệch một nhịp.

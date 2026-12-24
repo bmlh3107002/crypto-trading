@@ -49,6 +49,15 @@ export function formatAnyPrice(value: string): string {
   return anyPrice.format(Number(value));
 }
 
+const twoDigits = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
+const sixDigits = new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 6 });
+
+/** Giá trong ô hẹp: từ 1.000 trở lên lấy 2 số lẻ, dưới đó lấy 6 chữ số. Chỉ để nhìn. */
+export function formatShortPrice(value: string): string {
+  const v = Number(value);
+  return (Math.abs(v) >= 1000 ? twoDigits : sixDigits).format(v);
+}
+
 /** Khối lượng đúng như sàn trả, không làm tròn. */
 export function formatQty(value: string): string {
   return anyQty.format(Number(value));

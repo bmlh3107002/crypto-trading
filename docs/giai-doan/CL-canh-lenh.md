@@ -125,6 +125,13 @@ Test: `tests/test_ledger.py` (đối chiếu: `tests/ledger_oracle.py`), `tests/
 
 ## Nhật ký
 
+### 2026-12-24 — Trang Lệnh & vị thế gọn lại, mỗi vị thế một ô (MAN-03)
+
+- Người dùng xem ba mẫu, chọn mẫu **thước giá**. Chỉ đổi cách hiện, không đổi số nào máy chủ trả và không đổi luật nhận SL. Cách hiện ghi ở thiết kế 24.
+- Thẻ lãi lỗ (bước 4) nằm dưới các ô vị thế.
+- Giao diện 346 test đạt, có test riêng cho thước giá: mua, bán, thiếu SL, che một phần, sàn không nêu giá thanh lý, giá đã đi qua SL, mọi mức trùng nhau.
+- Đã xem trên trình duyệt với dữ liệu giả, nền sáng, nền tối, khổ 375 px: không tràn ngang.
+
 ### 2026-12-24 — Bước 4: sổ lãi lỗ ngày, tuần, phần code (MAN-05)
 
 - **Kiểm được là đủ dòng:** `số dư − tổng các dòng` phải đứng yên. Trên demo thật, 10 lần đọc số dư qua vào lệnh, nhồi, đóng, funding đều ra một số.

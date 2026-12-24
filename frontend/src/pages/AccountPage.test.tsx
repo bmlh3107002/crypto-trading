@@ -103,6 +103,7 @@ async function show(
 }
 const cell = (label: string) => screen.getAllByText(label, { selector: "dt" }).map((x) => x.nextElementSibling);
 const text = () => document.body.textContent!;
+const tiles = () => screen.getAllByRole("article");
 
 describe("Lệnh & vị thế (MAN-03)", () => {
   it("hiện số dư, giờ đọc, vị thế và SL", async () => {
@@ -111,17 +112,19 @@ describe("Lệnh & vị thế (MAN-03)", () => {
     expect(cell("Số dư ví")[0]).toHaveTextContent("1.000,00 USDT");
     expect(cell("Còn dùng được")[0]).toHaveTextContent("968,65 USDT");
     expect(cell("Đọc lúc")[0]).toHaveTextContent(formatTime(AT));
-    expect(screen.getByRole("heading", { name: "ETHUSDT · Mua" })).toBeInTheDocument();
-    expect(screen.getByText("x18, ký quỹ riêng")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "ETHUSDT Mua" })).toBeInTheDocument();
+    expect(screen.getByText("x18 riêng")).toBeInTheDocument();
     expect(cell("Khối lượng")[0]).toHaveTextContent("0,364");
     expect(cell("Giá vào")[0]).toHaveTextContent("1.550");
-    expect(cell("Giá đang chạy")[0]).toHaveTextContent("1.540");
-    expect(cell("Giá thanh lý")[0]).toHaveTextContent("1.469,75");
+    expect(cell("Đang chạy")[0]).toHaveTextContent("1.540");
+    expect(cell("SL")[0]).toHaveTextContent(/^1\.500$/);
+    expect(cell("Thanh lý")[0]).toHaveTextContent("1.469,75");
     expect(cell("Ký quỹ")[0]).toHaveTextContent("31,35 USDT");
     expect(cell("Đang lãi lỗ")[0]).toHaveTextContent("-3,64 USDT");
-    expect(screen.getByText(/Lãi lỗ tính theo giá đánh dấu/)).toBeInTheDocument();
+    expect(within(tiles()[0]).getByText(/3,64/, { selector: "strong" })).toHaveTextContent(/^-3,64 USDT$/);
+    expect(screen.getByText(/lãi lỗ tính theo giá đánh dấu/)).toBeInTheDocument();
     expect(screen.getByText(/Có SL trên sàn, che hết/)).toBeInTheDocument();
-    expect(screen.getByRole("listitem")).toHaveTextContent(/^SL: giá chạm 1\.500 thì đóng 0,364$/);
+    expect(screen.queryByRole("listitem")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByText(/lệnh chờ khác|Không có vị thế nào/)).toBeNull();
@@ -148,20 +151,24 @@ describe("Lệnh & vị thế (MAN-03)", () => {
   it("không có vị thế nào: nói rõ, kèm giới hạn", async () => {
     await show(view());
     expect(screen.getByText(/Không có vị thế nào đang mở/)).toHaveTextContent(/Lệnh chờ chưa khớp không hiện/);
-    expect(screen.queryByText(/Lãi lỗ tính theo giá đánh dấu/)).toBeNull();
+    expect(screen.queryByText(/lãi lỗ tính theo giá đánh dấu/)).toBeNull();
+    expect(screen.queryByRole("article")).toBeNull();
   });
 
-  it("thiếu SL và SL thiếu khối lượng: cảnh báo ngay ở đầu thẻ của lệnh đó", async () => {
+  it("thiếu SL và SL thiếu khối lượng: cảnh báo ngay trong ô của lệnh đó", async () => {
     await show(
       view({}, [
         position({ protection: "NONE", covered: "0", exits: [], other_orders: 2 }),
         position({ symbol: "SOLUSDT", side: "SHORT", qty: "10", protection: "PARTIAL", covered: "4" }),
       ]),
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("Không có SL trên sàn. Lệnh này có thể lỗ tới khi bị thanh lý");
-    expect(screen.getByRole("status")).toHaveTextContent("SL chỉ che 4 trong 10. Phần còn lại không có SL");
-    expect(screen.getByRole("heading", { name: "SOLUSDT · Bán" })).toBeInTheDocument();
-    expect(screen.getByText(/Còn 2 lệnh chờ khác/)).toBeInTheDocument();
+    const [eth, sol] = tiles().map((x) => within(x));
+    expect(eth.getByRole("alert")).toHaveTextContent("Không có SL trên sàn. Lệnh này có thể lỗ tới khi bị thanh lý");
+    expect(cell("SL")[0]).toHaveTextContent("Không có");
+    expect(eth.getByText(/Còn 2 lệnh chờ khác/)).toBeInTheDocument();
+    expect(sol.getByRole("status")).toHaveTextContent("SL chỉ che 4 trong 10. Phần còn lại không có SL");
+    expect(sol.getByRole("heading", { name: "SOLUSDT Bán" })).toBeInTheDocument();
+    expect(cell("SL")[1]).toHaveTextContent("1.500");
     expect(screen.queryByText(/che hết khối lượng/)).toBeNull();
   });
 
@@ -178,12 +185,12 @@ describe("Lệnh & vị thế (MAN-03)", () => {
         }),
       ], { hedge_mode: true, multi_assets: true, other_assets: [{ asset: "BNB", wallet: "0.50000000" }] }),
     );
-    expect(screen.getByText("x18, ký quỹ chung (cross)")).toBeInTheDocument();
+    expect(screen.getByText("x18 chung")).toBeInTheDocument();
     expect(screen.getByText(/mất cả số dư ví/)).toBeInTheDocument();
     expect(cell("Ký quỹ")[0]).toHaveTextContent("Chung cả ví");
-    expect(cell("Giá thanh lý")[0]).toHaveTextContent("Sàn không nêu");
+    expect(cell("Thanh lý")[0]).toHaveTextContent("Sàn không nêu");
     expect(cell("Giá vào")[0]).toHaveTextContent("0,00001234");
-    expect(screen.getByText("+2,00 USDC")).toBeInTheDocument();
+    expect(within(tiles()[0]).getByText(/2,00/, { selector: "strong" })).toHaveTextContent(/^\+2,00 USDC$/);
     expect(screen.getByText(/chưa cộng vào số trên: 0,5 BNB\./)).toBeInTheDocument();
     expect(screen.getByText(/chế độ hai chiều/)).toBeInTheDocument();
     expect(screen.getByText(/nhiều loại tài sản/)).toBeInTheDocument();
@@ -374,10 +381,10 @@ describe("Telegram canh lệnh (MAN-04)", () => {
 describe("thẻ lãi lỗ (MAN-05)", () => {
   const card = () => screen.queryByRole("heading", { name: "Lãi lỗ hôm nay và tuần này" });
 
-  it("nằm giữa thẻ tài khoản và các lệnh đang mở", async () => {
+  it("nằm dưới các ô vị thế", async () => {
     await show(view({}, [position()]));
     const order = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(order).toEqual(["Tài khoản", "Lãi lỗ hôm nay và tuần này", "ETHUSDT · Mua"]);
+    expect(order).toEqual(["Tài khoản", "ETHUSDT Mua", "Lãi lỗ hôm nay và tuần này"]);
   });
 
   it("chưa đọc được tài khoản thì không có thẻ này; số dư 0 thì vẫn có", async () => {

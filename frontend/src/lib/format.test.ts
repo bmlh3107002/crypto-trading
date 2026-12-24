@@ -5,6 +5,7 @@ import {
   formatMoney,
   formatNumber,
   formatPercent,
+  formatShortPrice,
   formatSignedMoney,
   formatSignedPercent,
   pnlTone,
@@ -21,6 +22,16 @@ describe("format vi-VN", () => {
     expect(formatSignedMoney(12.3)).toBe("+12,30 USD");
     expect(formatSignedMoney(-4)).toBe("-4,00 USD");
     expect(formatMoney(0, "USDT")).toBe("0,00 USDT");
+  });
+  it("giá trong ô hẹp: gọn mà đồng giá nhỏ vẫn đủ chữ số", () => {
+    expect(["3639.5203", "95123.456", "1550.0", "141.80000", "612.34567", "0.000012345678"].map(formatShortPrice)).toEqual([
+      "3.639,52",
+      "95.123,46",
+      "1.550",
+      "141,8",
+      "612,346",
+      "0,0000123457",
+    ]);
   });
   it("ngày/tháng dạng dd/MM", () => {
     expect(formatDayMonth(new Date(2026, 10, 4, 12))).toBe("04/11");

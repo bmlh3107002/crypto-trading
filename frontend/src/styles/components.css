@@ -968,12 +968,221 @@
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
-.account-card__covered {
-  margin-bottom: 0;
+.account-bar > .sr-only + * {
+  margin-top: 0;
+}
+.account-bar__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.account-bar .live-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 36px;
+}
+.account-bar .live-strip dd {
+  display: block;
+}
+
+/* Mỗi vị thế một ô, có thước giá (MAN-03). */
+.position-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: var(--gap);
+}
+.position-tile {
+  --tile-pad: 16px;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.position-tile dl,
+.position-tile dd {
+  margin: 0;
+}
+.position-tile dt {
+  color: var(--text-muted);
+}
+.position-tile dd {
   font-weight: 600;
 }
-.account-card__note {
+.position-tile small,
+.account-bar small {
+  font-size: 11px;
+  font-weight: 500;
   color: var(--text-muted);
+}
+.position-tile__pnl small,
+.account-bar span > small {
+  color: inherit;
+}
+.position-tile__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 14px var(--tile-pad) 0;
+}
+.position-tile__head .card__title {
+  font-size: 15px;
+}
+.position-tile__pnl {
+  margin-left: auto;
+  font-size: 17px;
+  white-space: nowrap;
+}
+.position-tile__prices {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px var(--tile-pad) 10px;
+}
+.position-tile__prices dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-label);
+  white-space: nowrap;
+}
+.position-tile__size {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  padding: 0 var(--tile-pad) 12px;
+  font-size: 12px;
+}
+.position-tile__size div {
+  display: flex;
+  gap: 5px;
+}
+.position-tile__orders {
+  padding: 0 var(--tile-pad) 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.position-tile__orders .check-list {
+  margin: 0;
+}
+.position-tile__foot {
+  margin-top: auto;
+}
+.position-tile__strip {
+  display: flex;
+  gap: 8px;
+  padding: 10px var(--tile-pad);
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.position-tile__strip svg {
+  flex: none;
+  margin-top: 1px;
+}
+.position-tile__strip[data-protection="FULL"] svg {
+  color: var(--profit-text);
+}
+.position-tile__strip[data-protection="PARTIAL"] {
+  background: var(--gold-bg);
+  font-weight: 600;
+}
+.position-tile__strip[data-protection="PARTIAL"] svg {
+  color: var(--gold-text);
+}
+.position-tile__strip[data-protection="NONE"] {
+  background: var(--loss-bg);
+  font-weight: 600;
+}
+.position-tile__strip[data-protection="NONE"] svg {
+  color: var(--loss-text);
+}
+.position-tile__note {
+  margin-top: 2px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* Thước giá: giá thấp bên trái. Xanh là đoạn có SL, đỏ là đoạn không có SL che. */
+.ruler {
+  position: relative;
+  height: 18px;
+  margin: 16px var(--tile-pad) 0;
+}
+.ruler::before {
+  content: "";
+  position: absolute;
+  inset: 7px 0;
+  border-radius: 2px;
+  background: var(--bg-elevated);
+}
+.ruler__bar {
+  position: absolute;
+  top: 7px;
+  height: 4px;
+  border-radius: 2px;
+}
+.ruler__bar--covered {
+  background: var(--info);
+}
+.ruler__bar--open {
+  background: var(--loss);
+}
+.ruler__dot {
+  flex: none;
+  width: 4px;
+  height: 12px;
+  border-radius: 1px;
+}
+.ruler__dot--stop {
+  background: var(--info);
+}
+.ruler__dot--liquidation {
+  background: var(--loss);
+}
+.ruler__dot--mark {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.ruler__dot--entry {
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--text-secondary);
+  border-radius: 50%;
+  background: var(--bg-surface);
+}
+.ruler .ruler__dot {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.ruler .ruler__dot--stop,
+.ruler .ruler__dot--liquidation {
+  height: 18px;
+}
+.ruler .ruler__dot--mark {
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+@media (max-width: 720px) {
+  .account-bar__row {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+  .account-bar .live-strip {
+    display: grid;
+    width: 100%;
+  }
+  .position-tile__pnl {
+    font-size: 15px;
+  }
+  .position-tile__prices {
+    gap: 6px;
+  }
 }
 .risk-calc__result .banner + .banner,
 .risk-calc__result .banner + .live-strip {
