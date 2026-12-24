@@ -29,7 +29,7 @@ Trình tự khởi động (mặc định an toàn):
     Thiếu hoặc sai → backend vẫn chạy, chỉ không có tin.
 14. Bot tự đánh bằng tiền giả (GĐ9) nếu ``CT_BINANCE_ENV=TESTNET`` và đã điền khóa sàn demo
     ``CT_DEMO_TRADE_API_KEY``, ``CT_DEMO_TRADE_API_SECRET``. Không có thì các phần khác vẫn chạy.
-14. Xem tài khoản người dùng (MAN-03) mỗi 10 giây nếu đã điền ``CT_ACCOUNT_ENV`` và khóa riêng chỉ
+15. Xem tài khoản người dùng (MAN-03) mỗi 10 giây nếu đã điền ``CT_ACCOUNT_ENV`` và khóa riêng chỉ
     để xem. Không phụ thuộc ``CT_BINANCE_ENV``. Thiếu hoặc sai → backend vẫn chạy.
 
 Mỗi host Binance có **một** ``RateGuard`` dùng chung cho mọi client (418 ở đâu cũng HALT, và sau đó

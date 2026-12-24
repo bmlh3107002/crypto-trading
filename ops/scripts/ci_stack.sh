@@ -61,7 +61,19 @@ EOT
 write_env "scrypt:1:1:1:x:y"
 DC="docker compose -p $PROJECT --env-file $WORK/.env"
 DCW="docker compose -p ${PROJECT}_canh --env-file $WORK/.env -f docker-compose.canh-app.yml"
+# Nhật ký CI phải đăng nhập GitHub mới xem được; ghi chú ``::error`` thì ai cũng đọc được. Bí mật ở
+# đây đều là giả và chỉ sống trong lần chạy này.
+LINE="?"
+trap 'LINE=$LINENO' ERR
+exec 2> >(tee -a "$WORK/stderr.txt" >&2)
+tell() {
+  sleep 1
+  echo "::error::ci_stack.sh dừng ở dòng $LINE (mã $1)%0A$(tail -c 3000 "$WORK/stderr.txt" \
+    | python3 -c 'import sys; print(sys.stdin.read().replace("%", "%25").replace(chr(13), "").replace(chr(10), "%0A"))')"
+}
 cleanup() {
+  local code=$?
+  [ "$code" = 0 ] || [ -z "${GITHUB_ACTIONS:-}" ] || tell "$code" || true
   $DCW down -v >/dev/null 2>&1 || true
   $DC down -v >/dev/null 2>&1 || true
 }
