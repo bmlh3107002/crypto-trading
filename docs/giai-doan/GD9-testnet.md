@@ -97,6 +97,12 @@ Test: `backend/tests/test_auto.py`, `test_keeper_exit.py`, `test_bot_api.py` (b�
 
 ## Nhật ký
 
+### 2026-12-24 — EXE-07: cài bản có trang gộp (20:48), lệnh tập đầu tiên đóng xong
+
+- Bản `b504830`, CI Run 104 xanh. `ct-backend` khỏe từ 20:48:10, đủ 5 container `Up` (cả `ct-canh-app`), đồng hồ lệch 102 ms, đọc được tài khoản thật, không có dòng lỗi hay cảnh báo trong log. Người dùng đồng ý cài ngay (*"Cài tối nay"*) vì lượt đếm 5 ngày mới được chưa tới một giờ.
+- **Lệnh tập đầu tiên trọn vòng trên sàn demo thật:** bán ETHUSDT 0,015, vào 1568,91, đóng 1570,85 lúc 20:45:38 vì hết 30 phút giữ. Lãi lỗ -0,04793856 USDT gồm phí 0,01883856, tính tay ra đúng từng chữ số.
+- **Còn mở:** app khởi động lại nên bot đang tạm dừng, chờ người dùng bấm Mở lại. Chưa thấy lệnh tập nào chạm SL trên sàn thật, chưa biết tin Telegram của lệnh tập có tới không.
+
 ### 2026-12-24 — EXE-06, MAN-03: gộp "Bot tự đánh" và "Lệnh & vị thế" thành một trang
 
 - **Người dùng yêu cầu:** *"t muốn menu bot tự đánh và lệnh, vị thế cho vào làm 1 được không, có ô chọn lệnh và vị thế, tiền ... trên demo và trên thật"*.
