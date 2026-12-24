@@ -33,6 +33,7 @@ export type CalendarView = components["schemas"]["CalendarView"];
 export type PnlDay = components["schemas"]["PnlDay"];
 export type BotView = components["schemas"]["BotView"];
 export type BotTrade = components["schemas"]["BotTrade"];
+export type RuleResult = components["schemas"]["RuleResult"];
 export type OpenTrade = components["schemas"]["OpenTrade"];
 export type DemoProfile = components["schemas"]["DemoProfile"];
 export type SaveDemo = components["schemas"]["SaveDemo"];

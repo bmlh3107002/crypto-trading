@@ -31,7 +31,7 @@ class OrderPlan(Contract):
     worst_price: Price
     #: Tới giờ này mà chưa gửi thì bỏ.
     valid_until: UtcDatetime
-    #: Tới giờ này thì tự đóng (lệnh tập). ``None``: chỉ ra khi chạm SL.
+    #: Tới giờ này thì tự đóng. ``None``: chỉ ra khi chạm SL (``breakout-1``).
     exit_at: UtcDatetime | None = None
 
     @model_validator(mode="after")

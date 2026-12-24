@@ -52,6 +52,8 @@ Hai nguồn, cả hai **chỉ chạy được trên Testnet**:
 | Tính vào mức lỗ ngày / tuần | Không | Có |
 | Số lệnh | Khoảng 24 mỗi ngày | Khoảng 87 mỗi năm |
 
+**Từ DEC-88, 89 (24/12):** sau lệnh tập có thêm hai luật nữa, mỗi tuần chạy một luật; xem [32](../thiet-ke/32-thu-nhieu-chien-luoc-demo.md).
+
 Hai nguồn chạy **lần lượt**, không cùng lúc: đủ 100 lệnh tập mới chuyển sang phá vỡ giá. Ở nhịp 87 lệnh mỗi năm, hai tuần chỉ có khoảng 3 lệnh, nên phải có lệnh tập mới lộ được lỗi.
 
 Cách vào lệnh **đáng tin để dùng tiền thật** là việc riêng, còn một lượt thử (DEC-70). Muốn làm thì cần bạn kể: nhìn gì thì vào, SL đặt đâu, khi nào thoát, khung thời gian nào, vài lệnh cũ làm ví dụ.
@@ -135,7 +137,7 @@ Mỗi bước theo đúng quy trình: code → test cả trường hợp xấu �
 - **Đạt khi đủ cả:**
   1. Ít nhất **100 lệnh tập**, lệnh nào cũng có SL trên sàn trong 5 giây hoặc đã được đóng.
   2. Rút mạng và tắt máy khi đang giữ lệnh, mỗi thứ ít nhất ba lần: bật lại thì sổ khớp sàn.
-  3. **14 ngày** liên tục với phá vỡ giá, không lần nào sổ lệch sàn mà bot không tự phát hiện.
+  3. **Một vòng ba tuần**, mỗi tuần một luật (DEC-90, thay cho 14 ngày chỉ có phá vỡ giá), không lần nào sổ lệch sàn mà bot không tự phát hiện.
   4. Tổng lãi lỗ, phí, funding khớp lịch sử của Binance.
   5. Bạn xác nhận.
 

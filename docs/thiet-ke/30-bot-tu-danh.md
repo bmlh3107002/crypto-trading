@@ -13,8 +13,8 @@ Cần đủ hai điều: `CT_BINANCE_ENV=TESTNET`, và có `CT_DEMO_TRADE_API_KE
 | `contracts/demo_profile.py`, bảng `demo_profiles` (migration 0019) | Năm số của người dùng (DEC-81), mỗi lần lưu một phiên bản |
 | `storage/risk_ledger.py`, `storage/risk_profile.py` | Một bộ code, hai sổ: `PAPER` và `TESTNET`. Cột `mode` tách riêng, không trộn |
 | `strategy/drill.py` | Lệnh tập `drill-1` |
-| `strategy/registry.py` `DEMO_ONLY` | Danh sách riêng cho tiền giả (DEC-80). `PASSED` vẫn rỗng |
-| `execution/auto.py` | Mỗi nhịp: khép sổ → dời SL → vào lệnh nếu được |
+| `strategy/registry.py` `DEMO_ONLY` | Danh sách riêng cho tiền giả (DEC-80, 88). `PASSED` vẫn rỗng |
+| `execution/auto.py` | Mỗi nhịp: khép sổ → theo lệnh đang giữ (dời SL hoặc ra) → vào lệnh nếu được |
 | `execution/keeper.py` | Thêm dời SL, thoát theo giờ, đóng khi dừng khẩn, lấy phí và funding |
 | `execution/bot.py`, `api/bot.py` | Ghép lại cho app; `GET /api/bot`, `POST /api/bot/profile` |
 | `notify/bot_trades.py` | Tin Telegram, sinh từ sổ lệnh |
@@ -24,7 +24,7 @@ Cần đủ hai điều: `CT_BINANCE_ENV=TESTNET`, và có `CT_DEMO_TRADE_API_KE
 ## Vào lệnh
 
 1. **Lệnh tập** tới khi đủ 100 lệnh đã đóng. Mỗi giờ đồng hồ có đúng một mã lệnh, nên sập máy rồi mở lại không vào hai lần trong một giờ. ETH, BTC và mua, bán xen kẽ; x10; SL 0,5 %; giữ tối đa 30 phút. Vẫn theo mọi luật chặn (tin, dữ liệu, bảo trì), không vào sổ rủi ro.
-2. **Phá vỡ giá** sau đó. Cổng duyệt xét như cũ, giữ chỗ trong sổ `TESTNET`, rồi bot gửi. Đang ở giai đoạn lệnh tập thì cổng từ chối với lý do `DRILLING`.
+2. **Theo tín hiệu** sau đó, mỗi tuần một luật (DEC-89, [32](32-thu-nhieu-chien-luoc-demo.md)). Cổng duyệt xét như cũ, giữ chỗ trong sổ `TESTNET`, rồi bot gửi. Đang ở giai đoạn lệnh tập thì cổng từ chối với lý do `DRILLING`; không tới lượt thì `NOT_TURN`.
 
 - Cỡ lệnh tính theo **giá xấu hơn** giữa sàn thật và sàn demo. Không đọc được giá demo thì coi như không có giá.
 - Duyệt rồi mà 2 phút chưa vào được thì bỏ, trả chỗ trong sổ. Giá demo xấu hơn giá đã tính quá 0,1 % thì không vào.

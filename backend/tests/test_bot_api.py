@@ -19,16 +19,17 @@ from crypto_trading.common.enums import BinanceEnv, SafetyState, Side, SourceSta
 from crypto_trading.config.account import AccountSetup
 from crypto_trading.config.demo_trade import KEY_VAR, SECRET_VAR, DemoTradeSetup, load_demo_trade
 from crypto_trading.contracts.demo_profile import DemoSettings
-from crypto_trading.execution.bot import DemoBot, summary
+from crypto_trading.execution.bot import DemoBot, by_rule, summary
 from crypto_trading.execution.desk import DemoDesk
 from crypto_trading.ingestion.live import Quote
+from crypto_trading.notify import texts
 from crypto_trading.notify.bot_trades import BLIND, BOT, BotSources, BotTrades
 from crypto_trading.notify.notice import BOT_DRILL, notice_id
 from crypto_trading.risk import policy
 from crypto_trading.risk.budget import day_start
 from crypto_trading.storage.notices import NoticeStore, Once
 from crypto_trading.storage.risk_ledger import RiskLedger
-from crypto_trading.strategy import drill
+from crypto_trading.strategy import drill, registry
 from tests import trades_oracle as oracle
 from tests.account_exchange import Exchange, income
 from tests.bot_rig import BAR, ETH, H4, BotRig
@@ -510,17 +511,86 @@ def test_blind_while_holding(rig):
     assert rig.bot.keeper.trade.end is not None and not look()  # không giữ lệnh thì khỏi báo
 
 
+@pytest.mark.parametrize(("rule", "name", "latest", "why"), [
+    # Nến tín hiệu đóng 19:00 giờ VN thứ Năm 24/12.
+    ("reversal-1", "Đảo chiều", "19:00 29/12", "đã giữ đủ 5 ngày"),
+    ("range-1", "Phá khung đầu ngày", "07:00 25/12",
+     "tới 7 giờ sáng, luật này không giữ qua ngày")])
+def test_messages_say_which_rule_and_when_it_ends(rig, rule, name, latest, why):  # EXE-08
+    mail = Mail(rig)
+    rig.turn = lambda at: rule
+    rig.save()
+    rig.signal(rule=rule)
+    rig.run(12, approve=True)
+    [n] = mail.due()
+    assert f"📐 Luật: {name}\n" in n.body and f"⏰ Chậm nhất {latest} thì bot tự đóng" in n.body
+    left = (rig.bot.view().trade.exit_at - rig.ex.clock()).total_seconds()
+    rig.ex.t += left - 5
+    assert mail.due() == [] and rig.held
+    rig.run(100)
+    [n] = mail.due()
+    assert f"📐 Luật: {name}\n" in n.body and n.body.count(f"Lý do đóng: {why}.") == 1
+    assert "30 phút" not in n.body
+
+
+def test_breakout_has_no_time_limit_in_the_message(rig):
+    mail = Mail(rig)
+    rig.save()
+    rig.signal()
+    rig.run(12, approve=True)
+    [n] = mail.due()
+    assert "📐 Luật: Phá vỡ giá\n" in n.body and "Chậm nhất" not in n.body
+
+
+def test_results_of_each_rule_by_hand():
+    def closed(source, got):
+        return SimpleNamespace(source=source, result=None if got is None else D(got))
+    done = [closed("drill-1", "-0.02"), closed("reversal-1", "5.5"), closed("drill-1", "-0.03"),
+            closed("reversal-1", None), closed("reversal-1", "-2.25"), closed("range-1", None)]
+    assert [(r.source, r.closed, r.unknown, r.result) for r in by_rule(done)] == [
+        ("drill-1", 2, 0, D("-0.05")), ("breakout-1", 0, 0, 0), ("reversal-1", 3, 1, D("3.25")),
+        ("range-1", 1, 1, 0)]
+
+
+def test_the_page_says_whose_week_it_is(rig):
+    t = rig.bot.view().turn
+    assert (t.strategy, t.then) == ("reversal-1", "range-1")
+    assert t.until == datetime(2026, 12, 28, tzinfo=UTC)
+
+
+def test_morning_totals_leave_the_drills_out(sqlite_file_repo, monkeypatch):
+    rig = BotRig(sqlite_file_repo)
+    mail = Mail(rig)
+    rig.run(2 * HOUR)
+    assert mail.bot.lines(rig.ex.clock())[1] == "🧪 Lệnh tập: 2/100."
+    monkeypatch.setattr(drill, "NEEDED", 2)
+    lines = mail.bot.lines(rig.ex.clock())
+    assert lines[1].startswith("🧪 Luật tuần này: Đảo chiều.") and len(lines) == 2
+
+
+def test_every_exit_reason_has_words():
+    from crypto_trading.execution.keeper import Why
+    from crypto_trading.notify.bot_trades import TIME_UP, WHY
+    assert {w.value for w in Why} - set(WHY) == {Why.UNKNOWN.value}  # đúng nghĩa là "chưa rõ"
+    assert set(TIME_UP) | {"breakout-1"} == {"drill-1", *registry.RUNNING}
+    assert set(texts.RULE) == {"drill-1", *registry.RUNNING}
+    assert set(registry.JOBS.values()) <= set(texts.JOB)
+
+
 def test_morning_lines(rig):
     mail = Mail(rig)
     now = rig.ex.clock
-    assert mail.bot.lines(now()) == ["🧪 Bot tiền giả: 24 giờ qua không đóng lệnh nào."]
+    # 24/12/2026 thuộc tuần của ``reversal-1`` theo lịch.
+    turn = "🧪 Luật tuần này: Đảo chiều. Từ 07:00 28/12: Phá khung đầu ngày."
+    assert mail.bot.lines(now()) == ["🧪 Bot tiền giả: 24 giờ qua không đóng lệnh nào.", turn]
     rig.save()
     rig.signal()
     rig.run(12, approve=True)
     rig.ex.go(ETH, "1463")
     rig.run(30)
-    first, left = mail.bot.lines(now())
-    assert first.startswith("🧪 Bot tiền giả: đóng 1 lệnh, lỗ 14,")
+    first, week, so_far, left = mail.bot.lines(now())
+    assert first.startswith("🧪 Bot tiền giả: đóng 1 lệnh, lỗ 14,") and week == turn
+    assert so_far.startswith("🧪 Từ đầu tới nay: Phá vỡ giá 1 lệnh, lỗ 14,")
     assert left.startswith("🧪 Tiền giả còn được lỗ hôm nay: 0,")
     rig.ex.t += 25 * HOUR
     assert mail.bot.lines(now())[0] == "🧪 Bot tiền giả: 24 giờ qua không đóng lệnh nào."

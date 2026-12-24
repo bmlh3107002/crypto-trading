@@ -796,9 +796,15 @@ export interface components {
             profile?: components["schemas"]["DemoProfile"] | null;
             /** Read At */
             read_at?: string | null;
+            /**
+             * Rules
+             * @default []
+             */
+            rules: components["schemas"]["RuleResult"][];
             safety: components["schemas"]["SafetyState"];
             setup: components["schemas"]["BotSetup"];
             trade?: components["schemas"]["OpenTrade"] | null;
+            turn?: components["schemas"]["Turn"] | null;
             /** Waiting */
             waiting?: string | null;
         };
@@ -2198,6 +2204,21 @@ export interface components {
             trades: number;
         };
         /**
+         * RuleResult
+         * @description Mọi lệnh đã đóng của một luật, để xem máy chạy đủ các luật. **Không** để chọn luật
+         *     (DEC-91).
+         */
+        RuleResult: {
+            /** Closed */
+            closed: number;
+            /** Result */
+            result: string;
+            /** Source */
+            source: string;
+            /** Unknown */
+            unknown: number;
+        };
+        /**
          * RulesOut
          * @description Bộ lọc của một sàn. Chỉ dùng được khi ``status`` = HEALTHY.
          */
@@ -2784,6 +2805,21 @@ export interface components {
          * @enum {string}
          */
         TradingMode: "BACKTEST" | "PAPER" | "SHADOW" | "LIVE";
+        /**
+         * Turn
+         * @description Tuần này bot chạy luật nào, tới lúc nào, rồi tới luật nào (DEC-89).
+         */
+        Turn: {
+            /** Strategy */
+            strategy: string;
+            /** Then */
+            then: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */

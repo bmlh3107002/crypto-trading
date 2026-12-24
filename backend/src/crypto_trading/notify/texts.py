@@ -285,7 +285,9 @@ HISTORY_PROBLEM = READ_PROBLEM | {
     "OTHER": "Bot gặp lỗi lạ khi đọc lịch sử lãi lỗ."}
 JOB = {"TECHNICAL": "Phân tích kỹ thuật", "REGIME": "Trạng thái thị trường",
        "EVENT": "Phân tích sự kiện", "POSITIONING": "Vị thế thị trường",
-       "NEWS": "Đọc tin Fed", "STRATEGY": "Tính chiến lược"}
+       "NEWS": "Đọc tin Fed", "STRATEGY": "Tính luật phá vỡ giá",
+       "STRATEGY_REVERSAL": "Tính luật đảo chiều",
+       "STRATEGY_RANGE": "Tính luật phá khung đầu ngày"}
 EVENT = {"FOMC_STATEMENT": "quyết định lãi suất Fed", "FOMC_PRESS_CONFERENCE": "họp báo Fed",
          "FOMC_MINUTES": "biên bản họp Fed", "CPI": "CPI", "NFP": "việc làm Mỹ (NFP)",
          "PCE": "PCE", "GDP": "GDP"}
@@ -315,6 +317,10 @@ REFUSAL = {
     "STOP_TOO_FAR": "SL quá xa, giá thanh lý không đủ khoảng đệm",
     "MARGIN_TOO_SMALL": "không đủ tiền ký quỹ",
 }
+#: Luật của bot tiền giả. Tên lạ thì hiện nguyên tên.
+RULE = {"drill-1": "Lệnh tập", "breakout-1": "Phá vỡ giá", "reversal-1": "Đảo chiều",
+        "range-1": "Phá khung đầu ngày"}
+
 ENTRY_PROBLEM = {
     "NOT_YET_KNOWN": "đề xuất chưa có hiệu lực", "EXPIRED": "đề xuất đã hết hạn",
     "BACK_INSIDE": "giá đã quay lại dưới đỉnh hoặc trên đáy vừa phá",

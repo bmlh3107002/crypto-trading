@@ -17,7 +17,7 @@ from crypto_trading.contracts.demo_profile import DemoProfile
 from crypto_trading.contracts.execution import Step, TradeEvent
 from crypto_trading.contracts.risk_ledger import RiskBudget
 from crypto_trading.execution.auto import net
-from crypto_trading.execution.bot import summary
+from crypto_trading.execution.bot import by_rule, summary
 from crypto_trading.execution.desk import Held
 from crypto_trading.execution.trade import Trade
 from crypto_trading.notify import texts
@@ -26,7 +26,7 @@ from crypto_trading.notify.notice import BOT_DRILL, Notice, notice_id
 from crypto_trading.risk import policy
 from crypto_trading.storage.execution import ExecutionStore
 from crypto_trading.storage.notices import Once
-from crypto_trading.strategy import drill
+from crypto_trading.strategy import day_range, drill, reversal, rotation
 
 BOT = "BOT_TRADE"
 BLIND = "BOT_BLIND"
@@ -40,13 +40,18 @@ WAIT = timedelta(seconds=40)
 
 WHY = {
     "EXEC_STOP_HIT": "chạm SL", "EXEC_STOP_PASSED": "giá đã qua mức SL",
-    "EXEC_BY_HAND": "bạn đóng trên trang demo", "EXEC_TIME_UP": "hết 30 phút giữ",
+    "EXEC_BY_HAND": "bạn đóng trên trang demo", "EXEC_TIME_UP": "hết giờ giữ",
+    "EXEC_AT_MIDDLE": "giá đã về đường trung bình",
     "EXEC_HALT": "bạn bấm Dừng khẩn", "EXEC_NO_STOP": "không đặt được SL",
+    "EXEC_STOP_LOST": "mất SL trên sàn",
     "EXEC_STOP_STUCK": "SL đã chạm mà sàn chưa đóng, bot tự đóng",
     "EXEC_LATE_ENTRY": "lệnh tới sàn quá trễ", "EXEC_LIQUIDATED": "bị sàn thanh lý",
     "EXEC_FOREIGN": "trên tài khoản có vị thế lạ",
     "EXEC_UNEXPLAINED": "lệnh biến mất trên sàn, không có lần khớp nào",
 }
+#: Hết giờ giữ: mỗi luật một giờ khác nhau.
+TIME_UP = {drill.DRILL: "hết 30 phút giữ", reversal.STRATEGY: "đã giữ đủ 5 ngày",
+           day_range.STRATEGY: "tới 7 giờ sáng, luật này không giữ qua ngày"}
 
 
 @dataclass(frozen=True)
@@ -100,7 +105,7 @@ class BotTrades:
             if (seen is None or seen.entry is None or seen.at < e.at) and now - e.at < WAIT \
                     and every[-1] is e:
                 return None  # nhịp đọc sàn kế tiếp mới có giá khớp
-            made = self._opened(t, seen)
+            made = self._opened(t, seen, now)
         elif e.step is Step.STOP_LIVE and t.moves:
             made = self._moved(upto, t)
         if made is None:
@@ -112,10 +117,12 @@ class BotTrades:
                       texts.message(mark, title, self._env, e.at, lines,
                                     texts.coin(t.plan.symbol)), expires_at=e.at + OLD)
 
-    def _opened(self, t: Trade, seen: Held | None) -> tuple[str, str, list[str]]:
+    def _opened(self, t: Trade, seen: Held | None,
+                now: datetime) -> tuple[str, str, list[str]]:
         p, qty = t.plan, t.filled or t.plan.qty
         entry = seen.entry if seen is not None else None
         lines = [f"📌 {_way(p.side)} {p.symbol}, đòn bẩy x{p.leverage}",
+                 f"📐 Luật: {texts.RULE.get(p.source, p.source)}",
                  f"💵 Giá vào: {texts.price(entry) if entry else 'sàn chưa cho biết'}",
                  f"📦 Khối lượng: {texts.number(qty)} {texts.coin(p.symbol)}"
                  + (f" ({texts.money(entry * qty)} USDT)" if entry else "")]
@@ -127,6 +134,8 @@ class BotTrades:
         if entry:
             lines.append("📉 Nếu chạm SL: khoảng "
                          f"{texts.result(_at_stop(p.side, entry, t.stop, qty))}")
+        if p.exit_at is not None:
+            lines.append(f"⏰ Chậm nhất {texts.clock(p.exit_at, now)} thì bot tự đóng")
         return "🟢", "ĐÃ VÀO LỆNH", lines
 
     def _moved(self, upto: Sequence[TradeEvent], t: Trade) -> tuple[str, str, list[str]] | None:
@@ -153,14 +162,20 @@ class BotTrades:
             mark = "❌" if got < 0 else "✅"
             title += f", {texts.result(got).upper()}"
         lines = [f"📌 {_way(s.side)} {s.symbol}, giữ {texts.span(e.at - s.sent_at)}"]
+        if not tiny:
+            lines.append(f"📐 Luật: {texts.RULE.get(s.source, s.source)}")
         if e.entry is not None and e.price is not None:
             lines.append(f"💵 Giá vào {texts.price(e.entry)} → giá ra {texts.price(e.price)}")
         if got is not None:
             lines.append(f"💰 Sau phí {texts.money(e.fee)} USDT"
                          + (f" và funding {texts.signed(e.funding)} USDT" if e.funding else "")
                          + f": {texts.result(got)}" + ("" if tiny else self._share(got)))
-        moved = s.stop != s.first_stop and e.reason == "EXEC_STOP_HIT"
-        lines.append(f"Lý do đóng: {'chạm SL đã dời' if moved else WHY.get(e.reason, 'chưa rõ')}.")
+        why = WHY.get(e.reason, "chưa rõ")
+        if s.stop != s.first_stop and e.reason == "EXEC_STOP_HIT":
+            why = "chạm SL đã dời"
+        elif e.reason == "EXEC_TIME_UP":
+            why = TIME_UP.get(s.source, why)
+        lines.append(f"Lý do đóng: {why}.")
         return mark, title, lines
 
     def _share(self, got: Decimal) -> str:
@@ -188,6 +203,15 @@ class BotTrades:
                   f", chưa tính {len(day) - len(known)} lệnh thiếu số."))]
         if drills < drill.NEEDED:
             out.append(f"🧪 Lệnh tập: {drills}/{drill.NEEDED}.")
+        else:
+            until = rotation.ends(now)
+            out.append(f"🧪 Luật tuần này: {texts.RULE[rotation.turn(now)]}. Từ "
+                       f"{texts.clock(until, now)}: {texts.RULE[rotation.turn(until)]}.")
+        ran = [f"{texts.RULE[r.source]} {r.closed} lệnh, "
+               + (texts.result(r.result) if r.unknown < r.closed else "chưa rõ lãi lỗ")
+               for r in by_rule(done) if r.closed and r.source != drill.DRILL]
+        if ran:
+            out.append(f"🧪 Từ đầu tới nay: {'; '.join(ran)}.")
         b = self._src.budget()
         if b is not None:
             out.append(f"🧪 Tiền giả còn được lỗ hôm nay: {texts.ratio(b.day.left)} USDT, "

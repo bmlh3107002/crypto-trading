@@ -1,10 +1,12 @@
 """Bot tự quyết vào lệnh trên sàn demo (EXE-04, EXE-05). Chạy sau mỗi nhịp của ``Keeper``, trong
 cùng luồng, nên không bao giờ có hai nơi cùng gửi lệnh.
 
-Mỗi nhịp: khép sổ rủi ro cho lệnh đã xong → dời SL khi nến H4 vừa đóng → vào lệnh nếu được. Không
-giữ trạng thái nào quan trọng trong bộ nhớ: mọi thứ đọc lại từ sổ rủi ro và sổ lệnh.
+Mỗi nhịp: khép sổ rủi ro cho lệnh đã xong → theo lệnh đang giữ khi nến H4 vừa đóng (dời SL, hoặc ra)
+→ vào lệnh nếu được. Không giữ trạng thái nào quan trọng trong bộ nhớ: mọi thứ đọc lại từ sổ rủi ro
+và sổ lệnh.
 
-Hai nguồn chạy lần lượt (DEC-80): đủ ``NEEDED`` lệnh tập rồi mới tới lệnh cổng duyệt đã duyệt.
+Đủ ``NEEDED`` lệnh tập rồi mới tới lệnh cổng duyệt đã duyệt (DEC-80), mỗi tuần một luật (DEC-89).
+Lệnh đang giữ luôn theo luật đã mở nó, kể cả khi tuần đã sang luật khác.
 Thiết kế: ``docs/thiet-ke/30-bot-tu-danh.md``.
 """
 
@@ -26,13 +28,13 @@ from crypto_trading.contracts.decision import Decision, Outcome
 from crypto_trading.contracts.execution import ENDS, OrderPlan, TradeEvent
 from crypto_trading.contracts.symbol_rules import RulesError
 from crypto_trading.execution.desk import DemoDesk
-from crypto_trading.execution.keeper import Keeper
+from crypto_trading.execution.keeper import Keeper, Why
 from crypto_trading.risk import budget, policy
 from crypto_trading.risk.sizing import stop_on_tick
 from crypto_trading.storage.decisions import DecisionStore
 from crypto_trading.storage.execution import ExecutionStore
 from crypto_trading.storage.risk_ledger import RiskLedger
-from crypto_trading.strategy import breakout, drill
+from crypto_trading.strategy import breakout, drill, reversal, rotation
 
 log = logging.getLogger("crypto_trading.auto")
 
@@ -81,7 +83,8 @@ def order_plan(d: Decision) -> OrderPlan:
     return OrderPlan(
         trade_id=p.proposal_id, source=p.strategy, symbol=p.symbol, side=p.side, qty=o.qty,
         stop=o.stop, leverage=o.leverage, worst_price=o.entry * (1 + p.side.sign * WORSE),
-        valid_until=min(p.expires_at, d.at + APPROVED_FOR))
+        valid_until=min(p.expires_at, d.at + APPROVED_FOR),
+        exit_at=rotation.exit_at(p.strategy, p.bar_close))
 
 
 class Auto:
@@ -104,7 +107,7 @@ class Auto:
         self.balance: Decimal | None = None
 
     def step(self) -> None:
-        for action in (self._settle, self._trail, self._enter, self._look):
+        for action in (self._settle, self._follow_rule, self._enter, self._look):
             try:
                 action()
             except SQLAlchemyError as e:
@@ -138,16 +141,23 @@ class Auto:
             else:  # không khớp, hoặc không có lần khớp nào giải thích
                 self._ledger.release(trade_id, end.reason or end.step.value)
 
-    # --- dời SL ---------------------------------------------------------------------------------
+    # --- theo lệnh đang giữ ---------------------------------------------------------------------
 
-    def _trail(self) -> None:
-        """Như bản đã kiểm: sau mỗi nến H4 đóng **kể từ lúc vào**, SL theo đáy / đỉnh 10 nến."""
+    def _follow_rule(self) -> None:
+        """Sau mỗi nến H4 đóng **kể từ lúc vào**: ``breakout-1`` dời SL, ``reversal-1`` ra khi
+        giá đã về đường trung bình. Giờ tự đóng nằm trong kế hoạch lệnh, ``Keeper`` lo."""
         t = self._keeper.trade
-        if t is None or t.end is not None or t.filled is None \
-                or t.plan.source != breakout.STRATEGY:
+        if t is None or t.end is not None or t.filled is None or t.must_close is not None \
+                or t.plan.source not in (breakout.STRATEGY, reversal.STRATEGY):
             return
         rows = self._candles(t.plan.symbol, self._clock())
-        if not rows or rows[-1].close_time <= from_epoch_ms(t.filled_ms):
+        entered = from_epoch_ms(t.filled_ms)
+        if not rows or rows[-1].close_time <= entered:
+            return
+        if t.plan.source == reversal.STRATEGY:
+            if reversal.reached(t.plan.side, rows, entered) \
+                    and not self._keeper.close(Why.AT_MIDDLE.value):
+                self._keeper.kick()
             return
         level = breakout.trail(t.plan.side, t.stop, rows)
         if level != t.stop:

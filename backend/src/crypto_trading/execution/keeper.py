@@ -81,7 +81,9 @@ class Why(StrEnum):
     LATE_ENTRY = "EXEC_LATE_ENTRY"
     UNEXPLAINED = "EXEC_UNEXPLAINED"
     LIQUIDATED = "EXEC_LIQUIDATED"
-    #: Lệnh tập hết giờ giữ; người dùng (hoặc hệ thống) dừng khẩn (DEC-83).
+    #: ``reversal-1``: một nến H4 đã đóng về tới đường trung bình.
+    AT_MIDDLE = "EXEC_AT_MIDDLE"
+    #: Hết giờ giữ của luật; người dùng (hoặc hệ thống) dừng khẩn (DEC-83).
     TIME_UP = "EXEC_TIME_UP"
     HALT = "EXEC_HALT"
 

@@ -18,6 +18,13 @@ Lý do từng dòng ở kế hoạch. Tất cả đã chốt 2026-12-24.
 | DEC-84 | Tài khoản demo chỉ để bot dùng. Thấy vị thế hoặc lệnh lạ thì không đụng vào, không vào lệnh mới, báo Telegram |
 | DEC-85 | Làm liền bước 3–5 và cài lên máy Windows ngay tối 24/12, không đợi 13:13 ngày 29/12 (*"làm bước 3 nhưng tối nay dựng luôn không đợi được khong, t đã bảo làm xong hết mới test mà"*). Hệ quả đã nói với người dùng: 5 ngày của Gate GĐ1 đếm lại từ lúc cài. Thay phần "không cập nhật máy Windows" của DEC-77 |
 | DEC-86 | Phần tiền giả dùng chung khung sáu khối với tiền thật, ở [CL](CL-canh-lenh.md); thiết kế [31](../thiet-ke/31-giao-dien-chung.md). Không đổi cách bot vào lệnh |
+| DEC-88 | `reversal-1` và `range-1` được ra lệnh **chỉ trên sàn demo**, như DEC-80. `PASSED` vẫn rỗng: chưa luật nào qua bài kiểm |
+| DEC-89 | Sau lệnh tập, bot chạy **mỗi tuần một luật**: phá vỡ giá → đảo chiều → phá khung đầu ngày, đổi lúc 7 giờ sáng thứ Hai. Lệnh đang giữ thì giữ tới khi đóng theo luật của nó. Vì bot chỉ giữ một lệnh một lúc, chạy chung thì chúng giành chỗ nhau |
+| DEC-90 | Vẫn đủ 100 lệnh tập trước. Vòng đầu **ba tuần** thay cho "14 ngày với phá vỡ giá" ở điều kiện 3 của bước 6 |
+| DEC-91 | Lãi lỗ demo **không** dùng để chọn luật cho tiền thật. Không tính là lượt thử thứ năm (DEC-70), vì không kiểm trên quá khứ |
+| DEC-92 | Cài lên máy Windows **sau 22:23 ngày 29/12**. Cài sớm thì 5 ngày của Gate GĐ1 đếm lại từ đầu |
+
+DEC-88..92: người dùng duyệt ngày 2026-12-24 (*"Duyệt cả năm điều"*). Lý do và số đo: [32](../thiet-ke/32-thu-nhieu-chien-luoc-demo.md).
 
 ## Việc
 
@@ -30,6 +37,7 @@ Lý do từng dòng ở kế hoạch. Tất cả đã chốt 2026-12-24.
 | EXE-05 | Dời SL, thoát, tạm dừng, dừng khẩn (bước 4) | `[x]` | `execution/keeper.py` |
 | EXE-06 | Phần Tiền giả của trang "Lệnh & vị thế", bảng lịch lãi lỗ, Telegram (bước 5) | `[x]` | `execution/bot.py`, `api/bot.py`, `notify/bot_trades.py`, `TradingPage.tsx`, `BotPage.tsx`, `PnlCalendar.tsx`. Còn thiếu: ghi rõ lệnh bị quét SL bởi giá chỉ có trên sàn demo |
 | EXE-07 | Chạy trên máy Windows (bước 6), cài từ tối 24/12 (DEC-85) | `[ ]` | |
+| EXE-08 | Hai luật mới và lịch luân phiên (DEC-88..92) | `[~]` | Code xong: `strategy/reversal.py`, `day_range.py`, `rotation.py`, `h4.py`; thiết kế [32](../thiet-ke/32-thu-nhieu-chien-luoc-demo.md). **Còn:** cài lên máy Windows sau 22:23 ngày 29/12 |
 
 ## Bảng case (bước 1)
 
@@ -96,7 +104,35 @@ Test: `backend/tests/test_auto.py`, `test_keeper_exit.py`, `test_bot_api.py` (b�
 | 9-C43 | Telegram tắt lâu, tin tới trễ, app khởi động lại | Không gửi lặp; việc cũ hơn 12 giờ thì bỏ |
 | 9-C44 | Bảng lịch: ngày trước khi có lịch sử, phí bằng đồng lạ, còn thiếu lần khớp | "Chưa biết", "còn thiếu", "chưa rõ số lệnh"; không hiện 0 |
 
+## Bảng case (EXE-08)
+
+Test: `backend/tests/test_rules_demo.py` (luật), `test_rotation_bot.py` (từ nến tới lúc đóng lệnh). Đối chiếu: `tests/rules_oracle.py`.
+
+| Mã | Case | Hành vi |
+| --- | --- | --- |
+| 9-C45 | Cả ba luật cùng có tín hiệu ở một nến | Chỉ luật tới lượt được duyệt; hai luật kia bị từ chối `NOT_TURN`, không giữ chỗ trong sổ |
+| 9-C46 | Nến đóng đúng 7 giờ sáng thứ Hai; nến đóng ngay trước đó (3 giờ sáng) | Nến đầu thuộc tuần mới, nến sau thuộc tuần cũ. Tín hiệu chỉ sống 60 phút nên tín hiệu tuần cũ không lọt sang tuần mới |
+| 9-C47 | Lệnh tuần trước còn giữ khi sang tuần mới, máy sập đúng lúc đó | Lệnh cũ theo luật cũ; tín hiệu mới bị từ chối vì đang giữ lệnh |
+| 9-C48 | Thiếu nến khung 7–11 giờ sáng; không có nến nào; biết nến trễ quá 60 phút | Thiếu nến thì không có tín hiệu, không có số; biết trễ thì có tín hiệu nhưng không có đề xuất |
+| 9-C49 | Khung đầu ngày quá hẹp | Giá chỉ được chạy nửa khoảng SL, quá thì không vào |
+| 9-C50 | Giá về đường trung bình đúng lúc chạm SL | Đóng một lần, sổ ghi chạm SL |
+| 9-C51 | Nến giữa đã về trung bình lúc máy tắt, nến cuối lại rớt ra | Bật lên là đóng |
+| 9-C52 | Mất mạng hoặc máy tắt qua giờ phải thoát; mất mạng đúng lúc muốn đóng | SL vẫn trên sàn; có mạng là đóng ngay |
+| 9-C53 | DB không đọc được nến | Giữ nguyên SL; đọc lại được thì xét tiếp |
+| 9-C54 | Đang tạm dừng mà tới lúc thoát | Vẫn thoát (DEC-83), không vào lệnh mới |
+
 ## Nhật ký
+
+### 2026-12-24 — EXE-08: hai luật mới và lịch luân phiên, code xong, chưa cài
+
+- Người dùng: *"Duyệt cả năm điều"* (DEC-88..92). Chi tiết cách làm: [32](../thiet-ke/32-thu-nhieu-chien-luoc-demo.md) mục "Đã làm".
+- Lịch: tuần 28/12 `range-1` (đang là lệnh tập, hoặc vừa xong), **vòng đầu từ 04/01/2027**: `breakout-1`, 11/01 `reversal-1`, 18/01 `range-1`, hết vòng 25/01.
+- `breakout-1` không đổi dòng nào trong cách tính; nhật ký job cũ vẫn chạy lại ra đúng.
+- Tin Telegram của bot thêm tên luật và giờ tự đóng; tin 07:00 thêm luật của tuần và lãi lỗ từng luật. Bổ sung luôn chữ cho lý do "mất SL trên sàn", trước đây hiện "chưa rõ".
+- **Kiểm:** hai luật khớp chương trình viết riêng trên 421 cửa sổ nến ngẫu nhiên, lịch khớp 1.600 ngày. Thử đột biến 51 chỗ: ban đầu sót 7; 5 chỗ đã thêm test và bắt được, 2 chỗ còn lại đổi mà không đổi hành vi (nến khung không thể tự phá chính nó; tín hiệu sống 60 phút nên xét theo giờ nến hay giờ xét đều cùng tuần).
+- Đủ bộ trên TimescaleDB thật: backend 4231 passed, 7 bỏ qua (cần PowerShell, CI chạy), frontend 469 passed. Một test khôi phục sao lưu đỏ khi chạy chung vì DB test sót chiếm hết 16 worker; chạy lại trên DB sạch thì đạt cả 21.
+- Đã xem trang Tiền giả và Tổng quan với sàn giả, 1280 px và 375 px, nền tối và nền sáng.
+- **Chưa kiểm được:** hai luật chưa chạy với sàn demo thật lần nào, và chưa có bằng chứng nào là chúng có lãi.
 
 ### 2026-12-24 — Rà các nhóm chiến lược, đề xuất thử ba luật trên demo (chờ duyệt)
 

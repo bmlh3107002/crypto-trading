@@ -42,6 +42,8 @@ class Veto(StrEnum):
     LOSS_LOCK = "LOSS_LOCK"
     #: Bot tiền giả chưa chạy đủ lệnh tập (DEC-80).
     DRILLING = "DRILLING"
+    #: Bot tiền giả: tuần của nến tín hiệu là lượt của luật khác (DEC-89).
+    NOT_TURN = "NOT_TURN"
     #: Đồng hồ máy lệch với Binance, hoặc chưa đo được.
     CLOCK_BAD = "CLOCK_BAD"
     BLOCKED = "BLOCKED"  # + lý do của cổng chặn

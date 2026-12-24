@@ -10,7 +10,7 @@ Hàm thuần của nến đã đóng. Không biết cổng chặn, nhận địn
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -25,8 +25,10 @@ from crypto_trading.ingestion.candles import Series
 from crypto_trading.orchestrator.events import Event, EventType
 from crypto_trading.orchestrator.jobs import Handler
 from crypto_trading.storage.candles import CandleStore
+from crypto_trading.strategy.registry import JOBS
 
-JOB, STRATEGY = "STRATEGY", "breakout-1"
+STRATEGY = "breakout-1"
+JOB = JOBS[STRATEGY]
 TIMEFRAME = Timeframe.H4
 WINDOW = 500
 ENTRY_BARS, EXIT_BARS, ATR_BARS = 20, 10, 14
@@ -80,14 +82,16 @@ def evaluate(rows: Sequence[Candle], *, symbol: str, now: datetime) -> StrategyR
         proposal=proposal)
 
 
-def strategy_handler(store: CandleStore) -> Handler:
+def strategy_handler(store: CandleStore, name: str = STRATEGY,
+                     judge: Callable[..., StrategyResult] = evaluate) -> Handler:
+    """Job xét nến H4 vừa đóng theo luật ``judge``."""
     subjects = {f"{MARKET_ENV.value}:{s}:{TIMEFRAME.value}": s for s in SYMBOLS}
 
     def run(event: Event, now: datetime) -> dict[str, Any]:
         symbol = subjects[event.subject]
         rows = store.read(Series(MARKET_ENV, symbol, TIMEFRAME), as_of=now, limit=WINDOW)
-        return evaluate(rows, symbol=symbol, now=now).model_dump(mode="json")
+        return judge(rows, symbol=symbol, now=now).model_dump(mode="json")
 
     # Chỉ xét nến mới nhất: nến cũ hơn đã quá hạn vào lệnh.
-    return Handler(JOB, STRATEGY, lambda e: e.event_type is EventType.CANDLE_CLOSED
+    return Handler(JOBS[name], name, lambda e: e.event_type is EventType.CANDLE_CLOSED
                    and e.subject in subjects, run, latest_only=True, deadline=timedelta(seconds=15))

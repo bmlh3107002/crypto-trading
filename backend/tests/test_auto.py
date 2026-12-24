@@ -21,7 +21,7 @@ from crypto_trading.execution.auto import APPROVED_FOR, Wait, booked, net, order
 from crypto_trading.execution.bot import setup_of
 from crypto_trading.execution.keeper import Why
 from crypto_trading.storage.risk_ledger import RiskLedger
-from crypto_trading.strategy import breakout, drill, registry
+from crypto_trading.strategy import breakout, day_range, drill, registry, reversal, rotation
 from tests.bot_rig import BAR, BTC, ETH, H4, BotRig
 from tests.demo_exchange import DemoExchange, bad
 from tests.keeper_rig import KEYS, LOST, ORDER
@@ -218,7 +218,7 @@ def test_no_breakout_before_enough_drills(rig):
 
 def test_breakout_is_never_allowed_outside_the_demo_list():
     assert registry.enabled() == frozenset() and registry.PASSED == frozenset()
-    assert "breakout-1" in registry.FAILED and registry.DEMO_ONLY == {"breakout-1"}
+    assert "breakout-1" in registry.FAILED
     assert registry.enabled(frozenset({"breakout-1"})) == frozenset()
 
 
@@ -600,8 +600,10 @@ def test_drill_size_is_the_smallest_the_exchange_takes(price, over):
     assert qty % r.step_size == qty % r.market_step_size == 0
 
 
-def test_strategy_name_is_the_one_in_the_demo_list():
-    assert {breakout.STRATEGY} == registry.DEMO_ONLY
+def test_strategy_names_are_the_ones_in_the_demo_list():  # DEC-88
+    names = {breakout.STRATEGY, reversal.STRATEGY, day_range.STRATEGY}
+    assert names == registry.DEMO_ONLY == set(registry.RUNNING) == set(rotation.ORDER)
+    assert names == {"breakout-1", "reversal-1", "range-1"}
 
 
 def test_flash_crash_through_a_drill_stop(rig):

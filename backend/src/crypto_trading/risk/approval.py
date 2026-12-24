@@ -33,6 +33,8 @@ MAX_EVAL = timedelta(seconds=5)
 class Facts:
     """``None`` / rỗng / ``False`` luôn nghĩa là "không có", và không có thì không duyệt."""
     passed: bool
+    #: Tới lượt luật này; tiền thật không luân phiên nên luôn đúng.
+    on_turn: bool
     executor: bool
     mode: TradingMode
     safety: SafetyState
@@ -81,7 +83,7 @@ def judge(p: TradeProposal, f: Facts, *, started: datetime, now: datetime) -> De
     no: list[str] = [veto(v) for v, bad in (
         (Veto.STRATEGY_NOT_PASSED, not f.passed), (Veto.NO_EXECUTOR, not f.executor),
         (Veto.MODE_NOT_PAPER, f.mode is not TradingMode.PAPER),
-        (Veto.DRILLING, f.drilling)) if bad]
+        (Veto.DRILLING, f.drilling), (Veto.NOT_TURN, not f.on_turn)) if bad]
     if f.safety is not SafetyState.ACTIVE:
         no.append(veto(Veto.SAFETY, f.safety))
     locked = f.budget is not None and f.budget.lock is not None

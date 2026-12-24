@@ -40,6 +40,8 @@ class BotRig:
         self.repo, self.ex = repo, ex or DemoExchange()
         self.allow: Callable[[str], bool] = lambda symbol: True
         self.results: list[Any] = []
+        #: Luật tới lượt. Lịch thật (``rotation.turn``) thử ở ``test_rotation_bot.py``.
+        self.turn: Callable[[datetime], str] = lambda at: breakout.STRATEGY
         self.boot()
         self.resume()
 
@@ -58,7 +60,7 @@ class BotRig:
             safety=lambda: self.safety.state, mode=lambda: TradingMode.PAPER,
             clock_ok=lambda: True, quote=self.quote, profile=self.bot.profile,
             rules=lambda s: rules(TEST, s), drilling=self.bot.drilling), clock=ex.clock,
-            executor=True, demo=True)
+            executor=True, demo=True, turn=lambda at: self.turn(at))
         return self.bot
 
     def quote(self, s: str) -> tuple[Quote, SourceStatus]:
@@ -76,14 +78,15 @@ class BotRig:
             daily_loss_percent=day, weekly_loss_percent=week),
             after=last.version if last else 0, at=self.ex.clock(), actor="user")
 
-    def signal(self, bar: datetime = BAR, side: Side = Side.LONG, symbol: str = ETH) -> str:
-        """Phá vỡ giá ở nến đóng lúc ``bar``, giá vào quanh 1.546, SL 1.463,16."""
+    def signal(self, bar: datetime = BAR, side: Side = Side.LONG, symbol: str = ETH,
+               rule: str = breakout.STRATEGY) -> str:
+        """Tín hiệu của ``rule`` ở nến đóng lúc ``bar``, giá vào quanh 1.546, SL 1.463,16."""
         self.ex.t = (bar - self.ex.clock()).total_seconds() + self.ex.t + 40
         self.ex.price[symbol] = D("1546.22") if symbol == ETH else D("47230.1")
-        p = offer(symbol, side, bar=bar, strategy=breakout.STRATEGY)
+        p = offer(symbol, side, bar=bar, strategy=rule)
         other = BTC if symbol == ETH else ETH
-        self.results = [result(other, bar=bar, strategy=breakout.STRATEGY),
-                        result(symbol, p, bar=bar, strategy=breakout.STRATEGY)]
+        self.results = [result(other, bar=bar, strategy=rule),
+                        result(symbol, p, bar=bar, strategy=rule)]
         return p.proposal_id
 
     def candles(self, *lows: str, first: datetime = BAR - 9 * H4, symbol: str = ETH) -> None:

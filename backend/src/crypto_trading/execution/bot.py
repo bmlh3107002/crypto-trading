@@ -17,7 +17,14 @@ from crypto_trading.common.enums import BinanceEnv, SafetyState
 from crypto_trading.common.time import Clock
 from crypto_trading.config.demo_trade import DemoTradeSetup
 from crypto_trading.contracts.candle import Candle
-from crypto_trading.contracts.demo_bot import BotSetup, BotTrade, BotView, OpenTrade
+from crypto_trading.contracts.demo_bot import (
+    BotSetup,
+    BotTrade,
+    BotView,
+    OpenTrade,
+    RuleResult,
+    Turn,
+)
 from crypto_trading.contracts.execution import Step, TradeEvent
 from crypto_trading.contracts.pnl_day import PnlDay
 from crypto_trading.execution.auto import Auto, net
@@ -32,7 +39,7 @@ from crypto_trading.storage.execution import ExecutionStore
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.risk_ledger import RiskLedger
 from crypto_trading.storage.risk_profile import DEMO, RiskProfileStore
-from crypto_trading.strategy import breakout, drill
+from crypto_trading.strategy import breakout, drill, reversal, rotation
 
 SHOWN = 100
 SETUPS = {DemoTradeSetup.NO_KEY: BotSetup.NO_KEY, DemoTradeSetup.REAL_KEY: BotSetup.REAL_KEY}
@@ -69,6 +76,22 @@ def by_day(done: Sequence[BotTrade]) -> tuple[PnlDay, ...]:
                  for d, ts in days.items())
 
 
+def by_rule(done: Sequence[BotTrade]) -> tuple[RuleResult, ...]:
+    """Lệnh tập trước, rồi các luật theo thứ tự luân phiên; luật chưa đóng lệnh nào vẫn có dòng."""
+    out = []
+    for source in (drill.DRILL, *rotation.ORDER):
+        mine = [t for t in done if t.source == source]
+        known = [t.result for t in mine if t.result is not None]
+        out.append(RuleResult(source=source, closed=len(mine), unknown=len(mine) - len(known),
+                              result=sum(known, Decimal(0))))
+    return tuple(out)
+
+
+def turn_at(now: datetime) -> Turn:
+    until = rotation.ends(now)
+    return Turn(strategy=rotation.turn(now), until=until, then=rotation.turn(until))
+
+
 class DemoBot:
     def __init__(self, repo: SqlRepository, desk: DemoDesk, *, clock: Clock,
                  safety: Callable[[], SafetyState], may_open: Callable[[str], bool],
@@ -77,12 +100,12 @@ class DemoBot:
         self.desk, self.store = desk, ExecutionStore(repo)
         self.ledger = RiskLedger(repo, clock=clock, book=DEMO)
         self.profiles = RiskProfileStore(repo, DEMO)
-        self._safety = safety
+        self._safety, self._clock = safety, clock
         bars = CandleStore(repo)
 
         def candles(symbol: str, now: datetime) -> list[Candle]:
             return bars.read(Series(MARKET_ENV, symbol, breakout.TIMEFRAME), as_of=now,
-                            limit=breakout.EXIT_BARS)
+                            limit=max(breakout.EXIT_BARS, reversal.LOOK_BACK))
         self.keeper = Keeper(desk, self.store, may_open=may_open, clock=clock,
                              halted=self._halted, **timing)
         self.auto = Auto(self.keeper, desk, self.store, self.ledger, DecisionStore(repo),
@@ -136,4 +159,5 @@ class DemoBot:
             problem=self.keeper.problem, read_at=self.keeper.read_at, balance=self.auto.balance,
             drills=sum(t.source == drill.DRILL for t in done), drills_needed=drill.NEEDED,
             trade=self._open(), profile=self.profile(), budget=self.ledger.budget(),
-            history=tuple(done[::-1][:SHOWN]), more=max(0, len(done) - SHOWN), days=by_day(done))
+            history=tuple(done[::-1][:SHOWN]), more=max(0, len(done) - SHOWN), days=by_day(done),
+            turn=turn_at(self._clock()), rules=by_rule(done))

@@ -46,7 +46,8 @@ class TradeProposal(Contract):
     expires_at: UtcDatetime
     #: Giá đóng của nến tín hiệu.
     close: Price
-    #: Đỉnh (mua) hoặc đáy (bán) vừa bị phá.
+    #: Giá quay lại tới đây thì đề xuất hết đúng: đỉnh (mua) / đáy (bán) vừa bị phá; với luật đảo
+    #: chiều thì không có mức nào vừa phá nên là chính SL.
     level: Price
     atr: Price
     #: Chưa làm tròn theo bước giá; làm tròn lúc tính khối lượng, theo bộ lọc của sàn nhận lệnh.
@@ -92,7 +93,8 @@ class StrategyResult(Contract):
     quality_flags: tuple[str, ...] = ()
     close: Price | None = None
     atr: Price | None = None
-    #: Đỉnh cao nhất / đáy thấp nhất của các nến **trước** nến đang xét.
+    #: Hai mức luật so với giá đóng: đỉnh / đáy các nến **trước** nến đang xét (``breakout-1``), dải
+    #: Bollinger (``reversal-1``), khung đầu ngày (``range-1``).
     channel_high: Price | None = None
     channel_low: Price | None = None
     signal: Side | None = None

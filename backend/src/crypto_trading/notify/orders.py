@@ -28,8 +28,7 @@ from crypto_trading.risk.sizing import Refused, size_order, stop_on_tick
 from crypto_trading.safety.entry_gate import EntryBlock, EntryGate
 from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.notices import Once
-from crypto_trading.strategy.breakout import JOB
-from crypto_trading.strategy.registry import PASSED, enabled
+from crypto_trading.strategy.registry import JOBS, PASSED, enabled
 
 log = logging.getLogger("crypto_trading.alerts")
 
@@ -39,7 +38,8 @@ ORDER = "ORDER"
 def recent_proposals(jobs: JobLogStore, strategy: str, now: datetime) -> list[TradeProposal]:
     """Đề xuất trong một ngày qua; tính lại cùng một nến thì giữ bản đầu tiên."""
     out: dict[str, TradeProposal] = {}
-    for row in jobs.results_between({JOB: strategy}, since=now - timedelta(days=1), until=now):
+    for row in jobs.results_between({JOBS[strategy]: strategy}, since=now - timedelta(days=1),
+                                    until=now):
         if p := StrategyResult.model_validate(row.result).proposal:
             out.setdefault(p.proposal_id, p)
     return list(out.values())

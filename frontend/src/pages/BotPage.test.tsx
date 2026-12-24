@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BotTrade, BotView, OpenTrade, SafetyView } from "../api/client";
 import auto from "../../../backend/src/crypto_trading/execution/auto.py?raw";
 import keeper from "../../../backend/src/crypto_trading/execution/keeper.py?raw";
+import registry from "../../../backend/src/crypto_trading/strategy/registry.py?raw";
 import { SECTIONS } from "../components/money/MoneyFrame";
 import vi_ from "../i18n/vi";
 import { budget } from "../test/riskBudget";
@@ -66,6 +67,8 @@ const view = (over: Partial<BotView> = {}): BotView => ({
   history: [trade()],
   more: 0,
   days: [{ day: "2026-12-24", result: "-0.0216", closed: 1, partial: false }],
+  turn: { strategy: "reversal-1", until: "2026-12-28T00:00:00Z", then: "range-1" },
+  rules: [],
   ...over,
 });
 const SAFE = { state: "ACTIVE", history: [], loss_lock: null } as unknown as SafetyView;
@@ -132,10 +135,48 @@ describe("bot đang làm gì", () => {
     expect(card("Tài khoản")).toHaveTextContent("Đang lãi lỗ+0,42 USDT");
   });
 
-  it("lệnh đánh theo năm số ghi là bot đánh, không phải lệnh tập", async () => {
-    await show(view({ trade: open({ source: "breakout-1" }) }));
-    expect(card("Vị thế đang mở")).toHaveTextContent("Bot đánh");
+  it.each([
+    ["breakout-1", "Phá vỡ giá"],
+    ["reversal-1", "Đảo chiều"],
+    ["range-1", "Phá khung đầu ngày"],
+    ["la-9", "la-9"], // luật mới mà web chưa biết tên
+  ])("lệnh đang giữ ghi đúng luật đã mở nó, kể cả khi tuần đã sang luật khác: %s", async (source, name) => {
+    await show(view({ drills: 100, trade: open({ source, exit_at: null }) }));
+    expect(card("Vị thế đang mở")).toHaveTextContent(name);
     expect(card("Vị thế đang mở")).not.toHaveTextContent("Lệnh tập");
+    expect(card("Bot tự đánh")).toHaveTextContent("Tuần này: Đảo chiều");
+  });
+
+  it.each([
+    ["drill-1", "EXEC_TIME_UP", "Đóng vì hết 30 phút giữ."],
+    ["reversal-1", "EXEC_TIME_UP", "Đóng vì đã giữ đủ 5 ngày."],
+    ["range-1", "EXEC_TIME_UP", "Đóng vì tới 7 giờ sáng, luật này không giữ qua ngày."],
+    ["la-9", "EXEC_TIME_UP", "Đóng vì hết giờ giữ."],
+    ["reversal-1", "EXEC_AT_MIDDLE", "Đóng vì giá đã về đường trung bình."],
+  ])("lý do đóng nói đúng theo luật: %s %s", async (source, reason, text) => {
+    await show(view({ history: [trade({ source, reason })] }));
+    expect(card("Lệnh đã đóng")).toHaveTextContent(text);
+  });
+
+  it("lãi lỗ cộng riêng từng luật, chỉ các luật đã có lệnh, kèm lời dặn", async () => {
+    const rules = [
+      { source: "drill-1", closed: 100, unknown: 0, result: "-3.5" },
+      { source: "breakout-1", closed: 0, unknown: 0, result: "0" },
+      { source: "reversal-1", closed: 3, unknown: 1, result: "12.25" },
+      { source: "range-1", closed: 2, unknown: 2, result: "0" },
+    ];
+    await show(view({ drills: 100, rules }));
+    const box = within(card("Lệnh đã đóng")).getByRole("region", { name: "Theo từng luật" });
+    expect(box).toHaveTextContent("Lệnh tập-3,50 USDT 100 lệnh");
+    expect(box).toHaveTextContent("Đảo chiều+12,25 USDT 3 lệnh · 1 lệnh chưa rõ lãi lỗ");
+    expect(box).toHaveTextContent("Phá khung đầu ngày— 2 lệnh · 2 lệnh chưa rõ lãi lỗ"); // không ghi 0
+    expect(box).not.toHaveTextContent("Phá vỡ giá");
+    expect(box).toHaveTextContent("Đừng dùng số này để chọn luật cho tiền thật.");
+  });
+
+  it("chưa đóng lệnh nào thì không có bảng theo luật", async () => {
+    await show(view());
+    expect(screen.queryByRole("region", { name: "Theo từng luật" })).toBeNull();
   });
 
   it("chưa đọc được sàn lần nào: không nói là không có vị thế", async () => {
@@ -144,13 +185,14 @@ describe("bot đang làm gì", () => {
     expect(card("Tài khoản")).toHaveTextContent("Đang lãi lỗ— ");
   });
 
-  it("lệnh đã đóng: phí ghi số âm, tách lệnh tập với phá vỡ giá, nói rõ SL đã dời", async () => {
+  it("lệnh đã đóng: phí ghi số âm, ghi tên luật từng lệnh, nói rõ SL đã dời", async () => {
     const moved = trade({ trade_id: "b".repeat(40), source: "breakout-1", first_stop: "1463.1", stop: "1600", fee: "0.55", result: "11.85", reason: "EXEC_STOP_HIT" });
     await show(view({ history: [moved, trade({ reason: "EXEC_STOP_HIT" })], more: 7 }));
     const h = card("Lệnh đã đóng");
     const [first, second] = within(h).getAllByRole("listitem");
     expect(first).toHaveTextContent("-0,55 USDT");
     expect(first).toHaveTextContent("Đóng vì chạm SL đã dời.");
+    expect(first).toHaveTextContent("Phá vỡ giá");
     expect(first).not.toHaveTextContent("Lệnh tập");
     expect(within(first!).getByText("Mua")).toHaveClass("badge--profit");
     expect(second).toHaveTextContent("Lệnh tập");
@@ -218,8 +260,11 @@ describe("bot đang làm gì", () => {
   it("đủ lệnh tập: chuyển giai đoạn, thiếu năm số thì nhắc", async () => {
     await show(view({ drills: 100, waiting: "NO_SIGNAL" }));
     const now = card("Bot tự đánh");
-    expect(now).toHaveTextContent("Phá vỡ giá");
-    expect(now).toHaveTextContent("không đạt, chỉ dùng để thử bot");
+    expect(now).toHaveTextContent("Tuần này: Đảo chiều");
+    expect(now).toHaveTextContent("Mua khi giá rớt quá mạnh");
+    expect(now).toHaveTextContent("Từ 07:00 28/12 đổi sang Phá khung đầu ngày.");
+    expect(now).toHaveTextContent("Chưa luật nào chứng minh được là có lãi");
+    expect(now).not.toHaveTextContent("Lệnh tập");
     expect(now).toHaveTextContent("Chưa có năm số nên bot chưa vào lệnh nào");
   });
 
@@ -233,6 +278,14 @@ describe("bot đang làm gì", () => {
     for (const c of [...waits, ...refused]) if (!never.includes(c)) expect(vi_.bot.wait, c).toHaveProperty(c);
     const why = [...keeper.matchAll(/= "(EXEC_[A-Z_]+)"/g)].map((m) => m[1]!);
     for (const c of why) if (c !== "EXEC_UNKNOWN") expect(vi_.bot.why, c).toHaveProperty(c);
+    const jobs = registry.slice(registry.indexOf("JOBS = {"));
+    const rules = [...jobs.slice(0, jobs.indexOf("}")).matchAll(/"([a-z]+-1)": "([A-Z_]+)"/g)];
+    expect(rules).toHaveLength(3);
+    for (const [, name, job] of rules) {
+      expect(vi_.bot.rule).toHaveProperty([name!]);
+      expect(vi_.bot.ruleNote).toHaveProperty([name!]);
+      expect(vi_.orchestrator.jobType).toHaveProperty(job!);
+    }
   });
 });
 

@@ -12,7 +12,7 @@
 - **GĐ2** [`GD2`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md), **GĐ3** [`GD3`](docs/giai-doan/GD3-analyst.md), **GĐ4** [`GD4`](docs/giai-doan/GD4-nhan-dinh.md), **GĐ5** [`GD5`](docs/giai-doan/GD5-ke-hoach-giao-dich.md): code xong, còn Gate. Bot không nêu hướng mua/bán cho người dùng (DEC-31). Cổng duyệt chỉ duyệt cho bot **tiền giả** (DEC-80).
 - **GĐ6** — [`GD6`](docs/giai-doan/GD6-backtest.md): bốn chiến lược đã kiểm, **cả bốn KHÔNG ĐẠT, đã bỏ** (thiết kế 13, 16, 21, 22). Đã dùng 4 / 5 lần thử; **dừng tìm, giữ lại lần thứ 5 (DEC-70).**
 - **GĐ8** — [`GD8`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng Telegram): code xong, gửi từ máy Windows. App ở máy Mac đã tắt, không bật lại. App chết thì `ct-canh-app` nhắn; mất điện thì healthchecks.io nhắn. Báo tín hiệu vào lệnh đang tắt.
-- **GĐ9** — [`GD9`](docs/giai-doan/GD9-testnet.md) (mở sớm phần Testnet, DEC-78..85): bot tự đặt lệnh bằng **tiền giả** trên sàn demo, bước 1–5 code xong, chạy trên máy Windows từ 24/12 (đang 100 lệnh tập). Tiếp: bước 6, đủ 100 lệnh tập rồi ≥ 14 ngày. Đề xuất thử thêm hai luật trên demo, **chờ duyệt**: [32](docs/thiet-ke/32-thu-nhieu-chien-luoc-demo.md). **Không có đường gửi lệnh tiền thật**; thay khóa là chưa đủ.
+- **GĐ9** — [`GD9`](docs/giai-doan/GD9-testnet.md) (mở sớm phần Testnet, DEC-78..85, 88..92): bot tự đặt lệnh bằng **tiền giả** trên sàn demo, bước 1–5 code xong, chạy trên máy Windows từ 24/12 (đang 100 lệnh tập). Tiếp: bước 6, đủ 100 lệnh tập rồi một vòng ba tuần, mỗi tuần một luật ([32](docs/thiet-ke/32-thu-nhieu-chien-luoc-demo.md)). Phần luân phiên **code xong, chưa cài: chỉ cài sau 22:23 ngày 29/12** (DEC-92); vòng đầu từ 04/01/2027. **Không có đường gửi lệnh tiền thật**; thay khóa là chưa đủ.
 - **Canh lệnh tự đánh** — [`CL`](docs/giai-doan/CL-canh-lenh.md) (DEC-71..77, 86, 87): cả 5 bước chạy trên máy Windows bằng khóa thật chỉ có quyền đọc.
   - Chạy từ 22:23 ngày 24/12: giao diện chung cho tiền thật và tiền giả, menu bốn mục ([31](docs/thiet-ke/31-giao-dien-chung.md)); năm số cho tiền thật, lệnh tự đánh không còn khóa 2 % / x30 ([23](docs/thiet-ke/23-kiem-lenh.md)).
   - Đồng hồ máy Windows hết trôi sau khi chỉnh lúc 22:35 ngày 24/12 (`deploy/README.md` mục 1); quá 1 giây thì bot ngừng đọc tài khoản.
@@ -44,4 +44,4 @@
 
 `backend/`, `binance_gateway/` và `binance_orders/`: `uv sync && uv run pytest -q && uv run ruff check .` · `frontend/`: `npm install && npm run check && npm run build`. Test trên TimescaleDB thật (bắt buộc trước push nếu sửa DB): `docs/ghi-chu-ky-thuat.md` mục "Test DB".
 
-Kết quả lần cuối (2026-12-24): backend 4152 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 210 passed, binance_orders 143 passed, frontend 458 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-24): backend 4231 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 210 passed, binance_orders 143 passed, frontend 469 passed + build đạt, ruff sạch.

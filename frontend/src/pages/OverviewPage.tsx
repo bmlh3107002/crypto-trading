@@ -146,7 +146,11 @@ function FakeMoney() {
           <Summary figures={botFigures(v)} />
           <p>
             {v.trade ? t("overview.open", { n: 1 }) : t(v.read_at ? "money.noPosition" : "bot.notRead")}
-            {v.drills < v.drills_needed && <> {t("bot.drills", { n: v.drills, all: v.drills_needed })}.</>}
+            {v.drills < v.drills_needed ? (
+              <> {t("bot.drills", { n: v.drills, all: v.drills_needed })}.</>
+            ) : (
+              v.turn && <> {t("bot.turn", { rule: t(`bot.rule.${v.turn.strategy}`, { defaultValue: v.turn.strategy }) })}.</>
+            )}
           </p>
           {v.problem != null && <Banner tone="warn">{t("bot.problem", { code: v.problem })}</Banner>}
         </>

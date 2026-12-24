@@ -57,6 +57,23 @@ class OpenTrade(BotTrade):
     unrealized: Decimal | None = None
 
 
+class Turn(Contract):
+    """Tuần này bot chạy luật nào, tới lúc nào, rồi tới luật nào (DEC-89)."""
+    strategy: str
+    until: UtcDatetime
+    then: str
+
+
+class RuleResult(Contract):
+    """Mọi lệnh đã đóng của một luật, để xem máy chạy đủ các luật. **Không** để chọn luật
+    (DEC-91)."""
+    source: str
+    closed: int
+    #: Trong đó, số lệnh sàn không cho biết đủ lãi lỗ; ``result`` chưa gồm các lệnh này.
+    unknown: int
+    result: Decimal
+
+
 class BotView(Contract):
     setup: BotSetup
     safety: SafetyState
@@ -76,3 +93,5 @@ class BotView(Contract):
     history: tuple[BotTrade, ...] = ()
     more: int = 0
     days: tuple[PnlDay, ...] = ()
+    turn: Turn | None = None
+    rules: tuple[RuleResult, ...] = ()

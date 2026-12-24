@@ -33,6 +33,7 @@ from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.market_facts import RulesStore
 from crypto_trading.storage.notices import Once
 from crypto_trading.storage.risk_profile import RiskProfileStore
+from crypto_trading.strategy import registry
 from tests.test_alerts import ETH, db  # noqa: F401
 from tests.test_auth import HASH, URL
 from tests.test_market_facts import BTC, TEST, rules
@@ -252,7 +253,14 @@ def add(repo, job, p, at, version="v9"):
         s.write(JobRow(job, f"e{job}", "STRATEGY", version, state, 1, at, None, r))
 
 
+def test_every_rule_that_may_trade_has_its_own_job():
+    """Thiếu loại job thì đề xuất của luật đó không bao giờ được đọc ra."""
+    assert registry.PASSED | registry.FAILED | registry.DEMO_ONLY <= set(registry.JOBS)
+    assert len(set(registry.JOBS.values())) == len(registry.JOBS)
+
+
 def test_through_the_real_backend(db, monkeypatch):  # noqa: F811
+    monkeypatch.setitem(registry.JOBS, "v9", "STRATEGY")
     add(db, "a", offer(), NOW)
     add(db, "b", offer(), NOW + MIN)  # tính lại cùng một nến: giữ bản đầu
     add(db, "c", offer("breakout-1", symbol=BTC, close="70000", stop="69000"), NOW, "breakout-1")

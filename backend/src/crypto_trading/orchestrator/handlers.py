@@ -12,6 +12,7 @@ from crypto_trading.storage.candles import CandleStore
 from crypto_trading.storage.metrics import MetricStore
 from crypto_trading.storage.official import CalendarStore, CheckStore, NewsStore
 from crypto_trading.storage.repository import SqlRepository
+from crypto_trading.strategy import day_range, reversal
 from crypto_trading.strategy.breakout import strategy_handler
 
 
@@ -20,4 +21,6 @@ def build_handlers(repo: SqlRepository) -> tuple[Handler, ...]:
     return (technical_handler(candles), regime_handler(candles), event_handler(calendar, checks),
             positioning_handler(MetricStore(repo)),
             news_handler(NewsStore(repo), calendar, checks, TRIGGER),
-            strategy_handler(candles))
+            strategy_handler(candles),
+            strategy_handler(candles, reversal.STRATEGY, reversal.evaluate),
+            strategy_handler(candles, day_range.STRATEGY, day_range.evaluate))

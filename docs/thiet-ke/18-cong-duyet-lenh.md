@@ -17,6 +17,7 @@ Chiến lược chỉ **đề xuất** lệnh. Cổng duyệt quyết có vào h
 
 | Mã | Từ chối khi |
 | --- | --- |
+| `NOT_TURN` | Chỉ có ở bot tiền giả: tuần của nến tín hiệu là lượt của luật khác (DEC-89) |
 | `STRATEGY_NOT_PASSED` | Chiến lược chưa qua bài kiểm (`strategy/registry.py`: `PASSED` đang rỗng, `breakout-1` nằm trong `FAILED`) |
 | `NO_EXECUTOR` | Bot chưa có phần đặt lệnh (tới GĐ8) |
 | `MODE_NOT_PAPER` | Không ở chế độ chạy giả lập; sổ rủi ro chỉ dùng cho vốn giả lập |

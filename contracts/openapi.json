@@ -765,6 +765,14 @@
             ],
             "title": "Read At"
           },
+          "rules": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RuleResult"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
           "safety": {
             "$ref": "#/components/schemas/SafetyState"
           },
@@ -775,6 +783,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/OpenTrade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Turn"
               },
               {
                 "type": "null"
@@ -4747,6 +4765,36 @@
         "title": "RuleCount",
         "type": "object"
       },
+      "RuleResult": {
+        "additionalProperties": false,
+        "description": "Mọi lệnh đã đóng của một luật, để xem máy chạy đủ các luật. **Không** để chọn luật\n(DEC-91).",
+        "properties": {
+          "closed": {
+            "title": "Closed",
+            "type": "integer"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "unknown": {
+            "title": "Unknown",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "closed",
+          "unknown",
+          "result"
+        ],
+        "title": "RuleResult",
+        "type": "object"
+      },
       "RulesOut": {
         "description": "Bộ lọc của một sàn. Chỉ dùng được khi ``status`` = HEALTHY.",
         "properties": {
@@ -6493,6 +6541,32 @@
         ],
         "title": "TradingMode",
         "type": "string"
+      },
+      "Turn": {
+        "additionalProperties": false,
+        "description": "Tuần này bot chạy luật nào, tới lúc nào, rồi tới luật nào (DEC-89).",
+        "properties": {
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          },
+          "then": {
+            "title": "Then",
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "title": "Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategy",
+          "until",
+          "then"
+        ],
+        "title": "Turn",
+        "type": "object"
       },
       "ValidationError": {
         "properties": {

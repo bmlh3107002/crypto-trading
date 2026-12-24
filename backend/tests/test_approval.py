@@ -320,7 +320,7 @@ def test_every_reason_is_listed_at_once(s):  # 5-C48
 def test_every_veto_has_a_test_or_is_named_here():
     mine = {code(b).partition(":")[0] for b in BREAK}
     elsewhere = {"NO_PROFILE", "LOSS_LOCK", "OTHER_PAIR", "OTHER_PAIR_UNKNOWN", "TRADE_OPEN",
-                 "NO_ROOM", "TOO_SLOW", "DRILLING"}
+                 "NO_ROOM", "TOO_SLOW", "DRILLING", "NOT_TURN"}
     assert mine | elsewhere == {v.value for v in Veto}
 
 
@@ -457,7 +457,8 @@ def test_trade_that_ended_before_the_signal_does_not_matter(s, filled):
 
 def facts(w, p, **over) -> Facts:
     return replace(Facts(
-        passed=True, executor=True, mode=TradingMode.PAPER, safety=SafetyState.ACTIVE,
+        passed=True, on_turn=True, executor=True, mode=TradingMode.PAPER,
+        safety=SafetyState.ACTIVE,
         clock_ok=True, blocks=(), view=view(p.symbol), results=(result(p.symbol, p),), ledger=(),
         price=D(QUOTES[p.symbol][1]), rules=w.rules[p.symbol], tables=WEB_TABLES,
         profile=RiskProfileStore(w.repo).history(1)[0], budget=w.ledger.budget()), **over)
@@ -797,7 +798,7 @@ def test_random_mixes_name_exactly_what_is_wrong(s):
 def test_only_the_play_money_bot_can_be_approved():
     """Tiền thật chưa có chiến lược nào đạt; app chỉ mở cổng khi đã dựng được bot sàn demo."""
     assert registry.PASSED == frozenset() and registry.enabled() == frozenset()
-    assert registry.RUNNING == (breakout.STRATEGY,)
+    assert registry.RUNNING == ("breakout-1", "reversal-1", "range-1")
     assert orders.PASSED is registry.PASSED
     src = (Path(crypto_trading.__file__).parent / "api/app.py").read_text(encoding="utf-8")
     assert src.count("executor=") == 1 and "passed=" not in src

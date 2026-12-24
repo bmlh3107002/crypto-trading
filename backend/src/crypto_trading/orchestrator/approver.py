@@ -5,7 +5,8 @@ duyệt thì dòng quyết định và dòng giữ chỗ trong sổ rủi ro n�
 lệnh được duyệt mà chưa giữ chỗ, cũng không có chỗ bị giữ mà không biết vì sao.
 
 Cổng **không gửi lệnh**. ``executor=False`` thì không đề xuất nào được duyệt. ``demo=True`` (chỉ khi
-môi trường là TESTNET và có khóa sàn demo): xét theo danh sách riêng của tiền giả (DEC-80).
+môi trường là TESTNET và có khóa sàn demo): xét theo danh sách riêng của tiền giả (DEC-80), và chỉ
+luật tới lượt trong tuần của nến tín hiệu mới được duyệt (DEC-89).
 """
 
 from __future__ import annotations
@@ -38,8 +39,8 @@ from crypto_trading.storage.decisions import DecisionStore
 from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.risk_ledger import RiskLedger
-from crypto_trading.strategy.breakout import JOB
-from crypto_trading.strategy.registry import DEMO_ONLY, PASSED, RUNNING, enabled
+from crypto_trading.strategy import rotation
+from crypto_trading.strategy.registry import DEMO_ONLY, JOBS, PASSED, RUNNING, enabled
 
 log = logging.getLogger("crypto_trading.approver")
 
@@ -54,7 +55,7 @@ class _Changed(RuntimeError):
 
 def strategy_results(jobs: JobLogStore, strategy: str, now: datetime) -> list[StrategyResult]:
     return [StrategyResult.model_validate(r.result) for r in
-            jobs.results_between({JOB: strategy}, since=now - LOOKBACK, until=now)]
+            jobs.results_between({JOBS[strategy]: strategy}, since=now - LOOKBACK, until=now)]
 
 
 @dataclass(frozen=True)
@@ -76,12 +77,13 @@ class Approver:
     def __init__(self, repo: SqlRepository, ledger: RiskLedger, src: ApprovalSources, *,
                  clock: Clock = utcnow, passed: frozenset[str] = PASSED,
                  running: tuple[str, ...] = RUNNING, executor: bool = False,
-                 demo: bool = False,
+                 demo: bool = False, turn: Callable[[datetime], str] = rotation.turn,
                  tables: Mapping[str, MarginTable] = WEB_TABLES) -> None:
         self._repo, self._ledger, self._src, self._clock = repo, ledger, src, clock
         self._store = DecisionStore(repo)
         self._passed, self._running = DEMO_ONLY if demo else enabled(passed), running
         self._executor, self._tables = executor, tables
+        self._turn = turn if demo else None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -126,7 +128,9 @@ class Approver:
         blocks = [b.reason.value for b in src.blocks() if b.symbol in (None, p.symbol)]
         quote, status = src.quote(p.symbol)
         return judge(p, Facts(
-            passed=name in self._passed, executor=self._executor, mode=mode, safety=safety,
+            passed=name in self._passed,
+            on_turn=self._turn is None or self._turn(p.bar_close) == name,
+            executor=self._executor, mode=mode, safety=safety,
             clock_ok=src.clock_ok(), blocks=blocks, view=view, results=results, ledger=events,
             price=_entry_price(p, quote, status), rules=rules, tables=self._tables,
             profile=profile, budget=budget, drilling=src.drilling()),

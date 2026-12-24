@@ -6,8 +6,6 @@ import { Badge } from "../ui/Badge";
 import { Money } from "./Money";
 
 const DASH = "—";
-/** Tín hiệu của lệnh tập (``execution/drill.py``). */
-export const DRILL = "drill-1";
 const isZero = (v: string) => Math.abs(Number(v)) < 0.005;
 const price = (v: string | null | undefined) => (v ? formatShortPrice(v) : DASH);
 
@@ -74,12 +72,14 @@ function Row({ line: x, children }: { line: Line; children: ReactNode }) {
 /** Lệnh của bot tiền giả. */
 export function BotRow({ trade: x }: { trade: BotTrade }) {
   const { t } = useTranslation();
-  const moved = x.stop !== x.first_stop && x.reason === "EXEC_STOP_HIT";
+  const why = t(x.stop !== x.first_stop && x.reason === "EXEC_STOP_HIT" ? "bot.why.MOVED" : `bot.why.${x.reason}`, {
+    defaultValue: t("bot.why.other", { code: x.reason }),
+  });
   return (
     <Row
       line={{
         ...x,
-        tag: x.source === DRILL ? t("bot.trade.drill") : undefined,
+        tag: t(`bot.rule.${x.source}`, { defaultValue: x.source }),
         opened_at: x.sent_at,
         closed_at: x.closed_at,
         entry: x.entry,
@@ -91,7 +91,8 @@ export function BotRow({ trade: x }: { trade: BotTrade }) {
     >
       <p className="trade-row__note">
         {t("bot.trade.why", {
-          why: t(moved ? "bot.why.MOVED" : `bot.why.${x.reason}`, { defaultValue: t("bot.why.other", { code: x.reason }) }),
+          // Hết giờ giữ: mỗi luật một giờ khác nhau.
+          why: x.reason === "EXEC_TIME_UP" ? t(`bot.timeUp.${x.source}`, { defaultValue: why }) : why,
         })}
       </p>
     </Row>

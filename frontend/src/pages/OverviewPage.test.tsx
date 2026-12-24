@@ -253,6 +253,12 @@ describe("hai thẻ tiền", () => {
   }
   const card = (name: string) => screen.getByRole("heading", { name }).closest("section")!;
 
+  it("đủ lệnh tập thì nói tuần này bot chạy luật nào", async () => {
+    await show({ bot: bot({ drills: 100, turn: { strategy: "range-1", until: "2027-01-04T00:00:00Z", then: "breakout-1" } }) });
+    expect(screen.getByText(/Tuần này: Phá khung đầu ngày\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Lệnh tập/)).toBeNull();
+  });
+
   it("mỗi loại tiền đủ bốn số, không cộng vào nhau, bấm sang đúng trang", async () => {
     await show({
       account: account([position()]),

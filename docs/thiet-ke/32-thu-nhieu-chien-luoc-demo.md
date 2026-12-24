@@ -1,6 +1,6 @@
 # 32. Rà các nhóm chiến lược và thử trên sàn demo
 
-> 2026-12-24. **ĐỀ XUẤT, chờ người dùng duyệt. Chưa có code, bot chưa đổi gì.**
+> 2026-12-24. **Người dùng đã duyệt cả năm điều** (*"Duyệt cả năm điều"*), thành DEC-88..92 ở [GD9](../giai-doan/GD9-testnet.md). Code xong (EXE-08), **chưa cài** lên máy Windows (DEC-92).
 > Người dùng: *"hãy tìm hiểu tất cả các chiến lược và thử chạy demo đi"*.
 > Đã kiểm trước đó, cả bốn không đạt: [13](13-kiem-chien-luoc.md), [16](16-thu-funding-buoc-1.md), [21](21-ban-dong-bi-bao-go.md), [22](22-xu-huong-20-dong.md). Ý tưởng đã xét: [15](15-y-tuong-v2.md), [19](19-y-tuong-v3.md).
 
@@ -68,23 +68,44 @@ Số lấy theo mặc định phổ biến, **không dò từ dữ liệu**. C�
 - **Rất dễ ăn may:** ba luật đều không có lợi thế, mỗi luật 25 lệnh, vẫn có 88 % khả năng ít nhất một luật đang lãi, và 51 % khả năng một luật lãi trên 0,3 R mỗi lệnh.
 - **Dữ liệu từ 12/2026 đang để dành làm bài kiểm cuối** (15, 19). Nhìn lãi lỗ demo rồi chọn luật là làm hỏng phần để dành đó.
 
-## Quyết định cần duyệt
+## Quyết định (đã duyệt)
 
-| | Đề xuất | Vì sao |
+| DEC | Nội dung | Vì sao |
 | --- | --- | --- |
-| 1 | `reversal-1`, `range-1` được ra lệnh **chỉ trên sàn demo** như DEC-80. `PASSED` vẫn rỗng | Chưa luật nào qua bài kiểm |
-| 2 | Luân phiên mỗi tuần một luật, đổi lúc 7 giờ sáng thứ Hai. Lệnh đang giữ thì giữ tới khi đóng theo luật của nó | Không giành chỗ, sổ rõ lệnh nào của luật nào |
-| 3 | Vẫn đủ 100 lệnh tập trước. Vòng đầu **ba tuần** thay cho 14 ngày chỉ có phá vỡ giá | Mỗi luật chạy ít nhất một tuần |
-| 4 | Lãi lỗ demo **không** dùng để chọn luật cho tiền thật. Không tính là lượt thử thứ năm, vì không kiểm trên quá khứ | Tránh ăn may |
-| 5 | Cài lên máy Windows **sau 22:23 ngày 29/12** | Cài sớm thì 5 ngày của Gate GĐ1 đếm lại từ đầu |
+| 88 | `reversal-1`, `range-1` được ra lệnh **chỉ trên sàn demo** như DEC-80. `PASSED` vẫn rỗng | Chưa luật nào qua bài kiểm |
+| 89 | Luân phiên mỗi tuần một luật, đổi lúc 7 giờ sáng thứ Hai. Lệnh đang giữ thì giữ tới khi đóng theo luật của nó | Không giành chỗ, sổ rõ lệnh nào của luật nào |
+| 90 | Vẫn đủ 100 lệnh tập trước. Vòng đầu **ba tuần** thay cho 14 ngày chỉ có phá vỡ giá | Mỗi luật chạy ít nhất một tuần |
+| 91 | Lãi lỗ demo **không** dùng để chọn luật cho tiền thật. Không tính là lượt thử thứ năm, vì không kiểm trên quá khứ | Tránh ăn may |
+| 92 | Cài lên máy Windows **sau 22:23 ngày 29/12** | Cài sớm thì 5 ngày của Gate GĐ1 đếm lại từ đầu |
 
-## Việc phải làm nếu duyệt
+## Đã làm
 
-1. Khuôn đề xuất lệnh: hiện bắt giá đóng phải vượt đỉnh / đáy, `reversal-1` thì ngược lại. Thêm chỗ ghi cách thoát.
-2. Hai luật mới là hàm thuần của nến đã đóng, có số tính tay và chương trình viết riêng để đối chiếu.
-3. `Auto`: thoát theo điều kiện nến và theo giờ, chọn luật theo tuần. Hiện cách thoát đang gắn cứng cho `breakout-1`.
-4. Trang Tiền giả và Telegram: đang tới lượt luật nào, kết quả tách theo từng luật.
-5. **Trường hợp xấu phải có test:** sập máy lúc đổi tuần; lệnh tuần trước còn giữ khi luật mới có tín hiệu; thiếu nến khung 7–11 giờ; khung quá hẹp; điều kiện thoát và SL tới cùng lúc; lỡ giờ thoát vì mất mạng.
+| Phần | Vị trí |
+| --- | --- |
+| Hai luật, hàm thuần của nến đã đóng | `strategy/reversal.py`, `strategy/day_range.py`; phần chung `strategy/h4.py` |
+| Lịch luân phiên, giờ tự đóng của từng luật | `strategy/rotation.py` |
+| Chỉ duyệt luật tới lượt (`NOT_TURN`) | `risk/approval.py`, `orchestrator/approver.py` |
+| Thoát khi về đường trung bình | `execution/auto.py` (`_follow_rule`) |
+| Lượt của tuần, lãi lỗ từng luật | `GET /api/bot`, trang Tiền giả, Telegram |
+
+**Chi tiết của luật mà văn bản duyệt chưa nói hết**
+
+- **Bollinger:** độ lệch chuẩn chia cho 20 (cả tập, không phải mẫu), 20 nến gồm cả nến tín hiệu. RSI kiểu Wilder. Đóng **đúng bằng** dải, hoặc RSI đúng 30 / 70, thì chưa phải tín hiệu.
+- **Thoát của `reversal-1`:** xét mọi nến H4 đóng sau lúc vào, đóng bằng hoặc qua trung bình 20 nến của chính lúc đó là đóng lệnh. Bot tắt vài nến thì khi bật lại vẫn xét đủ các nến đó.
+- **Khung của `range-1`:** đóng đúng bằng mép khung thì chưa phải phá khung. Đã có một nến đóng ngoài khung thì trong ngày không còn tín hiệu nào nữa, kể cả phía ngược lại.
+- **7 giờ sáng là giờ thu funding** (0 giờ UTC). `range-1` luôn đóng ngay **sau** giờ đó vài giây nên lần nào cũng trả hoặc nhận một lần funding, và sổ ghi xong chậm khoảng một phút vì đợi sàn chốt số.
+- **Lượt tính theo giờ nến đóng**, tính thẳng từ mốc thứ Hai 04/01/2027 nên không lưu ở đâu, sập máy vẫn đúng.
+
+| Tuần bắt đầu 7 giờ sáng | Luật |
+| --- | --- |
+| 28/12/2026 | `range-1` (trước vòng đầu; bot còn lệnh tập hoặc chưa cài bản này) |
+| **04/01/2027** | `breakout-1` |
+| 11/01 | `reversal-1` |
+| 18/01 | `range-1`, hết vòng đầu lúc 7 giờ sáng 25/01 |
+
+**Khác với danh sách việc lúc đề xuất:** không thêm trường vào khuôn đề xuất lệnh. Kết quả cũ của `breakout-1` đã lưu, đổi khuôn thì `ct-replay` tính lại sẽ không khớp. Thay vào đó `level` của `reversal-1` là chính SL (giá qua đó thì đề xuất hết đúng), còn giờ thoát suy từ tên luật và giờ nến đóng.
+
+**Mỗi luật một loại job riêng** (`STRATEGY`, `STRATEGY_REVERSAL`, `STRATEGY_RANGE`): chung một loại thì lỗi của luật này bị lần chạy tốt của luật kia che mất trong cảnh báo.
 
 ## Giới hạn
 

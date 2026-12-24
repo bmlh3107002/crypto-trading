@@ -204,7 +204,7 @@ Chưa có hồ sơ rủi ro thì các dòng khối lượng, đòn bẩy, thanh 
 
 - Một nguồn hỏng thì dòng đó ghi "không đọc được", tin vẫn đi: đây là dấu hiệu duy nhất cho biết bot còn sống (DEC-50).
 - "Đứt N lần" đếm **số lần**, không cộng số phút: máy ngủ giữa chừng thì không biết đứt bao lâu. Hai cặp cùng đứt là một lần; lúc bot đang nạp giá sau khi khởi động (3 phút đầu) thì không tính. Thử trên nhật ký thật 21 giờ: 255 dòng còn 12 lần.
-- Đã cài khóa sàn demo thì câu "chưa có phần đặt lệnh" đổi thành "Bot chỉ tự đánh bằng tiền giả trên sàn thử", và có thêm mục 🧪: lệnh đóng trong 24 giờ, số lệnh tập, phần còn được lỗ (EXE-06).
+- Đã cài khóa sàn demo thì câu "chưa có phần đặt lệnh" đổi thành "Bot chỉ tự đánh bằng tiền giả trên sàn thử", và có thêm mục 🧪: lệnh đóng trong 24 giờ, số lệnh tập, phần còn được lỗ (EXE-06). Xong lệnh tập thì thay bằng luật của tuần này, giờ đổi sang luật kế, và lãi lỗ cộng riêng từng luật từ đầu tới nay (EXE-08).
 - Đã cài phần xem tài khoản thì cuối tin có thêm phần **💰 Lệnh bạn tự đánh** (MAN-06, thiết kế [27](27-nhin-lai.md)). Tin chờ tối đa 10 phút cho lịch sử ngày vừa hết đọc xong.
 
 ```
@@ -235,6 +235,8 @@ Cổng duyệt đã có ([`18-cong-duyet-lenh.md`](18-cong-duyet-lenh.md)) nhưn
 ### Tin khi bot đặt lệnh bằng tiền giả (EXE-06)
 
 Code: `notify/bot_trades.py`, thiết kế [30](30-bot-tu-danh.md). Lệnh tập chỉ có tin lúc đóng, luôn không chuông.
+
+Từ EXE-08, tin vào lệnh và đóng lệnh có thêm dòng `📐 Luật: Đảo chiều`; luật có giờ tự đóng thì tin vào lệnh có thêm `⏰ Chậm nhất 07:00 25/12 thì bot tự đóng`. Lý do đóng nói theo từng luật: "giá đã về đường trung bình", "đã giữ đủ 5 ngày", "tới 7 giờ sáng, luật này không giữ qua ngày".
 
 Dòng cuối ghi rõ tiền gì: "Testnet (tiền thử)" hoặc "Sàn thật (TIỀN THẬT)". Số là ví dụ; khi làm phải lấy giá khớp, phí, lãi / lỗ **từ sàn**, thiếu số nào thì ghi thiếu.
 
