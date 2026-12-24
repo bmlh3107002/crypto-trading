@@ -12,10 +12,10 @@ Máy Windows **chỉ cài commit mà CI trên GitHub đã chạy xanh**. Script 
 2. **Tắt chế độ ngủ** khi cắm điện: Settings → System → Power → *Sleep* đặt **Never** (laptop: cả khi gập nắp). Máy ngủ thì bot dừng hẳn: không nhận giá, không phân tích, không theo dõi vị thế.
 3. **Chỉnh đồng hồ:** Settings → Time & language → Date & time, bật *Set time automatically* rồi bấm *Sync now*. Lệch quá 1 giây so với Binance thì app báo lỗi và sau này không gửi được lệnh (đã gặp thật: nhanh 1,2 giây sau khi khởi động lại máy). Kiểm bằng `docker exec ct-backend ct-gateway check` sau khi cài.
 
-   Windows mặc định rất lâu mới tự chỉnh giờ một lần (đã gặp: 13 giờ lệch thêm khoảng 0,4 giây). Cho nó chỉnh **mỗi giờ**: mở PowerShell bằng *Run as administrator*, chạy một lần:
+   Windows mặc định rất lâu mới tự chỉnh giờ một lần (đã gặp: 13 giờ lệch thêm khoảng 0,4 giây). Cho nó chỉnh **mỗi giờ**: chạy `Start-Process powershell -Verb RunAs`, bấm *Yes*, rồi trong cửa sổ mới có chữ **Administrator** chạy một lần câu dưới. Đạt khi dòng `Source` là `time.windows.com`, không phải `Local CMOS Clock`:
 
 ```powershell
-Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\TimeProviders\NtpClient SpecialPollInterval 3600; Set-Service w32time -StartupType Automatic; Start-Service w32time; w32tm /config /manualpeerlist:"time.windows.com,0x9" /syncfromflags:manual /update; Restart-Service w32time; w32tm /resync; w32tm /query /status
+Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\TimeProviders\NtpClient SpecialPollInterval 3600; Set-Service w32time -StartupType Automatic; Start-Service w32time; w32tm /config /manualpeerlist:"time.windows.com,0x9" /syncfromflags:manual /update; Restart-Service w32time; Start-Sleep 5; w32tm /resync; w32tm /query /status
 ```
 
 4. Tạo thư mục **riêng**, khác thư mục bot vàng, ví dụ `C:\crypto-trading`.

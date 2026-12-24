@@ -656,7 +656,8 @@ def test_database_refuses_nonsense(pg_repo, sql):
 
 def test_lost_network_to_database_is_an_error_not_a_hang():
     s = NoticeStore(SqlRepository(create_engine("postgresql+psycopg://x:y@127.0.0.1:1/z")))
-    sender = TelegramSender(object(), s, "TESTNET")  # type: ignore[arg-type]
+    # Giờ cố định: dùng giờ thật thì sau 24 giờ tin mẫu thành quá cũ và bị bỏ.
+    sender = TelegramSender(object(), s, "TESTNET", clock=lambda: T0)  # type: ignore[arg-type]
     t = time.monotonic()
     sender.put([note()])
     assert not sender.run_once() or True

@@ -152,6 +152,7 @@ Test: `tests/test_review.py` (đối chiếu: `tests/trades_oracle.py`), `tests/
 
 - Bản `f23986a`: 5 container chạy, `ct-backend` khỏe, hai cặp `TRADING`, không có dòng lỗi hay cảnh báo nào trong log. Đọc được tài khoản thật, thấy SL trên sàn che hết khối lượng. Mốc đếm Gate GĐ1: 13:13.
 - **Đồng hồ:** lệch 502 ms, tối 23/12 là 126 ms, tức mỗi giờ lệch thêm khoảng 28 ms. Cứ đà này thì sáng 25/12 vượt 1.000 ms: bot không ký request nên ngừng đọc tài khoản, không canh được lệnh (có nhắn Telegram). Thêm vào hướng dẫn cài cách cho Windows tự chỉnh giờ mỗi giờ.
+- **CI đỏ sau lần push này do một bài kiểm, không phải do bot:** `test_lost_network_to_database_is_an_error_not_a_hang` dùng tin mẫu 12:00 ngày 23/12 nhưng so với giờ thật, nên quá 24 giờ thì tin bị bỏ đúng thiết kế và bài hỏng. Đã cho bài dùng giờ cố định. Chạy cả bộ test với đồng hồ đẩy tới 200 ngày (trừ bài cần Docker): không còn bài nào hỏng theo ngày.
 - **Chưa biết:** tin Telegram thật về lệnh đang mở, số trên trang Nhật ký lệnh và sổ lãi lỗ so với Binance.
 
 ### 2026-12-24 — Bước 5: nhìn lại, phần code (MAN-06)
