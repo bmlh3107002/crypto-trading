@@ -111,7 +111,9 @@ Người dùng duyệt cả bộ 2026-12-23. Mọi tin một khung, cách nhau b
 🕒 HH:MM · dd/mm/yyyy · <Testnet | Sàn thật>
 ```
 
-- **Biểu tượng đầu tin:** 🚨 nặng · ⚠️ vừa · ✅ đã hết · 🔔 chào · 📋 tóm tắt · 📅 sắp có tin Mỹ · 💡 đề xuất lệnh · 🧪 tin thử.
+Cảnh báo về lệnh người dùng tự đánh ([25](25-canh-lenh-dang-mo.md)) ghi **Tài khoản thử / Tài khoản thật** ở chân tin.
+
+- **Biểu tượng đầu tin:** 🚨 nặng · ⚠️ vừa · ✅ đã hết · 🔔 chào, lệnh đã đóng · 🔁 chưa hết · 📋 tóm tắt · 📅 sắp có tin Mỹ · 💡 đề xuất lệnh · 🧪 tin thử.
 - **Trong nội dung:** ⛔ bot tạm không mở lệnh · 👉 việc bạn cần làm · 🔁 nhắc lại · ⏱ tin tới trễ · ♻️ có thể trùng.
 - **Không chữ kỹ thuật:** không tên trạng thái (HALTED…), mã lỗi, mã HTTP, container, tên biến. Mã chưa có chữ thì ghi "xem trên Dashboard", không để lọt mã. `tests/wording.py` quét **mọi** tin sinh ra trong test; chi tiết kỹ thuật nằm ở log và Dashboard.
 - Khung và chữ ở `notify/texts.py`. Tin kiểu cũ còn trong DB vẫn gửi và đóng sự cố được.

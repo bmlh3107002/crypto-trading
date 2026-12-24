@@ -809,3 +809,88 @@ def test_view_is_json_without_floats():
     p = data["account"]["positions"][0]
     assert p["qty"] == "0.364" and p["entry"] == "1550.0" and data["account"]["wallet"] \
         == "1000.00000000"
+
+
+# --- funding của cặp đang giữ (MAN-04) -----------------------------------------------------------
+
+def funding_calls(x):
+    return x.calls.count("/fapi/v1/premiumIndex")
+
+
+def test_funding_is_asked_every_five_minutes_only_for_held_pairs():
+    x = Exchange()
+    f = x.feed(MAIN)
+    f.run_once()
+    assert funding_calls(x) == 0 and f.funding("ETHUSDT") is None
+    x.risks = [risk()]
+    x.rate = "-0.00042000"
+    f.run_once()
+    got, at = f.funding("ETHUSDT")
+    assert (got.rate, got.due_at, at) == (D("-0.00042"), T0 + timedelta(hours=8), x.now)
+    for _ in range(29):
+        x.later(10)
+        f.run_once()
+    assert funding_calls(x) == 1
+    x.later(10)
+    f.run_once()
+    assert funding_calls(x) == 2
+    x.risks = []
+    f.run_once()
+    assert f.funding("ETHUSDT") is None
+
+
+def test_funding_is_asked_again_when_a_period_ends():
+    x = holding()
+    x.funding_due = T0 + timedelta(seconds=30)
+    f = x.feed(MAIN)
+    f.run_once()
+    x.later(30)
+    x.funding_due = T0 + timedelta(hours=8)
+    f.run_once()
+    assert funding_calls(x) == 2 and f.funding("ETHUSDT")[0].due_at == T0 + timedelta(hours=8)
+
+
+@pytest.mark.parametrize("answer", [
+    httpx.ConnectError("x"), httpx.Response(200, json=[]), httpx.Response(200, json={}),
+    httpx.Response(200, json={"symbol": "BTCUSDT", "lastFundingRate": "0.1",
+                              "nextFundingTime": 1}),
+    httpx.Response(200, json={"symbol": "ETHUSDT", "lastFundingRate": None,
+                              "nextFundingTime": 1}),
+    httpx.Response(200, json={"symbol": "ETHUSDT", "lastFundingRate": "0.1",
+                              "nextFundingTime": "1"}),
+    *(httpx.Response(200, json={"symbol": "ETHUSDT", "lastFundingRate": "0.1",
+                                "nextFundingTime": due}) for due in (True, -1, None))])
+def test_broken_funding_does_not_break_the_account(answer):
+    x = holding(algo())
+    f = x.feed(MAIN)
+    f.run_once()
+    first = f.funding("ETHUSDT")
+    x.answers["/fapi/v1/premiumIndex"] = answer
+    x.later(300)
+    f.run_once()
+    assert f.view().status is St.OK and f.view().problem is None
+    assert f.funding("ETHUSDT") == first  # số cũ còn dùng được một lúc
+    n = funding_calls(x)
+    x.later(30)
+    f.run_once()
+    assert funding_calls(x) == n  # không hỏi dồn
+    x.later(571)
+    f.run_once()
+    assert f.funding("ETHUSDT") is None and f.view().status is St.OK
+
+
+def test_quarterly_contract_has_no_funding():
+    x = holding()
+    x.funding_due = 0
+    f = x.feed(MAIN)
+    f.run_once()
+    assert f.funding("ETHUSDT") == (None, x.now)
+
+
+def test_429_on_funding_stops_asking_the_other_pairs():
+    x = Exchange()
+    x.risks = [risk(), risk("SOLUSDT", "1")]
+    x.answers["/fapi/v1/premiumIndex"] = error(429, -1003)
+    f = x.feed(MAIN)
+    f.run_once()
+    assert funding_calls(x) == 1 and f.view().status is St.OK

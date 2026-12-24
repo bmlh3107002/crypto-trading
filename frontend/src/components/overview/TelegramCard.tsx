@@ -20,7 +20,7 @@ const TONE: Record<State, BadgeTone> = {
   OK: "profit",
 };
 
-function stateOf(g: Telegram): State {
+export function telegramState(g: Telegram): State {
   if (g.setup === "OFF") return "OFF";
   if (g.setup !== "READY") return "UNFINISHED";
   if (!g.watching) return "NOT_WATCHING";
@@ -32,7 +32,7 @@ function stateOf(g: Telegram): State {
 /** NTF-06: đã cài chưa, lần gửi cuối, lỗi cuối. Chỉ xanh khi đã từng gửi được và không có lỗi. */
 export function TelegramCard({ telegram: g }: { telegram: Telegram }) {
   const { t } = useTranslation();
-  const state = stateOf(g);
+  const state = telegramState(g);
   const error = (code: string) => t(`telegram.error.${code}`, { defaultValue: t("telegram.errorCode", { code }) });
   return (
     <Card>

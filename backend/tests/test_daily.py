@@ -52,6 +52,7 @@ class DRig(Rig):
 
     def __init__(self, start="06:50", day=23):
         self.calendar, self.log, self.job_rows, self.boom = [], [], [], set()
+        self.holding = None
         super().__init__(None)
         self.now = vn(start, day)
         self.backup = BackupInfo("OK", vn("03:10", day), "a.dump", 3, 24)
@@ -72,7 +73,8 @@ class DRig(Rig):
             SimpleNamespace(blocks=self._blocks), SimpleNamespace(read=self._read), facts, store,
             SimpleNamespace(recent=lambda **k: self._get("jobs", self.job_rows)),
             lambda: self._get("mode", TradingMode.PAPER), lambda: self._get("backup", self.backup),
-            lambda: self._get("disk", self.disks), self.key), "TESTNET")
+            lambda: self._get("disk", self.disks), self.key,
+            lambda: self._get("holding", self.holding)), "TESTNET")
 
     def _read(self, *, as_of, start, end):
         return self._get("calendar", sorted((r for r in self.calendar if start <= r.event_at < end),
@@ -235,6 +237,18 @@ def test_reminder_half_an_hour_before(eve):
     assert n.kind == "REMIND" and not n.urgent and n.expires_at == vn("20:30")
     eve.boot()
     assert eve.until("21:30") == []
+
+
+def test_reminder_names_what_the_user_holds(eve):
+    eve.calendar, eve.holding = [PCE], "📌 Bạn đang giữ: ETH (mua)."
+    body = one(eve.until("20:29")).body
+    assert "tới 20:45.\n📌 Bạn đang giữ: ETH (mua).\n\n🕒 20:00" in body
+
+
+def test_reminder_goes_out_even_when_the_account_part_breaks(eve):
+    eve.calendar = [PCE]
+    eve.boom.add("holding")
+    assert "đang giữ" not in one(eve.until("20:29")).body
 
 
 def test_only_strong_news_with_a_known_time(eve):

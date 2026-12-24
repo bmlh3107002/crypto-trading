@@ -19,6 +19,14 @@ def notice_id(kind: str, subject: str, mark: str) -> str:
     return hashlib.sha256(f"{kind}|{subject}|{mark}".encode()).hexdigest()[:40]
 
 
+REPEAT = "REPEAT"
+
+
+def repeat_kind(incident: str) -> str:
+    """Loại của tin nhắc lại một sự cố chưa hết (``notices.kind`` tối đa 32 ký tự)."""
+    return f"{REPEAT}:{hashlib.sha256(incident.encode()).hexdigest()[:16]}"
+
+
 @dataclass(frozen=True)
 class Notice:
     """``body``: khung ở ``texts.message``, dòng đầu là tiêu đề. ``urgent`` = tin nặng: có

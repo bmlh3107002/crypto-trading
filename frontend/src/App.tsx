@@ -69,7 +69,12 @@ function AuthedApp({ onLogout }: { onLogout: () => void }) {
         />
         <main>
           {page === "market" && <MarketPage status={status.data} theme={theme} />}
-          {page === "orders" && <AccountPage botEnv={status.data?.binance_env ?? null} />}
+          {page === "orders" && (
+            <AccountPage
+              botEnv={status.data?.binance_env ?? null}
+              telegram={(!status.stale && status.data?.telegram) || null}
+            />
+          )}
           {page === "risk" && <RiskPage />}
           {page === "orchestrator" && <OrchestratorPage />}
           {page === "overview" && <OverviewPage status={status} safety={safety} refresh={refresh} />}

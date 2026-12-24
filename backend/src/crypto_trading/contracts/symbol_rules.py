@@ -90,6 +90,22 @@ def _num(v: Any) -> Decimal:
         raise RulesError("BAD_NUMBER") from None
 
 
+def perpetual_ends(info: dict[str, Any]) -> dict[str, datetime | None]:
+    """Mọi hợp đồng vĩnh cửu → giờ gỡ, ``None`` = chưa có lịch. Dòng lạ thì bỏ qua: cặp đó thành
+    "không biết", không phải "không bị gỡ"."""
+    out: dict[str, datetime | None] = {}
+    for s in info["symbols"]:
+        if not isinstance(s, dict) or not isinstance(s.get("symbol"), str) \
+                or not str(s.get("contractType")).endswith("PERPETUAL"):
+            continue
+        try:
+            at = from_epoch_ms(s["deliveryDate"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        out[s["symbol"]] = at if at < PERPETUAL_END else None
+    return out
+
+
 def parse_rules(info: dict[str, Any], symbol: str) -> SymbolRules:
     """Một cặp trong ``exchangeInfo`` → ``SymbolRules``. Thiếu cặp / thiếu bộ lọc / số lạ →
     ``RulesError``, không đoán giá trị mặc định nào."""

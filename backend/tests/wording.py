@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 
-FOOT = re.compile(r"🕒 \d\d:\d\d · \d\d/\d\d/\d{4} · (Testnet|Sàn thật)")
+FOOT = re.compile(r"🕒 \d\d:\d\d · \d\d/\d\d/\d{4} · "
+                  r"(Testnet|Sàn thật|Tài khoản thật|Tài khoản thử)")
 #: Chữ của người lập trình. Người dùng không cần và không hiểu.
 TECH = re.compile(
     r"HALT|PAUSED|ACTIVE|Safety|SHADOW|PAPER|[Cc]ontainer|[Bb]ackend|\bct-|Docker|\b418\b|\b429\b"

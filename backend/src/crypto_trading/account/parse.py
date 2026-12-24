@@ -9,10 +9,12 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
 from crypto_trading.common.enums import Side
+from crypto_trading.common.time import from_epoch_ms
 from crypto_trading.contracts.account import (
     AccountPosition,
     AssetBalance,
@@ -97,6 +99,23 @@ def open_amounts(data: Any) -> dict[tuple[str, str], Decimal]:
             raise BadData("positions")
         out[key] = amount
     return out
+
+
+@dataclass(frozen=True)
+class Funding:
+    """Funding dự kiến của kỳ đang chạy. Dương: bên mua trả bên bán."""
+    rate: Decimal
+    due_at: datetime
+
+
+def funding(row: Mapping[str, Any], symbol: str) -> Funding | None:
+    """``None``: hợp đồng không có funding (đáo hạn theo quý)."""
+    if row.get("symbol") != symbol:
+        raise BadData("symbol")
+    due = row.get("nextFundingTime")
+    if isinstance(due, bool) or not isinstance(due, int) or due < 0:
+        raise BadData("nextFundingTime")
+    return Funding(num(row, "lastFundingRate"), from_epoch_ms(due)) if due else None
 
 
 def _side(position_side: str, amount: Decimal) -> Side:

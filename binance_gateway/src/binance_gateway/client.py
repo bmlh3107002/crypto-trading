@@ -17,6 +17,7 @@ import re
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any, Protocol
+from urllib.parse import urlencode
 
 import httpx
 
@@ -57,11 +58,14 @@ READ_ONLY_PATHS: dict[str, int] = {
     "/fapi/v1/symbolConfig": 5,
     "/fapi/v1/openOrders": 1,
     "/fapi/v1/openAlgoOrders": 1,
+    # Công khai (MAN-04). Đo thật 2026-12-23 khi hỏi một cặp; bỏ cặp thì tốn hơn.
+    "/fapi/v1/premiumIndex": 1,
 }
 #: Đường gọi vài giây một lần: lần thành công chỉ ghi log mức DEBUG để không đẩy hết log khác đi.
 QUIET_PATHS = frozenset({
     "/fapi/v3/account", "/fapi/v3/positionRisk", "/fapi/v1/accountConfig",
-    "/fapi/v1/symbolConfig", "/fapi/v1/openOrders", "/fapi/v1/openAlgoOrders"})
+    "/fapi/v1/symbolConfig", "/fapi/v1/openOrders", "/fapi/v1/openAlgoOrders",
+    "/fapi/v1/premiumIndex"})
 #: Khung nến được phép; đều căn theo UTC trên Binance. 5m chỉ để canh biến động mạnh (FAST-04).
 KLINE_INTERVALS = ("5m", "1h", "4h", "1d")
 MAX_KLINES = 1500
@@ -276,11 +280,24 @@ class BinanceReadClient:
             raise GatewayError("BAD_ACCOUNT_DATA")
         return data
 
-    def _symbol_get(self, path: str, symbol: str, api_key: Revealable,
-                    api_secret: Revealable) -> list[Any]:
+    @staticmethod
+    def _check_symbol(symbol: object) -> None:
         # Thiếu cặp là lỗi, không phải "mọi cặp": hỏi mọi cặp tốn 40 thay vì 1.
         if not isinstance(symbol, str) or not _ACCOUNT_SYMBOL.fullmatch(symbol):
             raise ValueError("symbol không hợp lệ")
+
+    def premium_index(self, symbol: str) -> dict[str, Any]:
+        """``GET /fapi/v1/premiumIndex`` (công khai): funding dự kiến của kỳ đang chạy, một cặp bất
+        kỳ người dùng đang giữ."""
+        self._check_symbol(symbol)
+        data = self._get("/fapi/v1/premiumIndex", query=urlencode({"symbol": symbol}))
+        if not isinstance(data, dict):
+            raise GatewayError("BAD_PREMIUM_INDEX")
+        return data
+
+    def _symbol_get(self, path: str, symbol: str, api_key: Revealable,
+                    api_secret: Revealable) -> list[Any]:
+        self._check_symbol(symbol)
         return self._account_get(path, api_key, api_secret, list, (("symbol", symbol),))
 
     def account(self, api_key: Revealable, api_secret: Revealable) -> dict[str, Any]:

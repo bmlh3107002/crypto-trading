@@ -91,6 +91,8 @@ class Exchange:
         self.algos: list[dict[str, Any]] = []
         self.orders: list[dict[str, Any]] = []
         self.key: Any = dict(GOOD_KEY)
+        self.rate = "0.00010000"  # funding dự kiến, mọi cặp
+        self.funding_due: datetime | int = T0 + timedelta(hours=8)
         self.answers: dict[str, Any] = {}
         self.calls: list[str] = []
         self.guards: list[RateGuard] = []
@@ -120,6 +122,13 @@ class Exchange:
             "/fapi/v3/positionRisk": lambda: self.risks,
             "/fapi/v1/symbolConfig": lambda: [{"symbol": symbol} | self.margin],
             "/fapi/v1/openAlgoOrders": lambda: [o for o in self.algos if o["symbol"] == symbol],
+            # Dạng phản hồi: gọi thật 2026-12-23.
+            "/fapi/v1/premiumIndex": lambda: {
+                "symbol": symbol, "markPrice": "1540.00000000", "indexPrice": "1540.10000000",
+                "estimatedSettlePrice": "1540.2", "lastFundingRate": self.rate,
+                "interestRate": "0.00010000", "nextFundingTime": self.funding_due
+                if isinstance(self.funding_due, int) else int(self.funding_due.timestamp() * 1000),
+                "time": int(self.now.timestamp() * 1000)},
             "/fapi/v1/openOrders": lambda: [o for o in self.orders if o["symbol"] == symbol],
         }[path]()
         return httpx.Response(200, json=body)

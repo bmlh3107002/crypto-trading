@@ -21,7 +21,7 @@ from typing import Protocol
 
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.notify import texts
-from crypto_trading.notify.notice import VN, Notice, Pending
+from crypto_trading.notify.notice import VN, Notice, Pending, repeat_kind
 from crypto_trading.notify.telegram import Outcome
 from crypto_trading.storage.notices import DROPPED, FAILED, SENDING, SENT, LogRow, NoticeStore
 
@@ -64,6 +64,11 @@ def choose(pending: Sequence[Pending], now: datetime,
     """(tin bỏ kèm lý do, nhóm gửi tiếp theo). Thứ tự: tin nặng, tin có hạn, rồi tin thường theo thứ
     tự xảy ra. ``room``: còn được gửi mấy tin thường trong khoảng này."""
     over = {p.notice.closes for p in pending if p.notice.closes}
+    ended: dict[str, datetime] = {}  # loại tin nhắc lại → lúc sự cố đó hết lần cuối
+    for p in pending:
+        if p.notice.closes:
+            k = repeat_kind(p.notice.kind)
+            ended[k] = max(ended.get(k, p.notice.at), p.notice.at)
     drops, live = [], []
     for p in pending:
         n = p.notice
@@ -71,7 +76,8 @@ def choose(pending: Sequence[Pending], now: datetime,
             drops.append((p, "EXPIRED"))
         elif not n.urgent and now - n.at > MAX_AGE:
             drops.append((p, "TOO_OLD"))
-        elif n.notice_id in over and p.attempts == 0:
+        elif (n.kind in ended and n.at <= ended[n.kind]) or (
+                n.notice_id in over and p.attempts == 0):
             drops.append((p, "ALREADY_OVER"))  # tin "đã hết" đứng sau nói đủ cả hai đầu
         else:
             live.append(p)

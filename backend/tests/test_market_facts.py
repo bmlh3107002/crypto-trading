@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -196,6 +196,32 @@ def test_one_exchange_down_backs_off_other_unaffected(world):
     assert at(feed, TEST).status is OK  # đọc lần cuối chưa quá 2 giờ
     now.t = T + rf.STALE_AFTER + timedelta(seconds=1)
     assert at(feed, TEST).status is STALE and at(feed, TEST).rules is not None
+
+
+def test_delisting_date_of_every_pair(world):  # MAN-04
+    now, src, _, feed = world
+    assert feed.ends_at(MAIN, "SOLUSDT") == (False, None)
+    base = {"contractType": "PERPETUAL", "deliveryDate": 4133404800000}
+    gone = datetime(2026, 12, 30, 9, tzinfo=UTC)
+    src[MAIN].info = {**src[MAIN].info, "symbols": [
+        *src[MAIN].info["symbols"], {"symbol": "SOLUSDT", **base},
+        {"symbol": "XAUUSDT", **base, "contractType": "TRADIFI_PERPETUAL"},
+        {"symbol": "BYEUSDT", **base, "deliveryDate": int(gone.timestamp() * 1000)},
+        {"symbol": "BTCUSDT_261225", **base, "contractType": "CURRENT_QUARTER"},
+        {"symbol": "ODDUSDT", **base, "deliveryDate": "x"}, {"symbol": "NODATE"}, 5]}
+    feed.run_due()
+    assert [feed.ends_at(MAIN, s) for s in ("SOLUSDT", "XAUUSDT", "BYEUSDT")] \
+        == [(True, None), (True, None), (True, gone)]
+    # Không rõ thì là "không biết", không phải "không bị gỡ".
+    for s in ("BTCUSDT_261225", "ODDUSDT", "NODATE", "LAUSDT"):
+        assert feed.ends_at(MAIN, s) == (False, None)
+    assert feed.ends_at(TEST, "BYEUSDT") == (False, None)
+    src[MAIN].error = RuntimeError()
+    now.t += rf.STALE_AFTER
+    feed.run_due()
+    assert feed.ends_at(MAIN, "BYEUSDT") == (True, gone)
+    now.t += timedelta(seconds=1)
+    assert feed.ends_at(MAIN, "BYEUSDT") == (False, None)
 
 
 def test_restart_shows_saved_rules_but_not_healthy(world):

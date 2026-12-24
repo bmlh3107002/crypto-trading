@@ -604,12 +604,14 @@ def test_hanging_telegram_does_not_slow_the_caller(x):
     x.sender = TelegramSender(client(x.server, timeout=httpx.Timeout(3)), x.store, "TESTNET")
     x.sender.start()
     x.sender.put([note("0", at=datetime.now(UTC))])
-    time.sleep(0.3)
+    end = time.monotonic() + 10
+    while not x.server.got and time.monotonic() < end:  # máy bận thì luồng gửi khởi động chậm
+        time.sleep(0.02)
     assert len(x.server.got) == 1  # luồng gửi đang treo
     t = time.monotonic()
     for i in range(5):
         x.sender.put([note(f"n{i}", at=datetime.now(UTC))])
-    assert time.monotonic() - t < 0.5
+    assert time.monotonic() - t < 1.5  # một lần treo là 3 giây
     x.server.release.set()
     x.sender.stop()
     assert "ct-telegram" not in {t.name for t in threading.enumerate()}

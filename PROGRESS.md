@@ -3,7 +3,7 @@
 > File này **ngắn** và được nạp tự động mỗi lượt (qua `CLAUDE.md`). Chỉ giữ trạng thái hiện tại. Chi tiết theo giai đoạn ở `docs/giai-doan/` — mỗi phiên chỉ mở **file của giai đoạn đang làm**.
 > Kiến trúc tham khảo: bot vàng `../gold_trading` (commit `72b7dd2`, chỉ đọc). Ghi chú kỹ thuật: `docs/ghi-chu-ky-thuat.md` — chỉ đọc mục liên quan.
 
-**Cập nhật lần cuối:** 2026-12-23 · **Nhánh làm việc:** `develop`
+**Cập nhật lần cuối:** 2026-12-24 · **Nhánh làm việc:** `develop`
 
 ## Trạng thái hiện tại
 
@@ -14,7 +14,7 @@
 - **GĐ4** — [`GD4-nhan-dinh.md`](docs/giai-doan/GD4-nhan-dinh.md) (DEC-30): code xong. **Không nêu hướng mua/bán** (DEC-31); thiếu kỹ thuật, trạng thái hoặc sự kiện → không có nhận định → không có lệnh mới (DEC-32). Còn: Gate (`ct-views`).
 - **GĐ5** — [`GD5-ke-hoach-giao-dich.md`](docs/giai-doan/GD5-ke-hoach-giao-dich.md) (DEC-33): code xong bước 1–6. [Sổ rủi ro](docs/thiet-ke/17-so-rui-ro.md) và [cổng duyệt](docs/thiet-ke/18-cong-duyet-lenh.md) đã chạy nhưng **từ chối mọi đề xuất** (chưa có chiến lược đạt, chưa có phần đặt lệnh). Còn: Gate (≥ 3 ngày).
 - **GĐ6** — [`GD6-backtest.md`](docs/giai-doan/GD6-backtest.md) (DEC-45): bốn chiến lược đã kiểm, **cả bốn KHÔNG ĐẠT, đã bỏ**: phá vỡ giá v1 ([13](docs/thiet-ke/13-kiem-chien-luoc.md)), thu funding ([16](docs/thiet-ke/16-thu-funding-buoc-1.md)), bán đồng bị báo gỡ ([21](docs/thiet-ke/21-ban-dong-bi-bao-go.md)), xu hướng 20 đồng ([22](docs/thiet-ke/22-xu-huong-20-dong.md)). Đã dùng 4 / 5 lần thử. **Người dùng quyết định dừng tìm, giữ lại lần thứ 5 (DEC-70).**
-- **Canh lệnh tự đánh** — [`CL-canh-lenh.md`](docs/giai-doan/CL-canh-lenh.md) (DEC-71..76, đã duyệt): bước 1 xong code, thẻ **Kiểm lệnh** trên trang Rủi ro ([23](docs/thiet-ke/23-kiem-lenh.md)). Người dùng tự đặt lệnh; bot tính, kiểm luật, cảnh báo; không gửi lệnh, không nêu hướng. Chờ người dùng dùng thử. Bước 2 (đọc số dư, vị thế, SL trên sàn; trang Lệnh & vị thế, [24](docs/thiet-ke/24-doc-tai-khoan.md)): **chạy trên máy Windows từ 23:46 ngày 23/12** (`80e7887`), đọc được tài khoản thật bằng khóa chỉ có quyền đọc; còn người dùng đối chiếu với app Binance. Bước 3–5 chưa làm.
+- **Canh lệnh tự đánh** — [`CL-canh-lenh.md`](docs/giai-doan/CL-canh-lenh.md) (DEC-71..76, đã duyệt): bước 1 xong code, thẻ **Kiểm lệnh** trên trang Rủi ro ([23](docs/thiet-ke/23-kiem-lenh.md)). Người dùng tự đặt lệnh; bot tính, kiểm luật, cảnh báo; không gửi lệnh, không nêu hướng. Chờ người dùng dùng thử. Bước 2 (đọc số dư, vị thế, SL trên sàn; trang Lệnh & vị thế, [24](docs/thiet-ke/24-doc-tai-khoan.md)): **chạy trên máy Windows từ 23:46 ngày 23/12** (`80e7887`), đọc được tài khoản thật bằng khóa chỉ có quyền đọc; còn người dùng đối chiếu SL đặt từ app điện thoại. Bước 3 (Telegram báo khi lệnh thiếu SL, sắp thanh lý, lỗ quá mức, [25](docs/thiet-ke/25-canh-lenh-dang-mo.md)): code xong, còn thử trên demo; cài lên Windows sau 28/12. Bước 4–5 chưa làm.
 - **GĐ8** — [`GD8-chay-gia-lap.md`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng cảnh báo Telegram, DEC-46..50, 54..57): **code xong** (NTF-01..09), đang gửi từ **máy Windows** (tối 23/12); app trên máy Mac đã tắt, hai dòng Telegram trong `.env` ở đó bị khóa; app chết thì container `ct-canh-app` (nhóm riêng) nhắn, nhắc lại mỗi 15 phút; máy mất điện thì healthchecks.io nhắn (`CT_HEARTBEAT_URL`, đã thử thật). Mẫu tin khi bot đặt lệnh đã duyệt, code ở GĐ9. Báo vào lệnh đang tắt.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions 4 job, có TimescaleDB thật và dựng cả hệ thống — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
@@ -43,4 +43,4 @@
 
 `backend/` và `binance_gateway/`: `uv sync && uv run pytest -q && uv run ruff check .` · `frontend/`: `npm install && npm run check && npm run build`. Test trên TimescaleDB thật (bắt buộc trước push nếu sửa DB): `docs/ghi-chu-ky-thuat.md` mục "Test DB".
 
-Kết quả lần cuối (2026-12-23): backend 3211 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 165 passed, frontend 298 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-24): backend 3338 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 166 passed, frontend 306 passed + build đạt, ruff sạch.

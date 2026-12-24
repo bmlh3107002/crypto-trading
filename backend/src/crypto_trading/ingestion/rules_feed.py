@@ -17,7 +17,12 @@ from typing import Any, Protocol
 
 from crypto_trading.common.enums import BinanceEnv, SourceStatus
 from crypto_trading.common.time import Clock, utcnow
-from crypto_trading.contracts.symbol_rules import RulesError, SymbolRules, parse_rules
+from crypto_trading.contracts.symbol_rules import (
+    RulesError,
+    SymbolRules,
+    parse_rules,
+    perpetual_ends,
+)
 from crypto_trading.storage.market_facts import RulesStore
 
 log = logging.getLogger("crypto_trading.rules")
@@ -60,6 +65,8 @@ class RulesFeed:
         self._lock = threading.Lock()
         self._states = {(e, s): RulesState() for e in self._sources for s in symbols}
         self._next: dict[BinanceEnv, datetime] = {}
+        #: Mọi hợp đồng vĩnh cửu trên sàn → giờ gỡ (``None`` = chưa có lịch), kèm lúc đọc.
+        self._ends: dict[BinanceEnv, tuple[datetime, dict[str, datetime | None]]] = {}
         self._failures = dict.fromkeys(self._sources, 0)
         self._loaded = False
         self._stop = threading.Event()
@@ -85,6 +92,16 @@ class RulesFeed:
             out.append(RulesView(env, s, status, error, st.checked_at, st.known_since, st.rules))
         return out
 
+    def ends_at(self, env: BinanceEnv, symbol: str) -> tuple[bool, datetime | None]:
+        """(có biết không, giờ sàn gỡ cặp) của **mọi** hợp đồng vĩnh cửu, kể cả cặp bot không theo
+        dõi giá: người dùng có thể đang giữ (MAN-04)."""
+        with self._lock:
+            read_at, ends = self._ends.get(env, (None, {}))
+        if read_at is None or symbol not in ends \
+                or not timedelta(0) <= self._clock() - read_at <= STALE_AFTER:
+            return False, None
+        return True, ends[symbol]
+
     # --- chạy ----------------------------------------------------------------------------------
 
     def _set(self, env: BinanceEnv, symbol: str, **kw: Any) -> None:
@@ -105,6 +122,9 @@ class RulesFeed:
                             self._set(e, s, rules=old[0], known_since=old[1])
                     self._loaded = True
                 info = source.exchange_info()
+                ends = perpetual_ends(info)
+                with self._lock:
+                    self._ends[env] = (now, ends)
                 for symbol in self._symbols:
                     self._apply(env, symbol, info)
             except Exception as e:  # noqa: BLE001 — luồng nền không được chết

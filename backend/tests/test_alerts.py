@@ -81,7 +81,8 @@ class MemStore:
         return {n.notice_id for n in self.all} & set(ids)
 
     def opened_since(self, since, *, exclude):
-        got = [n for n in self.all if n.at >= since and n.closes is None and n.kind not in exclude]
+        got = [n for n in self.all if n.at >= since and n.closes is None
+               and n.kind.partition(":")[0] not in exclude]
         return len(got), sum(n.urgent for n in got)
 
     def still_open(self, bases):
@@ -141,7 +142,8 @@ class Rig:
         for n in new:
             content(n.body)  # mọi tin của mọi test: đúng khung, không chữ kỹ thuật
             # Tin nặng là 🚨, hoặc ✅ khi báo đã hết; 🚨 không bao giờ là tin nhẹ.
-            assert n.body[0] in ("🚨✅" if n.urgent else "⚠✅🔔📋📅💡"), n.body
+            marks = ("🚨✅🔔" if n.closes else "🚨✅") if n.urgent else "⚠✅🔔📋📅💡🔁"
+            assert n.body[0] in marks, n.body
         self.queue += new
         self.store.add(new)
 

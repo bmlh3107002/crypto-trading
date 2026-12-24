@@ -11,6 +11,7 @@ import logging
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import TYPE_CHECKING, Literal
 
 from fastapi import Depends, FastAPI, Request
@@ -55,6 +56,7 @@ from crypto_trading.ingestion.rules_feed import RulesFeed
 from crypto_trading.ingestion.spread import SpreadRecorder
 from crypto_trading.modes.manager import ModeManager
 from crypto_trading.notify.daily import Daily, DailySources
+from crypto_trading.notify.held import Held, HeldSources
 from crypto_trading.notify.orders import Orders, OrderSources, enabled, recent_proposals
 from crypto_trading.notify.sender import SenderState, TelegramSender
 from crypto_trading.notify.watch import AlertWatcher, Sources
@@ -263,12 +265,21 @@ def create_app(
             return [disk_usage(n, p) for n, p in disk_paths]
 
         facts, notice_store, env = AlertFacts(repo), NoticeStore(repo), BinanceEnv(binance_env)
+        def capital() -> Decimal | None:
+            p = last_profile()
+            return p.paper_capital if p is not None else None
+
+        held = Held(HeldSources(
+            account.view, account.env, capital,
+            lambda s: rules_feed.ends_at(account.env, s) if rules_feed is not None
+            else (False, None), account.funding)) if account is not None else None
         alerts = AlertWatcher(
             Sources(gate, rules_feed, guards, key_monitor, clock_monitor, backup, disks,
-                    jobs, job_log, events, recorder, SYMBOLS),
+                    jobs, job_log, events, recorder, SYMBOLS, held),
             facts, notice_store, telegram, env, clock=clock,
             daily=Daily(DailySources(gate, CalendarStore(repo), facts, notice_store, job_log,
-                                     lambda: modes.mode, backup, disks, key_monitor), env.value),
+                                     lambda: modes.mode, backup, disks, key_monitor,
+                                     held.summary if held is not None else None), env.value),
             orders=Orders(OrderSources(
                 gate, lambda: safety.state, lambda name, at: recent_proposals(job_log, name, at),
                 quote, last_profile, rules_of),

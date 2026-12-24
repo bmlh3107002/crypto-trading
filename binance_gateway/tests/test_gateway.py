@@ -520,7 +520,9 @@ def test_allowed_paths_are_exactly_read_only():
                                     # Tài khoản (MAN-03): cả sáu đường đều chỉ có GET để xem.
                                     "/fapi/v3/account", "/fapi/v3/positionRisk",
                                     "/fapi/v1/accountConfig", "/fapi/v1/symbolConfig",
-                                    "/fapi/v1/openOrders", "/fapi/v1/openAlgoOrders"}
+                                    "/fapi/v1/openOrders", "/fapi/v1/openAlgoOrders",
+                                    # Funding dự kiến của một cặp, công khai (MAN-04).
+                                    "/fapi/v1/premiumIndex"}
 
 
 # --- tài khoản (MAN-03) --------------------------------------------------------------------------
@@ -583,6 +585,21 @@ def test_strange_symbol_sends_nothing(symbol):
         with pytest.raises(ValueError):
             getattr(cl, name)(symbol, K, S)
     assert seen == []
+
+
+def test_premium_index_is_public_and_for_one_symbol():
+    cl, _, seen = account_client({"symbol": "币安人生USDT"})
+    assert cl.premium_index("币安人生USDT") == {"symbol": "币安人生USDT"}
+    (req,) = seen
+    assert (req.method, req.url.path) == ("GET", "/fapi/v1/premiumIndex")
+    assert dict(parse_qsl(req.url.query.decode())) == {"symbol": "币安人生USDT"}
+    assert "X-MBX-APIKEY" not in req.headers
+    for bad in ("", None, "A=B", "BTCUSDT&x=1"):
+        with pytest.raises(ValueError):
+            cl.premium_index(bad)
+    assert len(seen) == 1
+    with pytest.raises(GatewayError, match="BAD_PREMIUM_INDEX"):
+        account_client([])[0].premium_index("BTCUSDT")
 
 
 @pytest.mark.parametrize("bcode", [-2008, -2014, -2015])

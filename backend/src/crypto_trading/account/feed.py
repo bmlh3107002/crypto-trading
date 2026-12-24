@@ -20,6 +20,7 @@ from binance_gateway.errors import (
     RateLimitedError,
 )
 
+from crypto_trading.account.parse import Funding, funding
 from crypto_trading.account.reader import (
     AccountReader,
     BadData,
@@ -50,6 +51,9 @@ MAX_RETRY = 60.0
 REJECTED_RETRY = 300.0
 KEY_EVERY, KEY_RETRY = timedelta(hours=1), timedelta(minutes=5)
 SYNC_EVERY = timedelta(minutes=5)
+#: Funding dự kiến của các cặp đang giữ (MAN-04); cũ quá thì coi như không biết.
+FUNDING_EVERY, FUNDING_FRESH = timedelta(minutes=5), timedelta(minutes=15)
+FUNDING_RETRY = timedelta(minutes=1)
 
 
 @unique
@@ -140,6 +144,8 @@ class AccountFeed:
         self._key_at: datetime | None = None
         self._key_next: datetime | None = None
         self._failures = 0
+        self._funding: dict[str, tuple[Funding | None, datetime]] = {}
+        self._funding_next: dict[str, datetime] = {}
 
     # --- xem ---------------------------------------------------------------------------------
 
@@ -165,6 +171,18 @@ class AccountFeed:
             key_checked_at=key_at, last_read_at=snap.read_at if snap is not None else None,
             account=snap if fresh else None)
 
+    @property
+    def env(self) -> BinanceEnv:
+        return self._env
+
+    def funding(self, symbol: str) -> tuple[Funding | None, datetime] | None:
+        """Funding dự kiến của một cặp đang giữ (``None`` bên trong: hợp đồng không có funding) và
+        lúc hỏi. ``None``: chưa hỏi được hoặc đã cũ."""
+        with self._lock:
+            got = self._funding.get(symbol)
+        return got if got is not None \
+            and timedelta(0) <= self._clock() - got[1] <= FUNDING_FRESH else None
+
     # --- chạy --------------------------------------------------------------------------------
 
     def run_once(self) -> float:
@@ -182,8 +200,34 @@ class AccountFeed:
         self._failures = 0
         if recovered:
             log.info("đọc lại được tài khoản")
+        self._read_funding({p.symbol for p in snap.positions})
         cost = weight(len({p.symbol for p in snap.positions}))
         return max(EVERY, cost * 60 / WEIGHT_PER_MINUTE)
+
+    def _read_funding(self, held: set[str]) -> None:
+        """Hỏng thì chỉ mất phần funding, không làm hỏng lần đọc tài khoản."""
+        with self._lock:
+            self._funding = {s: v for s, v in self._funding.items() if s in held}
+        self._funding_next = {s: t for s, t in self._funding_next.items() if s in held}
+        for symbol in sorted(held):
+            now = self._clock()
+            old = self._funding.get(symbol)
+            passed = old is not None and old[0] is not None and old[1] < old[0].due_at <= now
+            due = self._funding_next.get(symbol, now)
+            if not passed and timedelta(0) < due - now <= FUNDING_EVERY:
+                continue
+            try:
+                got = funding(self._fapi.premium_index(symbol), symbol)
+            except Exception as e:  # noqa: BLE001
+                self._funding_next[symbol] = now + FUNDING_RETRY
+                log.warning("chưa đọc được funding của cặp đang giữ",
+                            extra={"detail": classify(e)[1]})
+                if isinstance(e, (IpBannedError, RateLimitedError)):
+                    return
+                continue
+            self._funding_next[symbol] = now + FUNDING_EVERY
+            with self._lock:
+                self._funding[symbol] = (got, now)
 
     def _sync_clock(self) -> None:
         sc, now = self._fapi.server_clock, self._clock()

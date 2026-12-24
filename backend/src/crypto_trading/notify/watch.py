@@ -8,6 +8,7 @@ này; nó chết thì chỉ mất tin nhắn.
   bằng đồng hồ: máy ngủ 50 phút không phải mất giá 50 phút. Không xét được → giữ nguyên, không coi
   là hết.
 - *Sự việc* (Safety đổi trạng thái, sàn đổi quy định, máy ngủ, app tắt lâu): mỗi việc một tin.
+- *Lệnh người dùng đang mở* (``held.py``, MAN-04): cũng là sự cố, thêm nhắc lại khi chưa hết.
 - Tin tóm tắt mỗi sáng và nhắc trước tin mạnh: ``daily.py``, chạy trong cùng nhịp.
 - Mã tin tất định và nằm trong DB: khởi động lại không gửi lại, sự cố đang mở vẫn được báo hết.
 """
@@ -17,7 +18,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -27,7 +28,9 @@ from crypto_trading.common.enums import BinanceEnv, SafetyState, SourceStatus
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.notify import texts
 from crypto_trading.notify.daily import Daily
-from crypto_trading.notify.notice import Notice, notice_id
+from crypto_trading.notify.held import HELD_RULES, Held, is_held
+from crypto_trading.notify.incident import FINE, UNKNOWN, Rule, Seen
+from crypto_trading.notify.notice import Notice, notice_id, repeat_kind
 from crypto_trading.notify.orders import Orders
 from crypto_trading.ops.backup_status import BackupInfo
 from crypto_trading.ops.clock import ClockMonitor
@@ -66,16 +69,12 @@ DISK_FULL_PCT = 95.0
 #: Đang báo đầy thì phải xuống dưới ngưỡng thêm chừng này mới tính là hết.
 DISK_SLACK = 1.0
 JOB_WINDOW = timedelta(hours=24)
+#: Nặng hơn mức đã báo trong chừng này lần đo liền → báo ngay.
+WORSE = 2
+#: Hết vì lệnh đã đóng: chừng này lần đọc là đủ; các tin báo hết khác của lệnh đó trong khoảng
+#: này chỉ ghi lại, không gửi.
+ENDED, SAME_END = 2, 5 * _MIN
 HELLO = "HELLO"
-
-
-@dataclass(frozen=True)
-class Rule:
-    """``need`` nhịp xấu liền → báo; ``good`` nhịp tốt liền → báo hết."""
-    need: int = 1
-    good: int = 5 * PER_MIN
-    urgent: bool = False
-    relapse_good: int = 30 * PER_MIN  # dùng thay ``good`` khi vừa hết đã bị lại
 
 
 RULES: Mapping[str, Rule] = {
@@ -88,23 +87,11 @@ RULES: Mapping[str, Rule] = {
     "JOB_BAD": Rule(), "LOOP_STOPPED": Rule(5 * PER_MIN), "NEWS_UNREAD": Rule(30 * PER_MIN),
     # Mỗi lần khởi động lại là đếm lại từ đầu, nên "hết" = một tiến trình sống đủ một giờ.
     "RESTART_LOOP": Rule(good=60 * PER_MIN),
+    **HELD_RULES,
 }
 
 R = BlockReason
 DATA_REASONS = (R.PRICE_STALE, R.CANDLES_BAD, R.PAIR_UNUSABLE, R.MAINTENANCE_UNKNOWN)
-
-
-@dataclass(frozen=True)
-class Seen:
-    """Một nhịp nhìn thấy. ``bad`` = ``None``: không xét được. ``stamp``: mã của lần đo; trùng lần
-    trước → vẫn là số đo cũ, không đếm thêm."""
-    bad: bool | None
-    lines: tuple[str, ...] = ()
-    about: str = ""
-    stamp: object = None
-
-
-UNKNOWN, FINE = Seen(None), Seen(False)
 
 
 @dataclass
@@ -119,6 +106,9 @@ class _Track:
     about: str = ""
     need_good: int = 0
     closed_at: datetime | None = None
+    level: int | None = None  # mức nặng đã báo; ``None``: tin mở từ lần chạy trước, chưa rõ
+    worse: int = 0
+    slot: int = 0  # lượt nhắc lại đã xong, đếm từ lúc báo
 
 
 class Outbox(Protocol):
@@ -140,6 +130,7 @@ class Sources:
     scanner: EventScanner | None = None
     recorder: BlockRecorder | None = None
     symbols: tuple[str, ...] = ()
+    held: Held | None = None
 
 
 @dataclass
@@ -167,6 +158,7 @@ class AlertWatcher:
         self._warm = WARM
         self._db_down = self._gate_error = False
         self._errors: dict[str, str] = {}
+        self._ended: dict[str, datetime] = {}
         #: Lần xét xong gần nhất.
         self.checked_at: datetime | None = None
         self._stop = threading.Event()
@@ -188,7 +180,8 @@ class AlertWatcher:
         for name, probe in (("gate", self._see_gate), ("guards", self._see_guards),
                             ("key", self._see_key), ("clock", self._see_clock),
                             ("backup", self._see_backup), ("disk", self._see_disk),
-                            ("jobs", self._see_jobs), ("starts", self._see_starts)):
+                            ("jobs", self._see_jobs), ("starts", self._see_starts),
+                            ("held", self._see_held)):
             seen |= self._try(name, probe, now) or {}
         db = self._see_db()  # sau cùng: cần biết các lần đọc ở trên có hỏng vì DB không
         if db.bad:
@@ -231,33 +224,71 @@ class AlertWatcher:
             return []
         t.stamp = s.stamp
         kind = key.partition(":")[0]
-        rule = RULES[kind]
+        rule, env = RULES[kind], s.place or self._env
         if s.bad:
             if t.bad == 0:
                 t.times += 1
                 if t.open is None:
                     t.since, t.times = now, 1
             t.bad, t.good, t.until = t.bad + 1, 0, now
-            if t.open is not None or t.bad < rule.need:
+            if t.open is not None:
+                return self._still_bad(key, s, t, now)
+            if t.bad < rule.need or now - t.since < s.hold:
                 return []
             again = t.closed_at is not None and timedelta(0) <= now - t.closed_at < RELAPSE
             t.need_good = rule.relapse_good if again else rule.good
-            t.about = s.about
+            t.about, t.level = s.about, s.level
             t.open = Notice(
                 notice_id(key, "", t.since.isoformat()), key, now,
-                texts.opened(kind, self._env, now, s.lines, s.about, urgent=rule.urgent,
+                texts.opened(kind, env, now, s.lines, s.about, urgent=rule.urgent,
                              since=t.since, again=again), rule.urgent)
             return [t.open]
-        t.bad, t.good = 0, t.good + 1
-        if t.open is None or t.good < (t.need_good or rule.good):
+        t.bad, t.worse, t.good = 0, 0, t.good + 1
+        if t.open is None or t.good < (ENDED if s.ended else t.need_good or rule.good):
             return []
         end = Notice(
             notice_id(key, "closed", t.open.notice_id), key, now,
-            texts.closed(kind, self._env, now, t.about, reported=t.open.at, since=t.since,
-                         until=t.until, times=t.times, lines=s.lines),
+            texts.closed(kind, env, now, t.about, reported=t.open.at, since=t.since,
+                         until=t.until, times=t.times, lines=s.lines, title=s.ended),
             rule.urgent, closes=t.open.notice_id)  # tin mở nặng thì tin hết cũng không được bỏ
         self._tracks[key] = _Track(stamp=t.stamp, closed_at=now)
-        return [end]
+        return [self._once_per_group(end, s.group)]
+
+    def _once_per_group(self, end: Notice, group: str | None) -> Notice:
+        """Lệnh đóng thì mọi sự cố của nó cùng hết: gửi một tin, các tin sau chỉ ghi vào sổ (hết hạn
+        ngay nên bên gửi bỏ qua)."""
+        if group is None:
+            return end
+        last = self._ended.get(group)
+        if last is not None and timedelta(0) <= end.at - last < SAME_END:
+            return replace(end, expires_at=end.at + timedelta(microseconds=1))
+        self._ended[group] = end.at
+        return end
+
+    def _still_bad(self, key: str, s: Seen, t: _Track, now: datetime) -> list[Notice]:
+        """Đang mở mà vẫn xấu: nặng hơn thì báo ngay, không thì nhắc lại theo ``Rule.repeat``. Mã
+        tin nhắc tính từ lúc báo, nên khởi động lại không nhắc trùng."""
+        kind = key.partition(":")[0]
+        rule, env, every = RULES[kind], s.place or self._env, RULES[kind].repeat
+        t.about = s.about or t.about
+        if t.level is None:
+            t.level = s.level
+        t.worse = t.worse + 1 if s.level > t.level else 0
+        age, of = max(now - t.open.at, timedelta(0)), t.open.notice_id
+        if t.worse >= WORSE:
+            t.level, t.worse = s.level, 0
+            if every is not None:
+                t.slot = max(t.slot, (age + every / 2) // every)  # khỏi nhắc ngay sau tin này
+            return [Notice(notice_id(key, "worse", f"{of}|{now.isoformat()}"), repeat_kind(key),
+                           now, texts.worse(kind, env, now, s.lines, t.about, urgent=rule.urgent),
+                           rule.urgent)]
+        if every is None or not s.repeat or age // every <= t.slot:
+            return []
+        t.slot, t.level = age // every, s.level
+        # Không phải tin nặng: ban đêm không chuông (DEC-56). Có hạn: Telegram hỏng lâu không dồn.
+        return [Notice(notice_id(key, "repeat", f"{of}|{t.slot}"), repeat_kind(key), now,
+                       texts.still(kind, env, now, s.lines, t.about, since=t.since or t.open.at,
+                                   every=every), expires_at=now + every)]
 
     def _gap(self, now: datetime) -> list[Notice]:
         """Máy ngủ hoặc treo giữa hai nhịp. Nhiều quãng liền nhau → một tin, khi đã chạy ổn."""
@@ -265,7 +296,7 @@ class AlertWatcher:
             self._gaps.append((self._last, now))
             self._calm, self._warm = 0, WARM
             for t in self._tracks.values():
-                t.bad = t.good = 0
+                t.bad = t.good = t.worse = 0
             return []
         if not self._gaps:
             return []
@@ -308,11 +339,25 @@ class AlertWatcher:
                     f"App không chạy từ khoảng {texts.clock(trace, now)} tới "
                     f"{texts.clock(self._started, now)} ({texts.span(self._started - trace)}).",
                     texts.NO_WATCH])))
+        held = self._src.held
         for n in self._store.still_open(tuple(RULES)):
+            if is_held(n.kind) and (held is None or not held.mine(n.kind)):
+                new.append(self._let_go(n, now))
+                continue
             if self._tracks.setdefault(n.kind, _Track()).open is None:
                 self._tracks[n.kind] = _Track(times=1, open=n, about=_about(n))
         self._mem = mem
         return new
+
+    def _let_go(self, n: Notice, now: datetime) -> Notice:
+        """Tin mở của một tài khoản bot không còn xem (đổi khóa, bỏ khóa)."""
+        end = Notice(notice_id(n.kind, "closed", n.notice_id), n.kind, now, texts.message(
+            texts.WARN, "BOT KHÔNG CÒN CANH LỆNH NÀY", self._env, now, [
+                f"Đã báo lúc {texts.clock(n.at, now)}: "
+                f"{texts.TITLES[n.kind.partition(':')[0]][0]}.",
+                "Bot không còn đọc tài khoản đó nên không biết lệnh giờ ra sao.",
+                texts.LOOK_YOURSELF], _about(n)), closes=n.notice_id)
+        return self._once_per_group(end, "let-go|" + n.kind.partition(":")[2])
 
     def _told(self, mark: int, read: Callable[[int], Sequence[Any]],
               name: Callable[[Any], str | None]) -> int:
@@ -538,6 +583,11 @@ class AlertWatcher:
         return {"RESTART_LOOP": Seen(True, (f"{n} lần trong 30 phút vừa rồi.",
                                             "Bot có thể không theo dõi thị trường liên tục."))
                 if n >= RESTARTS else FINE}
+
+    def _see_held(self, now: datetime) -> dict[str, Seen]:
+        if self._src.held is None:
+            return {}
+        return self._src.held.look(now, list(self._tracks), warm=bool(self._warm))
 
     def _see_db(self) -> Seen:
         if self._db_down:

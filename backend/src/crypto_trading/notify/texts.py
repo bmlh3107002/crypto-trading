@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_DOWN, ROUND_UP, Decimal
 from itertools import groupby
 
-from crypto_trading.common.enums import BinanceEnv, SafetyState
+from crypto_trading.common.enums import BinanceEnv, SafetyState, Side
 from crypto_trading.contracts.symbol_rules import SymbolRules
 from crypto_trading.notify.notice import VN
 from crypto_trading.storage.alerts import SafetyRow
@@ -21,13 +21,19 @@ from crypto_trading.storage.official import CalendarRow
 
 BAD, WARN, GOOD = "🚨", "⚠️", "✅"
 HELLO, SUMMARY, NEWS, ORDER, TEST = "🔔", "📋", "📅", "💡", "🧪"
+AGAIN = "🔁"
 CLOCK = "🕒"
-WHERE = {"TESTNET": "Testnet", "MAINNET": "Sàn thật"}
+#: Tin về lệnh người dùng tự đánh ghi tài khoản nào, vì có thể khác sàn của phần tự động.
+WHERE = {"TESTNET": "Testnet", "MAINNET": "Sàn thật",
+         "ACCOUNT_TESTNET": "Tài khoản thử", "ACCOUNT_MAINNET": "Tài khoản thật"}
+SIDE = {Side.LONG: "mua", Side.SHORT: "bán"}
 #: ``Notice`` giữ tối đa 3000 ký tự; cắt ở phần giữa để dòng thời gian không bao giờ mất.
 MAX_CONTENT = 2700
 
 NO_NEW = "⛔ Bot tạm không mở lệnh mới."
 NO_WATCH = "Lúc đó bot không theo dõi thị trường và không có cảnh báo."
+NO_HAND = "Bot không đặt SL hộ được."
+LOOK_YOURSELF = "👉 Tự xem lệnh trên app Binance."
 UNSURE = "♻️ Tin này có thể đã tới rồi, gửi lại cho chắc."
 
 
@@ -35,6 +41,33 @@ def number(v: Decimal | float | int) -> str:
     """1546.230 → ``1.546,23``."""
     d = v if isinstance(v, Decimal) else Decimal(str(v))
     return f"{d.normalize():,f}".translate(str.maketrans(",.", ".,"))
+
+
+def price(v: Decimal) -> str:
+    """Tối đa 8 chữ số có nghĩa, như trên Dashboard."""
+    return number(Decimal(f"{v:.8g}"))
+
+
+def money(v: Decimal) -> str:
+    """Số tiền có thể mất: làm tròn lên, 2 số lẻ."""
+    return number(v.quantize(Decimal("0.01"), ROUND_UP))
+
+
+def percent(v: Decimal, digits: int = 1) -> str:
+    """Nhỏ hơn mức hiện được thì nói vậy, không ghi 0."""
+    least = Decimal(1).scaleb(-digits)
+    return f"chưa tới {number(least)} %" if 0 < v < least \
+        else f"{number(v.quantize(least))} %"
+
+
+def share(v: Decimal) -> str:
+    """Phần trăm vốn có thể mất: làm tròn lên, để 2,01 không hiện thành 2 khi mức là 2."""
+    return f"{number(v.quantize(Decimal('0.1'), ROUND_UP))} %"
+
+
+def ratio(v: Decimal) -> str:
+    """Làm tròn xuống: 1,499 không được hiện thành 1,5."""
+    return number(v.quantize(Decimal("0.01"), ROUND_DOWN))
 
 
 def coin(symbol: str) -> str:
@@ -176,6 +209,18 @@ TITLES = {
     "LOOP_STOPPED": ("BOT NGỪNG PHÂN TÍCH", "BOT PHÂN TÍCH LẠI"),
     "NEWS_UNREAD": ("KHÔNG ĐỌC ĐƯỢC LỊCH TIN MỸ", "ĐỌC LẠI ĐƯỢC LỊCH TIN MỸ"),
     "RESTART_LOOP": ("APP KHỞI ĐỘNG LẠI LIÊN TỤC", "APP ĐÃ CHẠY ỔN ĐỊNH"),
+    # Lệnh người dùng tự đánh (MAN-04).
+    "NO_STOP": ("LỆNH THIẾU SL", "LỆNH ĐÃ CÓ ĐỦ SL"),
+    "NEAR_LIQ": ("LỆNH SẮP BỊ THANH LÝ", "GIÁ ĐÃ RỜI XA GIÁ THANH LÝ"),
+    "HELD_GONE": ("CẶP ĐANG GIỮ SẮP BỊ GỠ", "CẶP ĐANG GIỮ KHÔNG BỊ GỠ NỮA"),
+    "LIQ_CLOSE": ("GIÁ THANH LÝ QUÁ GẦN SL", "GIÁ THANH LÝ ĐÃ ĐỦ XA SL"),
+    "OPEN_RISK": ("LỆNH ĐANG MỞ CÓ THỂ LỖ QUÁ MỨC", "LỆNH ĐANG MỞ ĐÃ TRONG MỨC LỖ"),
+    "CROSS": ("LỆNH DÙNG KÝ QUỸ CHUNG", "HẾT LỆNH DÙNG KÝ QUỸ CHUNG"),
+    "HEDGE": ("TÀI KHOẢN Ở CHẾ ĐỘ HAI CHIỀU", "ĐÃ TẮT CHẾ ĐỘ HAI CHIỀU"),
+    "MULTI": ("KÝ QUỸ BẰNG NHIỀU LOẠI TÀI SẢN", "ĐÃ TẮT KÝ QUỸ NHIỀU LOẠI TÀI SẢN"),
+    "FUNDING": ("ĐANG TRẢ FUNDING CAO", "HẾT PHẢI TRẢ FUNDING CAO"),
+    "ACCOUNT_BLIND": ("BOT KHÔNG CANH ĐƯỢC LỆNH", "BOT CANH LỆNH LẠI ĐƯỢC"),
+    "ACCOUNT_IDLE": ("BOT KHÔNG ĐỌC ĐƯỢC TÀI KHOẢN", "BOT ĐỌC LẠI ĐƯỢC TÀI KHOẢN"),
 }
 
 DATA_REASON = {
@@ -190,6 +235,21 @@ KEY_REASON = {
     "ENABLEINTERNALTRANSFER_ON": "Khóa đang cho phép chuyển tiền nội bộ.",
     "PERMITSUNIVERSALTRANSFER_ON": "Khóa đang cho phép chuyển tiền giữa các ví.",
     "KEY_REJECTED": "Binance không nhận khóa này.",
+}
+#: ``ReadProblem`` của phần đọc tài khoản.
+READ_PROBLEM = {
+    "KEY_REJECTED": "Binance không nhận khóa xem tài khoản. Có thể khóa đã bị xóa, hoặc địa chỉ "
+                    "mạng nhà bạn đã đổi.",
+    "KEY_UNKNOWN": "Chưa hỏi được Binance về quyền của khóa xem tài khoản.",
+    "CLOCK": "Đồng hồ máy lệch so với Binance.",
+    "BUSY": "Binance đang hạn chế số lần bot hỏi.",
+    "IP_BANNED": "Binance tạm không cho bot truy cập.",
+    "NETWORK": "Không kết nối được Binance.",
+    "MISMATCH": "Hai số liệu Binance trả về không khớp nhau.",
+    "TOO_MANY": "Có quá nhiều lệnh đang mở, bot đọc không kịp.",
+    "BAD_DATA": "Binance trả số liệu bot không hiểu.",
+    "LATE": "Binance trả lời quá chậm.",
+    "OTHER": "Bot gặp lỗi lạ khi đọc tài khoản.",
 }
 JOB = {"TECHNICAL": "Phân tích kỹ thuật", "REGIME": "Trạng thái thị trường",
        "EVENT": "Phân tích sự kiện", "POSITIONING": "Vị thế thị trường",
@@ -260,16 +320,36 @@ def releases(rows: Sequence[CalendarRow], now: datetime) -> list[str]:
     return out
 
 
+def _since(since: datetime | None, now: datetime) -> list[str]:
+    return [f"Bắt đầu từ {clock(since, now)}."] \
+        if since is not None and now - since >= timedelta(minutes=1) else []
+
+
 def opened(kind: str, env: str, now: datetime, lines: Sequence[str], about: str, *, urgent: bool,
            since: datetime, again: bool) -> str:
     title = TITLES[kind][0] + (" (LẦN NỮA)" if again else "")
-    tail = [f"Bắt đầu từ {clock(since, now)}."] if now - since >= timedelta(minutes=1) else []
-    return message(BAD if urgent else WARN, title, env, now, [*lines, *tail], about)
+    return message(BAD if urgent else WARN, title, env, now, [*lines, *_since(since, now)], about)
+
+
+def worse(kind: str, env: str, now: datetime, lines: Sequence[str], about: str, *,
+          urgent: bool) -> str:
+    """Sự cố đang mở mà nặng thêm so với tin trước."""
+    return message(BAD if urgent else WARN, f"{TITLES[kind][0]} (CẬP NHẬT)", env, now, lines, about)
+
+
+def still(kind: str, env: str, now: datetime, lines: Sequence[str], about: str, *,
+          since: datetime, every: timedelta) -> str:
+    return message(AGAIN, f"CHƯA HẾT: {TITLES[kind][0]}", env, now, [
+        *lines, *_since(since, now), f"Nhắc lại mỗi {span(every)} tới khi hết."], about)
 
 
 def closed(kind: str, env: str, now: datetime, about: str, *, reported: datetime,
-           since: datetime | None, until: datetime | None, times: int, lines: Sequence[str]) -> str:
-    """``since`` / ``until`` = ``None``: sự cố bắt đầu hoặc hết lúc app đang tắt."""
+           since: datetime | None, until: datetime | None, times: int, lines: Sequence[str],
+           title: str | None = None) -> str:
+    """``since`` / ``until`` = ``None``: sự cố bắt đầu hoặc hết lúc app đang tắt. ``title``: hết vì
+    chuyện khác chứ không phải đã ổn (lệnh đã đóng), nên không dùng dấu ✅."""
+    if title is not None:
+        return message(HELLO, title, env, now, lines, about)
     if since is not None and until is not None:
         a, b = clock(since, now), clock(until, now)
         first = f"Bị lúc {a}" if a == b else f"Bị từ {a} tới {b}"

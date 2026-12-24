@@ -1,6 +1,6 @@
 # Kế hoạch: bot canh lệnh tự đánh
 
-> 2026-12-23. **Người dùng đã duyệt** (DEC-71..76). Bước 1 xong; bước 2 đã chạy với tài khoản thật, còn người dùng đối chiếu; bước 3–5 chưa làm. Theo dõi: [`../giai-doan/CL-canh-lenh.md`](../giai-doan/CL-canh-lenh.md).
+> 2026-12-23. **Người dùng đã duyệt** (DEC-71..76). Bước 1 xong; bước 2 đã chạy với tài khoản thật, còn người dùng đối chiếu; bước 3 code xong, còn thử trên demo; bước 4–5 chưa làm. Theo dõi: [`../giai-doan/CL-canh-lenh.md`](../giai-doan/CL-canh-lenh.md).
 > Người dùng tự quyết hướng và tự đặt lệnh trên Binance. Bot tính toán, kiểm luật, cảnh báo. Bot **không** gửi, sửa, hủy lệnh nào và **không** nêu hướng mua / bán.
 > Vì sao có việc này: đã dừng tìm chiến lược tự động (DEC-70).
 
@@ -143,7 +143,7 @@ Mỗi bước theo đúng quy trình: code → test cả trường hợp xấu �
 - **Kiểm:** thử bằng **tài khoản Testnet tiền thử** trước. Sau đó khóa thật, bạn đối chiếu số dư, vị thế, SL với app Binance ở ba lúc: không có lệnh, có lệnh kèm SL, có lệnh không SL. Test quét mã nguồn: vẫn chỉ có GET. So giá thanh lý của sàn với công thức của bot.
 - **Xấu:** khóa sai, hết hạn, thiếu quyền, IP đổi; trả về rỗng; 429, 418 (cùng IP với phần lấy giá nên phải hỏi thưa); số liệu dở dang; cross, hai chiều; cặp lạ; khóa lọt vào log.
 
-### Bước 3. Canh lệnh đang mở
+### Bước 3. Canh lệnh đang mở (code xong 2026-12-24, còn thử trên demo)
 
 - **Làm:** các cảnh báo ở bảng trên, trừ phần lỗ ngày / tuần.
 - **Kiểm:** trên Testnet, tôi hướng dẫn, bạn mở lệnh tiền thử không SL, xóa SL, đặt SL thiếu khối lượng, rồi bấm giờ tin tới. Phát lại chuỗi vị thế giả để đếm số tin.

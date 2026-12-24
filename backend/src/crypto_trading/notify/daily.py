@@ -16,7 +16,7 @@ from datetime import datetime, time, timedelta
 
 from crypto_trading.common.enums import TradingMode
 from crypto_trading.notify import texts
-from crypto_trading.notify.notice import VN, Notice, notice_id
+from crypto_trading.notify.notice import REPEAT, VN, Notice, notice_id
 from crypto_trading.notify.orders import ORDER, enabled
 from crypto_trading.ops.backup_status import BackupInfo
 from crypto_trading.ops.disk import DiskUsage
@@ -55,6 +55,8 @@ class DailySources:
     backup: Callable[[], BackupInfo]
     disks: Callable[[], Sequence[DiskUsage]]
     key: KeyCheckMonitor | None = None
+    #: Một dòng về các lệnh người dùng đang giữ; ``None`` = không giữ lệnh nào.
+    holding: Callable[[], str | None] | None = None
 
 
 def episodes(rows: Sequence[LogRow], group: Callable[[LogRow], str | None], now: datetime, *,
@@ -132,6 +134,7 @@ class Daily:
         near = {notice_id(REMIND, "", c[0].event_at.isoformat()): c for c in clusters(rows)
                 if c[0].event_at - BEFORE <= now < c[0].event_at}
         new, out = self._once.new(list(near)), []
+        held = self._holding() if new else []
         for nid, c in near.items():
             if nid not in new:
                 continue
@@ -141,9 +144,18 @@ class Daily:
                     *texts.releases(c, now),
                     f"⛔ Bot không mở lệnh mới từ "
                     f"{texts.clock(min(w[1] for w in windows), now)} tới "
-                    f"{texts.clock(max(w[2] for w in windows), now)}."]), expires_at=c[0].event_at))
+                    f"{texts.clock(max(w[2] for w in windows), now)}.", *held]),
+                expires_at=c[0].event_at))
         self._once.done(new)
         return out
+
+    def _holding(self) -> list[str]:
+        try:
+            line = self._src.holding() if self._src.holding is not None else None
+        except Exception as e:  # noqa: BLE001 — thiếu dòng này thì vẫn phải nhắc tin
+            log.error("không xem được lệnh đang giữ", extra={"error_type": type(e).__name__})
+            return []
+        return [line] if line else []
 
     # --- tóm tắt ----------------------------------------------------------------------------------
 
@@ -181,7 +193,7 @@ class Daily:
 
     def _alerts(self, now: datetime, open_: Mapping[str, Notice]) -> list[str]:
         n, heavy = self._src.store.opened_since(
-            now - DAY, exclude=("HELLO", SUMMARY, REMIND, ORDER))
+            now - DAY, exclude=("HELLO", SUMMARY, REMIND, ORDER, REPEAT))
         out = ["🔔 Cảnh báo: " + ("không có." if not n else
                f"{n} tin" + (f", {heavy} tin nặng." if heavy else ", không có tin nặng."))]
         for x in sorted(open_.values(), key=lambda x: x.at):

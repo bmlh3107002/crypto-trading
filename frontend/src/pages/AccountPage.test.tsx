@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AccountPosition, AccountView, BinanceEnv, ExitOrder } from "../api/client";
+import type { AccountPosition, AccountView, BinanceEnv, ExitOrder, Status } from "../api/client";
 import openapi from "../../../contracts/openapi.json?raw";
 import vi_ from "../i18n/vi";
 import { formatTime } from "../lib/format";
@@ -69,7 +69,22 @@ const view = (over: Partial<AccountView> = {}, positions: AccountPosition[] = []
 const bad = (over: Partial<AccountView>) => view({ account: null, ...over });
 
 let answer: AccountView | null;
-async function show(v: AccountView | null, botEnv: BinanceEnv | null = "MAINNET") {
+const telegram = (over: Partial<Status["telegram"]> = {}): Status["telegram"] => ({
+  setup: "READY",
+  watching: true,
+  last_sent_at: AT,
+  error: null,
+  last_error: null,
+  error_at: null,
+  waiting: 0,
+  order_strategies: [],
+  ...over,
+});
+async function show(
+  v: AccountView | null,
+  botEnv: BinanceEnv | null = "MAINNET",
+  tg: Status["telegram"] | null = null,
+) {
   answer = v;
   vi.stubGlobal(
     "fetch",
@@ -78,7 +93,7 @@ async function show(v: AccountView | null, botEnv: BinanceEnv | null = "MAINNET"
       return new Response(JSON.stringify(answer));
     }),
   );
-  const r = render(<AccountPage botEnv={botEnv} />);
+  const r = render(<AccountPage botEnv={botEnv} telegram={tg} />);
   await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
   return r;
 }
@@ -315,4 +330,39 @@ it("không câu nào giống lời khuyên mua bán hay lời bảo đảm", () 
   expect(all.length).toBeGreaterThan(60);
   for (const line of all)
     expect(line).not.toMatch(/nên (vào|mua|bán|đặt|giữ|đóng)|an toàn|yên tâm|cơ hội|khuyên|xác suất|chắc chắn|mark price/i);
+});
+
+describe("Telegram canh lệnh (MAN-04)", () => {
+  const ON = /Telegram đang canh các lệnh này/;
+  const OFF = /Telegram chưa canh các lệnh này/;
+
+  it("chỉ nói đang canh khi đã từng gửi được và không có lỗi", async () => {
+    await show(view(), "MAINNET", telegram());
+    expect(text()).toMatch(ON);
+    expect(text()).toMatch(/SL trên sàn mới là thứ bảo vệ bạn/);
+  });
+
+  it.each([
+    [{ setup: "OFF" }, "Chưa cài Telegram"],
+    [{ setup: "BAD_TOKEN" }, "CHƯA CÀI XONG"],
+    [{ watching: false }, "CẢNH BÁO ĐANG ĐỨNG"],
+    [{ error: "AUTH_FAILED" }, "KHÔNG GỬI ĐƯỢC"],
+    [{ error: "NETWORK" }, "Đang thử gửi lại"],
+    [{ last_sent_at: null }, "Chưa gửi tin nào"],
+  ])("%o: nói rõ là chưa canh", async (over, why) => {
+    await show(view(), "MAINNET", telegram(over as Partial<Status["telegram"]>));
+    expect(text()).toMatch(OFF);
+    expect(text()).toContain(`Tình trạng Telegram: ${why}.`);
+    expect(text()).not.toMatch(ON);
+  });
+
+  it("chưa cài phần xem tài khoản, hoặc chưa biết Telegram ra sao: không nói gì", async () => {
+    const r = await show(view({ status: "OFF", setup: "OFF", env: null, account: null }), null, telegram());
+    expect(text()).not.toMatch(ON);
+    expect(text()).not.toMatch(OFF);
+    r.unmount();
+    await show(view());
+    expect(text()).not.toMatch(ON);
+    expect(text()).not.toMatch(OFF);
+  });
 });

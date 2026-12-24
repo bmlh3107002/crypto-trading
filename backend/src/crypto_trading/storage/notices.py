@@ -81,10 +81,12 @@ class NoticeStore:
             return set(conn.scalars(select(c.notice_id).where(c.notice_id.in_(ids))))
 
     def opened_since(self, since: datetime, *, exclude: Sequence[str]) -> tuple[int, int]:
-        """(số tin cảnh báo, số tin nặng trong đó) từ ``since``; không tính tin báo hết."""
+        """(số tin cảnh báo, số tin nặng trong đó) từ ``since``; không tính tin báo hết.
+        ``exclude``: phần trước dấu ``:`` của loại."""
         c = notices.c
         q = select(func.count(), func.count().filter(c.urgent)).where(
-            c.at >= ensure_utc(since), c.closes.is_(None), c.kind.not_in(exclude))
+            c.at >= ensure_utc(since), c.closes.is_(None),
+            func.split_part(c.kind, ":", 1).not_in(exclude))
         with self._engine.connect() as conn:
             return tuple(conn.execute(q).one())
 

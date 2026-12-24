@@ -809,6 +809,11 @@ const vi = {
       LATE: "Đã quá 1 phút chưa đọc xong lần nào.",
       OTHER: "Lỗi chưa rõ.",
     },
+    watching: {
+      on: "Telegram đang canh các lệnh này: bot nhắn khi lệnh thiếu SL, sắp bị thanh lý, có thể lỗ quá mức, cặp sắp bị gỡ, hoặc bot không đọc được tài khoản. Tin có thể tới trễ, SL trên sàn mới là thứ bảo vệ bạn.",
+      off: "Telegram chưa canh các lệnh này: có chuyện gì bạn sẽ không nhận được tin, phải tự mở trang này xem.",
+      why: "Tình trạng Telegram: {{state}}.",
+    },
     detail: "Mã để tra: {{detail}}",
     lastRead: "Lần đọc được gần nhất: {{at}}.",
     lastFailed: "Lần đọc vừa rồi hỏng: {{why}} Số dưới đây đọc lúc {{at}}.",

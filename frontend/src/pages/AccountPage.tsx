@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { api, type AccountPosition, type AccountSnapshot, type AccountView, type BinanceEnv, type ExitOrder } from "../api/client";
+import { api, type AccountPosition, type AccountSnapshot, type AccountView, type BinanceEnv, type ExitOrder, type Status as BotStatus } from "../api/client";
+import { telegramState } from "../components/overview/TelegramCard";
 import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
 import { ErrorState, LoadingState } from "../components/ui/StateView";
@@ -18,7 +19,7 @@ const STATUS_TONE: Record<Exclude<Status, "OK">, "info" | "warn" | "error"> = {
 };
 
 /** MAN-03: số dư, vị thế và SL đang có trên sàn. Chỉ xem. Không bao giờ hiện số đã cũ. */
-export function AccountPage({ botEnv }: { botEnv: BinanceEnv | null }) {
+export function AccountPage({ botEnv, telegram }: { botEnv: BinanceEnv | null; telegram: BotStatus["telegram"] | null }) {
   const { t } = useTranslation();
   const { data: v, loading, stale, refresh } = usePolling(api.account, 5_000, 20_000);
   return (
@@ -37,6 +38,7 @@ export function AccountPage({ botEnv }: { botEnv: BinanceEnv | null }) {
       {v && !stale && (
         <>
           <Account view={v} botEnv={botEnv} />
+          {v.setup === "READY" && telegram && <Watching telegram={telegram} />}
           {v.account?.positions.map((p) => <Position key={`${p.symbol}|${p.side}`} position={p} />)}
         </>
       )}
@@ -49,6 +51,18 @@ function Banner({ tone, children }: { tone: "info" | "warn" | "error"; children:
     <div className={`banner banner--${tone}`} role={tone === "error" ? "alert" : "status"}>
       <span className="banner__body">{children}</span>
     </div>
+  );
+}
+
+/** MAN-04: có tin Telegram về lệnh đang mở hay không. Chỉ nói "đang canh" khi đã từng gửi được và không có lỗi. */
+function Watching({ telegram }: { telegram: BotStatus["telegram"] }) {
+  const { t } = useTranslation();
+  const state = telegramState(telegram);
+  if (state === "OK") return <Banner tone="info">{t("account.watching.on")}</Banner>;
+  return (
+    <Banner tone="warn">
+      {t("account.watching.off")} {t("account.watching.why", { state: t(`telegram.state.${state}`) })}
+    </Banner>
   );
 }
 

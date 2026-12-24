@@ -23,7 +23,7 @@ DEC-71..76: người dùng duyệt cả bảng ngày 2026-12-23, lý do ở kế
 | MAN-01 | Kiểm lệnh trước khi vào: phép tính và luật | `[x]` | `risk/check.py`, `api/trade_check.py`, `EntryGate.coming`; thiết kế [23](../thiet-ke/23-kiem-lenh.md) |
 | MAN-02 | Thẻ "Kiểm lệnh" trên trang Rủi ro | `[x]` | `TradeCheckCard.tsx` |
 | MAN-03 | Đọc tài khoản bằng khóa chỉ để xem (bước 2) | `[~]` | Code xong: `binance_gateway/client.py` (6 đường GET), `account/`, `config/account.py`, `api/account.py`, `AccountPage.tsx`, lệnh `ct-account check`; thiết kế [24](../thiet-ke/24-doc-tai-khoan.md). Đã thử khóa Testnet và khóa thật 23/12. **Còn:** người dùng đối chiếu với app Binance |
-| MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[ ]` | |
+| MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[~]` | Code xong: `notify/held.py`, `notify/incident.py`, `risk/open_risk.py`, `notify/watch.py`; thiết kế [25](../thiet-ke/25-canh-lenh-dang-mo.md). **Còn:** thử trên demo cùng người dùng, cài lên máy Windows sau 28/12 |
 | MAN-05 | Sổ lãi lỗ ngày / tuần lấy từ sàn (bước 4) | `[ ]` | |
 | MAN-06 | Nhìn lại: tin tóm tắt, thống kê (bước 5) | `[ ]` | |
 
@@ -69,13 +69,49 @@ Test: `tests/test_account.py` (sàn giả: `tests/account_exchange.py`), `binanc
 | CL-C27 | Khóa hoặc số tiền lọt vào log | Test và CI quét log (khóa giả gửi thật tới Testnet) |
 | CL-C28 | Điền thiếu, điền sai, dán trùng khóa của phần tự động | App vẫn chạy, nói sai ở ô nào |
 
+## Bảng case (bước 3)
+
+Test: `tests/test_held.py`, `tests/test_daily.py`, `tests/test_account.py`, `tests/test_market_facts.py`, `AccountPage.test.tsx`.
+
+| Mã | Case | Hành vi |
+| --- | --- | --- |
+| CL-C29 | Lệnh mới chưa kịp đặt SL | Chờ 1 phút rồi mới báo, một tin |
+| CL-C30 | Đang có SL thì mất; đang sửa SL | Báo sau 30 giây; sửa xong trong 30 giây thì không báo |
+| CL-C31 | SL che một phần, nhồi thêm lệnh, đóng bớt | Nêu phần chưa được che; đóng bớt mà SL che hết thì thôi |
+| CL-C32 | SL sai chiều, sau giá thanh lý, trailing, chỉ có chốt lời | Vẫn là thiếu SL, nói rõ vì sao lệnh đó không tính |
+| CL-C33 | Vẫn chưa sửa | Nhắc lại mỗi 15 phút, ban đêm không chuông; Telegram hỏng thì không dồn |
+| CL-C34 | Nặng thêm | Báo ngay, có chuông |
+| CL-C35 | Đóng lệnh, mở lại ngay, đổi chiều | Một tin đóng; lệnh mới đếm lại từ đầu |
+| CL-C36 | Giá gần giá thanh lý, giật qua lại quanh ngưỡng | Báo ngay lần đọc đầu; không báo đi báo lại |
+| CL-C37 | Giá thanh lý quá gần SL | Báo sau 1 phút, nêu số lần |
+| CL-C38 | Tổng có thể lỗ quá 2 %, nhiều cặp, nhiều SL, ký quỹ không phải USDT | Khớp chương trình viết riêng; phần chưa quy đổi thì nói rõ |
+| CL-C39 | Cross, hai chiều, nhiều loại tài sản | Mỗi chế độ một tin |
+| CL-C40 | Cặp đang giữ sắp bị gỡ, sàn dời lịch hoặc bỏ lịch | Báo ngay, báo lại khi còn 24 giờ và 1 giờ |
+| CL-C41 | Funding cao | Chỉ báo khi người dùng là bên trả |
+| CL-C42 | Mất mạng, khóa bị từ chối, khóa thừa quyền, trả về rỗng | Đang giữ lệnh: 🚨 sau 2 phút. Không coi là lệnh đã đóng |
+| CL-C43 | Đổi khóa, bỏ khóa, khởi động lại, mất DB | Không báo lại từ đầu, không nói là đã ổn |
+| CL-C44 | Sắp có tin Mỹ | Tin nhắc có dòng đang giữ lệnh nào |
+| CL-C45 | Phát lại cả một ngày | Đếm số tin, không dội |
+
 ## Việc tiếp theo
 
 1. Người dùng dùng thử bước 1 trên máy Windows, báo chỗ nào khó hiểu hoặc sai.
 2. Bước 2 (MAN-03): người dùng so số trên trang Lệnh & vị thế với app Binance, nhất là SL đặt từ app điện thoại.
-3. **Không cập nhật máy Windows trước 23:47 ngày 28/12**, để không cắt ngang 5 ngày của Gate GĐ1.
+3. Bước 3 (MAN-04): thử trên demo cùng người dùng (lệnh không SL, xóa SL, SL thiếu khối lượng), bấm giờ tin.
+4. **Không cập nhật máy Windows trước 23:47 ngày 28/12**, để không cắt ngang 5 ngày của Gate GĐ1. Sau đó mới cài bước 3.
 
 ## Nhật ký
+
+### 2026-12-24 — Bước 3: canh lệnh đang mở, phần code (MAN-04)
+
+- **Đối chiếu tiền:** số có thể mất so với chương trình viết riêng (thoát từng mẩu theo đường giá), 3.000 lệnh ngẫu nhiên: khớp hết.
+- **Lỗi tự tìm ra:** (1) vượt mức một chút hiện thành "2 %, mức của bạn là 2 %", nay làm tròn lên; (2) tin sắp bị thanh lý nêu số lỗ lúc chạm SL thay vì lúc bị thanh lý; (3) vừa thiếu SL vừa sát thanh lý thì nhắc hai tin mỗi 15 phút, nay nhắc một; (4) tin lệnh đã đóng mang dấu ✅ dù có thể là bị thanh lý, nay dùng 🔔; (5) Telegram hỏng lâu, lệnh hết rồi bị lại và nặng thêm thì tin nặng thêm bị bỏ nhầm.
+- **Đột biến:** 414 chỗ, lượt đầu lọt 115 vì bộ test rút gọn bỏ phần cần DB và thiếu test đúng ngưỡng. Thêm test rồi chạy lại các chỗ lọt; các chỗ còn lại là lệch đúng một khoảnh khắc ở biên hoặc đổi mà kết quả không khác.
+- **Bản thử đột biến từng cho kết quả sai:** thiếu thư mục migration nên test cần DB hỏng sẵn, đột biến nào cũng tính là "bắt được". Đã chạy lại nhóm đó với bản gốc đạt trước.
+- **Test Telegram chập chờn** (`test_hanging_telegram_does_not_slow_the_caller`): do chờ cứng 0,3 giây, đã sửa thành chờ tới khi máy chủ giả nhận tin.
+- **Chạy đủ test:** backend 3.338 (TimescaleDB thật, có Docker), phần đọc Binance 166, giao diện 306, đều đạt. Test khôi phục backup hỏng một lần vì DB tạm của lượt đột biến chiếm hết worker nền; dọn xong thì đạt.
+- **Đã xem trên trình duyệt** với sàn giả và Telegram giả, cả khổ 375 px: trang Lệnh & vị thế nói rõ Telegram có đang canh hay không.
+- **Chưa thử:** lệnh thật trên demo, tin thật qua Telegram.
 
 ### 2026-12-23 — Bước 2: đọc tài khoản, phần code (MAN-03)
 
