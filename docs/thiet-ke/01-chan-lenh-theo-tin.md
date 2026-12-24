@@ -1,6 +1,6 @@
 # Chặn lệnh theo tin và thông báo sàn (cho GĐ2)
 
-> **Trạng thái (2026-12-23):** DEC-16, 17, 20..23, 25..27 đang chạy trong code (`safety/entry_gate.py`, FAST-01, 03, 05, 06). **DEC-24 đã bỏ** (DEC-53). DEC-18 chờ khóa API.
+> **Trạng thái (2026-12-23):** DEC-16, 17, 20..23, 25..27 đang chạy trong code (`safety/entry_gate.py`, FAST-01, 03, 05, 06). **DEC-24 đã bỏ** (DEC-53). DEC-18: đã viết phần nghe, chờ thử bằng khóa thật (2026-12-25). Đã đo lại DEC-16, 26 trên giá thật, **chưa đổi số nào**, xem mục "Đo lại trên giá thật".
 
 ## Đã chốt (người dùng, 2026-12-22)
 
@@ -20,6 +20,46 @@
 | DEC-53 | **Bỏ DEC-24:** giá chạy mạnh không còn chặn mở lệnh mới; bot cũng thôi đọc nến 5 phút cho việc này (người dùng 2026-12-23: *"phần giá chạy mạnh bỏ đi cũng được, t chấp nhận rủi ro"*) | Người dùng chấp nhận rủi ro. Xem mục dưới |
 
 Tất cả chỉ nói về **mở lệnh mới**, không tự đóng hay sửa vị thế đang có.
+
+## Đo lại trên giá thật (BTE-05, 2026-12-25)
+
+**Hỏi gì:** quanh giờ ra tin, giá chạy rộng hơn bình thường bao nhiêu và trong bao lâu. Chỉ đo độ rộng giá (cao nhất / thấp nhất), **không tính lãi lỗ của chiến lược nào**, nên không tính là lượt thử thứ năm (DEC-70). Nến 1 phút từ 02/2020 tới 11/2026.
+
+**Cách so:** mỗi lần ra tin so với cùng giờ New York, cùng thứ, trong 6 tuần trước và 6 tuần sau, bỏ các ngày có tin. Số trong bảng là trung vị của BTC (ETH gần như vậy): giá chạy rộng gấp mấy lần bình thường, và tỷ lệ lần rộng từ 3 lần trở lên.
+
+| Tin (số lần) | 15–5 phút trước | 5 phút trước | 0–5 phút sau | 5–10 | 10–15 | 15–20 | 20–30 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| CPI (80) | 1,2 · 1 % | 1,5 · 19 % | **4,5 · 66 %** | 2,2 · 36 % | 1,8 · 25 % | 1,8 · 12 % | 1,6 · 15 % |
+| NFP (80) | 1,1 · 2 % | 1,3 · 8 % | **4,1 · 61 %** | 2,1 · 28 % | 1,6 · 24 % | 1,7 · 10 % | 1,6 · 9 % |
+| Fed công bố lãi suất (53) | 1,2 · 9 % | 1,9 · 26 % | **5,0 · 66 %** | 2,7 · 45 % | 2,3 · 30 % | 2,2 · 23 % | 1,6 · 11 % |
+| PCE (81) | 1,1 · 2 % | 1,2 · 6 % | 1,9 · 34 % | 1,4 · 11 % | 1,4 · 6 % | 1,2 · 5 % | 1,4 · 9 % |
+| GDP lần 1 (27) | 0,9 · 0 % | 1,0 · 0 % | 1,4 · 11 % | 1,5 · 7 % | 1,0 · 0 % | 1,2 · 4 % | 0,9 · 4 % |
+| GDP lần 2, 3 (54) | 0,9 · 6 % | 1,1 · 8 % | 1,3 · 9 % | 1,2 · 9 % | 1,1 · 6 % | 1,0 · 13 % | 1,0 · 6 % |
+| Biên bản họp Fed (55) | 0,9 · 2 % | 1,1 · 9 % | 1,5 · 17 % | 1,4 · 11 % | 1,2 · 9 % | 1,1 · 7 % | 1,2 · 11 % |
+
+**Họp báo Fed (53 lần, bắt đầu 14:30 New York):**
+
+| Phút sau khi họp báo bắt đầu | 0–10 | 10–20 | 20–30 | 30–40 | 40–50 | 50–60 | 60–70 | 70–80 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| BTC | 2,8 · 43 % | 3,1 · 51 % | 2,2 · 36 % | 2,2 · 21 % | 2,1 · 23 % | 2,3 · 34 % | 1,8 · 21 % | 1,5 · 11 % |
+| ETH | 2,6 · 40 % | 2,5 · 42 % | 2,1 · 28 % | 1,9 · 23 % | 2,2 · 23 % | 1,9 · 32 % | 1,7 · 17 % | 1,4 · 13 % |
+
+Tách nửa đầu và nửa sau của các lần họp thì cả hai nửa đều cho hình dạng này.
+
+**Đọc ra được gì**
+
+- **DEC-16, tin mạnh 15 / 15 phút: hợp lý với CPI và NFP.** Phần giật mạnh nhất nằm trong 10 phút đầu. Sau 15 phút giá vẫn rộng khoảng 1,6–1,8 lần, nhưng số lần giật mạnh còn cỡ một phần mười.
+- **DEC-16, tin vừa 5 / 10 phút: đủ.** Biên bản họp Fed và GDP lần 2, 3 hầu như không làm giá giật.
+- **DEC-20:** PCE và GDP lần 1 yếu hơn CPI, NFP nhiều. Vẫn để loại mạnh, vì chặn thừa chỉ mất nửa giờ mỗi tháng.
+- **Họp báo Fed: 15 phút là ngắn.** Lúc bot mở lại (14:45 New York) giá vẫn rộng 2–3 lần bình thường và kéo dài tới khoảng một tiếng sau khi họp báo bắt đầu.
+- **DEC-26, thông cáo ngoài lịch (123 lần):** đa số không làm giá giật (trung vị 1,1 lần). Bốn lần lớn (hạ lãi suất khẩn 03/03 và 15/03/2020, gói 23/03/2020, vụ SVB 12/03/2023) thì giật suốt hai tiếng. Bốn lần này **chọn tay** nên chỉ cho thấy trường hợp xấu. Không có lý do để rút ngắn 60 phút.
+- **DEC-27:** cần chênh lệch mua / bán sống trên máy Windows, xem lúc kiểm Gate GĐ1 (sau 22:23 ngày 29/12). Lần ra tin 23/12 chênh lệch không giãn nên chưa thử được ngưỡng.
+
+**Đề xuất, CHỜ người dùng duyệt:** chặn tới **60 phút** sau khi họp báo Fed bắt đầu, thay cho 15 phút. Mỗi năm 8 lần, thêm 45 phút mỗi lần, tức khoảng 6 giờ một năm. Các số khác giữ nguyên.
+
+**Giới hạn:** độ rộng giá không phải lãi lỗ; bảng này không chứng minh chặn lâu hơn thì lời hơn. Thông cáo của Fed lấy theo giờ ghi trên trang, có thể lệch vài phút với lúc đăng thật.
+
+**Chạy lại:** `docs/ket-qua/tin/do_tin.py` (nguồn ngày giờ ghi ở đầu file), kết quả đầy đủ `BTCUSDT.txt`, `ETHUSDT.txt` cùng thư mục.
 
 ## Bỏ DEC-24 thì mất gì, còn gì
 

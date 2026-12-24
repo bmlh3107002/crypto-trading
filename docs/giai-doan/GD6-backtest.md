@@ -25,7 +25,7 @@
 | BTE-02 | Chạy lệnh trên nến 1 phút: vào, dời SL, ra, phí, funding, cổng chặn | `[x]` | `backtest/engine.py` |
 | BTE-03 | Thống kê, vốn, năm điều kiện | `[x]` | `backtest/stats.py` |
 | BTE-04 | Lệnh `ct-backtest`, chạy chính thức một lần | `[x]` | `backtest/run.py`; kết quả ở `docs/ket-qua/breakout-1/` |
-| BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[ ]` | |
+| BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[~]` | Đã đo DEC-16, 26 ([01](../thiet-ke/01-chan-lenh-theo-tin.md) mục "Đo lại trên giá thật"); DEC-24 đã bỏ (DEC-53). DB riêng: không cần, các bài kiểm đọc thẳng file nến. **Còn:** DEC-27 cần chênh lệch sống trên máy Windows; đề xuất họp báo Fed 60 phút chờ người dùng |
 | BTE-06 | Ý tưởng v2, người dùng chọn | `[x]` | [`../thiet-ke/15-y-tuong-v2.md`](../thiet-ke/15-y-tuong-v2.md); chọn bước 1 của ý A |
 | BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`; số đầy đủ ở `docs/ket-qua/carry-1/` |
 | BTE-08 | Ý tưởng v3, người dùng chọn | `[x]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); chọn ý G, qua [bước khả thi](../thiet-ke/20-kiem-kha-thi-bao-go.md) |
@@ -81,6 +81,12 @@ C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`; C25
 | 6-C41 | Thư mục thừa hoặc thiếu file, danh sách khác bản khóa, thư mục kết quả đã có | Dừng | `[x]` |
 
 ## Nhật ký
+
+### 2026-12-25 — BTE-05: đo lại ngưỡng chặn quanh giờ ra tin
+
+- Đo độ rộng giá BTC, ETH quanh 430 lần ra tin và 123 thông cáo Fed ngoài lịch, từ 02/2020 tới 11/2026. Không tính lãi lỗ chiến lược nào, **không dùng lượt thử thứ năm**.
+- **Kết quả:** 15 / 15 phút (tin mạnh) và 5 / 10 phút (tin vừa) hợp lý, giữ nguyên. Họp báo Fed thì giá còn rộng 2–3 lần bình thường trong khoảng một tiếng, nên 15 phút là ngắn. Đề xuất 60 phút, **chưa đổi code**, chờ người dùng.
+- **Kiểm:** đọc thẳng file nén của Binance, tính tay hai lần (CPI 10/11/2026 rộng 1,936 % so với 0,23–0,32 % các tuần trước), khớp hình dạng trong bảng. Tách đôi dữ liệu Fed, hai nửa giống nhau.
 
 ### 2026-12-23 — Dừng tìm chiến lược tự động (DEC-70)
 
