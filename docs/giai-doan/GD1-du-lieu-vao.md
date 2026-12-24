@@ -212,7 +212,8 @@ Khoảng chặn quanh giờ ra tin, chặn cặp có lịch gỡ, thêm kênh th
 - **Theo tài liệu Binance** (đọc 25/12): WebSocket có ký `wss://api.binance.com/sapi/wss`, chủ đề `com_announcement_en`, phải tự gửi PING mỗi 30 giây; ngắt nối lại nhiều lần có thể bị cấm IP. Sàn thử nghiệm không có kênh này.
 - **Đã viết:** `announcements.py` chỉ nhận, một lần gọi là một kết nối, hỏng thì không tự nối lại; 418 / 429 báo vào bộ đếm chung; lỗi chỉ mang mã ngắn, không lộ chữ ký. Lệnh `ct-account news` nối đúng một lần, nghe 40 giây, không đọc tài khoản.
 - **Tài liệu nói hai cách xếp tham số để ký.** URL xếp sẵn theo tên nên hai cách ra cùng một chữ ký; ví dụ trong tài liệu có trong test.
-- **Kiểm:** 37 test, có một lượt với máy chủ WebSocket thật ở máy; thử đột biến cùng mẫu tin Telegram, bắt đủ sau khi thêm test. **Chưa thử với sàn thật.**
+- **Nối thử sàn thật bằng khóa bịa (25/12):** địa chỉ đúng, sàn nhận kết nối rồi gửi `Invalid Api-Key ID.` và đóng. Bản đầu bỏ mất câu này, đã sửa để lệnh thử in ra.
+- **Kiểm:** 38 test, có một lượt với máy chủ WebSocket thật ở máy; thử đột biến cùng mẫu tin Telegram, bắt đủ sau khi thêm test. **Chưa thử bằng khóa thật.**
 - **Bước sau, khi sàn trả lời đúng:** lưu vào `official_news`, hiện ở thẻ Tin chính thức, chạy tách khỏi luồng tin Fed để hỏng cũng không chặn lệnh.
 
 ### 2026-12-22 — ING-04 sửa lỗi: nến vừa đóng bị lưu khi sàn chưa chốt số

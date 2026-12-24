@@ -11,7 +11,8 @@ from types import SimpleNamespace
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
-from websockets.exceptions import InvalidStatus
+from websockets.exceptions import ConnectionClosedOK, InvalidStatus
+from websockets.frames import Close
 from websockets.sync.client import connect as real_connect
 from websockets.sync.server import serve
 
@@ -188,6 +189,18 @@ def test_silent_server_is_not_called_alive():
 def test_connection_lost():
     with pytest.raises(AnnouncementError, match="^ConnectionError$"):
         run(Ws([(1, ConnectionError("wss://…&signature=abc"))]))
+
+
+def test_wrong_key_is_told_in_a_message_before_closing():
+    """Gọi thật 2026-12-25 bằng khóa bịa: HTTP 101, một tin, rồi đóng với mã 1000 "Bye"."""
+    said = '{"type":"COMMAND","data":"Invalid Api-Key ID.","subType":"REGISTER"}'
+    bye = Close(1000, "Bye")
+    with pytest.raises(AnnouncementError, match="^ConnectionClosedOK$") as e:
+        run(Ws([(0, said), (0, ConnectionClosedOK(bye, bye, True))]))
+    assert e.value.said == (said,)
+    with pytest.raises(AnnouncementError, match="^NO_PONG$") as e:
+        run(Ws([(0, said)], alive=False), 60)
+    assert e.value.said == (said,)
 
 
 def refused(code, body=b"", headers=None):

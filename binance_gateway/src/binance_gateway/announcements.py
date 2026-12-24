@@ -41,7 +41,12 @@ class Revealable(Protocol):
 
 
 class AnnouncementError(Exception):
-    """Mang mã ngắn, không bao giờ có URL (URL chứa chữ ký)."""
+    """Mang mã ngắn, không bao giờ có URL (URL chứa chữ ký). ``said``: các tin sàn đã gửi trước khi
+    hỏng. Khóa sai thì sàn vẫn nhận kết nối, gửi lý do ("Invalid Api-Key ID.") rồi mới đóng."""
+
+    def __init__(self, code: str, said: tuple[str, ...] = ()) -> None:
+        super().__init__(code)
+        self.said = said
 
 
 @dataclass(frozen=True)
@@ -125,7 +130,7 @@ def listen(base_url: str, api_key: Revealable, api_secret: Revealable, *, clock:
                     heard, pong = _with(heard, pongs=heard.pongs + 1), None
                 if now - pinged >= PING_EVERY:
                     if pong is not None:
-                        raise AnnouncementError("NO_PONG")
+                        raise AnnouncementError("NO_PONG", heard.other)
                     pong, pinged = ws.ping(b""), now
                 try:
                     raw = ws.recv(timeout=_POLL)
@@ -141,7 +146,7 @@ def listen(base_url: str, api_key: Revealable, api_secret: Revealable, *, clock:
     except AnnouncementError:
         raise
     except Exception as e:  # noqa: BLE001 — mạng đứt dưới nhiều dạng lỗi; chữ lỗi có thể chứa URL
-        raise AnnouncementError(type(e).__name__) from None
+        raise AnnouncementError(type(e).__name__, heard.other) from None
     return heard
 
 

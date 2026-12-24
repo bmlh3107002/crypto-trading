@@ -849,6 +849,13 @@ def test_news_channel_refused_is_tried_once():
     assert code == 1 and "KHÔNG NGHE ĐƯỢC: HTTP_401_-2015" in text and len(calls) == 1
 
 
+def test_news_channel_repeats_what_the_exchange_said():
+    said = '{"type":"COMMAND","data":"Invalid Api-Key ID.","subType":"REGISTER"}'
+    code, text, *_ = news(AnnouncementError("ConnectionClosedOK", (said,)))
+    assert code == 1 and "KHÔNG NGHE ĐƯỢC: ConnectionClosedOK" in text
+    assert f"sàn nói: {said}" in text
+
+
 def test_news_channel_is_not_opened_when_the_exchange_does_not_answer():
     """Không đo được giờ thì chữ ký có thể sai: không nối, và không vỡ ra ngoài."""
     x = Exchange()

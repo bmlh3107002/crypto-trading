@@ -159,6 +159,8 @@ def run_news(cfg: AccountConfig, out: TextIO, *, transport: httpx.BaseTransport 
                        on_news=seen.append)
     except (AnnouncementError, GatewayError) as e:
         say(f"KHÔNG NGHE ĐƯỢC: {e}")
+        for raw in getattr(e, "said", ()):
+            say(f"  sàn nói: {raw}")
         return 1
     finally:
         http.close()
