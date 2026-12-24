@@ -8,7 +8,13 @@ import { Card } from "../ui/Card";
 const usdt = (v: number | string) => formatMoney(Number(v), "USDT");
 
 /** LED-01, LED-02: bot còn được lỗ bao nhiêu. Chỉ xem, không sửa được sổ. */
-export function LedgerCard({ budget: b, trades }: { budget: RiskBudget; trades: LedgerTrade[] }) {
+export function LedgerCard({ budget: b, trades, title, desc }: {
+  budget: RiskBudget;
+  /** Không truyền thì không có bảng lệnh. */
+  trades?: LedgerTrade[];
+  title?: string;
+  desc?: string;
+}) {
   const { t } = useTranslation();
   const result = (p: RiskBudget["day"]) => {
     const pnl = Number(p.pnl);
@@ -24,7 +30,7 @@ export function LedgerCard({ budget: b, trades }: { budget: RiskBudget; trades: 
     ["week", result(b.week), until(b.week)],
   ] as const;
   return (
-    <Card title={t("risk.ledger.title")} description={t("risk.ledger.desc")}>
+    <Card title={title ?? t("risk.ledger.title")} description={desc ?? t("risk.ledger.desc")}>
       {b.lock && (
         <div className="banner banner--error" role="alert">
           <span className="banner__body">
@@ -42,7 +48,7 @@ export function LedgerCard({ budget: b, trades }: { budget: RiskBudget; trades: 
           </div>
         ))}
       </dl>
-      {trades.length === 0 ? (
+      {trades && (trades.length === 0 ? (
         <p className="card__desc">{t("risk.ledger.empty")}</p>
       ) : (
         <div className="table-wrap">
@@ -70,7 +76,7 @@ export function LedgerCard({ budget: b, trades }: { budget: RiskBudget; trades: 
             </tbody>
           </table>
         </div>
-      )}
+      ))}
     </Card>
   );
 }

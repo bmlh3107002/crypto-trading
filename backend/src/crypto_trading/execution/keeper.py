@@ -20,7 +20,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum, unique
 from typing import Any
@@ -56,6 +56,13 @@ FIRING = 5.0
 #: Trong chừng này sau khi kết luận "không khớp" mà thấy vị thế thì hỏi lại lệnh vào.
 LATE = timedelta(minutes=10)
 FILL_SLACK_MS = 60_000
+HOUR_MS = 3_600_000
+#: Đóng sát giờ thu funding thì đợi chừng này cho sàn ghi xong rồi mới chốt lãi lỗ.
+FUNDING_LAG_MS = 60_000
+#: Không đọc được funding quá lâu thì khép lệnh, ghi funding là chưa biết.
+FUNDING_BUDGET = 120.0
+#: Dời SL bị từ chối thì thử thưa dần; SL cũ vẫn còn trên sàn.
+SHIFT_AGAIN, SHIFT_MAX = 10.0, 600.0
 LATE_CLOCK = "TIMESTAMP_OUT_OF_WINDOW"
 
 
@@ -74,6 +81,9 @@ class Why(StrEnum):
     LATE_ENTRY = "EXEC_LATE_ENTRY"
     UNEXPLAINED = "EXEC_UNEXPLAINED"
     LIQUIDATED = "EXEC_LIQUIDATED"
+    #: Lệnh tập hết giờ giữ; người dùng (hoặc hệ thống) dừng khẩn (DEC-83).
+    TIME_UP = "EXEC_TIME_UP"
+    HALT = "EXEC_HALT"
 
 
 #: Mã lệnh sàn đặt khi tự đóng vị thế của người dùng (Order Update, đọc 2026-12-24).
@@ -88,6 +98,17 @@ class Opened:
     reason: str | None = None
 
 
+@dataclass(frozen=True)
+class _Live:
+    """SL của bot đang chờ trên sàn; ``n = 0``: SL đang hoặc đã chạm."""
+    n: int
+    price: Decimal
+    whole: bool  # loại đóng hết vị thế
+
+
+FIRED = _Live(0, Decimal(0), False)
+
+
 @dataclass
 class _Seen:
     """Thứ chỉ cần nhớ giữa các nhịp; mất khi khởi động lại cũng không sao."""
@@ -97,6 +118,11 @@ class _Seen:
     late_list: int = 0
     #: Lệnh đóng thứ mấy → số lệnh trên sàn; ``None`` = chắc chắn không có. Thiếu = chưa rõ.
     closes: dict[int, int | None] = field(default_factory=dict)
+    #: Mọi SL của bot thấy ở lần đọc vừa rồi, chặt nhất trước.
+    live: list[_Live] = field(default_factory=list)
+    shift_at: float = 0.0
+    shift_wait: float = SHIFT_AGAIN
+    done_since: float | None = None
 
 
 def _code(text: str) -> str:
@@ -110,11 +136,15 @@ class Keeper:
                  may_open: Callable[[str], bool], clock: Clock = utcnow,
                  mono: Callable[[], float] = time.monotonic,
                  pause: Callable[[float], Any] = time.sleep,
-                 symbols: Sequence[str] = PREFER) -> None:
-        """``may_open``: mọi cổng chặn lệnh mới (Safety, tin, giá...), hỏi ngay trước khi gửi."""
+                 symbols: Sequence[str] = PREFER,
+                 halted: Callable[[], bool] = lambda: False,
+                 after: Callable[[], Any] = lambda: None) -> None:
+        """``may_open``: mọi cổng chặn lệnh mới (Safety, tin, giá...), hỏi ngay trước khi gửi.
+        ``halted``: đang dừng khẩn thì đóng lệnh đang giữ. ``after``: việc làm sau mỗi nhịp, trong
+        cùng luồng."""
         self._desk, self._store, self._may_open = desk, store, may_open
         self._clock, self._mono, self._pause = clock, mono, pause
-        self._symbols = tuple(symbols)
+        self._symbols, self._halted, self.after = tuple(symbols), halted, after
         self._lock = threading.RLock()
         self._loaded = False
         self._trade: Trade | None = None
@@ -123,7 +153,9 @@ class Keeper:
         self._stranger = 0
         #: Lần đọc gần nhất hỏng vì gì; ``None`` = đọc được.
         self.problem: str | None = None
-        self._stop = threading.Event()
+        #: Lần đọc sàn trọn vẹn gần nhất.
+        self.read_at: datetime | None = None
+        self._stop, self._wake = threading.Event(), threading.Event()
         self._thread: threading.Thread | None = None
 
     @property
@@ -153,7 +185,7 @@ class Keeper:
             except SQLAlchemyError:
                 self._loaded = False  # có thể đã ghi mà mất câu trả lời: đọc lại, không gửi
                 return Opened(False, "DB")
-            t = self._trade = Trade(plan)
+            t = self._trade = Trade(plan, stop=plan.stop)
             self._seen = _Seen()
             if self._clock() >= plan.valid_until or not self._may_open(plan.symbol):
                 self._note(t, Step.NOT_FILLED, reason="TOO_LATE")  # ghi sổ quá lâu
@@ -259,7 +291,7 @@ class Keeper:
                     self._idle(t)
                 else:
                     self._advance(t)
-                self.problem = None
+                self.problem, self.read_at = None, self._clock()
             except (GatewayError, BadData) as e:
                 self._failed(_problem(e))
             except SQLAlchemyError:
@@ -324,8 +356,11 @@ class Keeper:
             self._empty(t)
             return
         self._seen.empty_since = None
-        state = self._stop_now(t)
-        if state is None:
+        if (why := self._leave(t)) is not None:
+            self._note(t, Step.MUST_CLOSE, reason=why.value)
+            return
+        sl = self._stop_now(t)
+        if sl is None:
             if t.seen_live and StopNote.LIVE not in t.stops.values():
                 # Đóng vị thế thì sàn tự bỏ SL: danh sách vị thế trễ trông giống hệt mất SL.
                 c = c or self._count(t)
@@ -336,7 +371,7 @@ class Keeper:
             self._protect(t, look=False)
             return
         self._seen.late_list = 0
-        if state == 0:
+        if sl is FIRED:
             now = self._mono()
             if self._seen.firing_since is None:
                 self._seen.firing_since = now
@@ -344,10 +379,20 @@ class Keeper:
                 self._give_up(t, Why.STOP_STUCK)
             return
         self._seen.firing_since = None
-        self._live(t, state)
+        self._live(t, sl.n)
+        if t.plan.side.sign * (t.stop - sl.price) > 0:
+            self._shift(t)
+        else:
+            self._drop_others(t, sl.n)
         self._seen.odd = self._seen.odd + 1 if held != (c.entry if c else t.filled) else 0
         if self._seen.odd >= 2:  # có người thêm hoặc bớt vị thế của bot
             self._incident(t, Why.FOREIGN)
+
+    def _leave(self, t: Trade) -> Why | None:
+        if self._halted():
+            return Why.HALT
+        until = t.plan.exit_at
+        return Why.TIME_UP if until is not None and self._clock() >= until else None
 
     def _empty(self, t: Trade) -> None:
         """Sàn nói không còn vị thế nhưng chưa có lần khớp nào giải thích."""
@@ -360,12 +405,15 @@ class Keeper:
 
     # --- SL -------------------------------------------------------------------------------------
 
-    def _stop_now(self, t: Trade) -> int | None:
-        """Số thứ tự của SL đang chờ · ``0`` = SL đang hoặc đã chạm · ``None`` = không có SL nào."""
+    def _stop_now(self, t: Trade) -> _Live | None:
+        """SL chặt nhất đang chờ · ``FIRED`` = SL đang hoặc đã chạm · ``None`` = không có SL nào."""
         p = t.plan
-        for s in self._desk.stops(p.symbol)[0]:
-            if (n := t.own_stop(s.client_id)) is not None and self._covers(t, s):
-                return n
+        live = [_Live(n, s.trigger, s.close_position) for s in self._desk.stops(p.symbol)[0]
+                if (n := t.own_stop(s.client_id)) is not None and self._covers(t, s)]
+        live.sort(key=lambda x: (p.side.sign * x.price, x.n), reverse=True)
+        self._seen.live = live
+        if live:
+            return live[0]
         for n, note in sorted(t.stops.items(), reverse=True):
             if note is StopNote.GONE:
                 continue
@@ -373,16 +421,18 @@ class Keeper:
             if s is None or s.gone:
                 self._note(t, Step.STOP_GONE, n=n, reason=_code(s.status if s else "NOT_FOUND"))
             elif not s.waiting:
-                return 0
+                return FIRED
             elif self._covers(t, s):  # danh sách báo trễ
-                return n
+                self._seen.live = [_Live(n, s.trigger, s.close_position)]
+                return self._seen.live[0]
         return None
 
     @staticmethod
     def _covers(t: Trade, s: StopState) -> bool:
+        """Che đủ phần của bot, ở mức SL lúc vào hoặc chặt hơn (đã dời)."""
         p = t.plan
         return s.waiting and s.kind == "STOP_MARKET" and s.side == _way(p.side, closing=True) \
-            and s.trigger == p.stop and (s.close_position or (
+            and p.side.sign * (s.trigger - p.stop) >= 0 and (s.close_position or (
                 s.reduce_only and t.filled is not None and s.qty >= t.filled))
 
     def _live(self, t: Trade, n: int) -> None:
@@ -395,14 +445,14 @@ class Keeper:
         qty: Decimal | None = None
         while self._mono() < end:
             try:
-                if look and (state := self._stop_now(t)) is not None:
-                    if state:
-                        self._live(t, state)
+                if look and (sl := self._stop_now(t)) is not None:
+                    if sl is not FIRED:
+                        self._live(t, sl.n)
                     return
                 look, n = True, t.next_stop
-                self._note(t, Step.STOP_SEND, n=n, price=p.stop, qty=qty)
+                self._note(t, Step.STOP_SEND, n=n, price=t.stop, qty=qty)
                 try:
-                    self._desk.orders.stop(p.symbol, _way(p.side, closing=True), p.stop,
+                    self._desk.orders.stop(p.symbol, _way(p.side, closing=True), t.stop,
                                            t.stop_id(n), qty=qty)
                 except OutcomeUnknownError:
                     pass  # vòng sau tìm nó; không thấy thì đặt cái mới, thừa SL không hại gì
@@ -426,6 +476,53 @@ class Keeper:
                 self._reclock(e)
             self._pause(0.2)
         self._give_up(t, why)
+
+    def move_stop(self, price: Decimal) -> bool:
+        """Dời SL tới ``price`` (đã tròn bước giá). Chỉ theo hướng có lợi; việc đặt trên sàn làm ở
+        nhịp sau, SL cũ còn đó tới khi thấy SL mới. ``False`` = không có gì để dời."""
+        with self._lock:
+            t = self._trade
+            if t is None or t.end is not None or t.filled is None or t.must_close is not None \
+                    or t.plan.side.sign * (price - t.stop) <= 0:
+                return False
+            self._note(t, Step.STOP_MOVE, price=price)
+            self._seen.shift_at, self._seen.shift_wait = 0.0, SHIFT_AGAIN
+            self._flush()
+            return True
+
+    def _shift(self, t: Trade) -> None:
+        """Đặt SL mới **trước**, thấy nó trên sàn rồi mới bỏ SL cũ: hỏng giữa chừng vẫn còn SL."""
+        seen, now = self._seen, self._mono()
+        if now < seen.shift_at:
+            return
+        seen.shift_at, seen.shift_wait = now + seen.shift_wait, min(seen.shift_wait * 2, SHIFT_MAX)
+        p, n = t.plan, t.next_stop
+        # Sàn chỉ cho một SL đóng-hết mỗi chiều: đã có thì cái mới đặt theo khối lượng.
+        qty = t.filled if any(x.whole for x in seen.live) else None
+        self._note(t, Step.STOP_SEND, n=n, price=t.stop, qty=qty)
+        try:
+            self._desk.orders.stop(p.symbol, _way(p.side, closing=True), t.stop, t.stop_id(n),
+                                   qty=qty)
+        except OutcomeUnknownError:
+            return  # nhịp sau thấy nó trên sàn, hoặc đặt cái khác
+        except OrderRejectedError as e:
+            if e.code == "WOULD_TRIGGER_NOW":  # giá đã qua mức mới: ra luôn
+                self._note(t, Step.MUST_CLOSE, reason=Why.STOP_PASSED.value)
+                return
+            if e.code == LATE_CLOCK:
+                raise
+            log.warning("sàn từ chối dời SL, giữ SL cũ", extra={"error": e.code})
+            return
+        self._read_back(t, n, self._mono() + STOP_DEADLINE)
+        if t.stops.get(n) is StopNote.LIVE:
+            self._drop_others(t, n)
+
+    def _drop_others(self, t: Trade, keep: int) -> None:
+        for x in self._seen.live:
+            if x.n != keep:
+                self._desk.orders.cancel_stop(t.stop_id(x.n))
+                self._note(t, Step.STOP_GONE, n=x.n, reason="REPLACED")
+        self._seen.live = [x for x in self._seen.live if x.n == keep]
 
     def _read_back(self, t: Trade, n: int, end: float) -> bool:
         while self._mono() < end:
@@ -510,8 +607,26 @@ class Keeper:
         why = self._who_closed(t, c)
         if why == Why.LIQUIDATED:
             self._incident(t, Why.LIQUIDATED, SafetyState.HALTED)
-        self._note(t, Step.CLOSED, reason=why, entry=c.entry_price, price=c.exit_price,
-                   qty=c.exit_qty, realized=c.realized)
+        ready, funding = self._funding(t, c)
+        if ready:
+            self._note(t, Step.CLOSED, reason=why, entry=c.entry_price, price=c.exit_price,
+                       qty=c.exit_qty, realized=c.realized, fee=c.fee, funding=funding)
+
+    def _funding(self, t: Trade, c: Count) -> tuple[bool, Decimal | None]:
+        """(đã chốt được chưa, funding). Chưa thì nhịp sau hỏi lại: vị thế đã hết, không vội."""
+        now, seen = self._mono(), self._seen
+        seen.done_since = seen.done_since if seen.done_since is not None else now
+        hour = c.last_ms - c.last_ms % HOUR_MS
+        if t.filled_ms <= hour and self._desk.clock.timestamp_ms() - hour < FUNDING_LAG_MS:
+            return False, None
+        try:
+            return True, self._desk.funding(t.plan.symbol, t.filled_ms, c.last_ms)
+        except IpBannedError:
+            raise
+        except (GatewayError, BadData):
+            if now - seen.done_since > FUNDING_BUDGET:
+                return True, None
+            raise
 
     def _who_closed(self, t: Trade, c: Count) -> str:
         o, last = self._desk.orders, c.last_order
@@ -610,7 +725,16 @@ class Keeper:
                 wait = self.keep()
             except Exception as e:  # noqa: BLE001 — lỗi code: nhịp sau thử lại, SL trên sàn vẫn còn
                 log.error("phần giữ lệnh hỏng", extra={"error_type": type(e).__name__})
-            self._stop.wait(wait)
+            try:
+                self.after()
+            except Exception as e:  # noqa: BLE001 — việc phụ hỏng không được làm dừng việc canh lệnh
+                log.error("phần quyết lệnh hỏng", extra={"error_type": type(e).__name__})
+            self._wake.wait(wait)
+            self._wake.clear()
+
+    def kick(self) -> None:
+        """Làm nhịp kế ngay, không đợi (vừa bấm dừng khẩn)."""
+        self._wake.set()
 
     def start(self) -> None:
         if self._thread is None:
@@ -620,6 +744,7 @@ class Keeper:
     def stop(self, timeout: float = 5.0) -> None:
         """Chỉ ngừng canh. Vị thế và SL trên sàn giữ nguyên."""
         self._stop.set()
+        self._wake.set()
         if self._thread is not None:
             self._thread.join(timeout)
 

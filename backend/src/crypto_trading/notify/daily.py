@@ -16,8 +16,9 @@ from datetime import datetime, time, timedelta
 
 from crypto_trading.common.enums import TradingMode
 from crypto_trading.notify import texts
+from crypto_trading.notify.bot_trades import BOT
 from crypto_trading.notify.my_day import MyDay
-from crypto_trading.notify.notice import REPEAT, VN, Notice, notice_id
+from crypto_trading.notify.notice import BOT_DRILL, REPEAT, VN, Notice, notice_id
 from crypto_trading.notify.orders import ORDER, enabled
 from crypto_trading.ops.backup_status import BackupInfo
 from crypto_trading.ops.disk import DiskUsage
@@ -62,6 +63,8 @@ class DailySources:
     holding: Callable[[], str | None] | None = None
     #: Lệnh người dùng tự đánh (MAN-06); ``None`` = chưa cài khóa xem tài khoản.
     mine: MyDay | None = None
+    #: Bot tự đánh bằng tiền giả (EXE-06); ``None`` = chưa cài.
+    bot: Callable[[datetime], list[str]] | None = None
 
 
 def episodes(rows: Sequence[LogRow], group: Callable[[LogRow], str | None], now: datetime, *,
@@ -181,6 +184,7 @@ class Daily:
                 ("💾 Sao lưu", self._backup),
                 ("💽 Ổ đĩa", self._disk), ("🔑 Khóa Binance", self._key),
                 ("📅 Tin Mỹ", self._calendar),
+                *((("🧪 Bot tiền giả", self._src.bot),) if self._src.bot is not None else ()),
                 *((("💰 Lệnh của bạn", mine.lines),) if mine is not None else ())):
             try:
                 lines += part(now)
@@ -196,13 +200,15 @@ class Daily:
         mark = self._src.facts.safety_mark(now)
         last = self._src.facts.safety_after(mark - 1)[-1:] if mark else []
         return [texts.safety_now(last[0] if last else None, now),
-                f"💼 Chế độ: {texts.MODE[self._src.mode().value]}. Bot chưa có phần đặt lệnh nên "
-                "không tự vào lệnh nào.",
+                f"💼 Chế độ: {texts.MODE[self._src.mode().value]}. " + (
+                    "Bot chỉ tự đánh bằng tiền giả trên sàn thử." if self._src.bot is not None else
+                    "Bot chưa có phần đặt lệnh nên không tự vào lệnh nào."),
                 f"🎯 Chiến lược đã đạt bài kiểm: {', '.join(sorted(enabled())) or 'chưa có'}."]
 
     def _alerts(self, now: datetime, open_: Mapping[str, Notice]) -> list[str]:
         n, heavy = self._src.store.opened_since(
-            now - DAY, exclude=("HELLO", SUMMARY, REMIND, ORDER, REPEAT))
+            now - DAY, exclude=("HELLO", SUMMARY, REMIND, ORDER, REPEAT, BOT,
+                                BOT_DRILL))
         out = ["🔔 Cảnh báo: " + ("không có." if not n else
                f"{n} tin" + (f", {heavy} tin nặng." if heavy else ", không có tin nặng."))]
         for x in sorted(open_.values(), key=lambda x: x.at):

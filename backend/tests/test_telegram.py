@@ -8,6 +8,7 @@ import json
 import logging
 import threading
 import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -20,7 +21,7 @@ import crypto_trading.notify as notify_pkg
 from crypto_trading.config.telegram import CHAT_VAR, TOKEN_VAR, TelegramSetup, load_telegram
 from crypto_trading.notify import telegram as api
 from crypto_trading.notify import texts
-from crypto_trading.notify.notice import Notice, Pending, notice_id
+from crypto_trading.notify.notice import BOT_DRILL, Notice, Pending, notice_id
 from crypto_trading.notify.sender import TelegramSender, choose, compose, is_quiet
 from crypto_trading.notify.telegram import Outcome, TelegramClient, clip
 from crypto_trading.ops.logging import (
@@ -524,6 +525,17 @@ def test_at_night_only_urgent_messages_ring(x):
     x.drain()
     assert [(g["text"].split()[2], g["disable_notification"]) for g in x.server.got] == [
         ("b", False), ("a", True)]
+
+
+def test_drill_messages_never_ring_even_by_day(x):
+    """Lệnh tập mỗi giờ một lệnh: tin của nó không được có chuông, kể cả ban ngày."""
+    assert not is_quiet(x.now)
+    x.sender.put([replace(note("a", at=x.now), kind=BOT_DRILL)])
+    x.drain()
+    x.step(60)
+    x.sender.put([note("b", at=x.now)])
+    x.drain()
+    assert [g["disable_notification"] for g in x.server.got] == [True, False]
 
 
 # --- DB hỏng (8-C14) ------------------------------------------------------------------------------

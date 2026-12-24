@@ -4,7 +4,8 @@ Mỗi ``TICK`` giây xét lại các đề xuất **còn hạn** và chưa đư�
 duyệt thì dòng quyết định và dòng giữ chỗ trong sổ rủi ro nằm trong **một** transaction: không có
 lệnh được duyệt mà chưa giữ chỗ, cũng không có chỗ bị giữ mà không biết vì sao.
 
-Cổng **không gửi lệnh**. ``executor=False`` (tới GĐ8) thì không đề xuất nào được duyệt.
+Cổng **không gửi lệnh**. ``executor=False`` thì không đề xuất nào được duyệt. ``demo=True`` (chỉ khi
+môi trường là TESTNET và có khóa sàn demo): xét theo danh sách riêng của tiền giả (DEC-80).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from crypto_trading.common.enums import SafetyState, Side, SourceStatus, Trading
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.config.margin_tables import WEB_TABLES
 from crypto_trading.contracts.decision import Decision, Outcome, Veto
+from crypto_trading.contracts.demo_profile import DemoProfile
 from crypto_trading.contracts.margin import MarginTable
 from crypto_trading.contracts.market_view import MarketView
 from crypto_trading.contracts.risk_ledger import LedgerEvent
@@ -37,7 +39,7 @@ from crypto_trading.storage.job_log import JobLogStore
 from crypto_trading.storage.repository import SqlRepository
 from crypto_trading.storage.risk_ledger import RiskLedger
 from crypto_trading.strategy.breakout import JOB
-from crypto_trading.strategy.registry import PASSED, RUNNING, enabled
+from crypto_trading.strategy.registry import DEMO_ONLY, PASSED, RUNNING, enabled
 
 log = logging.getLogger("crypto_trading.approver")
 
@@ -64,19 +66,21 @@ class ApprovalSources:
     mode: Callable[[], TradingMode]
     clock_ok: Callable[[], bool]
     quote: Callable[[str], tuple[Quote | None, SourceStatus]]
-    profile: Callable[[], RiskProfile | None]
+    profile: Callable[[], RiskProfile | DemoProfile | None]
     #: Bộ lọc của sàn **nhận lệnh**.
     rules: Callable[[str], SymbolRules | None]
+    drilling: Callable[[], bool] = lambda: False
 
 
 class Approver:
     def __init__(self, repo: SqlRepository, ledger: RiskLedger, src: ApprovalSources, *,
                  clock: Clock = utcnow, passed: frozenset[str] = PASSED,
                  running: tuple[str, ...] = RUNNING, executor: bool = False,
+                 demo: bool = False,
                  tables: Mapping[str, MarginTable] = WEB_TABLES) -> None:
         self._repo, self._ledger, self._src, self._clock = repo, ledger, src, clock
         self._store = DecisionStore(repo)
-        self._passed, self._running = enabled(passed), running
+        self._passed, self._running = DEMO_ONLY if demo else enabled(passed), running
         self._executor, self._tables = executor, tables
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -123,7 +127,8 @@ class Approver:
             passed=name in self._passed, executor=self._executor, mode=mode, safety=safety,
             clock_ok=src.clock_ok(), blocks=blocks, view=view, results=results, ledger=events,
             price=_entry_price(p, quote, status), rules=rules, tables=self._tables,
-            profile=profile, budget=budget), started=started, now=self._clock())
+            profile=profile, budget=budget, drilling=src.drilling()),
+            started=started, now=self._clock())
 
     def _save(self, d: Decision) -> bool:
         p = d.proposal

@@ -37,6 +37,26 @@ class ExecutionStore:
         with self._repo.engine.connect() as conn:
             return self._events(conn, trade_id)
 
+    def closed(self, source: str) -> int:
+        """Số lệnh của một nguồn đã vào và đã đóng."""
+        with self._repo.engine.connect() as conn:
+            rows = conn.execute(select(t.c.trade_id, t.c.step, t.c.body).where(
+                t.c.step.in_((Step.SEND.value, Step.CLOSED.value)))).all()
+        mine = {r.trade_id for r in rows
+                if r.step == Step.SEND.value and r.body["plan"]["source"] == source}
+        return sum(r.step == Step.CLOSED.value and r.trade_id in mine for r in rows)
+
+    def history(self) -> list[list[TradeEvent]]:
+        """Mọi lệnh, cũ → mới; mỗi lệnh đủ các việc theo thứ tự. Vài chục lệnh mỗi tháng nên đọc cả
+        bảng."""
+        out: dict[str, list[TradeEvent]] = {}
+        with self._repo.engine.connect() as conn:
+            for r in conn.execute(select(t).order_by(t.c.seq)).mappings():
+                row = _row(r, drop=("seq", "env"))
+                out.setdefault(row["trade_id"], []).append(
+                    TradeEvent.model_validate(row.pop("body") | row))
+        return list(out.values())
+
     def begin(self, e: TradeEvent) -> None:
         """Ghi ``SEND``. Phải xong rồi mới được gửi lệnh vào."""
         if e.step is not Step.SEND:

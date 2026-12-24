@@ -13,10 +13,11 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from decimal import Decimal
 from enum import StrEnum, unique
+from typing import Any
 
 from sqlalchemy import Connection, insert, select
 
-from crypto_trading.common.enums import SafetyState, Side, TradingMode
+from crypto_trading.common.enums import SafetyState, Side
 from crypto_trading.common.ids import new_id
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.contracts.records import SafetyTransition
@@ -27,15 +28,13 @@ from crypto_trading.contracts.risk_ledger import (
     LossLock,
     RiskBudget,
 )
-from crypto_trading.contracts.risk_profile import RiskProfile
 from crypto_trading.risk import budget as rules
 from crypto_trading.risk import policy
 from crypto_trading.storage.repository import SqlRepository, _row
-from crypto_trading.storage.schema import risk_ledger, risk_profiles
+from crypto_trading.storage.risk_profile import PAPER, Book
+from crypto_trading.storage.schema import risk_ledger
 
 _LOCK_LEDGER = 7_201_003
-#: Vốn giả lập và số dư của sàn không được trộn vào một sổ. Testnet và lệnh thật: GĐ9.
-MODE = TradingMode.PAPER
 DAY_STOP, WEEK_STOP = "DAILY_LOSS_LIMIT", "WEEKLY_LOSS_LIMIT"
 DAY_FULL, WEEK_FULL = "DAILY_LOSS_NO_ROOM", "WEEKLY_LOSS_NO_ROOM"
 
@@ -52,8 +51,8 @@ class LedgerConflict(RuntimeError):
 
 
 class RiskLedger:
-    def __init__(self, repo: SqlRepository, *, clock: Clock = utcnow) -> None:
-        self._repo = repo
+    def __init__(self, repo: SqlRepository, *, clock: Clock = utcnow, book: Book = PAPER) -> None:
+        self._repo, self._book = repo, book
         self._clock = clock
 
     # --- đọc ----------------------------------------------------------------------------------
@@ -180,20 +179,19 @@ class RiskLedger:
             self._repo._lock(conn, _LOCK_LEDGER)
             yield conn, self._events(conn)
 
-    @staticmethod
-    def _events(conn: Connection) -> list[LedgerEvent]:
-        q = select(risk_ledger).where(risk_ledger.c.mode == MODE.value).order_by(risk_ledger.c.seq)
+    def _events(self, conn: Connection) -> list[LedgerEvent]:
+        q = select(risk_ledger).where(risk_ledger.c.mode == self._book.mode).order_by(
+            risk_ledger.c.seq)
         return [LedgerEvent.model_validate(_row(r, drop=("seq", "mode")))
                 for r in conn.execute(q).mappings()]
 
-    @staticmethod
-    def _profiles(conn: Connection) -> list[RiskProfile]:
-        q = select(risk_profiles).order_by(risk_profiles.c.version)
-        return [RiskProfile.model_validate(_row(r)) for r in conn.execute(q).mappings()]
+    def _profiles(self, conn: Connection) -> list[Any]:
+        t = self._book.profiles
+        q = select(t).order_by(t.c.version)
+        return [self._book.model.model_validate(_row(r)) for r in conn.execute(q).mappings()]
 
-    @staticmethod
-    def _add(conn: Connection, e: LedgerEvent) -> LedgerEvent:
-        conn.execute(insert(risk_ledger).values(mode=MODE.value, **e.model_dump()))
+    def _add(self, conn: Connection, e: LedgerEvent) -> LedgerEvent:
+        conn.execute(insert(risk_ledger).values(mode=self._book.mode, **e.model_dump()))
         return e
 
     def _pause(self, conn: Connection, e: LedgerEvent) -> None:

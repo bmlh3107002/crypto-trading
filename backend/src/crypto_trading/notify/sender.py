@@ -21,7 +21,7 @@ from typing import Protocol
 
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.notify import texts
-from crypto_trading.notify.notice import VN, Notice, Pending, repeat_kind
+from crypto_trading.notify.notice import NO_SOUND, VN, Notice, Pending, repeat_kind
 from crypto_trading.notify.telegram import Outcome
 from crypto_trading.storage.notices import DROPPED, FAILED, SENDING, SENT, LogRow, NoticeStore
 
@@ -199,7 +199,8 @@ class TelegramSender:
             return False
         plain = [p for p in batch if not p.notice.urgent and p.notice.expires_at is None]
         got = self._client.send(compose(batch, self._env, now),
-                                silent=is_quiet(now) and not batch[0].notice.urgent)
+                                silent=not batch[0].notice.urgent and (
+                                    is_quiet(now) or batch[0].notice.kind in NO_SOUND))
         self._pace_at = self._mono() + PACE
         self._after(got)
         if got.ok and plain:

@@ -11,10 +11,10 @@ from pydantic import ValidationError
 from sqlalchemy import insert, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
-from crypto_trading.account.parse import Fill
 from crypto_trading.common.enums import SafetyState, Side
 from crypto_trading.common.ids import new_id
 from crypto_trading.contracts.execution import ENDS, OrderPlan, Step, TradeEvent
+from crypto_trading.execution.desk import PaidFill
 from crypto_trading.execution.keeper import _code
 from crypto_trading.execution.trade import StopNote, Trade, count
 from crypto_trading.storage.execution import ExecutionStore, TradeOpenError
@@ -68,6 +68,15 @@ def test_only_one_open_trade_and_one_send_per_trade(store):
     assert [e.trade_id for e in store.latest()] == [f"{2:040x}"]
     with pytest.raises(ValueError):
         store.begin(ev(Step.STOP_LIVE, 2, n=1))
+
+
+def test_counts_only_closed_trades_of_one_source(store):
+    for n, (source, step) in enumerate([("drill-1", Step.CLOSED), ("drill-1", Step.NOT_FILLED),
+                                        ("other-1", Step.CLOSED), ("drill-1", None)], 1):
+        store.begin(ev(Step.SEND, n, plan=plan(n, source=source)))
+        if step is not None:
+            store.add(ev(step, n, reason="XX"))
+    assert (store.closed("drill-1"), store.closed("other-1"), store.closed("x")) == (1, 1, 0)
 
 
 def test_a_late_fill_reopens_the_trade(store):
@@ -196,9 +205,9 @@ def test_replay_needs_send_first_and_keeps_the_first_reason():
 
 # --- đếm từ lịch sử khớp ---------------------------------------------------------------------
 
-def f(i: int, order: int, buy: bool, qty: str, price: str = "100", pnl: str = "0") -> Fill:
-    return Fill("ETHUSDT", i, order, buy, "BOTH", D(price), D(qty), D(pnl),
-                T0 + timedelta(seconds=i))
+def f(i: int, order: int, buy: bool, qty: str, price: str = "100", pnl: str = "0") -> PaidFill:
+    return PaidFill("ETHUSDT", i, order, buy, "BOTH", D(price), D(qty), D(pnl),
+                    T0 + timedelta(seconds=i), D("0.01"))
 
 
 def test_counting_matches_hand_math():

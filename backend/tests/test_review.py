@@ -25,6 +25,7 @@ from crypto_trading.account.feed import AccountStatus as St
 from crypto_trading.account.parse import BadData
 from crypto_trading.account.review import (
     ENOUGH,
+    CalendarView,
     History,
     Reviews,
     ReviewView,
@@ -1501,6 +1502,7 @@ def test_unsafe_key_shows_nothing():
         status=St.KEY_UNSAFE))
     r = Reviews(feed, None, None, clock=lambda: NOW)
     assert r.view(30) == ReviewView(status=St.KEY_UNSAFE, env=MAIN)
+    assert r.calendar() == CalendarView(status=St.KEY_UNSAFE, env=MAIN)
 
 
 def test_income_helper_is_the_real_shape():

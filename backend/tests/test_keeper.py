@@ -514,7 +514,9 @@ def test_close_refused_for_an_hour_does_not_flood_the_exchange(rig):
     rig.boot()
     before = len(ex.calls)
     rig.run(12)
-    assert ex.flat and rig.last.reason == "TEST_CLOSE" and len(ex.calls) - before < 150
+    assert ex.flat and len(ex.calls) - before < 150
+    rig.run(70)  # vừa qua 10:00: đợi sàn ghi xong funding
+    assert rig.last.reason == "TEST_CLOSE"
 
 
 def test_every_close_order_has_its_own_id(rig):
@@ -709,7 +711,7 @@ def test_machine_slept_for_hours(rig):
     ex = opened(rig).ex
     ex.slept += 3 * 3600
     ex.go("ETHUSDT", "1529")
-    rig.run(12)
+    rig.run(75)  # vừa qua giờ tròn: đợi sàn ghi xong funding
     assert rig.last.reason == Why.STOP_HIT
 
 
@@ -717,7 +719,7 @@ def test_long_trade_reads_every_fill(rig):
     ex = opened(rig).ex
     ex.slept += timedelta(days=30).total_seconds()
     ex.go("ETHUSDT", "1529")
-    rig.run(12)
+    rig.run(75)  # vừa qua giờ tròn: đợi sàn ghi xong funding
     assert (rig.last.reason, rig.last.realized) == (Why.STOP_HIT, D("-0.424"))
 
 

@@ -77,6 +77,7 @@ APPEND_ONLY_TABLES: tuple[str, ...] = (
     "risk_ledger",
     "trade_decisions",
     "demo_trade_log",
+    "demo_profiles",
 )
 
 
@@ -403,6 +404,21 @@ risk_profiles = Table(
 # --- Sổ rủi ro (LED-01) --------------------------------------------------------------------------
 # Mỗi lệnh một dòng giữ chỗ và **một** dòng trả chỗ. ``mode`` chỉ nhận ``PAPER``: vốn giả lập và số
 # dư của sàn không được trộn vào một sổ; GĐ9 mở thêm bằng migration.
+demo_profiles = Table(
+    "demo_profiles",
+    metadata,
+    Column("version", Integer, primary_key=True, autoincrement=False),
+    Column("at", DateTime(timezone=True), nullable=False),
+    Column("actor", String(64), nullable=False),
+    Column("paper_capital", Numeric(12, 2), nullable=False),
+    Column("risk_percent", Numeric(5, 2), nullable=False),
+    Column("max_leverage", Integer, nullable=False),
+    Column("daily_loss_percent", Numeric(5, 2), nullable=False),
+    Column("weekly_loss_percent", Numeric(5, 2), nullable=False),
+    CheckConstraint("version >= 1 AND paper_capital > 0 AND risk_percent > 0 AND max_leverage >= 1 "
+                    "AND daily_loss_percent > 0 AND weekly_loss_percent > 0",
+                    name="ck_demo_profiles_values"),
+)
 risk_ledger = Table(
     "risk_ledger",
     metadata,
@@ -419,7 +435,7 @@ risk_ledger = Table(
     Column("week_stop", Boolean, nullable=False),
     Column("profile_version", Integer),
     Column("reason", String(64)),
-    CheckConstraint("mode = 'PAPER'", name="ck_risk_ledger_mode"),
+    CheckConstraint("mode IN ('PAPER', 'TESTNET')", name="ck_risk_ledger_mode"),
     CheckConstraint("kind IN ('RESERVE', 'RELEASE', 'CLOSE', 'STOP')",
                     name="ck_risk_ledger_kind"),
     CheckConstraint("side IN ('LONG', 'SHORT')", name="ck_risk_ledger_side"),

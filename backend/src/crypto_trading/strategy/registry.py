@@ -15,5 +15,10 @@ FAILED = frozenset({"breakout-1"})
 RUNNING = ("breakout-1",)
 
 
+#: DEC-80: được ra lệnh **chỉ trên sàn demo, bằng tiền giả**, để thử máy móc. Không nới gì cho tiền
+#: thật: hai danh sách trên không đổi.
+DEMO_ONLY = frozenset({"breakout-1"})
+
+
 def enabled(passed: frozenset[str] = PASSED) -> frozenset[str]:
     return passed - FAILED

@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from crypto_trading.account.books import LedgerView, LossBooks
 from crypto_trading.account.feed import AccountFeed, AccountStatus, AccountView
-from crypto_trading.account.review import PERIODS, Reviews, ReviewView
+from crypto_trading.account.review import PERIODS, CalendarView, Reviews, ReviewView
 from crypto_trading.config.account import AccountSetup
 
 
@@ -32,5 +32,9 @@ def router(feed: AccountFeed | None, setup: AccountSetup, books: LossBooks | Non
         if days not in PERIODS:
             raise HTTPException(422, "Chỉ xem được 7, 30 hoặc 90 ngày")
         return reviews.view(days) if reviews is not None else ReviewView(status=off)
+
+    @r.get("/calendar", response_model=CalendarView)
+    def calendar() -> CalendarView:
+        return reviews.calendar() if reviews is not None else CalendarView(status=off)
 
     return r

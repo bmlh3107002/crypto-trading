@@ -1,4 +1,4 @@
-import { BookOpenText, CandlestickChart, LayoutDashboard, ListOrdered, ShieldAlert, Workflow, X } from "lucide-react";
+import { BookOpenText, Bot, CandlestickChart, LayoutDashboard, ListOrdered, ShieldAlert, Workflow, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { Page } from "../../hooks/usePage";
@@ -9,6 +9,7 @@ import { Logo } from "./Logo";
 const PAGES = [
   { key: "overview", icon: LayoutDashboard },
   { key: "market", icon: CandlestickChart },
+  { key: "bot", icon: Bot },
   { key: "orders", icon: ListOrdered },
   { key: "journal", icon: BookOpenText },
   { key: "risk", icon: ShieldAlert },

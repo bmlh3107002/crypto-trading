@@ -19,7 +19,7 @@ import os
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
-from decimal import ROUND_CEILING, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 from typing import Any, TextIO
 
 import httpx
@@ -40,13 +40,12 @@ from crypto_trading.contracts.symbol_rules import RulesError, SymbolRules, parse
 from crypto_trading.ops.account_check import plain
 from crypto_trading.ops.logging import configure_logging
 from crypto_trading.risk.sizing import stop_on_tick
+from crypto_trading.strategy.drill import smallest_qty
 
 SYMBOLS = ("ETHUSDT", "BTCUSDT")
 LEVERAGE = 10
 #: SL cách giá 2 %: đủ xa để không chạm trong vài giây thử, còn rất xa giá thanh lý của x10.
 STOP_AWAY = Decimal("0.02")
-#: Trên mức tối thiểu 10 % để giá nhích trong lúc gửi không làm lệnh thành quá nhỏ.
-NOTIONAL_SPARE = Decimal("1.1")
 STOP_DEADLINE = 5.0  # DEC-82
 FLATTEN_SECONDS = 90.0
 #: Hạn của lệnh (3 giây) cộng phần bù của ``confirm`` và 1 giây: sau đó lệnh chưa rõ không tới nữa.
@@ -76,12 +75,6 @@ def _dec(v: object) -> Decimal:
     if not n.is_finite():
         raise StopTrialError("Sàn trả số liệu lạ, dừng.")
     return n
-
-
-def smallest_qty(rules: SymbolRules, price: Decimal) -> Decimal:
-    step = rules.market_step_size
-    need = max(rules.market_min_qty, rules.min_notional * NOTIONAL_SPARE / price)
-    return (need / step).to_integral_value(ROUND_CEILING) * step
 
 
 class Trial:

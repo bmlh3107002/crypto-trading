@@ -9,9 +9,10 @@ thể đã thua, nên mọi SL cùng khớp thì lỗ của ngày vẫn trong m�
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime, time, timedelta
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from typing import Protocol
 
 from crypto_trading.contracts.risk_ledger import (
     Cap,
@@ -21,13 +22,27 @@ from crypto_trading.contracts.risk_ledger import (
     Period,
     RiskBudget,
 )
-from crypto_trading.contracts.risk_profile import RiskProfile
-from crypto_trading.risk import policy
 
 ZERO = Decimal(0)
 #: Bước tiền nhỏ nhất sổ ghi được.
 STEP = Decimal("0.00000001")
 DAY, WEEK = timedelta(days=1), timedelta(days=7)
+
+
+class Profile(Protocol):
+    """Hồ sơ rủi ro, hoặc hồ sơ của bot tiền giả (DEC-81)."""
+    @property
+    def paper_capital(self) -> Decimal: ...
+    @property
+    def risk_percent(self) -> Decimal: ...
+    @property
+    def open_risk_percent(self) -> Decimal: ...
+    @property
+    def daily_loss_percent(self) -> Decimal: ...
+    @property
+    def weekly_loss_percent(self) -> Decimal: ...
+    @property
+    def at(self) -> datetime: ...
 
 
 def round_down(x: Decimal) -> Decimal:
@@ -58,23 +73,31 @@ def _pnl(events: Sequence[LedgerEvent]) -> Decimal:
     return sum((e.pnl for e in events if e.pnl is not None), ZERO)
 
 
-def capital_since(profiles: Sequence[RiskProfile], first: datetime | None) -> Decimal:
-    """Vốn đã nhập để tính mức của một kỳ có lệnh đầu tiên lúc ``first``. Kỳ đã có lệnh thì **nâng
-    vốn không nới mức** của kỳ đó (không thì lỗ chạm mức rồi vẫn gỡ được bằng cách gõ lại vốn); hạ
-    vốn thì siết ngay."""
+def _least(profiles: Sequence[Profile], first: datetime | None,
+           of: Callable[[Profile], Decimal]) -> Decimal:
+    """Số trong hồ sơ dùng cho một kỳ có lệnh đầu tiên lúc ``first``. Kỳ đã có lệnh thì **nâng số
+    không nới mức** của kỳ đó (không thì lỗ chạm mức rồi vẫn gỡ được bằng cách gõ lại); hạ thì siết
+    ngay."""
     if first is None:
-        return profiles[-1].paper_capital
+        return of(profiles[-1])
     # Cùng lúc thì coi như hồ sơ lưu **sau**: phía chặt hơn.
     after = [i for i, p in enumerate(profiles) if p.at >= first]
     known = max(after[0] - 1, 0) if after else len(profiles) - 1
-    return min(p.paper_capital for p in profiles[known:])
+    return min(of(p) for p in profiles[known:])
 
 
-def _period(profiles: Sequence[RiskProfile], events: Sequence[LedgerEvent], start: datetime,
-            length: timedelta, percent: Decimal, at_risk: Decimal) -> Period:
+def capital_since(profiles: Sequence[Profile], first: datetime | None) -> Decimal:
+    return _least(profiles, first, lambda p: p.paper_capital)
+
+
+def _period(profiles: Sequence[Profile], events: Sequence[LedgerEvent], start: datetime,
+            length: timedelta, percent_of: Callable[[Profile], Decimal],
+            at_risk: Decimal) -> Period:
     inside = [e for e in events if e.at >= start]
     before = events[:len(events) - len(inside)]
-    base = capital_since(profiles, inside[0].at if inside else None) + _pnl(before)
+    first = inside[0].at if inside else None
+    base, percent = capital_since(profiles, first) + _pnl(before), \
+        _least(profiles, first, percent_of)
     limit, pnl = max(ZERO, base * percent / 100), _pnl(inside)
     return Period(start=start, until=start + length, base=base, limit=limit, pnl=pnl,
                   left=max(ZERO, limit + pnl - at_risk))
@@ -92,7 +115,7 @@ def lock_at(events: Sequence[LedgerEvent], now: datetime) -> LossLock | None:
                     no_room=all(e.kind is LedgerKind.STOP for e in got))
 
 
-def budget(profiles: Sequence[RiskProfile], events: Sequence[LedgerEvent],
+def budget(profiles: Sequence[Profile], events: Sequence[LedgerEvent],
            now: datetime) -> RiskBudget | None:
     """``profiles`` theo phiên bản tăng dần, ``events`` theo thứ tự ghi. ``None``: chưa có hồ sơ."""
     if not profiles:
@@ -104,9 +127,11 @@ def budget(profiles: Sequence[RiskProfile], events: Sequence[LedgerEvent],
     equity = profile.paper_capital + realized
     at_risk = sum((e.risk for e in held(events).values()), ZERO)
     per_trade = max(ZERO, equity * profile.risk_percent / 100)
-    open_left = max(ZERO, equity * policy.MAX_OPEN_RISK_PERCENT / 100 - at_risk)
-    day = _period(profiles, events, day_start(now), DAY, policy.DAILY_LOSS_PERCENT, at_risk)
-    week = _period(profiles, events, week_start(now), WEEK, policy.WEEKLY_LOSS_PERCENT, at_risk)
+    open_left = max(ZERO, equity * profile.open_risk_percent / 100 - at_risk)
+    day = _period(profiles, events, day_start(now), DAY,
+                  lambda p: p.daily_loss_percent, at_risk)
+    week = _period(profiles, events, week_start(now), WEEK,
+                   lambda p: p.weekly_loss_percent, at_risk)
     lock = lock_at(events, now)
     room, cap = min(((per_trade, Cap.PER_TRADE), (open_left, Cap.OPEN), (day.left, Cap.DAY),
                      (week.left, Cap.WEEK)), key=lambda x: x[0])

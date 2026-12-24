@@ -14,6 +14,7 @@ from decimal import Decimal
 from crypto_trading.common.enums import SafetyState, SourceStatus, TradingMode
 from crypto_trading.common.ids import new_id
 from crypto_trading.contracts.decision import Decision, Outcome, Veto, veto
+from crypto_trading.contracts.demo_profile import DemoProfile
 from crypto_trading.contracts.margin import MarginTable
 from crypto_trading.contracts.market_view import MarketView
 from crypto_trading.contracts.risk_ledger import LedgerEvent, LedgerKind, RiskBudget
@@ -45,8 +46,10 @@ class Facts:
     price: Decimal | None
     rules: SymbolRules | None
     tables: Mapping[str, MarginTable]
-    profile: RiskProfile | None
+    profile: RiskProfile | DemoProfile | None
     budget: RiskBudget | None
+    #: Bot tiền giả còn đang chạy lệnh tập.
+    drilling: bool = False
 
 
 def signal_vetoes(p: TradeProposal, results: Sequence[StrategyResult]) -> list[Veto]:
@@ -77,7 +80,8 @@ def judge(p: TradeProposal, f: Facts, *, started: datetime, now: datetime) -> De
     """``started``: lúc bắt đầu đọc ``f``; ``now``: sau khi đọc xong, ngay trước khi quyết."""
     no: list[str] = [veto(v) for v, bad in (
         (Veto.STRATEGY_NOT_PASSED, not f.passed), (Veto.NO_EXECUTOR, not f.executor),
-        (Veto.MODE_NOT_PAPER, f.mode is not TradingMode.PAPER)) if bad]
+        (Veto.MODE_NOT_PAPER, f.mode is not TradingMode.PAPER),
+        (Veto.DRILLING, f.drilling)) if bad]
     if f.safety is not SafetyState.ACTIVE:
         no.append(veto(Veto.SAFETY, f.safety))
     locked = f.budget is not None and f.budget.lock is not None

@@ -9,6 +9,7 @@ import { usePolling } from "./hooks/usePolling";
 import { usePage } from "./hooks/usePage";
 import { useTheme } from "./hooks/useTheme";
 import { AccountPage } from "./pages/AccountPage";
+import { BotPage } from "./pages/BotPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MarketPage } from "./pages/MarketPage";
 import { OrchestratorPage } from "./pages/OrchestratorPage";
@@ -70,6 +71,7 @@ function AuthedApp({ onLogout }: { onLogout: () => void }) {
         />
         <main>
           {page === "market" && <MarketPage status={status.data} theme={theme} />}
+          {page === "bot" && <BotPage safety={safety.data} onChanged={refresh} />}
           {page === "orders" && (
             <AccountPage
               botEnv={status.data?.binance_env ?? null}

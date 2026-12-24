@@ -1,6 +1,6 @@
 # Kế hoạch: bot tự đặt lệnh bằng tiền giả (Testnet)
 
-> 2026-12-24. **Người dùng đã duyệt cả kế hoạch và DEC-78..84** (*"Duyệt, làm bước 1"*). Tiến độ: [`../giai-doan/GD9-testnet.md`](../giai-doan/GD9-testnet.md). Bước 1: **xong**, đã thử thật trên sàn demo. Bước 2: **code xong**.
+> 2026-12-24. **Người dùng đã duyệt cả kế hoạch và DEC-78..84** (*"Duyệt, làm bước 1"*). Tiến độ: [`../giai-doan/GD9-testnet.md`](../giai-doan/GD9-testnet.md). Bước 1: **xong**, đã thử thật trên sàn demo. Bước 2, 3, 4, 5: **code xong** 24/12, chưa chạy với sàn demo thật. Bước 6 bắt đầu tối 24/12 thay vì 29/12 (DEC-85).
 > Người dùng: *"t là muốn bot tự đặt lệnh đó chứ không phải t đặt đâu"*, sau đó *"Viết kế hoạch"*.
 > Bot tự vào lệnh, tự đặt SL, tự dời SL, tự thoát, báo Telegram. Người dùng chỉ nhập vốn, mức lỗ, đòn bẩy và bấm bật / tắt. Chỉ chạy trên sàn thử của Binance, **không có đường nào gửi lệnh tiền thật**.
 
@@ -13,7 +13,7 @@
 | **3. Bot tự quyết theo số bạn nhập** | Nhập vốn, lỗ, đòn bẩy → bot tự tính và tự vào | Nhập số, bật bot |
 | **4. Dời SL, thoát, nút dừng khẩn** | Bot theo lệnh tới lúc đóng, ghi lãi lỗ từ sàn | Không |
 | **5. Trang web và Telegram** | Trang "Bot tự đánh", tin vào lệnh / dời SL / đóng lệnh | Xem và góp ý |
-| **6. Chạy thật trên máy Windows** | Bot tự chạy hai tuần bằng tiền giả | Cài sau 13:13 ngày 29/12 |
+| **6. Chạy thật trên máy Windows** | Bot tự chạy hai tuần bằng tiền giả | Cài tối 24/12 (DEC-85) |
 
 **Khuyên làm bước 1 trước:** nhỏ, thấy ngay lệnh trên sàn demo, và trả lời các điều tài liệu Binance không nói rõ.
 
@@ -90,7 +90,7 @@ Cách vào lệnh **đáng tin để dùng tiền thật** là việc riêng, c�
 | 30 ngày, đỉnh / đáy nến H1 theo **giá khớp** lệch nhiều nhất | **21,3 %** (9 nến lệch quá 2 %) | **12,2 %** (6 nến) |
 | 30 ngày, đỉnh / đáy nến H1 theo **giá đánh dấu** lệch nhiều nhất | 3,6 % (2 nến lệch quá 2 %) | 5,5 % (2 nến) |
 
-Vì vậy tín hiệu lấy từ nến sàn thật, SL theo giá đánh dấu. Vẫn có lúc SL trên demo bị quét bởi giá không có thật; trang web ghi rõ những lệnh đó.
+Vì vậy tín hiệu lấy từ nến sàn thật, SL theo giá đánh dấu. Vẫn có lúc SL trên demo bị quét bởi giá không có thật; trang web ghi rõ những lệnh đó (**chưa làm**, 24/12).
 
 ## Từng bước
 
@@ -131,7 +131,7 @@ Mỗi bước theo đúng quy trình: code → test cả trường hợp xấu �
 
 ### Bước 6. Chạy trên máy Windows
 
-- **Làm:** cài sau khi đủ 5 ngày của Gate GĐ1 (sớm nhất 13:13 ngày 29/12), để không phải đếm lại.
+- **Làm:** cài tối 24/12 theo yêu cầu của người dùng (DEC-85); 5 ngày của Gate GĐ1 đếm lại từ lúc cài.
 - **Đạt khi đủ cả:**
   1. Ít nhất **100 lệnh tập**, lệnh nào cũng có SL trên sàn trong 5 giây hoặc đã được đóng.
   2. Rút mạng và tắt máy khi đang giữ lệnh, mỗi thứ ít nhất ba lần: bật lại thì sổ khớp sàn.

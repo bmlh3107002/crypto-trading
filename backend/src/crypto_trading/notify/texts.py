@@ -247,6 +247,7 @@ TITLES = {
     "NEAR_WEEK": ("GẦN CHẠM MỨC LỖ TUẦN", "LỖ TUẦN ĐÃ XA MỨC HƠN"),
     "NO_LEDGER": ("BOT CHƯA CHẮC BẠN ĐÃ LỖ BAO NHIÊU", "BOT TÍNH LẠI ĐƯỢC LÃI LỖ"),
     "ACCOUNT_BLIND": ("BOT KHÔNG CANH ĐƯỢC LỆNH", "BOT CANH LỆNH LẠI ĐƯỢC"),
+    "BOT_BLIND": ("KHÔNG ĐỌC ĐƯỢC SÀN DEMO", "ĐỌC LẠI ĐƯỢC SÀN DEMO"),
     "ACCOUNT_IDLE": ("BOT KHÔNG ĐỌC ĐƯỢC TÀI KHOẢN", "BOT ĐỌC LẠI ĐƯỢC TÀI KHOẢN"),
 }
 

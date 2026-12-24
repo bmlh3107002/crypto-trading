@@ -8,7 +8,8 @@ không phải lý do để bỏ mặc vị thế đang mở.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -28,6 +29,26 @@ from crypto_trading.config.binance import BinanceCredentials
 from crypto_trading.contracts.symbol_rules import SymbolRules, parse_rules
 
 SYNC_EVERY = timedelta(minutes=1)
+USDT = "USDT"
+
+
+@dataclass(frozen=True)
+class PaidFill(Fill):
+    #: Phí bằng USDT (số dương là trả); ``None`` = trả bằng đồng khác.
+    fee: Decimal | None
+
+
+@dataclass(frozen=True)
+class Held:
+    """Vị thế sàn báo, chỉ để **hiện** cho người dùng; phần giữ lệnh không dựa vào các số này."""
+    symbol: str
+    qty: Decimal
+    entry: Decimal | None
+    mark: Decimal | None
+    liquidation: Decimal | None
+    margin: Decimal | None
+    unrealized: Decimal | None
+    at: datetime
 
 
 class DemoDesk:
@@ -37,6 +58,8 @@ class DemoDesk:
         self.clock = ServerClock(clock, max_skew=timedelta(hours=1))
         self.read = BinanceReadClient(f"https://{DEMO_HOST}", guard=guard, server_clock=self.clock,
                                       clock=clock, transport=transport, timeout=TIMEOUT)
+        #: Lần đọc vị thế gần nhất; luồng khác được đọc (thay cả dict một lần).
+        self.shown: dict[str, Held] = {}
         self.orders = DemoOrderClient(*self._keys, guard=guard, server_clock=self.clock,
                                       transport=transport)
 
@@ -65,13 +88,41 @@ class DemoDesk:
     def held(self) -> dict[str, Decimal]:
         """Mọi vị thế đang mở: dương là mua, âm là bán. Tài khoản hai chiều → lỗi."""
         out: dict[str, Decimal] = {}
+        shown: dict[str, Held] = {}
         for r in parse.rows(self.read.positions(*self._keys), "positionRisk"):
             if (qty := parse.num(r, "positionAmt")) == 0:
                 continue
             if r.get("positionSide", "BOTH") != "BOTH" or (s := _symbol(r)) in out:
                 raise BadData("positionSide")
             out[s] = qty
+            shown[s] = Held(s, qty, _maybe(r, "entryPrice"), _maybe(r, "markPrice"),
+                            _maybe(r, "liquidationPrice"), _maybe(r, "isolatedWallet"),
+                            _maybe(r, "unRealizedProfit"), self._clock())
+        self.shown = shown
         return out
+
+    def balance(self) -> Decimal:
+        """Số dư ví USDT."""
+        for r in parse.rows(self.read.account(*self._keys).get("assets"), "assets"):
+            if r.get("asset") == USDT:
+                return parse.num(r, "walletBalance")
+        return Decimal(0)
+
+    def funding(self, symbol: str, since_ms: int, until_ms: int) -> Decimal:
+        """Tổng funding của một cặp trong ``[since_ms, until_ms]``; âm là đã trả."""
+        total, lo = Decimal(0), since_ms
+        while lo <= until_ms:
+            hi = min(lo + HISTORY_SPAN_MS, until_ms)
+            rows = parse.rows(self.read.income(*self._keys, start_ms=lo, end_ms=hi), "income")
+            if len(rows) >= MAX_HISTORY:
+                raise BadData("income")
+            for x in map(parse.income, rows):
+                if x.kind == "FUNDING_FEE" and x.symbol == symbol:
+                    if x.asset != USDT:
+                        raise BadData("asset")
+                    total += x.amount
+            lo = hi + 1
+        return total
 
     def stops(self, symbol: str) -> tuple[list[StopState], int]:
         """SL, TP đang chờ của một cặp, và số dòng không đọc được (loại lệnh khác)."""
@@ -84,9 +135,9 @@ class DemoDesk:
         return len(self.read.open_orders(symbol, *self._keys)) \
             + len(self.read.open_algo_orders(symbol, *self._keys))
 
-    def fills(self, symbol: str, since_ms: int) -> list[Fill]:
+    def fills(self, symbol: str, since_ms: int) -> list[PaidFill]:
         """Từng lần khớp từ ``since_ms`` tới giờ, cũ → mới."""
-        out: dict[int, Fill] = {}
+        out: dict[int, PaidFill] = {}
         now, lo = self.clock.timestamp_ms(), since_ms
         while lo <= now:
             hi = min(lo + HISTORY_SPAN_MS, now)
@@ -94,7 +145,7 @@ class DemoDesk:
                               "userTrades")
             if len(rows) >= MAX_HISTORY:
                 raise BadData("userTrades")
-            out |= {f.fill_id: f for r in rows if (f := parse.fill(r, symbol))}
+            out |= {f.fill_id: f for f in (_paid(r, symbol) for r in rows)}
             lo = hi + 1
         return [out[k] for k in sorted(out)]
 
@@ -125,6 +176,19 @@ class DemoDesk:
         rows = parse.rows(self.read.symbol_config(symbol, *self._keys), "symbolConfig")
         return [(r.get("symbol"), r.get("marginType"), r.get("leverage")) for r in rows] \
             == [(symbol, "ISOLATED", leverage)]
+
+
+def _paid(r: Mapping[str, Any], symbol: str) -> PaidFill:
+    return PaidFill(**vars(parse.fill(r, symbol)),
+                    fee=_maybe(r, "commission") if r.get("commissionAsset") == USDT else None)
+
+
+def _maybe(r: Mapping[str, Any], name: str) -> Decimal | None:
+    """Số phụ: thiếu hay lạ thì là "không biết", không làm hỏng việc giữ lệnh."""
+    try:
+        return parse.num(r, name)
+    except BadData:
+        return None
 
 
 def _symbol(r: Mapping[str, Any]) -> str:

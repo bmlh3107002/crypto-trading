@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type Review, type ReviewView } from "../api/client";
 import { TradeRow } from "../components/account/TradeRow";
+import { PnlCalendar } from "../components/pnl/PnlCalendar";
 import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
 import { Choice } from "../components/ui/Choice";
@@ -35,8 +36,26 @@ export function ReviewPage() {
           onChange={setDays}
         />
       </div>
+      <Calendar />
       <Period key={days} days={Number(days)} />
     </div>
+  );
+}
+
+/** Lỗi hay chưa cài khóa thì phần bên dưới đã nói; ở đây chỉ hiện khi có số. */
+function Calendar() {
+  const { t } = useTranslation();
+  const { data: v, stale } = usePolling(api.accountCalendar, 30_000, 90_000);
+  if (!v || v.status !== "OK") return null;
+  return (
+    <PnlCalendar
+      title={t("pnl.title")}
+      desc={t("pnl.realDesc")}
+      days={v.days}
+      since={v.since ?? null}
+      badge={v.env && <Badge tone={v.env === "MAINNET" ? "info" : "gold"}>{t(`account.env.${v.env}`)}</Badge>}
+      warning={stale ? t("review.stale") : !v.read_at ? t("review.reading") : null}
+    />
   );
 }
 

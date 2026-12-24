@@ -31,6 +31,8 @@ class OrderPlan(Contract):
     worst_price: Price
     #: Tới giờ này mà chưa gửi thì bỏ.
     valid_until: UtcDatetime
+    #: Tới giờ này thì tự đóng (lệnh tập). ``None``: chỉ ra khi chạm SL.
+    exit_at: UtcDatetime | None = None
 
     @model_validator(mode="after")
     def _check(self) -> OrderPlan:
@@ -47,7 +49,8 @@ class Step(StrEnum):
     FILLED = "FILLED"
     STOP_SEND = "STOP_SEND"
     STOP_LIVE = "STOP_LIVE"  # đọc lại thấy SL đang chờ trên sàn
-    STOP_GONE = "STOP_GONE"  # SL mất mà không đóng gì
+    STOP_GONE = "STOP_GONE"  # SL mất mà không đóng gì, hoặc bị bot thay bằng SL mới
+    STOP_MOVE = "STOP_MOVE"  # đã quyết dời SL tới ``price``; SL cũ còn tới khi thấy SL mới
     MUST_CLOSE = "MUST_CLOSE"  # đã quyết đóng, không quay lại
     CLOSE_SEND = "CLOSE_SEND"
     INCIDENT = "INCIDENT"  # chuyện lạ, bot đã tự tạm dừng
@@ -62,6 +65,7 @@ _NEEDS: dict[Step, frozenset[str]] = {
     Step.STOP_SEND: frozenset({"n", "price"}),
     Step.STOP_LIVE: frozenset({"n"}),
     Step.STOP_GONE: frozenset({"n", "reason"}),
+    Step.STOP_MOVE: frozenset({"price"}),
     Step.MUST_CLOSE: frozenset({"reason"}),
     Step.CLOSE_SEND: frozenset({"n", "qty"}),
     Step.INCIDENT: frozenset({"reason"}),
@@ -70,7 +74,7 @@ _NEEDS: dict[Step, frozenset[str]] = {
 #: Được có, không bắt buộc.
 _MAY: dict[Step, frozenset[str]] = {
     Step.STOP_SEND: frozenset({"qty"}),
-    Step.CLOSED: frozenset({"entry", "price", "qty", "realized"}),
+    Step.CLOSED: frozenset({"entry", "price", "qty", "realized", "fee", "funding"}),
 }
 
 
@@ -85,7 +89,7 @@ class TradeEvent(Contract):
     order_id: Annotated[int, Field(gt=0)] | None = None
     #: ``STOP_SEND`` không có ``qty``: SL đóng hết vị thế.
     qty: Price | None = None
-    #: ``STOP_SEND``: giá kích hoạt. ``CLOSED``: giá đóng trung bình.
+    #: ``STOP_SEND``, ``STOP_MOVE``: giá kích hoạt. ``CLOSED``: giá đóng trung bình.
     price: Price | None = None
     #: Giờ khớp theo sàn.
     at_ms: Annotated[int, Field(gt=0)] | None = None
@@ -94,6 +98,10 @@ class TradeEvent(Contract):
     #: không có lần khớp nào giải thích vị thế đã mất.
     entry: Price | None = None
     realized: Decimal | None = None
+    #: ``CLOSED``: phí hai đầu (số dương) và funding (âm là đã trả), theo sàn. Trống = sàn không cho
+    #: biết, không phải là 0.
+    fee: Decimal | None = None
+    funding: Decimal | None = None
 
     @model_validator(mode="after")
     def _check(self) -> TradeEvent:

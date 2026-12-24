@@ -70,7 +70,8 @@ def test_env_example_has_no_secret_values():
                   if line and not line.startswith("#"))
     for var in ("CT_DB_PASSWORD", "CT_DASHBOARD_PASSWORD_HASH", "CT_BINANCE_API_KEY",
                 "CT_BINANCE_API_SECRET", "CT_TELEGRAM_BOT_TOKEN", "CT_TELEGRAM_CHAT_ID",
-                "CT_ACCOUNT_ENV", "CT_ACCOUNT_API_KEY", "CT_ACCOUNT_API_SECRET"):
+                "CT_ACCOUNT_ENV", "CT_ACCOUNT_API_KEY", "CT_ACCOUNT_API_SECRET",
+                "CT_DEMO_TRADE_API_KEY", "CT_DEMO_TRADE_API_SECRET"):
         assert values[var] == "", var
     assert values["CT_BINANCE_ENV"] == "TESTNET"
     # Mọi biến compose đọc đều có trong file mẫu.

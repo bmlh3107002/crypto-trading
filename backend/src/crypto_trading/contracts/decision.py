@@ -40,6 +40,8 @@ class Veto(StrEnum):
     MODE_NOT_PAPER = "MODE_NOT_PAPER"
     SAFETY = "SAFETY"  # + trạng thái
     LOSS_LOCK = "LOSS_LOCK"
+    #: Bot tiền giả chưa chạy đủ lệnh tập (DEC-80).
+    DRILLING = "DRILLING"
     #: Đồng hồ máy lệch với Binance, hoặc chưa đo được.
     CLOCK_BAD = "CLOCK_BAD"
     BLOCKED = "BLOCKED"  # + lý do của cổng chặn

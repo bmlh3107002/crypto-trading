@@ -204,7 +204,7 @@ Chưa có hồ sơ rủi ro thì các dòng khối lượng, đòn bẩy, thanh 
 
 - Một nguồn hỏng thì dòng đó ghi "không đọc được", tin vẫn đi: đây là dấu hiệu duy nhất cho biết bot còn sống (DEC-50).
 - "Đứt N lần" đếm **số lần**, không cộng số phút: máy ngủ giữa chừng thì không biết đứt bao lâu. Hai cặp cùng đứt là một lần; lúc bot đang nạp giá sau khi khởi động (3 phút đầu) thì không tính. Thử trên nhật ký thật 21 giờ: 255 dòng còn 12 lần.
-- Câu "chưa có phần đặt lệnh" phải sửa khi GĐ8–GĐ9 có lệnh.
+- Đã cài khóa sàn demo thì câu "chưa có phần đặt lệnh" đổi thành "Bot chỉ tự đánh bằng tiền giả trên sàn thử", và có thêm mục 🧪: lệnh đóng trong 24 giờ, số lệnh tập, phần còn được lỗ (EXE-06).
 - Đã cài phần xem tài khoản thì cuối tin có thêm phần **💰 Lệnh bạn tự đánh** (MAN-06, thiết kế [27](27-nhin-lai.md)). Tin chờ tối đa 10 phút cho lịch sử ngày vừa hết đọc xong.
 
 ```
@@ -230,9 +230,11 @@ Ba khóa, thiếu một là không gửi:
 2. Đề xuất còn hạn lúc gửi.
 3. Chưa từng gửi mã đề xuất đó (`proposal_id`).
 
-Cổng duyệt đã có ([`18-cong-duyet-lenh.md`](18-cong-duyet-lenh.md)) nhưng tin này **chưa đọc quyết định của cổng**: phải nối trước khi bật, chỉ gửi khi đã duyệt. Đã khớp, dời SL, đã đóng, lãi / lỗ: thêm khi GĐ8–GĐ9 có lệnh, theo mẫu dưới.
+Cổng duyệt đã có ([`18-cong-duyet-lenh.md`](18-cong-duyet-lenh.md)) nhưng tin này **chưa đọc quyết định của cổng**: phải nối trước khi bật, chỉ gửi khi đã duyệt. Tin về lệnh bot **đã** đặt là phần khác, ngay dưới.
 
-### Mẫu tin khi bot đặt lệnh (đã duyệt, chưa có code)
+### Tin khi bot đặt lệnh bằng tiền giả (EXE-06)
+
+Code: `notify/bot_trades.py`, thiết kế [30](30-bot-tu-danh.md). Lệnh tập chỉ có tin lúc đóng, luôn không chuông.
 
 Dòng cuối ghi rõ tiền gì: "Testnet (tiền thử)" hoặc "Sàn thật (TIỀN THẬT)". Số là ví dụ; khi làm phải lấy giá khớp, phí, lãi / lỗ **từ sàn**, thiếu số nào thì ghi thiếu.
 

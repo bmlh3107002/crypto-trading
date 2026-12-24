@@ -348,3 +348,26 @@ uv run --env-file .env.taikhoan ct-account check
 ```
 
 Làm ở ba lúc: không có lệnh, có lệnh kèm SL, có lệnh không SL.
+
+## 14. Bot tự đánh bằng tiền giả (tùy chọn)
+
+Bot tự vào lệnh trên **sàn demo** của Binance. Không gửi được lệnh tiền thật. Cần `CT_BINANCE_ENV=TESTNET` (mặc định).
+
+**Bước 1. Tạo khóa** ở [demo.binance.com](https://demo.binance.com): biểu tượng tài khoản → **API Management** → **Create API**. Đừng dùng khóa của tài khoản thật: bot thấy trùng thì từ chối.
+
+**Bước 2. Điền vào `.env`** rồi lưu:
+
+```
+CT_DEMO_TRADE_API_KEY=<khóa demo>
+CT_DEMO_TRADE_API_SECRET=<khóa bí mật demo>
+```
+
+```powershell
+docker compose up -d
+```
+
+**Bước 3. Bật.** Mở trang **Bot tự đánh**, nhập năm số rồi lưu, bấm **Mở lại**. Khởi động lại app thì phải bấm Mở lại lần nữa.
+
+- Tài khoản demo này chỉ để bot dùng. Bạn tự đặt lệnh trên đó thì bot ngừng vào lệnh mới.
+- Chỉ **một máy** có hai dòng khóa này. Hai máy cùng chạy sẽ giành nhau một tài khoản.
+- Muốn bỏ: xóa giá trị hai dòng rồi `docker compose up -d`. Đang giữ lệnh thì bấm **HALT** trước, đợi trang báo đã đóng.

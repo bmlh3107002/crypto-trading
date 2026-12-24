@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from crypto_trading.account.entries import SETTLE, SETTLED
@@ -15,7 +16,7 @@ from crypto_trading.account.ledger import FEE, FUNDING, TRADING, USDT
 from crypto_trading.account.parse import Fill, Income, StopHit
 from crypto_trading.account.trades import Trade, group, share_out, stop_fills
 from crypto_trading.common.enums import BinanceEnv
-from crypto_trading.common.time import Clock
+from crypto_trading.common.time import Clock, UtcDatetime
 from crypto_trading.contracts.account_review import (
     EntryRules,
     Review,
@@ -25,6 +26,7 @@ from crypto_trading.contracts.account_review import (
     StopSlip,
 )
 from crypto_trading.contracts.base import Contract
+from crypto_trading.contracts.pnl_day import PnlDay
 from crypto_trading.risk import policy
 from crypto_trading.risk.budget import DAY, WEEK, day_start, week_start
 from crypto_trading.storage.account_income import IncomeStore
@@ -55,6 +57,33 @@ class ReviewView(Contract):
     status: AccountStatus
     env: BinanceEnv | None = None
     review: Review | None = None
+
+
+class CalendarView(Contract):
+    """Lãi lỗ theo ngày của tài khoản người dùng, cho bảng lịch."""
+    status: AccountStatus
+    env: BinanceEnv | None = None
+    #: Lịch sử trong máy bắt đầu từ ngày này; trước đó là **không biết**, không phải là 0.
+    since: date | None = None
+    #: Lần đọc lịch sử gần nhất; ``None`` = đang thiếu hoặc đã cũ.
+    read_at: UtcDatetime | None = None
+    days: tuple[PnlDay, ...] = ()
+
+
+def by_day(h: History, gaps: Sequence[Gap] = ()) -> tuple[PnlDay, ...]:
+    """Tiền theo sổ của sàn (lãi lỗ, phí, funding, ghi vào ngày phát sinh); nạp rút không tính.
+    Số lệnh đếm từ các lần khớp, nên ngày còn thiếu lần khớp thì tiền vẫn đủ mà số lệnh chưa rõ."""
+    unsure = {g.at.date() for g in gaps}
+    rows: dict[date, list[Income]] = {}
+    for r in h.rows:
+        if r.kind in TRADING:
+            rows.setdefault(r.at.date(), []).append(r)
+    closed = Counter(t.closed_at.date() for t in trades_of(h) if t.closed_at is not None)
+    return tuple(PnlDay(
+        day=d, result=_value(rows.get(d, ()), h.prices, TRADING),
+        closed=None if d in unsure else closed[d],
+        partial=d not in rows or any(r.asset != USDT and r.asset not in h.prices for r in rows[d]))
+        for d in sorted({*rows, *closed}))
 
 
 def trades_of(h: History) -> list[Trade]:
@@ -175,6 +204,17 @@ class Reviews:
             h, env=env, days=days, now=now, read_at=self._read_at(now),
             odd=state.odd if state is not None else (),
             gaps=self._trades.gaps(env, self._account, day_start(now - KEEP))))
+
+    def calendar(self) -> CalendarView:
+        now, account, env = self._clock(), self._feed.view(), self._feed.env
+        if account.status is AccountStatus.KEY_UNSAFE:
+            return CalendarView(status=account.status, env=env)
+        since = day_start(now - KEEP)
+        h, _ = self._history(now)
+        gaps = self._trades.gaps(env, self._account, since)
+        return CalendarView(status=AccountStatus.OK, env=env, since=since.date(),
+                            read_at=self._read_at(now),
+                            days=tuple(d for d in by_day(h, gaps) if d.day >= since.date()))
 
     def ready(self, now: datetime) -> bool:
         """Lịch sử trong máy đã đủ cho mọi thứ trước 00:00 UTC hôm nay."""

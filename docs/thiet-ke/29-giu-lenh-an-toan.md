@@ -1,6 +1,6 @@
 # 29. Giữ một lệnh cho an toàn (EXE-03)
 
-> 2026-12-24. Bước 2 của [kế hoạch GĐ9](../ke-hoach/GD9-ke-hoach.md). App đang chạy **chưa** dùng phần này (có test quét), bước 3 mới nối. Dựa trên câu trả lời thật của sàn demo, [thiết kế 28](28-gui-lenh-demo.md).
+> 2026-12-24. Bước 2 của [kế hoạch GĐ9](../ke-hoach/GD9-ke-hoach.md). Nối vào app ở bước 3, xem [30](30-bot-tu-danh.md); dời SL, thoát theo giờ, dừng khẩn cũng ở đó. Dựa trên câu trả lời thật của sàn demo, [thiết kế 28](28-gui-lenh-demo.md).
 
 ## Ý chính
 

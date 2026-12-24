@@ -27,6 +27,8 @@ Trình tự khởi động (mặc định an toàn):
 12. Nến 5 phút của MAINNET mỗi 15 giây để canh biến động mạnh (FAST-04).
 13. Cảnh báo Telegram (NTF-02) nếu đã điền ``CT_TELEGRAM_BOT_TOKEN`` và ``CT_TELEGRAM_CHAT_ID``.
     Thiếu hoặc sai → backend vẫn chạy, chỉ không có tin.
+14. Bot tự đánh bằng tiền giả (GĐ9) nếu ``CT_BINANCE_ENV=TESTNET`` và đã điền khóa sàn demo
+    ``CT_DEMO_TRADE_API_KEY``, ``CT_DEMO_TRADE_API_SECRET``. Không có thì các phần khác vẫn chạy.
 14. Xem tài khoản người dùng (MAN-03) mỗi 10 giây nếu đã điền ``CT_ACCOUNT_ENV`` và khóa riêng chỉ
     để xem. Không phụ thuộc ``CT_BINANCE_ENV``. Thiếu hoặc sai → backend vẫn chạy.
 
@@ -58,7 +60,9 @@ from crypto_trading.config.binance import (
     load_binance_env,
     load_credentials,
 )
+from crypto_trading.config.demo_trade import DemoTradeSetup, load_demo_trade
 from crypto_trading.config.telegram import TelegramSetup, load_telegram
+from crypto_trading.execution.desk import DemoDesk
 from crypto_trading.ingestion.candle_feed import MARKET_ENV, SYMBOLS, CandleFeed
 from crypto_trading.ingestion.live import LiveFeed, LivePrices
 from crypto_trading.ingestion.official_feed import OfficialFeed, official_feed
@@ -132,6 +136,9 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
     acc = load_account(env)
     log.info("xem tài khoản", extra={"setup": acc.setup.value,
                                        "account_env": acc.env.value if acc.env else None})
+    demo = load_demo_trade(env)
+    log.info("bot tiền giả", extra={
+        "setup": demo.value if isinstance(demo, DemoTradeSetup) else "READY"})
     m = build_monitors(env, benv, SafetySupervisor(repo, SAFETY_POLICY), max_skew, repo, acc)
     backup_dir = env.get(BACKUP_DIR_VAR) or None
     disks = DEFAULT_PATHS + ((("backup", backup_dir),) if backup_dir else ())
@@ -145,7 +152,8 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
                       official=m.official, disk_paths=disks,
                       presence=BackendPresence.from_url(url), backup_status_dir=backup_dir,
                       guards=m.guards, telegram=sender, telegram_setup=tg.setup,
-                      account=m.account, account_setup=acc.setup)
+                      account=m.account, account_setup=acc.setup, demo_keys=demo,
+                      demo_desk=lambda keys: DemoDesk(keys, guard=m.orders, clock=utcnow))
 
 
 class Monitors(NamedTuple):
@@ -158,6 +166,8 @@ class Monitors(NamedTuple):
     positioning: PositioningFeed
     official: OfficialFeed
     guards: tuple[RateGuard, ...]
+    #: Host sẽ nhận lệnh (``CT_BINANCE_ENV``).
+    orders: RateGuard
     account: AccountFeed | None = None
 
 
@@ -199,7 +209,7 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
                     official_feed(CalendarStore(repo), NewsStore(repo), CheckStore(repo), system,
                                   system.close),
                     tuple({id(g): g for g in (fapi_guard, sapi_guard, market_guard,
-                                              *guards.values())}.values()), account)
+                                              *guards.values())}.values()), fapi_guard, account)
 
 
 def account_feed(aenv: BinanceEnv, keys: BinanceCredentials, guard: RateGuard,

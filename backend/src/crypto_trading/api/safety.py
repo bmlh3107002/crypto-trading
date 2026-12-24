@@ -6,13 +6,15 @@ pause/halt/resume, audit ACCEPTED / NOOP / REJECTED). Bỏ tài khoản (một n
 - ``POST /api/safety`` ``{"action": "HALT" | "PAUSE" | "RESUME"}``. Mã lý do cố định theo hành
   động (người dùng không gõ tự do → không có chỗ chèn chữ lạ vào sự kiện).
 - **HALT không cần nhập lại mật khẩu** (dừng phải nhanh). Mở lại từ HALTED cần vừa gọi
-  ``/api/auth/reauth`` (dùng một lần, 5 phút). Hủy lệnh chờ / đóng vị thế khi HALT: GĐ9.
+  ``/api/auth/reauth`` (dùng một lần, 5 phút). Dừng khẩn thì bot tiền giả đóng lệnh nó đang giữ
+  (DEC-83); lệnh thật người dùng tự đánh không ai đụng tới.
 - Đã chạm mức lỗ ngày / tuần thì chưa hết kỳ không mở lại được (LED-02).
 - Mọi lệnh ghi audit (actor ``user``); xung đột ghi đồng thời → 409, không ghi đè.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
@@ -47,7 +49,8 @@ class SafetyView(BaseModel):
 
 
 def router(repo: SqlRepository, safety: SafetySupervisor, ledger: RiskLedger, auth,
-           clock: Clock) -> APIRouter:
+           clock: Clock, halted: Callable[[], None] | None = None) -> APIRouter:
+    """``halted``: gọi ngay sau khi dừng khẩn, để bot tiền giả đóng lệnh liền."""
     r = APIRouter(prefix="/api/safety", tags=["safety"])
 
     def view() -> SafetyView:
@@ -74,6 +77,8 @@ def router(repo: SqlRepository, safety: SafetySupervisor, ledger: RiskLedger, au
         try:
             if cmd.action == "HALT":
                 event = safety.halt(reason, **kw)
+                if halted is not None:
+                    halted()
             elif cmd.action == "PAUSE":
                 event = safety.pause(reason, **kw)
             else:

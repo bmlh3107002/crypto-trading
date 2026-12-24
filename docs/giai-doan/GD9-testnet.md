@@ -16,6 +16,7 @@ Lý do từng dòng ở kế hoạch. Tất cả đã chốt 2026-12-24.
 | DEC-82 | SL kích hoạt theo giá đánh dấu, không bật bảo vệ giá. Quá 5 giây không có SL trên sàn thì đóng vị thế |
 | DEC-83 | **Tạm dừng**: không vào lệnh mới, vẫn canh lệnh đang giữ. **Dừng khẩn**: hủy lệnh chờ, đóng vị thế ngay |
 | DEC-84 | Tài khoản demo chỉ để bot dùng. Thấy vị thế hoặc lệnh lạ thì không đụng vào, không vào lệnh mới, báo Telegram |
+| DEC-85 | Làm liền bước 3–5 và cài lên máy Windows ngay tối 24/12, không đợi 13:13 ngày 29/12 (*"làm bước 3 nhưng tối nay dựng luôn không đợi được khong, t đã bảo làm xong hết mới test mà"*). Hệ quả đã nói với người dùng: 5 ngày của Gate GĐ1 đếm lại từ lúc cài. Thay phần "không cập nhật máy Windows" của DEC-77 |
 
 ## Việc
 
@@ -23,11 +24,11 @@ Lý do từng dòng ở kế hoạch. Tất cả đã chốt 2026-12-24.
 | --- | --- | --- | --- |
 | EXE-01 | Package gửi lệnh chỉ biết sàn demo | `[x]` | `binance_orders/`; thiết kế [28](../thiet-ke/28-gui-lenh-demo.md). Đã thử thật 24/12 |
 | EXE-02 | Lệnh thử `ct-order thu` | `[x]` | `ops/order_try.py`, `config/demo_trade.py`. Người dùng đã chạy thật 24/12: xong, sổ khớp |
-| EXE-03 | Vòng đời lệnh trong DB, đối soát (bước 2) | `[x]` | `execution/`, `storage/execution.py`, bảng `demo_trade_log` (migration 0018); thiết kế [29](../thiet-ke/29-giu-lenh-an-toan.md). Chưa nối vào app, chưa thử với sàn demo thật (cùng bước 3) |
-| EXE-04 | Hồ sơ năm ô, sổ riêng, nối cổng duyệt, hai nguồn tín hiệu (bước 3) | `[ ]` | |
-| EXE-05 | Dời SL, thoát, tạm dừng, dừng khẩn (bước 4) | `[ ]` | |
-| EXE-06 | Trang "Bot tự đánh" và Telegram (bước 5) | `[ ]` | |
-| EXE-07 | Chạy trên máy Windows (bước 6), không trước 13:13 ngày 29/12/2026 | `[ ]` | |
+| EXE-03 | Vòng đời lệnh trong DB, đối soát (bước 2) | `[x]` | `execution/`, `storage/execution.py`, bảng `demo_trade_log` (migration 0018); thiết kế [29](../thiet-ke/29-giu-lenh-an-toan.md). Nối vào app ở bước 3. Chưa thử với sàn demo thật |
+| EXE-04 | Hồ sơ năm ô, sổ riêng, nối cổng duyệt, hai nguồn tín hiệu (bước 3) | `[x]` | `execution/auto.py`, `strategy/drill.py`, `contracts/demo_profile.py`, migration 0019; thiết kế [30](../thiet-ke/30-bot-tu-danh.md) |
+| EXE-05 | Dời SL, thoát, tạm dừng, dừng khẩn (bước 4) | `[x]` | `execution/keeper.py` |
+| EXE-06 | Trang "Bot tự đánh", bảng lịch lãi lỗ, Telegram (bước 5) | `[x]` | `execution/bot.py`, `api/bot.py`, `notify/bot_trades.py`, `BotPage.tsx`, `PnlCalendar.tsx`. Còn thiếu: ghi rõ lệnh bị quét SL bởi giá chỉ có trên sàn demo |
+| EXE-07 | Chạy trên máy Windows (bước 6), cài từ tối 24/12 (DEC-85) | `[ ]` | |
 
 ## Bảng case (bước 1)
 
@@ -74,7 +75,38 @@ Test: `backend/tests/test_keeper.py`, `backend/tests/test_execution_store.py` (b
 | 9-C30 | Sàn xóa tài khoản demo | Khép lệnh sau 2 phút, không ghi lãi lỗ, tạm dừng |
 | 9-C31 | 418, 429, máy ngủ 3 giờ, đồng hồ máy lệch 5 giây lúc đang giữ lệnh | 418 dừng khẩn; còn lại giữ và đóng được lệnh |
 
+## Bảng case (bước 3, 4, 5)
+
+Test: `backend/tests/test_auto.py`, `test_keeper_exit.py`, `test_bot_api.py` (bàn thử: `tests/bot_rig.py`), `frontend/src/pages/BotPage.test.tsx`, `components/pnl/PnlCalendar.test.tsx`.
+
+| Mã | Case | Hành vi |
+| --- | --- | --- |
+| 9-C32 | Môi trường MAINNET, thiếu khóa, khóa sai dạng, khóa trùng khóa sàn thật | Không có bot; app chạy như cũ, trang nói thiếu gì |
+| 9-C33 | Vốn lớn hơn ví demo, vốn quá nhỏ, lỗ mỗi lệnh lớn hơn lỗ ngày, đổi số lúc đang giữ lệnh | Nói trước lúc nhập; lệnh bị thu nhỏ hoặc không vào; số mới chỉ cho lệnh sau |
+| 9-C34 | Đã duyệt mà chưa vào được sau 2 phút; sập máy sau khi duyệt, trước khi gửi | Không vào, trả chỗ trong sổ |
+| 9-C35 | Sập máy giữa giờ của lệnh tập | Không vào hai lệnh trong một giờ |
+| 9-C36 | Giá sàn demo lệch giá sàn thật; không đọc được giá demo | Tính theo giá xấu hơn; không đọc được thì không vào |
+| 9-C37 | Dời SL: SL chạm đúng lúc đang dời, sàn từ chối, mất trả lời, sập máy giữa hai SL | Lúc nào cũng còn ít nhất một SL; mở lại thì giữ SL chặt hơn |
+| 9-C38 | Giá đã qua mức SL mới | Đóng lệnh |
+| 9-C39 | Dừng khẩn lúc đang giữ lệnh, lúc mất mạng, lúc DB hỏng | Đóng ngay; có mạng thì đóng; DB hỏng thì việc canh SL vẫn chạy |
+| 9-C40 | Hết giờ giữ đúng lúc rớt mạng hoặc máy tắt | Bật lại là đóng |
+| 9-C41 | Đóng sát giờ thu funding; không đọc được funding; phí trả bằng BNB | Đợi sàn ghi xong; quá 2 phút thì ghi "chưa rõ", sổ rủi ro tính dự phòng |
+| 9-C42 | Bấm hai lần, hai màn hình cùng lưu, mất kết nối khi đang bấm | Một lệnh; bản sau bị từ chối; nói chưa rõ đã lưu chưa |
+| 9-C43 | Telegram tắt lâu, tin tới trễ, app khởi động lại | Không gửi lặp; việc cũ hơn 12 giờ thì bỏ |
+| 9-C44 | Bảng lịch: ngày trước khi có lịch sử, phí bằng đồng lạ, còn thiếu lần khớp | "Chưa biết", "còn thiếu", "chưa rõ số lệnh"; không hiện 0 |
+
 ## Nhật ký
+
+### 2026-12-24 — EXE-04, EXE-05, EXE-06: bot tự đánh bằng tiền giả (bước 3, 4, 5)
+
+- **Có gì:** bot tự vào lệnh tập mỗi giờ, đủ 100 lệnh thì chuyển sang phá vỡ giá theo năm số người dùng nhập; tự dời SL, thoát theo giờ, đóng khi dừng khẩn; lãi lỗ lấy từ sàn; trang "Bot tự đánh", tin Telegram, bảng lịch lãi lỗ ở hai trang. Thiết kế: [30](../thiet-ke/30-bot-tu-danh.md).
+- **Bảng lịch** là yêu cầu mới của người dùng trong ngày, kèm ảnh mẫu.
+- **Kiểm:** đủ bộ test; xem trên trình duyệt ở 1280 px và 375 px, nền sáng và tối, với sàn giả. Bấm dừng khẩn trên web lúc bot đang giữ lệnh: 0,7 giây sau lệnh đã đóng.
+- **Thử đột biến:** cố ý làm sai 115 chỗ phía máy chủ và 76 chỗ giao diện. Lúc đầu test không bắt được 42 và 24 chỗ; đã thêm test hoặc bỏ code thừa rồi thử lại, nay bắt hết trừ một chỗ vô hại: bỏ phép so mức giá trong `Keeper._covers` thì `_shift` vẫn đặt lại SL đúng mức, giữ cả hai lớp.
+- **Lỗi tự tìm ra và đã sửa:** ngày còn thiếu chi tiết khớp từng ghi "đóng 0 lệnh" dù có lỗ, nay ghi "chưa rõ số lệnh"; phần quét bí mật của CI chưa biết hai khóa demo mới.
+- **Một bài học về cách kiểm:** lượt đột biến đầu coi bài chạy quá 90 giây là "đã bắt", mà lúc máy quá tải thì bài đúng cũng quá giờ. Đã bỏ lượt đó, chạy lại từ đầu và ghi riêng lần quá giờ.
+- **Chưa biết:** chưa chạy với sàn demo thật và Telegram thật. Chưa làm phần ghi rõ lệnh bị quét SL bởi giá chỉ có trên sàn demo.
+- **Còn người dùng:** cài lên máy Windows, chép hai dòng khóa demo vào `.env`, nhập năm số, bấm Mở lại.
 
 ### 2026-12-24 — EXE-03: giữ một lệnh an toàn; EXE-01, EXE-02 đã thử thật
 

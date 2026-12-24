@@ -20,6 +20,9 @@ def notice_id(kind: str, subject: str, mark: str) -> str:
 
 
 REPEAT = "REPEAT"
+#: Lệnh tập của bot tiền giả: khoảng 24 tin mỗi ngày nên không bao giờ có chuông.
+BOT_DRILL = "BOT_DRILL"
+NO_SOUND = frozenset({BOT_DRILL})
 
 
 def repeat_kind(incident: str) -> str:

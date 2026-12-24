@@ -63,6 +63,10 @@ Dưới **30 lệnh** đã đóng thì trang ghi "chưa đủ để kết luận
 
 Sáng thứ Hai thêm dòng "Tuần vừa hết". Tiền lỗ làm tròn lên, tiền lãi và phần còn được lỗ làm tròn xuống. Tin chờ tối đa 10 phút cho lịch sử của ngày vừa hết đọc xong; quá thì vẫn gửi và nói là chưa đọc đủ. Phần này hỏng chỉ mất dòng của nó, vì tin 07:00 là dấu hiệu bot còn sống.
 
+## Bảng lịch lãi lỗ
+
+Đầu trang Nhật ký lệnh có lịch theo tháng, mỗi ngày một ô, kèm tổng 7 / 30 / 90 ngày. Tiền lấy từ sổ thu chi nên đủ cả phí vào lệnh và funding của lệnh đang mở; vì vậy tổng có thể khác tổng "các lệnh đã đóng" bên dưới. Chi tiết: [30](30-bot-tu-danh.md).
+
 ## Đối chiếu
 
 - `tests/trades_oracle.py`, viết riêng, tính bằng phân số: 250 tài khoản ngẫu nhiên (nhồi, đóng từng phần, đảo chiều, hai chiều, funding) khớp từng lệnh.

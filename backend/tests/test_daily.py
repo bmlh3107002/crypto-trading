@@ -57,7 +57,7 @@ class DRig(Rig):
 
     def __init__(self, start="06:50", day=23):
         self.calendar, self.log, self.job_rows, self.boom = [], [], [], set()
-        self.holding = self.mine = None
+        self.holding = self.mine = self.bot = None
         super().__init__(None)
         self.now = vn(start, day)
         self.backup = BackupInfo("OK", vn("03:10", day), "a.dump", 3, 24)
@@ -79,7 +79,7 @@ class DRig(Rig):
             SimpleNamespace(recent=lambda **k: self._get("jobs", self.job_rows)),
             lambda: self._get("mode", TradingMode.PAPER), lambda: self._get("backup", self.backup),
             lambda: self._get("disk", self.disks), self.key,
-            lambda: self._get("holding", self.holding), self.mine), "TESTNET")
+            lambda: self._get("holding", self.holding), self.mine, self.bot), "TESTNET")
 
     def _read(self, *, as_of, start, end):
         return self._get("calendar", sorted((r for r in self.calendar if start <= r.event_at < end),
@@ -121,6 +121,14 @@ def test_summary_of_a_good_day(day):
         "• 20:30 hôm nay: GDP quý 3/2026 (ước tính lần 3); PCE tháng 11/2026.\n\n"
         "🕒 07:00 · 23/12/2026 · Testnet")
     assert n.kind == "SUMMARY" and not n.urgent and n.expires_at == vn("10:00")
+
+
+def test_summary_has_the_demo_bot(day):
+    day.bot = lambda now: ["🧪 Bot tiền giả: 24 giờ qua không đóng lệnh nào."]
+    day.boot()
+    text = one(day.until("07:05")).body
+    assert "🧪 Bot tiền giả: 24 giờ qua không đóng lệnh nào." in text
+    assert "Bot chỉ tự đánh bằng tiền giả trên sàn thử." in text
 
 
 def test_one_summary_a_day_even_after_restart(day):

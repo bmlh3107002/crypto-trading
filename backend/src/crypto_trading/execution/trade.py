@@ -8,8 +8,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum, unique
 
-from crypto_trading.account.parse import Fill
+from crypto_trading.common.time import floor_epoch_ms
 from crypto_trading.contracts.execution import ENDS, OrderPlan, Step, TradeEvent
+from crypto_trading.execution.desk import PaidFill
 
 
 @unique
@@ -29,6 +30,9 @@ class Trade:
     must_close: str | None = None
     closes: int = 0
     incidents: set[str] = field(default_factory=set)
+    #: SL đang muốn có, sau các lần dời.
+    stop: Decimal = Decimal(0)
+    moves: int = 0
     #: Đã từng thấy SL của lệnh này trên sàn.
     seen_live: bool = False
     end: TradeEvent | None = None
@@ -38,7 +42,7 @@ class Trade:
         first, *rest = events
         if first.step is not Step.SEND or first.plan is None:
             raise ValueError("việc đầu tiên phải là SEND")
-        t = cls(first.plan)
+        t = cls(first.plan, stop=first.plan.stop)
         for e in rest:
             t.apply(e)
         return t
@@ -54,6 +58,8 @@ class Trade:
                 self.stops[e.n or 0], self.seen_live = StopNote.LIVE, True
             case Step.STOP_GONE:
                 self.stops[e.n or 0] = StopNote.GONE
+            case Step.STOP_MOVE:
+                self.stop, self.moves = e.price or self.stop, self.moves + 1
             case Step.MUST_CLOSE:
                 self.must_close = self.must_close or e.reason
             case Step.CLOSE_SEND:
@@ -108,8 +114,11 @@ class Count:
     exit_price: Decimal | None
     exit_qty: Decimal
     realized: Decimal
-    #: Lệnh trên sàn đã đóng phần cuối cùng.
+    #: Lệnh trên sàn đã đóng phần cuối cùng, và lúc đó theo giờ sàn.
     last_order: int | None
+    last_ms: int
+    #: Phí USDT của lệnh vào và mọi lần đóng; ``None`` = có lần trả bằng đồng khác.
+    fee: Decimal | None
 
     @property
     def mine(self) -> Decimal:
@@ -123,7 +132,7 @@ class Count:
 
 
 def count(plan: OrderPlan, order_id: int, filled: Decimal, own_orders: set[int],
-          fills: list[Fill]) -> Count | None:
+          fills: list[PaidFill]) -> Count | None:
     """``None`` = sàn chưa trả đủ các lần khớp của lệnh vào, chưa kết luận được gì."""
     buy = plan.side.sign > 0
     entry = [f for f in fills if f.order_id == order_id]
@@ -133,10 +142,13 @@ def count(plan: OrderPlan, order_id: int, filled: Decimal, own_orders: set[int],
     after = [f for f in fills if f.fill_id >= entry[0].fill_id]  # bỏ lần khớp của lệnh trước
     out = [f for f in after if f.buy is not buy]
     out_qty = sum((f.qty for f in out), Decimal(0))
+    fees = [f.fee for f in (*entry, *out)]
     return Count(
         entry=got, net=sum((f.qty for f in after if f.buy is buy), Decimal(0)) - out_qty,
         own=sum((f.qty for f in out if f.order_id in own_orders), Decimal(0)),
         entry_price=sum((f.qty * f.price for f in entry), Decimal(0)) / got,
         exit_price=sum((f.qty * f.price for f in out), Decimal(0)) / out_qty if out else None,
         exit_qty=out_qty, realized=sum((f.realized for f in out), Decimal(0)),
-        last_order=out[-1].order_id if out else None)
+        last_order=out[-1].order_id if out else None,
+        last_ms=floor_epoch_ms(out[-1].at) if out else 0,
+        fee=None if None in fees else sum(fees, Decimal(0)))

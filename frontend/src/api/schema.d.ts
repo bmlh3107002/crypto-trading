@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calendar */
+        get: operations["calendar_api_account_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/ledger": {
         parameters: {
             query?: never;
@@ -219,6 +236,40 @@ export interface paths {
         get: operations["history_api_blocks_history_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** View */
+        get: operations["view_api_bot_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bot/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save */
+        post: operations["save_api_bot_profile_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -690,6 +741,88 @@ export interface components {
             until: string | null;
         };
         /**
+         * BotSetup
+         * @enum {string}
+         */
+        BotSetup: "READY" | "NO_KEY" | "BAD_KEY" | "REAL_KEY" | "NOT_TESTNET";
+        /** BotTrade */
+        BotTrade: {
+            /** Closed At */
+            closed_at?: string | null;
+            /** Entry */
+            entry?: string | null;
+            /** Exit */
+            exit?: string | null;
+            /** Exit At */
+            exit_at?: string | null;
+            /** Fee */
+            fee?: string | null;
+            /** First Stop */
+            first_stop: string;
+            /** Funding */
+            funding?: string | null;
+            /** Leverage */
+            leverage: number;
+            /** Qty */
+            qty: string;
+            /** Reason */
+            reason?: string | null;
+            /** Result */
+            result?: string | null;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            side: components["schemas"]["Side"];
+            /** Source */
+            source: string;
+            /** Stop */
+            stop: string;
+            /** Symbol */
+            symbol: string;
+            /** Trade Id */
+            trade_id: string;
+        };
+        /** BotView */
+        BotView: {
+            /** Balance */
+            balance?: string | null;
+            budget?: components["schemas"]["RiskBudget"] | null;
+            /**
+             * Days
+             * @default []
+             */
+            days: components["schemas"]["PnlDay"][];
+            /**
+             * Drills
+             * @default 0
+             */
+            drills: number;
+            /** Drills Needed */
+            drills_needed: number;
+            /**
+             * History
+             * @default []
+             */
+            history: components["schemas"]["BotTrade"][];
+            /**
+             * More
+             * @default 0
+             */
+            more: number;
+            /** Problem */
+            problem?: string | null;
+            profile?: components["schemas"]["DemoProfile"] | null;
+            /** Read At */
+            read_at?: string | null;
+            safety: components["schemas"]["SafetyState"];
+            setup: components["schemas"]["BotSetup"];
+            trade?: components["schemas"]["OpenTrade"] | null;
+            /** Waiting */
+            waiting?: string | null;
+        };
+        /**
          * CalcRefusal
          * @enum {string}
          */
@@ -754,6 +887,23 @@ export interface components {
             events: components["schemas"]["CalendarEventOut"][];
             /** Unknown Events */
             unknown_events: components["schemas"]["EconomicEvent"][];
+        };
+        /**
+         * CalendarView
+         * @description Lãi lỗ theo ngày của tài khoản người dùng, cho bảng lịch.
+         */
+        CalendarView: {
+            /**
+             * Days
+             * @default []
+             */
+            days: components["schemas"]["PnlDay"][];
+            env?: components["schemas"]["BinanceEnv"] | null;
+            /** Read At */
+            read_at?: string | null;
+            /** Since */
+            since?: string | null;
+            status: components["schemas"]["AccountStatus"];
         };
         /**
          * CandleFlag
@@ -903,6 +1053,28 @@ export interface components {
             outcome: components["schemas"]["Outcome"];
             /** Reasons */
             reasons: string[];
+        };
+        /** DemoProfile */
+        DemoProfile: {
+            /** Actor */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Daily Loss Percent */
+            daily_loss_percent: string;
+            /** Max Leverage */
+            max_leverage: number;
+            /** Paper Capital */
+            paper_capital: string;
+            /** Risk Percent */
+            risk_percent: string;
+            /** Version */
+            version: number;
+            /** Weekly Loss Percent */
+            weekly_loss_percent: string;
         };
         /** DiskView */
         DiskView: {
@@ -1567,6 +1739,62 @@ export interface components {
             status: components["schemas"]["SourceStatus"];
         };
         /**
+         * OpenTrade
+         * @description Lệnh đang giữ, kèm số sàn báo ở lần đọc gần nhất (có thể chưa có).
+         */
+        OpenTrade: {
+            /** Closed At */
+            closed_at?: string | null;
+            /** Closing */
+            closing: string | null;
+            /** Entry */
+            entry?: string | null;
+            /** Exit */
+            exit?: string | null;
+            /** Exit At */
+            exit_at?: string | null;
+            /** Fee */
+            fee?: string | null;
+            /** Filled */
+            filled: boolean;
+            /** First Stop */
+            first_stop: string;
+            /** Funding */
+            funding?: string | null;
+            /** Leverage */
+            leverage: number;
+            /** Liquidation */
+            liquidation?: string | null;
+            /** Margin */
+            margin?: string | null;
+            /** Mark */
+            mark?: string | null;
+            /** Protected */
+            protected: boolean;
+            /** Qty */
+            qty: string;
+            /** Reason */
+            reason?: string | null;
+            /** Result */
+            result?: string | null;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            side: components["schemas"]["Side"];
+            /** Source */
+            source: string;
+            /** Stop */
+            stop: string;
+            /** Symbol */
+            symbol: string;
+            /** Trade Id */
+            trade_id: string;
+            /** Unrealized */
+            unrealized?: string | null;
+        };
+        /**
          * OrchestratorView
          * @description ``scan_status`` khác HEALTHY → các danh sách dưới có thể thiếu sự kiện mới.
          */
@@ -1645,6 +1873,26 @@ export interface components {
              * Format: date-time
              */
             until: string;
+        };
+        /**
+         * PnlDay
+         * @description Ngày bắt đầu 00:00 UTC, tức 7 giờ sáng giờ Việt Nam (DEC-58). Ngày trống thì không có ô.
+         */
+        PnlDay: {
+            /** Closed */
+            closed: number | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+            /** Result */
+            result: string;
         };
         /**
          * PositioningFeatures
@@ -2199,6 +2447,21 @@ export interface components {
             history: components["schemas"]["SafetyTransition"][];
             loss_lock: components["schemas"]["LossLock"] | null;
             state: components["schemas"]["SafetyState"];
+        };
+        /** SaveDemo */
+        SaveDemo: {
+            /** After */
+            after: number;
+            /** Daily Loss Percent */
+            daily_loss_percent: number | string;
+            /** Max Leverage */
+            max_leverage: number;
+            /** Paper Capital */
+            paper_capital: number | string;
+            /** Risk Percent */
+            risk_percent: number | string;
+            /** Weekly Loss Percent */
+            weekly_loss_percent: number | string;
         };
         /** SaveRisk */
         SaveRisk: {
@@ -2794,6 +3057,26 @@ export interface operations {
             };
         };
     };
+    calendar_api_account_calendar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarView"];
+                };
+            };
+        };
+    };
     ledger_api_account_ledger_get: {
         parameters: {
             query?: never;
@@ -3102,6 +3385,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BlockHistory"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_api_bot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotView"];
+                };
+            };
+        };
+    };
+    save_api_bot_profile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDemo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotView"];
                 };
             };
             /** @description Validation Error */

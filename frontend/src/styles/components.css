@@ -1307,3 +1307,123 @@
     max-width: none;
   }
 }
+
+/* Bảng lịch lãi lỗ: 7 cột vừa màn hình điện thoại, không cuộn ngang. */
+.pnl-cal__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pnl-cal__month {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.pnl-cal__month > strong {
+  font-size: 15px;
+  color: var(--text);
+}
+.pnl-cal__grid {
+  width: 100%;
+  margin-top: 8px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 3px;
+}
+.pnl-cal__grid th {
+  padding: 4px 0;
+  font-size: var(--fs-label);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.pnl-cal__grid td {
+  padding: 0;
+}
+.pnl-cal__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  min-height: 62px;
+  padding: 4px 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-ctl);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+button.pnl-cal__day {
+  cursor: pointer;
+}
+.pnl-cal__day small,
+.pnl-cal__date {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.pnl-cal__day--profit {
+  background: var(--profit-bg);
+  color: var(--profit-text);
+}
+.pnl-cal__day--loss {
+  background: var(--loss-bg);
+  color: var(--loss-text);
+}
+.pnl-cal__day--empty,
+.pnl-cal__day--off {
+  justify-content: flex-start;
+  background: transparent;
+  border-color: var(--border);
+}
+.pnl-cal__day--off {
+  opacity: 0.45;
+}
+.pnl-cal__day[data-partial] {
+  border: 1px dashed var(--gold);
+}
+.pnl-cal__day[aria-pressed="true"],
+button.pnl-cal__day:hover {
+  border-color: var(--border-strong);
+}
+.pnl-cal__day:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+td[aria-current="date"] .pnl-cal__date {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--gold);
+  color: var(--text-on-gold);
+  font-weight: 700;
+}
+.pnl-cal__detail {
+  margin: 8px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .pnl-cal .live-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pnl-cal .live-strip dd {
+    font-size: 12px;
+  }
+  .pnl-cal__grid {
+    border-spacing: 2px;
+  }
+  .pnl-cal__day {
+    min-height: 46px;
+    font-size: 10.5px;
+    letter-spacing: -0.2px;
+  }
+  .pnl-cal__day small {
+    display: none;
+  }
+}

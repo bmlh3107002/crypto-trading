@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Review, ReviewTrade, ReviewView } from "../api/client";
+import type { CalendarView, Review, ReviewTrade, ReviewView } from "../api/client";
 import openapi from "../../../contracts/openapi.json?raw";
 import entries from "../../../backend/src/crypto_trading/account/entries.py?raw";
 import check from "../../../backend/src/crypto_trading/risk/check.py?raw";
@@ -11,7 +11,10 @@ import { ReviewPage } from "./ReviewPage";
 
 const OPENED = "2026-12-23T16:29:24Z";
 const CLOSED = "2026-12-23T16:31:35Z";
-beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+beforeEach(() => {
+  calendar.now = NO_DAYS;
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -60,12 +63,16 @@ const review = (over: Partial<Review> = {}): Review => ({
   ...over,
 });
 
+const NO_DAYS: CalendarView = { status: "PENDING", env: null, since: null, read_at: null, days: [] };
+const calendar = { now: NO_DAYS };
+
 async function show(v: ReviewView | Response | Error) {
   const urls: string[] = [];
   const answer = { now: v };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
+      if (url === "/api/account/calendar") return new Response(JSON.stringify(calendar.now));
       urls.push(url);
       if (answer.now instanceof Error) throw answer.now;
       return answer.now instanceof Response ? answer.now.clone() : new Response(JSON.stringify(answer.now));
@@ -357,4 +364,38 @@ it("mã nào máy chủ có thể trả cũng có chữ", () => {
   );
   expect(Object.keys(vi_.review.unknown).sort()).toEqual([...unknown, ...lacks].sort());
   expect(openapi).toContain("/api/account/review");
+});
+
+describe("bảng lịch lãi lỗ của tài khoản", () => {
+  const days = [{ day: new Date().toISOString().slice(0, 10), result: "-1.25", closed: 2, partial: false }];
+  const cal = (over: Partial<CalendarView> = {}): CalendarView => ({
+    status: "OK",
+    env: "MAINNET",
+    since: "2026-09-26",
+    read_at: CLOSED,
+    days,
+    ...over,
+  });
+
+  it("có số thì hiện, kèm loại tài khoản", async () => {
+    calendar.now = cal();
+    await show(ok());
+    const c = screen.getByRole("heading", { name: "Lãi lỗ theo ngày" }).closest("section")!;
+    expect(c).toHaveTextContent("-1,25 USDT");
+    expect(c).toHaveTextContent(vi_.account.env.MAINNET);
+    expect(within(c).queryByRole("status")).toBeNull();
+    expect(c).toHaveTextContent("Bot chỉ có lịch sử từ 26/09");
+  });
+
+  it("chưa đọc xong lịch sử thì nói là thiếu", async () => {
+    calendar.now = cal({ read_at: null });
+    await show(ok());
+    expect(screen.getByText(/Lãi lỗ theo ngày/).closest("section")).toHaveTextContent("chưa đủ");
+  });
+
+  it("chưa cài khóa hay khóa không an toàn thì không hiện lịch trống", async () => {
+    calendar.now = cal({ status: "KEY_UNSAFE", days: [] });
+    await show({ status: "KEY_UNSAFE", env: "MAINNET", review: null });
+    expect(screen.queryByText("Lãi lỗ theo ngày")).toBeNull();
+  });
 });

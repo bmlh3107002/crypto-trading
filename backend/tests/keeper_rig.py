@@ -65,6 +65,7 @@ class Rig:
         self.repo, self.ex = repo, ex or DemoExchange()
         self.allow: Any = lambda symbol: True
         self.db_down = False
+        self.halt = False
         self.points: list[str] = []
         self.die_at: int | None = None
         self.resume()
@@ -87,6 +88,7 @@ class Rig:
                              transport=httpx.MockTransport(self._call))
         self.store = Store(self.repo, self)
         self.keeper = Keeper(self.desk, self.store, may_open=lambda s: self.allow(s),
+                             halted=lambda: self.halt,
                              clock=ex.clock, mono=ex.mono, pause=ex.pause)
         return self.keeper
 

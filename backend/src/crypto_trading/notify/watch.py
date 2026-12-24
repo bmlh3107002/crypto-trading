@@ -27,6 +27,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from crypto_trading.common.enums import BinanceEnv, SafetyState, SourceStatus
 from crypto_trading.common.time import Clock, utcnow
 from crypto_trading.notify import texts
+from crypto_trading.notify.bot_trades import BOT_RULES, BotTrades
 from crypto_trading.notify.daily import Daily
 from crypto_trading.notify.held import HELD_RULES, Held, is_held
 from crypto_trading.notify.incident import FINE, UNKNOWN, WHOLE, Rule, Seen
@@ -87,7 +88,7 @@ RULES: Mapping[str, Rule] = {
     "JOB_BAD": Rule(), "LOOP_STOPPED": Rule(5 * PER_MIN), "NEWS_UNREAD": Rule(30 * PER_MIN),
     # Mỗi lần khởi động lại là đếm lại từ đầu, nên "hết" = một tiến trình sống đủ một giờ.
     "RESTART_LOOP": Rule(good=60 * PER_MIN),
-    **HELD_RULES,
+    **HELD_RULES, **BOT_RULES,
 }
 
 R = BlockReason
@@ -131,6 +132,7 @@ class Sources:
     recorder: BlockRecorder | None = None
     symbols: tuple[str, ...] = ()
     held: Held | None = None
+    bot: BotTrades | None = None
 
 
 @dataclass
@@ -181,7 +183,7 @@ class AlertWatcher:
                             ("key", self._see_key), ("clock", self._see_clock),
                             ("backup", self._see_backup), ("disk", self._see_disk),
                             ("jobs", self._see_jobs), ("starts", self._see_starts),
-                            ("held", self._see_held)):
+                            ("held", self._see_held), ("bot", self._see_bot)):
             seen |= self._try(name, probe, now) or {}
         db = self._see_db()  # sau cùng: cần biết các lần đọc ở trên có hỏng vì DB không
         if db.bad:
@@ -190,6 +192,8 @@ class AlertWatcher:
             new += self._step(key, s, now)
         if self._orders is not None:
             new += self._try("orders", self._orders.due, now) or []
+        if self._src.bot is not None:
+            new += self._try("bot-trades", self._src.bot.due, now) or []
         if self._daily is not None:
             new += self._try("remind", self._daily.reminders, now) or []
             if not self._warm:
@@ -590,6 +594,9 @@ class AlertWatcher:
         if self._src.held is None:
             return {}
         return self._src.held.look(now, list(self._tracks), warm=bool(self._warm))
+
+    def _see_bot(self, now: datetime) -> dict[str, Seen]:
+        return self._src.bot.blind(now) if self._src.bot is not None else {}
 
     def _see_db(self) -> Seen:
         if self._db_down:

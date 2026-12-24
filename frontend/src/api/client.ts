@@ -34,6 +34,13 @@ export type LedgerView = components["schemas"]["LedgerView"];
 export type ReviewView = components["schemas"]["ReviewView"];
 export type Review = components["schemas"]["Review"];
 export type ReviewTrade = components["schemas"]["ReviewTrade"];
+export type CalendarView = components["schemas"]["CalendarView"];
+export type PnlDay = components["schemas"]["PnlDay"];
+export type BotView = components["schemas"]["BotView"];
+export type BotTrade = components["schemas"]["BotTrade"];
+export type OpenTrade = components["schemas"]["OpenTrade"];
+export type DemoProfile = components["schemas"]["DemoProfile"];
+export type SaveDemo = components["schemas"]["SaveDemo"];
 export type LossBook = components["schemas"]["LossBook"];
 export type LossPeriod = components["schemas"]["LossPeriod"];
 export type CheckView = components["schemas"]["CheckView"];
@@ -151,6 +158,9 @@ export const api = {
   account: () => request<AccountView>("/api/account"),
   accountLedger: () => request<LedgerView>("/api/account/ledger"),
   accountReview: (days: number) => request<ReviewView>(`/api/account/review?days=${days}`),
+  accountCalendar: () => request<CalendarView>("/api/account/calendar"),
+  bot: () => request<BotView>("/api/bot"),
+  saveBot: (body: SaveDemo) => request<BotView>("/api/bot/profile", post(body)),
   safety: () => request<SafetyView>("/api/safety"),
   safetyCommand: (action: SafetyCommand["action"]) => request<SafetyView>("/api/safety", post({ action })),
 };

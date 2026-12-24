@@ -577,8 +577,9 @@ def test_trial_never_talks_to_another_host():
     t.close()
 
 
-def test_the_running_app_cannot_reach_the_order_package():
-    """Bước 2: phần giữ lệnh có rồi nhưng app đang chạy chưa có đường nào tới đó."""
+def test_who_may_reach_the_order_package():
+    """Chỉ phần tự đánh trên sàn demo. Thẻ Kiểm lệnh, phần đọc tài khoản thật, chiến lược và phân
+    tích không có đường nào tới chỗ gửi lệnh."""
     import crypto_trading
     root = Path(crypto_trading.__file__).parent
 
@@ -587,5 +588,8 @@ def test_the_running_app_cannot_reach_the_order_package():
                 if name in f.read_text(encoding="utf-8")}
     assert users("binance_orders") == {"ops/order_try.py", "execution/desk.py",
                                        "execution/keeper.py"}
-    for name in ("crypto_trading.execution", "storage.execution", "ops.order_try"):
-        assert {f.split("/")[0] for f in users(name)} <= {"execution"}, name
+    assert users("DemoDesk") == {"execution/desk.py", "execution/keeper.py", "execution/auto.py",
+                                 "execution/bot.py", "api/app.py", "api/main.py"}
+    assert {f for f in users("crypto_trading.execution") if not f.startswith("execution/")} == {
+        "api/app.py", "api/main.py", "api/bot.py", "notify/bot_trades.py"}
+    assert users("ops.order_try") <= {"ops/order_try.py"}

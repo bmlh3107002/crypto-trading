@@ -523,6 +523,284 @@
         "title": "BlockSpanOut",
         "type": "object"
       },
+      "BotSetup": {
+        "enum": [
+          "READY",
+          "NO_KEY",
+          "BAD_KEY",
+          "REAL_KEY",
+          "NOT_TESTNET"
+        ],
+        "title": "BotSetup",
+        "type": "string"
+      },
+      "BotTrade": {
+        "additionalProperties": false,
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry"
+          },
+          "exit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit"
+          },
+          "exit_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit At"
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee"
+          },
+          "first_stop": {
+            "title": "First Stop",
+            "type": "string"
+          },
+          "funding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding"
+          },
+          "leverage": {
+            "title": "Leverage",
+            "type": "integer"
+          },
+          "qty": {
+            "title": "Qty",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stop": {
+            "title": "Stop",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "trade_id": {
+            "title": "Trade Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trade_id",
+          "source",
+          "symbol",
+          "side",
+          "qty",
+          "leverage",
+          "sent_at",
+          "first_stop",
+          "stop"
+        ],
+        "title": "BotTrade",
+        "type": "object"
+      },
+      "BotView": {
+        "additionalProperties": false,
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskBudget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PnlDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "drills": {
+            "default": 0,
+            "title": "Drills",
+            "type": "integer"
+          },
+          "drills_needed": {
+            "title": "Drills Needed",
+            "type": "integer"
+          },
+          "history": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BotTrade"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "more": {
+            "default": 0,
+            "title": "More",
+            "type": "integer"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemoProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "safety": {
+            "$ref": "#/components/schemas/SafetyState"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/BotSetup"
+          },
+          "trade": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenTrade"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting"
+          }
+        },
+        "required": [
+          "setup",
+          "safety",
+          "drills_needed"
+        ],
+        "title": "BotView",
+        "type": "object"
+      },
       "CalcRefusal": {
         "enum": [
           "SYMBOL_BLOCKED",
@@ -715,6 +993,62 @@
           "events"
         ],
         "title": "CalendarOut",
+        "type": "object"
+      },
+      "CalendarView": {
+        "additionalProperties": false,
+        "description": "Lãi lỗ theo ngày của tài khoản người dùng, cho bảng lịch.",
+        "properties": {
+          "days": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PnlDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "env": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BinanceEnv"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "CalendarView",
         "type": "object"
       },
       "CandleFlag": {
@@ -1112,6 +1446,60 @@
           "need"
         ],
         "title": "DecisionNote",
+        "type": "object"
+      },
+      "DemoProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
+            "title": "Actor",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "daily_loss_percent": {
+            "title": "Daily Loss Percent",
+            "type": "string"
+          },
+          "max_leverage": {
+            "maximum": 125.0,
+            "minimum": 1.0,
+            "title": "Max Leverage",
+            "type": "integer"
+          },
+          "paper_capital": {
+            "title": "Paper Capital",
+            "type": "string"
+          },
+          "risk_percent": {
+            "title": "Risk Percent",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "weekly_loss_percent": {
+            "title": "Weekly Loss Percent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paper_capital",
+          "risk_percent",
+          "max_leverage",
+          "daily_loss_percent",
+          "weekly_loss_percent",
+          "version",
+          "at",
+          "actor"
+        ],
+        "title": "DemoProfile",
         "type": "object"
       },
       "DiskView": {
@@ -2948,6 +3336,217 @@
         "title": "OfficialSourceView",
         "type": "object"
       },
+      "OpenTrade": {
+        "additionalProperties": false,
+        "description": "Lệnh đang giữ, kèm số sàn báo ở lần đọc gần nhất (có thể chưa có).",
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing"
+          },
+          "entry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry"
+          },
+          "exit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit"
+          },
+          "exit_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit At"
+          },
+          "fee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fee"
+          },
+          "filled": {
+            "title": "Filled",
+            "type": "boolean"
+          },
+          "first_stop": {
+            "title": "First Stop",
+            "type": "string"
+          },
+          "funding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Funding"
+          },
+          "leverage": {
+            "title": "Leverage",
+            "type": "integer"
+          },
+          "liquidation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Liquidation"
+          },
+          "margin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin"
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mark"
+          },
+          "protected": {
+            "title": "Protected",
+            "type": "boolean"
+          },
+          "qty": {
+            "title": "Qty",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stop": {
+            "title": "Stop",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "trade_id": {
+            "title": "Trade Id",
+            "type": "string"
+          },
+          "unrealized": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized"
+          }
+        },
+        "required": [
+          "trade_id",
+          "source",
+          "symbol",
+          "side",
+          "qty",
+          "leverage",
+          "sent_at",
+          "first_stop",
+          "stop",
+          "filled",
+          "protected",
+          "closing"
+        ],
+        "title": "OpenTrade",
+        "type": "object"
+      },
       "OrchestratorView": {
         "description": "``scan_status`` khác HEALTHY → các danh sách dưới có thể thiếu sự kiện mới.",
         "properties": {
@@ -3173,6 +3772,45 @@
           "left"
         ],
         "title": "Period",
+        "type": "object"
+      },
+      "PnlDay": {
+        "additionalProperties": false,
+        "description": "Ngày bắt đầu 00:00 UTC, tức 7 giờ sáng giờ Việt Nam (DEC-58). Ngày trống thì không có ô.",
+        "properties": {
+          "closed": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "partial": {
+            "default": false,
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "result",
+          "closed"
+        ],
+        "title": "PnlDay",
         "type": "object"
       },
       "PositioningFeatures": {
@@ -4723,6 +5361,84 @@
           "history"
         ],
         "title": "SafetyView",
+        "type": "object"
+      },
+      "SaveDemo": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "minimum": 0.0,
+            "title": "After",
+            "type": "integer"
+          },
+          "daily_loss_percent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Daily Loss Percent"
+          },
+          "max_leverage": {
+            "maximum": 125.0,
+            "minimum": 1.0,
+            "title": "Max Leverage",
+            "type": "integer"
+          },
+          "paper_capital": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Paper Capital"
+          },
+          "risk_percent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Risk Percent"
+          },
+          "weekly_loss_percent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Weekly Loss Percent"
+          }
+        },
+        "required": [
+          "paper_capital",
+          "risk_percent",
+          "max_leverage",
+          "daily_loss_percent",
+          "weekly_loss_percent",
+          "after"
+        ],
+        "title": "SaveDemo",
         "type": "object"
       },
       "SaveRisk": {
@@ -6508,6 +7224,27 @@
         ]
       }
     },
+    "/api/account/calendar": {
+      "get": {
+        "operationId": "calendar_api_account_calendar_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Calendar",
+        "tags": [
+          "account"
+        ]
+      }
+    },
     "/api/account/ledger": {
       "get": {
         "operationId": "ledger_api_account_ledger_get",
@@ -6918,6 +7655,68 @@
         "summary": "History",
         "tags": [
           "blocks"
+        ]
+      }
+    },
+    "/api/bot": {
+      "get": {
+        "operationId": "view_api_bot_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "View",
+        "tags": [
+          "bot"
+        ]
+      }
+    },
+    "/api/bot/profile": {
+      "post": {
+        "operationId": "save_api_bot_profile_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveDemo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save",
+        "tags": [
+          "bot"
         ]
       }
     },

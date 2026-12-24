@@ -58,6 +58,7 @@ class DemoExchange:
         self.position_lag = 0.0  # vị thế trên danh sách trễ bao lâu
         self.fills_lag = 0.0  # lịch sử khớp trễ bao lâu
         self.limits: list[dict[str, Any]] = []  # lệnh chờ của người khác
+        self.incomes: list[dict[str, Any]] = []
         self.naked = self.naked_run = self.worst_naked = 0.0  # số giây vị thế không có SL che
         self.moves: list[tuple[float, str, Decimal]] = []
         self.on_call: Any = None
@@ -168,6 +169,13 @@ class DemoExchange:
             o = self.book(f"sl_{a['algoId']}", symbol, a["side"], qty, True)
             a["actualOrderId"] = str(o["orderId"])
 
+    def fund(self, symbol: str, amount: str) -> None:
+        """Sàn thu (âm) hoặc trả funding lúc này."""
+        self.wallet += D(amount)
+        self.incomes.append({"symbol": symbol, "incomeType": "FUNDING_FEE", "income": amount,
+                             "asset": "USDT", "time": self.ms(), "info": "FUNDING_FEE",
+                             "tranId": self._id(), "tradeId": ""})
+
     def liquidate(self, symbol: str, name: str = "autoclose-1") -> None:
         held = self.amt[symbol]
         self.book(name, symbol, "SELL" if held > 0 else "BUY", abs(held), True)
@@ -248,13 +256,18 @@ class DemoExchange:
             "/fapi/v3/account": lambda: {"assets": [
                 {"asset": "BNB", "walletBalance": "1"},
                 {"asset": "USDT", "walletBalance": str(self.wallet)}], "positions": []},
-            "/fapi/v3/positionRisk": lambda: [{"symbol": s, "positionAmt": str(self.shown(s))}
-                                              for s in self.price if self.shown(s) != 0],
+            "/fapi/v3/positionRisk": lambda: [
+                {"symbol": s, "positionAmt": str(self.shown(s)), "markPrice": str(self.price[s]),
+                 "entryPrice": str(self.entry.get(s, 0)), "liquidationPrice": "1400",
+                 "isolatedWallet": "3.1", "unRealizedProfit": "0.5"}
+                for s in self.price if self.shown(s) != 0],
             "/fapi/v1/openOrders": lambda: [o for o in self.limits if o["symbol"] == sym],
             "/fapi/v1/openAlgoOrders": lambda: [a for a in self.algos if a["symbol"] == sym
                                                 and a["algoStatus"] == "NEW"],
             "/fapi/v1/premiumIndex": lambda: {"symbol": sym, "markPrice": str(self.price[sym])},
             "/fapi/v1/symbolConfig": lambda: [{"symbol": sym} | self.margin],
+            "/fapi/v1/income": lambda: [
+                r for r in self.incomes if int(p["startTime"]) <= r["time"] <= int(p["endTime"])],
             "/fapi/v1/userTrades": lambda: [
                 r for r in self.trades if r["symbol"] == sym
                 and int(p["startTime"]) <= r["time"] <= int(p["endTime"])

@@ -319,7 +319,7 @@ def test_every_reason_is_listed_at_once(s):  # 5-C48
 def test_every_veto_has_a_test_or_is_named_here():
     mine = {code(b).partition(":")[0] for b in BREAK}
     elsewhere = {"NO_PROFILE", "LOSS_LOCK", "OTHER_PAIR", "OTHER_PAIR_UNKNOWN", "TRADE_OPEN",
-                 "NO_ROOM", "TOO_SLOW"}
+                 "NO_ROOM", "TOO_SLOW", "DRILLING"}
     assert mine | elsewhere == {v.value for v in Veto}
 
 
@@ -782,12 +782,14 @@ def test_random_mixes_name_exactly_what_is_wrong(s):
 # --- 5-C58: bản đang chạy thật --------------------------------------------------------------------
 
 
-def test_nothing_can_be_approved_today():
+def test_only_the_play_money_bot_can_be_approved():
+    """Tiền thật chưa có chiến lược nào đạt; app chỉ mở cổng khi đã dựng được bot sàn demo."""
     assert registry.PASSED == frozenset() and registry.enabled() == frozenset()
     assert registry.RUNNING == (breakout.STRATEGY,)
     assert orders.PASSED is registry.PASSED
     src = (Path(crypto_trading.__file__).parent / "api/app.py").read_text(encoding="utf-8")
-    assert "executor=" not in src and "passed=" not in src
+    assert src.count("executor=") == 1 and "passed=" not in src
+    assert "executor=bot is not None, demo=bot is not None" in src
 
 
 def test_failed_strategy_is_refused_even_if_listed(s):

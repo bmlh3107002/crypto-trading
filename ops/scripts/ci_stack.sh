@@ -32,6 +32,8 @@ API_KEY="$(pick 64)"
 API_SECRET="$(pick 64)"
 ACC_KEY="$(pick 64)"
 ACC_SECRET="$(pick 64)"
+DEMO_KEY="$(pick 64)"
+DEMO_SECRET="$(pick 64)"
 BEAT_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
 export CT_E2E_COOKIES_OUT="$WORK/secrets"
 # .env tạm thời đủ biến bắt buộc để compose build / dựng.
@@ -51,6 +53,8 @@ CT_BINANCE_API_SECRET=$API_SECRET
 CT_ACCOUNT_ENV=TESTNET
 CT_ACCOUNT_API_KEY=$ACC_KEY
 CT_ACCOUNT_API_SECRET=$ACC_SECRET
+CT_DEMO_TRADE_API_KEY=$DEMO_KEY
+CT_DEMO_TRADE_API_SECRET=$DEMO_SECRET
 CT_HEARTBEAT_URL=https://hc-ping.com/$BEAT_ID
 EOT
 }
@@ -78,6 +82,8 @@ khóa Binance=$API_KEY
 khóa bí mật Binance=$API_SECRET
 khóa xem tài khoản=$ACC_KEY
 khóa bí mật xem tài khoản=$ACC_SECRET
+khóa sàn demo=$DEMO_KEY
+khóa bí mật sàn demo=$DEMO_SECRET
 địa chỉ báo mất điện=$BEAT_ID
 EOT
 $DC up -d --no-build
