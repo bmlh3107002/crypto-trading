@@ -467,26 +467,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/risk/calc": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Calc
-         * @description Tính thử (RPF-03): không lưu gì nên không cần nhập lại mật khẩu.
-         */
-        post: operations["calc_api_risk_calc_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/risk/check": {
         parameters: {
             query?: never;
@@ -823,32 +803,6 @@ export interface components {
             waiting?: string | null;
         };
         /**
-         * CalcRefusal
-         * @enum {string}
-         */
-        CalcRefusal: "SYMBOL_BLOCKED" | "FILTERS_CONFLICT" | "PRICE_OUT_OF_RANGE" | "STOP_WRONG_SIDE" | "TARGET_WRONG_SIDE" | "ORDER_TOO_SMALL" | "ORDER_TOO_LARGE" | "LEVERAGE_TOO_HIGH";
-        /** CalcRefused */
-        CalcRefused: {
-            /** Need */
-            need?: string | null;
-            reason: components["schemas"]["CalcRefusal"];
-        };
-        /**
-         * CalcView
-         * @description Đúng một trong ba có giá trị.
-         */
-        CalcView: {
-            /** Missing */
-            missing?: "NO_RULES" | null;
-            refused?: components["schemas"]["CalcRefused"] | null;
-            result?: components["schemas"]["TradeMath"] | null;
-        };
-        /**
-         * CalcWarning
-         * @enum {string}
-         */
-        CalcWarning: "LIQUIDATED_FIRST" | "LIQUIDATION_NEAR" | "NO_STOP" | "OVER_CAPITAL" | "OVER_RISK" | "OVER_LEVERAGE";
-        /**
          * CalendarEventOut
          * @description ``all_day``: chưa chắc giờ, ``event_at`` = 0:00 giờ New York. ``removed``: đã biến mất khỏi
          *     lịch của nguồn (hoãn / hủy).
@@ -1023,20 +977,6 @@ export interface components {
              * Format: date-time
              */
             start: string;
-        };
-        /**
-         * Costs
-         * @description Tỉ lệ trên giá trị lệnh. Không có mặc định: bên gọi phải nói rõ dùng số nào.
-         */
-        Costs: {
-            /** Entry Slippage */
-            entry_slippage: string;
-            /** Funding */
-            funding: string;
-            /** Stop Slippage */
-            stop_slippage: string;
-            /** Taker Fee */
-            taker_fee: string;
         };
         /**
          * DecisionNote
@@ -1444,30 +1384,6 @@ export interface components {
          * @enum {string}
          */
         JobState: "RUNNING" | "SUCCEEDED" | "FAILED" | "DEAD";
-        /**
-         * LedgerTrade
-         * @description Một lệnh trong sổ, gộp dòng giữ chỗ với dòng trả chỗ (nếu đã có).
-         */
-        LedgerTrade: {
-            /** Ended At */
-            ended_at?: string | null;
-            /**
-             * Opened At
-             * Format: date-time
-             */
-            opened_at: string;
-            /** Pnl */
-            pnl?: string | null;
-            /** Released */
-            released?: string | null;
-            /** Risk */
-            risk: string;
-            side: components["schemas"]["Side"];
-            /** Symbol */
-            symbol: string;
-            /** Trade Id */
-            trade_id: string;
-        };
         /** LedgerView */
         LedgerView: {
             book?: components["schemas"]["LossBook"] | null;
@@ -1583,6 +1499,8 @@ export interface components {
             limit: string;
             /** Moved */
             moved: string;
+            /** Percent */
+            percent: string;
             /** Realized */
             realized: string;
             /**
@@ -2052,17 +1970,6 @@ export interface components {
          * @enum {string}
          */
         ReadProblem: "KEY_REJECTED" | "KEY_UNKNOWN" | "CLOCK" | "BUSY" | "IP_BANNED" | "NETWORK" | "MISMATCH" | "TOO_MANY" | "BAD_DATA" | "LATE" | "OTHER";
-        /**
-         * Refusal
-         * @enum {string}
-         */
-        Refusal: "SYMBOL_BLOCKED" | "FILTERS_CONFLICT" | "STOP_WRONG_SIDE" | "STOP_OFF_TICK" | "PRICE_OUT_OF_RANGE" | "BUDGET_TOO_SMALL" | "ORDER_TOO_LARGE" | "STOP_TOO_FAR" | "MARGIN_TOO_SMALL";
-        /** Refused */
-        Refused: {
-            /** Need */
-            need?: string | null;
-            reason: components["schemas"]["Refusal"];
-        };
         /** RegimeFeatures */
         RegimeFeatures: {
             /** Adx14 */
@@ -2255,65 +2162,6 @@ export interface components {
             realized: string;
             week: components["schemas"]["Period"];
         };
-        /**
-         * RiskExample
-         * @description Một lệnh **giả định** ở giá đóng nến H4 gần nhất, SL như chiến lược; không phải tín hiệu.
-         *     Đúng một trong ``missing``, ``refused``, ``order`` có giá trị.
-         */
-        RiskExample: {
-            /** Missing */
-            missing?: ("NO_ANALYSIS" | "NO_RULES") | null;
-            order?: components["schemas"]["SizedOrder"] | null;
-            refused?: components["schemas"]["Refused"] | null;
-            side: components["schemas"]["Side"];
-            /** Symbol */
-            symbol: string;
-        };
-        /** RiskLimits */
-        RiskLimits: {
-            /** @default {
-             *       "entry_slippage": "0.0002",
-             *       "funding": "0.001",
-             *       "stop_slippage": "0.001",
-             *       "taker_fee": "0.0005"
-             *     } */
-            costs: components["schemas"]["Costs"];
-            /**
-             * Daily Loss Percent
-             * @default 5
-             */
-            daily_loss_percent: string;
-            /**
-             * Liquidation Buffer
-             * @default 1.5
-             */
-            liquidation_buffer: string;
-            /**
-             * Max Leverage
-             * @default 30
-             */
-            max_leverage: number;
-            /**
-             * Max Open Risk Percent
-             * @default 2
-             */
-            max_open_risk_percent: string;
-            /**
-             * Max Risk Percent
-             * @default 2
-             */
-            max_risk_percent: string;
-            /**
-             * Policy Version
-             * @default risk-policy-4
-             */
-            policy_version: string;
-            /**
-             * Weekly Loss Percent
-             * @default 10
-             */
-            weekly_loss_percent: string;
-        };
         /** RiskProfile */
         RiskProfile: {
             /** Actor */
@@ -2323,6 +2171,8 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /** Daily Loss Percent */
+            daily_loss_percent: string;
             /** Max Leverage */
             max_leverage: number;
             /** Paper Capital */
@@ -2331,23 +2181,12 @@ export interface components {
             risk_percent: string;
             /** Version */
             version: number;
+            /** Weekly Loss Percent */
+            weekly_loss_percent: string;
         };
         /** RiskView */
         RiskView: {
-            budget: components["schemas"]["RiskBudget"] | null;
-            /**
-             * Example Stop Atr
-             * @default 2
-             */
-            example_stop_atr: number;
-            /** Examples */
-            examples: components["schemas"]["RiskExample"][];
-            /** History */
-            history: components["schemas"]["RiskProfile"][];
-            limits: components["schemas"]["RiskLimits"];
             profile: components["schemas"]["RiskProfile"] | null;
-            /** Trades */
-            trades: components["schemas"]["LedgerTrade"][];
         };
         /** RuleCount */
         RuleCount: {
@@ -2467,12 +2306,16 @@ export interface components {
         SaveRisk: {
             /** After */
             after: number;
+            /** Daily Loss Percent */
+            daily_loss_percent: number | string;
             /** Max Leverage */
             max_leverage: number;
             /** Paper Capital */
             paper_capital: number | string;
             /** Risk Percent */
             risk_percent: number | string;
+            /** Weekly Loss Percent */
+            weekly_loss_percent: number | string;
         };
         /**
          * Side
@@ -2873,68 +2716,16 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
-            limited_by: components["schemas"]["Cap"] | null;
+            /** Max Leverage */
+            max_leverage: number | null;
             order: components["schemas"]["SizedOrder"] | null;
             /** Room */
             room: string | null;
             /** Unchecked */
             unchecked: components["schemas"]["Finding"][];
             verdict: components["schemas"]["Verdict"];
-        };
-        /** TradeIdea */
-        TradeIdea: {
-            /** Capital */
-            capital?: number | string | null;
-            /** Entry */
-            entry: number | string;
-            /** Leverage */
-            leverage: number;
-            /** Margin */
-            margin?: number | string | null;
-            /** Risk Percent */
-            risk_percent?: number | string | null;
-            side: components["schemas"]["Side"];
-            /** Stop */
-            stop?: number | string | null;
-            /** Symbol */
-            symbol: string;
-            /** Target */
-            target?: number | string | null;
-        };
-        /** TradeMath */
-        TradeMath: {
-            /** Breakeven */
-            breakeven: string;
-            /** Breakeven After Funding */
-            breakeven_after_funding: string;
-            /** Entry Fee */
-            entry_fee: string;
-            /** Liquidation */
-            liquidation: string | null;
-            /** Liquidation After Funding */
-            liquidation_after_funding: string | null;
-            /** Liquidation Distance */
-            liquidation_distance: string | null;
-            /** Loss At Stop */
-            loss_at_stop: string | null;
-            /** Loss If Liquidated */
-            loss_if_liquidated: string;
-            /** Loss Percent */
-            loss_percent: string | null;
-            /** Margin */
-            margin: string;
-            /** Notional */
-            notional: string;
-            /** Profit At Target */
-            profit_at_target: string | null;
-            /** Qty */
-            qty: string;
-            /** Reward Ratio */
-            reward_ratio: string | null;
-            /** Safe Leverage */
-            safe_leverage: number | null;
-            /** Warnings */
-            warnings: components["schemas"]["CalcWarning"][];
+            /** Warned */
+            warned: components["schemas"]["Finding"][];
         };
         /** TradeProposal */
         TradeProposal: {
@@ -3010,7 +2801,7 @@ export interface components {
          * Verdict
          * @enum {string}
          */
-        Verdict: "BLOCKED" | "INCOMPLETE" | "CLEAR";
+        Verdict: "BLOCKED" | "INCOMPLETE" | "WARNED" | "CLEAR";
         /**
          * ViewInput
          * @description Một bản phân tích đã xét, đủ để tìm lại trong ``job_log``.
@@ -3771,39 +3562,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RiskView"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    calc_api_risk_calc_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TradeIdea"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalcView"];
                 };
             };
             /** @description Validation Error */

@@ -12,25 +12,20 @@ from pydantic import ValidationError
 from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
 
-from crypto_trading.api import risk as risk_api
 from crypto_trading.api.app import create_app
-from crypto_trading.common.enums import BinanceEnv, Side
+from crypto_trading.common.enums import Side
 from crypto_trading.config.auth import PASSWORD_HASH_VAR, PUBLIC_URL_VAR, load_auth_config
-from crypto_trading.contracts.risk_ledger import LedgerEvent
 from crypto_trading.contracts.risk_profile import RiskProfile, RiskSettings
-from crypto_trading.contracts.strategy import StrategyResult
 from crypto_trading.risk import policy
-from crypto_trading.risk.budget import budget
-from crypto_trading.risk.sizing import Refusal
 from crypto_trading.storage.repository import StaleStateError
+from crypto_trading.storage.risk_ledger import LedgerRefusal, RiskLedger
 from crypto_trading.storage.risk_profile import RiskProfileStore
 from crypto_trading.storage.schema import risk_profiles
 from tests.conftest import T0
 from tests.test_auth import HASH, PASSWORD, URL, Clock
-from tests.test_market_facts import rules as real_rules
-from tests.test_market_view import NOW
 
-GOOD = {"paper_capital": "1000", "risk_percent": "2", "max_leverage": 30}
+GOOD = {"paper_capital": "1000", "risk_percent": "2", "max_leverage": 30, "daily_loss_percent": "5",
+        "weekly_loss_percent": "10"}
 
 
 def settings(**over) -> RiskSettings:
@@ -56,9 +51,11 @@ def test_policy_is_what_the_user_approved():
     {"paper_capital": "0"}, {"paper_capital": "-1"}, {"paper_capital": "10000000.01"},
     {"paper_capital": "100.001"}, {"paper_capital": "NaN"}, {"paper_capital": "Infinity"},
     {"paper_capital": None}, {"paper_capital": "1.000,5"},
-    {"risk_percent": "0"}, {"risk_percent": "-1"}, {"risk_percent": "2.01"},
+    {"risk_percent": "0"}, {"risk_percent": "-1"}, {"risk_percent": "100.01"},
     {"risk_percent": "1.234"}, {"risk_percent": "NaN"},
-    {"max_leverage": 0}, {"max_leverage": 31}, {"max_leverage": -5}, {"max_leverage": 10.5},
+    {"daily_loss_percent": "0"}, {"daily_loss_percent": "100.01"}, {"daily_loss_percent": None},
+    {"weekly_loss_percent": "-1"}, {"weekly_loss_percent": "101"},
+    {"max_leverage": 0}, {"max_leverage": 126}, {"max_leverage": -5}, {"max_leverage": 10.5},
     {"max_leverage": "10"}, {"max_leverage": True}, {"leverage": 5},
 ])
 def test_settings_outside_the_limits_are_rejected(over):  # 5-C13
@@ -67,10 +64,44 @@ def test_settings_outside_the_limits_are_rejected(over):  # 5-C13
 
 
 def test_limits_are_inclusive_and_budget_by_hand():
-    s = settings(paper_capital="10000000", risk_percent="2", max_leverage=1)
-    assert s.risk_budget == 200_000
+    s = settings(paper_capital="10000000", risk_percent="100", max_leverage=125,
+                 daily_loss_percent="100", weekly_loss_percent="100")
+    assert (s.risk_budget, s.open_risk_percent) == (10_000_000, 100)
+    assert settings(paper_capital="100", risk_percent="15").risk_budget == 15
     assert settings(paper_capital="150.50", risk_percent="1.5").risk_budget == D("2.2575")
     assert settings(risk_percent="0.01").risk_budget == D("0.1")
+
+
+HUGE = {"risk_percent": "100", "max_leverage": 125, "daily_loss_percent": "100",
+        "weekly_loss_percent": "100"}
+
+
+def five(p) -> tuple:
+    return (p.risk_percent, p.open_risk_percent, p.daily_loss_percent, p.weekly_loss_percent,
+            p.max_leverage)
+
+
+def test_the_users_numbers_never_loosen_the_bots_own_rules():  # CL-C75, DEC-87
+    assert five(profile(**HUGE).capped()) == (2, 2, 5, 10, 30)
+    # Số chặt hơn luật thì giữ; mỗi số kẹp riêng.
+    tight = {"risk_percent": "0.5", "max_leverage": 3, "daily_loss_percent": "1",
+             "weekly_loss_percent": "4"}
+    assert five(profile(**tight).capped()) == (D("0.5"), 2, 1, 4, 3)
+    for k, v in HUGE.items():
+        assert five(profile(**{k: v}).capped()) == (2, 2, 5, 10, 30)
+    p = profile(**HUGE)
+    assert (p.capped().version, p.capped().paper_capital) == (p.version, p.paper_capital)
+    assert p.capped().capped() == p.capped()
+
+
+def test_the_bots_ledger_only_sees_the_capped_numbers(sqlite_file_repo):  # CL-C75
+    store = RiskProfileStore(sqlite_file_repo)
+    store.save(settings(**HUGE), after=0, at=T0, actor="user")
+    ledger = RiskLedger(sqlite_file_repo, clock=lambda: T0 + timedelta(hours=1))
+    b = ledger.budget()
+    assert (b.per_trade, b.open_left, b.day.limit, b.week.limit) == (20, 20, 50, 100)
+    assert ledger.reserve("a" * 40, "BTCUSDT", Side.LONG, D("20.01")) is LedgerRefusal.OVER_BUDGET
+    assert store.history()[0].risk_percent == 100  # số người dùng nhập vẫn còn nguyên
 
 
 # --- lưu trữ --------------------------------------------------------------------------------------
@@ -85,11 +116,12 @@ def test_versions_are_kept_newest_first(repo):
     store = RiskProfileStore(repo)
     assert store.history() == []
     a = store.save(settings(), after=0, at=T0, actor="user")
-    b = store.save(settings(paper_capital="1234.56", risk_percent="1.25", max_leverage=7), after=1,
+    b = store.save(settings(paper_capital="1234.56", risk_percent="100", max_leverage=125,
+                            daily_loss_percent="30.25", weekly_loss_percent="100"), after=1,
                    at=T0 + timedelta(hours=1), actor="user")
     assert (a.version, b.version) == (1, 2)
     assert store.history() == [b, a] and store.history(limit=1) == [b]
-    assert (b.paper_capital, b.risk_percent, b.max_leverage) == (D("1234.56"), D("1.25"), 7)
+    assert (b.paper_capital, *five(b)) == (D("1234.56"), 100, 100, D("30.25"), 100, 125)
 
 
 @pytest.mark.parametrize("after", [0, 2, 5])
@@ -119,7 +151,8 @@ def test_two_saves_at_once_keep_exactly_one(pg_repo):  # 5-C14
 
 
 @pytest.mark.parametrize("over", [{"version": 0}, {"paper_capital": 0}, {"risk_percent": 0},
-                                  {"max_leverage": 0}])
+                                  {"max_leverage": 0}, {"daily_loss_percent": 0},
+                                  {"weekly_loss_percent": -1}, {"daily_loss_percent": None}])
 def test_database_refuses_nonsense_too(pg_repo, over):
     row = {"version": 1, "at": T0, "actor": "user"} | GOOD | over
     with pytest.raises(IntegrityError), pg_repo.engine.begin() as conn:
@@ -164,14 +197,7 @@ def test_requires_login(repo, clock):
 
 
 def test_without_a_profile_nothing_is_made_up(client):  # 5-C15
-    v = client.get("/api/risk").json()
-    assert (v["profile"], v["history"], v["examples"]) == (None, [], [])
-    assert v["limits"] == {
-        "policy_version": "risk-policy-4", "max_leverage": 30, "max_risk_percent": "2",
-        "max_open_risk_percent": "2", "daily_loss_percent": "5", "weekly_loss_percent": "10",
-        "liquidation_buffer": "1.5", "costs": {
-            "taker_fee": "0.0005", "entry_slippage": "0.0002", "stop_slippage": "0.001",
-            "funding": "0.001"}}
+    assert client.get("/api/risk").json() == {"profile": None}
 
 
 def test_every_save_needs_the_password_again(client, repo, clock):  # 5-C16
@@ -191,16 +217,17 @@ def test_every_save_needs_the_password_again(client, repo, clock):  # 5-C16
 def test_save_records_who_when_and_what(client, repo, clock):
     saved(client)
     clock.t += timedelta(minutes=10)
-    v = saved(client, 1, risk_percent="1.5", max_leverage=10).json()
+    v = saved(client, 1, risk_percent="15", max_leverage=50, daily_loss_percent="30",
+              weekly_loss_percent="70").json()
     p = v["profile"]
-    assert (p["version"], p["actor"], p["risk_percent"], p["max_leverage"]) == (2, "user", "1.50",
-                                                                                10)
+    assert (p["version"], p["actor"], p["max_leverage"]) == (2, "user", 50)
+    assert (p["risk_percent"], p["daily_loss_percent"], p["weekly_loss_percent"]) == (
+        "15.00", "30.00", "70.00")
     assert RiskProfile.model_validate(p).at == clock.t
-    assert [x["version"] for x in v["history"]] == [2, 1]
     a = repo.audit()[0]
     assert (a.action, a.outcome, a.actor) == ("risk.save", "ACCEPTED", "user")
-    assert a.payload == {"paper_capital": "1000", "risk_percent": "1.5", "max_leverage": 10,
-                         "version": 2}
+    assert a.payload == {"paper_capital": "1000", "risk_percent": "15", "max_leverage": 50,
+                         "daily_loss_percent": "30", "weekly_loss_percent": "70", "version": 2}
 
 
 def test_unchanged_save_adds_no_version(client, repo):
@@ -221,8 +248,10 @@ def test_save_from_an_old_screen_is_refused(client, repo):  # 5-C14
 
 @pytest.mark.parametrize("body", [
     {}, GOOD, GOOD | {"after": -1}, GOOD | {"after": True}, GOOD | {"after": 0, "version": 9},
-    GOOD | {"after": 0, "costs": {}}, GOOD | {"after": 0, "max_leverage": 31},
-    GOOD | {"after": 0, "risk_percent": "2.5"}, GOOD | {"after": 0, "reauthenticated": True},
+    GOOD | {"after": 0, "costs": {}}, GOOD | {"after": 0, "max_leverage": 126},
+    GOOD | {"after": 0, "risk_percent": "100.5"},
+    {k: v for k, v in GOOD.items() if k != "weekly_loss_percent"} | {"after": 0},
+    GOOD | {"after": 0, "reauthenticated": True},
 ])
 def test_bad_body_is_rejected(client, repo, body):  # 5-C13
     reauth(client)
@@ -244,85 +273,3 @@ def test_lost_audit_does_not_claim_the_save_failed(client, repo, monkeypatch):  
 
     monkeypatch.setattr(repo, "append_audit", boom)
     assert save(client).json()["profile"]["version"] == 1
-
-
-# --- ví dụ ----------------------------------------------------------------------------------------
-
-
-class Jobs:
-    def __init__(self, **by_symbol):
-        self.rows = by_symbol
-
-    def last_result(self, job_type, version, symbol):
-        assert (job_type, version) == ("STRATEGY", "breakout-1")
-        return self.rows.get(symbol)
-
-
-class Rules:
-    def __init__(self, **by_symbol):
-        self.rows = by_symbol
-
-    def last(self, env, symbol):
-        assert env is BinanceEnv.MAINNET
-        return (self.rows[symbol], T0) if symbol in self.rows else None
-
-
-H4_BAR = StrategyResult(
-    strategy="breakout-1", symbol="BTCUSDT", timeframe="4h", as_of=NOW - timedelta(minutes=5),
-    computed_at=NOW - timedelta(minutes=4), expires_at=NOW + timedelta(hours=4), status="HEALTHY",
-    close=D(40000), atr=D(200), channel_high=D(41000), channel_low=D(39000),
-).model_dump(mode="json")
-
-
-def example(side=Side.LONG, *, rules=None, now=NOW, **over):
-    rules = {"BTCUSDT": real_rules()} if rules is None else rules
-    p = profile(**over)
-    return risk_api.example(p, budget([p], [], now), "BTCUSDT", side, Jobs(BTCUSDT=H4_BAR),
-                            Rules(**rules), now)
-
-
-def test_example_by_hand():
-    # Mua 40.000, SL 2 × 200 → 39.600. Vào xấu nhất 40.008, ra xấu nhất 39.560,4. Lỗ 1 BTC =
-    # giá 447,6 + phí 0,0005 × 79.568,4 = 39,7842 + funding 0,001 × 40.008 = 40,008 → 527,3922.
-    # Được lỗ 20 → 0,037 BTC, lỗ 19,5135114.
-    e = example()
-    assert (e.missing, e.refused) == (None, None)
-    assert (e.order.stop, e.order.qty, e.order.loss_at_stop, e.order.leverage) == (
-        39600, D("0.037"), D("19.5135114"), 30)
-    s = example(Side.SHORT)
-    assert (s.side, s.order.stop, s.order.side) == (Side.SHORT, 40400, Side.SHORT)
-    assert example(max_leverage=5).order.leverage == 5
-
-
-def test_example_uses_the_money_left_not_the_money_typed():
-    # Vốn nhập 1.000, đã lỗ 500 → được lỗ 10 → 0,018 BTC (10 ÷ 527,3922 = 0,01896).
-    row = dict(trade_id="0" * 40, at=T0, symbol="BTCUSDT", side="LONG", risk=D(20))
-    p = profile()
-    b = budget([p], [LedgerEvent(**row, kind="RESERVE", profile_version=1),
-                     LedgerEvent(**row, kind="CLOSE", pnl=D(-500))], NOW)
-    e = risk_api.example(p, b, "BTCUSDT", Side.LONG, Jobs(BTCUSDT=H4_BAR),
-                         Rules(BTCUSDT=real_rules()), NOW)
-    assert e.order.qty == D("0.018")
-
-
-def test_example_says_when_the_capital_is_too_small():  # 5-C18
-    e = example(paper_capital="10")
-    assert e.order is None and e.refused.reason is Refusal.BUDGET_TOO_SMALL
-    assert e.refused.need == D("1.0547844")  # 0,002 BTC × 527,3922
-
-
-def test_example_without_fresh_data_shows_no_numbers():  # 5-C19
-    p = profile()
-    none = risk_api.example(p, budget([p], [], NOW), "BTCUSDT", Side.LONG, Jobs(),
-                            Rules(BTCUSDT=real_rules()), NOW)
-    old = example(now=NOW + timedelta(days=1))
-    bare = example(rules={})
-    assert (none.missing, old.missing, bare.missing) == ("NO_ANALYSIS", "NO_ANALYSIS", "NO_RULES")
-    assert all(e.order is None and e.refused is None for e in (none, old, bare))
-
-
-def test_view_has_an_example_for_each_symbol_and_side(client):
-    v = saved(client).json()
-    assert v["example_stop_atr"] == 2
-    assert [(e["symbol"], e["side"], e["missing"]) for e in v["examples"]] == [
-        (s, side, "NO_ANALYSIS") for s in ("BTCUSDT", "ETHUSDT") for side in ("LONG", "SHORT")]

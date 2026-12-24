@@ -1037,7 +1037,8 @@ class Watch:
         self.x.now = NOW
         self.blocks, self.saved, self.broken = [], [], False
         self.profile = RiskProfile(paper_capital=D(capital), risk_percent=D(risk),
-                                   max_leverage=leverage, version=1, at=OLD, actor="user")
+                                   max_leverage=leverage, version=1, at=OLD, actor="user",
+                                   daily_loss_percent=5, weekly_loss_percent=10)
         self.feed = self.x.feed(TEST)
         self.books = LossBooks(self.feed, lambda: [self.profile] if self.profile else [],
                                clock=self.x.clock)
@@ -1125,6 +1126,21 @@ def test_two_trades_share_the_total(w):
     w.saved.clear()
     (e,) = w.go(90)
     assert "OVER_TOTAL" in e.detail["broken"] and "OVER_RISK" not in e.detail["broken"]
+
+
+@pytest.mark.parametrize("percent, over", [("2.14", True), ("2.15", False)])
+def test_the_total_follows_the_users_own_number(w, percent, over):  # DEC-87
+    # Mỗi coin XRP, ADA: vào 1, SL 0,55 khớp 0,54945, phí thoát 0,0002747 → lỗ 0,4508247; 45 coin
+    # là 20,2871. BTC: SL 99 khớp 98,901, phí 0,04945 → 1,1485. Cộng 21,4356 / 999,9 = 2,144 %.
+    w.profile = w.profile.model_copy(update={"risk_percent": D(percent)})
+    w.enter()
+    w.go(120)
+    for symbol, qty in (("XRPUSDT", "15"), ("ADAUSDT", "30")):
+        w.x.deal(qty, "1", symbol)
+        w.x.algos.append(algo(trigger="0.55", quantity=qty, symbol=symbol))
+    w.saved.clear()
+    assert [("OVER_TOTAL" in e.detail["broken"], "OVER_RISK" in e.detail["broken"])
+            for e in w.go(90)] == [(over, False)] * 2
 
 
 @pytest.mark.parametrize("block, where", [
@@ -1280,6 +1296,7 @@ class Snapshots:
         self.wallet, self.saved, self.fail = D(wallet), [], False
         profile = None if capital is None else RiskProfile(
             paper_capital=D(capital), risk_percent=D(risk), max_leverage=leverage, version=1,
+            daily_loss_percent=5, weekly_loss_percent=10,
             at=OLD, actor="user")
         self.watch = EntryWatch(EntrySources(lambda: (), lambda: None, lambda: profile, self.save))
 

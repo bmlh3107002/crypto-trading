@@ -188,7 +188,7 @@ class RiskLedger:
     def _profiles(self, conn: Connection) -> list[Any]:
         t = self._book.profiles
         q = select(t).order_by(t.c.version)
-        return [self._book.model.model_validate(_row(r)) for r in conn.execute(q).mappings()]
+        return [self._book.for_bot(_row(r)) for r in conn.execute(q).mappings()]
 
     def _add(self, conn: Connection, e: LedgerEvent) -> LedgerEvent:
         conn.execute(insert(risk_ledger).values(mode=self._book.mode, **e.model_dump()))

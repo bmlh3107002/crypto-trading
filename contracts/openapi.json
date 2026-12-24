@@ -801,95 +801,6 @@
         "title": "BotView",
         "type": "object"
       },
-      "CalcRefusal": {
-        "enum": [
-          "SYMBOL_BLOCKED",
-          "FILTERS_CONFLICT",
-          "PRICE_OUT_OF_RANGE",
-          "STOP_WRONG_SIDE",
-          "TARGET_WRONG_SIDE",
-          "ORDER_TOO_SMALL",
-          "ORDER_TOO_LARGE",
-          "LEVERAGE_TOO_HIGH"
-        ],
-        "title": "CalcRefusal",
-        "type": "string"
-      },
-      "CalcRefused": {
-        "additionalProperties": false,
-        "properties": {
-          "need": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Need"
-          },
-          "reason": {
-            "$ref": "#/components/schemas/CalcRefusal"
-          }
-        },
-        "required": [
-          "reason"
-        ],
-        "title": "CalcRefused",
-        "type": "object"
-      },
-      "CalcView": {
-        "description": "Đúng một trong ba có giá trị.",
-        "properties": {
-          "missing": {
-            "anyOf": [
-              {
-                "const": "NO_RULES",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Missing"
-          },
-          "refused": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CalcRefused"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "result": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TradeMath"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "title": "CalcView",
-        "type": "object"
-      },
-      "CalcWarning": {
-        "enum": [
-          "LIQUIDATED_FIRST",
-          "LIQUIDATION_NEAR",
-          "NO_STOP",
-          "OVER_CAPITAL",
-          "OVER_RISK",
-          "OVER_LEVERAGE"
-        ],
-        "title": "CalcWarning",
-        "type": "string"
-      },
       "CalendarEventOut": {
         "description": "``all_day``: chưa chắc giờ, ``event_at`` = 0:00 giờ New York. ``removed``: đã biến mất khỏi\nlịch của nguồn (hoãn / hủy).",
         "properties": {
@@ -1376,36 +1287,6 @@
           "end"
         ],
         "title": "Coming",
-        "type": "object"
-      },
-      "Costs": {
-        "additionalProperties": false,
-        "description": "Tỉ lệ trên giá trị lệnh. Không có mặc định: bên gọi phải nói rõ dùng số nào.",
-        "properties": {
-          "entry_slippage": {
-            "title": "Entry Slippage",
-            "type": "string"
-          },
-          "funding": {
-            "title": "Funding",
-            "type": "string"
-          },
-          "stop_slippage": {
-            "title": "Stop Slippage",
-            "type": "string"
-          },
-          "taker_fee": {
-            "title": "Taker Fee",
-            "type": "string"
-          }
-        },
-        "required": [
-          "taker_fee",
-          "entry_slippage",
-          "stop_slippage",
-          "funding"
-        ],
-        "title": "Costs",
         "type": "object"
       },
       "DecisionNote": {
@@ -2541,78 +2422,6 @@
         "title": "JobState",
         "type": "string"
       },
-      "LedgerTrade": {
-        "additionalProperties": false,
-        "description": "Một lệnh trong sổ, gộp dòng giữ chỗ với dòng trả chỗ (nếu đã có).",
-        "properties": {
-          "ended_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ended At"
-          },
-          "opened_at": {
-            "format": "date-time",
-            "title": "Opened At",
-            "type": "string"
-          },
-          "pnl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pnl"
-          },
-          "released": {
-            "anyOf": [
-              {
-                "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Released"
-          },
-          "risk": {
-            "title": "Risk",
-            "type": "string"
-          },
-          "side": {
-            "$ref": "#/components/schemas/Side"
-          },
-          "symbol": {
-            "pattern": "^[A-Z0-9]{2,20}$",
-            "title": "Symbol",
-            "type": "string"
-          },
-          "trade_id": {
-            "pattern": "^[0-9a-f]{40}$",
-            "title": "Trade Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "trade_id",
-          "symbol",
-          "side",
-          "risk",
-          "opened_at"
-        ],
-        "title": "LedgerTrade",
-        "type": "object"
-      },
       "LedgerView": {
         "additionalProperties": false,
         "properties": {
@@ -2898,6 +2707,10 @@
             "title": "Moved",
             "type": "string"
           },
+          "percent": {
+            "title": "Percent",
+            "type": "string"
+          },
           "realized": {
             "title": "Realized",
             "type": "string"
@@ -2925,6 +2738,7 @@
           "start",
           "until",
           "base",
+          "percent",
           "limit",
           "realized",
           "fees",
@@ -4228,45 +4042,6 @@
         "title": "ReadProblem",
         "type": "string"
       },
-      "Refusal": {
-        "enum": [
-          "SYMBOL_BLOCKED",
-          "FILTERS_CONFLICT",
-          "STOP_WRONG_SIDE",
-          "STOP_OFF_TICK",
-          "PRICE_OUT_OF_RANGE",
-          "BUDGET_TOO_SMALL",
-          "ORDER_TOO_LARGE",
-          "STOP_TOO_FAR",
-          "MARGIN_TOO_SMALL"
-        ],
-        "title": "Refusal",
-        "type": "string"
-      },
-      "Refused": {
-        "additionalProperties": false,
-        "properties": {
-          "need": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Need"
-          },
-          "reason": {
-            "$ref": "#/components/schemas/Refusal"
-          }
-        },
-        "required": [
-          "reason"
-        ],
-        "title": "Refused",
-        "type": "object"
-      },
       "RegimeFeatures": {
         "properties": {
           "adx14": {
@@ -4874,109 +4649,6 @@
         "title": "RiskBudget",
         "type": "object"
       },
-      "RiskExample": {
-        "description": "Một lệnh **giả định** ở giá đóng nến H4 gần nhất, SL như chiến lược; không phải tín hiệu.\nĐúng một trong ``missing``, ``refused``, ``order`` có giá trị.",
-        "properties": {
-          "missing": {
-            "anyOf": [
-              {
-                "enum": [
-                  "NO_ANALYSIS",
-                  "NO_RULES"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Missing"
-          },
-          "order": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SizedOrder"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "refused": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Refused"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "side": {
-            "$ref": "#/components/schemas/Side"
-          },
-          "symbol": {
-            "title": "Symbol",
-            "type": "string"
-          }
-        },
-        "required": [
-          "symbol",
-          "side"
-        ],
-        "title": "RiskExample",
-        "type": "object"
-      },
-      "RiskLimits": {
-        "properties": {
-          "costs": {
-            "$ref": "#/components/schemas/Costs",
-            "default": {
-              "entry_slippage": "0.0002",
-              "funding": "0.001",
-              "stop_slippage": "0.001",
-              "taker_fee": "0.0005"
-            }
-          },
-          "daily_loss_percent": {
-            "default": "5",
-            "title": "Daily Loss Percent",
-            "type": "string"
-          },
-          "liquidation_buffer": {
-            "default": "1.5",
-            "title": "Liquidation Buffer",
-            "type": "string"
-          },
-          "max_leverage": {
-            "default": 30,
-            "title": "Max Leverage",
-            "type": "integer"
-          },
-          "max_open_risk_percent": {
-            "default": "2",
-            "title": "Max Open Risk Percent",
-            "type": "string"
-          },
-          "max_risk_percent": {
-            "default": "2",
-            "title": "Max Risk Percent",
-            "type": "string"
-          },
-          "policy_version": {
-            "default": "risk-policy-4",
-            "title": "Policy Version",
-            "type": "string"
-          },
-          "weekly_loss_percent": {
-            "default": "10",
-            "title": "Weekly Loss Percent",
-            "type": "string"
-          }
-        },
-        "title": "RiskLimits",
-        "type": "object"
-      },
       "RiskProfile": {
         "additionalProperties": false,
         "properties": {
@@ -4990,8 +4662,12 @@
             "title": "At",
             "type": "string"
           },
+          "daily_loss_percent": {
+            "title": "Daily Loss Percent",
+            "type": "string"
+          },
           "max_leverage": {
-            "maximum": 30.0,
+            "maximum": 125.0,
             "minimum": 1.0,
             "title": "Max Leverage",
             "type": "integer"
@@ -5008,12 +4684,18 @@
             "minimum": 1.0,
             "title": "Version",
             "type": "integer"
+          },
+          "weekly_loss_percent": {
+            "title": "Weekly Loss Percent",
+            "type": "string"
           }
         },
         "required": [
           "paper_capital",
           "risk_percent",
           "max_leverage",
+          "daily_loss_percent",
+          "weekly_loss_percent",
           "version",
           "at",
           "actor"
@@ -5023,38 +4705,6 @@
       },
       "RiskView": {
         "properties": {
-          "budget": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RiskBudget"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "example_stop_atr": {
-            "default": 2,
-            "title": "Example Stop Atr",
-            "type": "integer"
-          },
-          "examples": {
-            "items": {
-              "$ref": "#/components/schemas/RiskExample"
-            },
-            "title": "Examples",
-            "type": "array"
-          },
-          "history": {
-            "items": {
-              "$ref": "#/components/schemas/RiskProfile"
-            },
-            "title": "History",
-            "type": "array"
-          },
-          "limits": {
-            "$ref": "#/components/schemas/RiskLimits"
-          },
           "profile": {
             "anyOf": [
               {
@@ -5064,22 +4714,10 @@
                 "type": "null"
               }
             ]
-          },
-          "trades": {
-            "items": {
-              "$ref": "#/components/schemas/LedgerTrade"
-            },
-            "title": "Trades",
-            "type": "array"
           }
         },
         "required": [
-          "profile",
-          "history",
-          "limits",
-          "budget",
-          "trades",
-          "examples"
+          "profile"
         ],
         "title": "RiskView",
         "type": "object"
@@ -5449,8 +5087,21 @@
             "title": "After",
             "type": "integer"
           },
+          "daily_loss_percent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Daily Loss Percent"
+          },
           "max_leverage": {
-            "maximum": 30.0,
+            "maximum": 125.0,
             "minimum": 1.0,
             "title": "Max Leverage",
             "type": "integer"
@@ -5472,7 +5123,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
-                "maximum": 2.0,
+                "maximum": 100.0,
                 "type": "number"
               },
               {
@@ -5480,12 +5131,27 @@
               }
             ],
             "title": "Risk Percent"
+          },
+          "weekly_loss_percent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Weekly Loss Percent"
           }
         },
         "required": [
           "paper_capital",
           "risk_percent",
           "max_leverage",
+          "daily_loss_percent",
+          "weekly_loss_percent",
           "after"
         ],
         "title": "SaveRisk",
@@ -6583,15 +6249,16 @@
             "title": "Expires At",
             "type": "string"
           },
-          "limited_by": {
+          "max_leverage": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Cap"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Max Leverage"
           },
           "order": {
             "anyOf": [
@@ -6623,6 +6290,13 @@
           },
           "verdict": {
             "$ref": "#/components/schemas/Verdict"
+          },
+          "warned": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Warned",
+            "type": "array"
           }
         },
         "required": [
@@ -6631,282 +6305,15 @@
           "verdict",
           "capital",
           "room",
-          "limited_by",
+          "max_leverage",
           "order",
           "costs_at_stop",
           "blocked",
           "unchecked",
+          "warned",
           "coming"
         ],
         "title": "TradeCheck",
-        "type": "object"
-      },
-      "TradeIdea": {
-        "additionalProperties": false,
-        "properties": {
-          "capital": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 1000000000.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Capital"
-          },
-          "entry": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 1000000000.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Entry"
-          },
-          "leverage": {
-            "maximum": 1000.0,
-            "minimum": 1.0,
-            "title": "Leverage",
-            "type": "integer"
-          },
-          "margin": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 1000000000.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Margin"
-          },
-          "risk_percent": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 100.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Risk Percent"
-          },
-          "side": {
-            "$ref": "#/components/schemas/Side"
-          },
-          "stop": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 1000000000.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stop"
-          },
-          "symbol": {
-            "pattern": "^[A-Z0-9]{2,20}$",
-            "title": "Symbol",
-            "type": "string"
-          },
-          "target": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 1000000000.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target"
-          }
-        },
-        "required": [
-          "symbol",
-          "side",
-          "entry",
-          "leverage"
-        ],
-        "title": "TradeIdea",
-        "type": "object"
-      },
-      "TradeMath": {
-        "additionalProperties": false,
-        "properties": {
-          "breakeven": {
-            "title": "Breakeven",
-            "type": "string"
-          },
-          "breakeven_after_funding": {
-            "title": "Breakeven After Funding",
-            "type": "string"
-          },
-          "entry_fee": {
-            "title": "Entry Fee",
-            "type": "string"
-          },
-          "liquidation": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Liquidation"
-          },
-          "liquidation_after_funding": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Liquidation After Funding"
-          },
-          "liquidation_distance": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Liquidation Distance"
-          },
-          "loss_at_stop": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Loss At Stop"
-          },
-          "loss_if_liquidated": {
-            "title": "Loss If Liquidated",
-            "type": "string"
-          },
-          "loss_percent": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Loss Percent"
-          },
-          "margin": {
-            "title": "Margin",
-            "type": "string"
-          },
-          "notional": {
-            "title": "Notional",
-            "type": "string"
-          },
-          "profit_at_target": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Profit At Target"
-          },
-          "qty": {
-            "title": "Qty",
-            "type": "string"
-          },
-          "reward_ratio": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reward Ratio"
-          },
-          "safe_leverage": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Safe Leverage"
-          },
-          "warnings": {
-            "items": {
-              "$ref": "#/components/schemas/CalcWarning"
-            },
-            "title": "Warnings",
-            "type": "array"
-          }
-        },
-        "required": [
-          "qty",
-          "notional",
-          "margin",
-          "entry_fee",
-          "liquidation",
-          "liquidation_distance",
-          "liquidation_after_funding",
-          "breakeven",
-          "breakeven_after_funding",
-          "loss_at_stop",
-          "loss_if_liquidated",
-          "loss_percent",
-          "profit_at_target",
-          "reward_ratio",
-          "safe_leverage",
-          "warnings"
-        ],
-        "title": "TradeMath",
         "type": "object"
       },
       "TradeProposal": {
@@ -7131,6 +6538,7 @@
         "enum": [
           "BLOCKED",
           "INCOMPLETE",
+          "WARNED",
           "CLEAR"
         ],
         "title": "Verdict",
@@ -8192,48 +7600,6 @@
           }
         },
         "summary": "Save",
-        "tags": [
-          "risk"
-        ]
-      }
-    },
-    "/api/risk/calc": {
-      "post": {
-        "description": "Tính thử (RPF-03): không lưu gì nên không cần nhập lại mật khẩu.",
-        "operationId": "calc_api_risk_calc_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TradeIdea"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CalcView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Calc",
         "tags": [
           "risk"
         ]

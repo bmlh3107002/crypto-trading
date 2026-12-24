@@ -963,39 +963,66 @@
     width: 100%;
   }
 }
-/* Trang Lệnh & vị thế (MAN-03): các phần trong thẻ cách đều nhau, có phần nào thì hiện phần đó. */
-.account-card > * + * {
+/* Khung chung tiền thật, tiền giả (DEC-86): các phần trong khối cách đều nhau, có phần nào thì hiện phần đó. */
+.money-block > * + *,
+.limits > * + * {
   margin-top: 12px;
 }
-.account-card .live-strip {
+.money-block .live-strip {
   margin-bottom: 0;
 }
-.account-card section > * + * {
+.money-block section > * + * {
   margin-top: 8px;
 }
-.account-card section + section {
+.money-block section + section {
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
-.account-bar > .sr-only + * {
-  margin-top: 0;
-}
-.account-bar__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-}
-.account-bar .live-strip {
+.money-block__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 36px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
 }
-.account-bar .live-strip dd {
-  display: block;
+.money-block > .position-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+}
+.money-block .position-tile {
+  border: 1px solid var(--border);
+}
+.money-block > .card__head {
+  align-items: flex-start;
+}
+.money-block > .segmented {
+  width: fit-content;
+}
+.money-block > .trade-list {
+  margin-top: 12px;
+}
+.money-summary dd {
+  font-size: 17px;
+}
+.grid-2 .money-summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.trade-check {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.closed-more > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.closed-more > section {
+  margin-top: 12px;
+}
+.page__section {
+  margin: 8px 0 0;
+  font-size: 17px;
 }
 
-/* Nhật ký lệnh (MAN-06): mỗi lệnh một hàng, điện thoại thì các số xuống dòng. */
+/* Lệnh đã đóng (MAN-06, EXE-06): mỗi lệnh một hàng, điện thoại thì các số xuống dòng. */
 .trade-list,
 .trade-row__rules,
 .rule-list {
@@ -1091,14 +1118,12 @@
 .position-tile dd {
   font-weight: 600;
 }
-.position-tile small,
-.account-bar small {
+.position-tile small {
   font-size: 11px;
   font-weight: 500;
   color: var(--text-muted);
 }
-.position-tile__pnl small,
-.account-bar span > small {
+.position-tile__pnl small {
   color: inherit;
 }
 .position-tile__head {
@@ -1250,14 +1275,6 @@
   box-shadow: 0 0 0 2px var(--bg-surface);
 }
 @media (max-width: 720px) {
-  .account-bar__row {
-    flex-direction: column-reverse;
-    align-items: flex-start;
-  }
-  .account-bar .live-strip {
-    display: grid;
-    width: 100%;
-  }
   .position-tile__pnl {
     font-size: 15px;
   }

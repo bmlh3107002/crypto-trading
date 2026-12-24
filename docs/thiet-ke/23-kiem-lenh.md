@@ -1,20 +1,23 @@
-# Kiểm lệnh trước khi vào (MAN-01, MAN-02)
+# Tính lệnh trước khi vào (MAN-01, MAN-02)
 
-Code: `risk/check.py` (hàm thuần), `api/trade_check.py` (`POST /api/risk/check`), `EntryGate.coming`, `frontend/src/components/risk/TradeCheckCard.tsx`. Khối lượng, đòn bẩy, giá thanh lý: [11](11-khoi-luong-don-bay.md), gọi nguyên `size_order`.
+> Sửa 2026-12-24 theo **DEC-87**: khối lượng tính đúng theo năm số người dùng nhập; mức ngày, tuần và tổng các lệnh đang mở chỉ còn cảnh báo. Trước đó bốn mức cùng thu nhỏ lệnh và khóa ở 2 % / x30. Tên cũ của phần này: "Kiểm lệnh", nằm ở trang Rủi ro (đã bỏ, DEC-86).
 
-Người dùng nhập cặp, hướng, giá vào, SL. Bot trả khối lượng **tối đa**, đòn bẩy **tối đa** và **mọi** luật đang vướng. Không gửi lệnh, không lưu, không nêu hướng, không khóa được gì. Không dùng cổng duyệt ([18](18-cong-duyet-lenh.md)) và sổ rủi ro ([17](17-so-rui-ro.md)) của phần tự động.
+Code: `risk/check.py` (hàm thuần), `api/trade_check.py` (`POST /api/risk/check`), `EntryGate.coming`, `frontend/src/components/money/TradeCheck.tsx` (nút "Tính lệnh trước khi vào", trang Lệnh & vị thế, phần Tiền thật). Khối lượng, đòn bẩy, giá thanh lý: [11](11-khoi-luong-don-bay.md), gọi nguyên `size_order`.
+
+Người dùng nhập cặp, hướng, giá vào, SL. Bot trả khối lượng để chạm SL thì mất đúng mức mỗi lệnh đã đặt, đòn bẩy, ký quỹ, giá thanh lý và **mọi** điều đang vướng. Không gửi lệnh, không lưu, không nêu hướng, không khóa được gì. Không dùng cổng duyệt ([18](18-cong-duyet-lenh.md)) và sổ rủi ro ([17](17-so-rui-ro.md)) của phần tự động.
 
 ## Kết luận
 
 | Mã | Chữ | Khi nào |
 | --- | --- | --- |
-| `BLOCKED` | Vướng luật | Có ít nhất một luật vướng, kể cả khi còn thứ chưa kiểm được |
-| `INCOMPLETE` | Chưa kiểm đủ | Không luật nào vướng nhưng thiếu dữ liệu, hoặc để trống ô |
-| `CLEAR` | Không vướng luật nào bot kiểm được | Mọi thứ đều đọc được, không vướng, và có khối lượng |
+| `BLOCKED` | Đang vướng | Có ít nhất một điều vướng, kể cả khi còn thứ chưa kiểm được: SL sai phía, giá thanh lý tới trước SL ở mọi đòn bẩy, sắp ra tin mạnh, vốn không đủ lệnh nhỏ nhất |
+| `INCOMPLETE` | Chưa kiểm đủ | Không điều nào vướng nhưng thiếu dữ liệu, hoặc để trống ô |
+| `WARNED` | Tính được, có cảnh báo | Thua lệnh này là vượt mức ngày, mức tuần hoặc mức cho mọi lệnh đang mở. Vẫn ra đủ số |
+| `CLEAR` | Không vướng gì trong những điều bot kiểm được | Mọi thứ đều đọc được, không vướng, không vượt mức nào, và có khối lượng |
 
 `CLEAR` không tô xanh và luôn kèm câu "Bot không biết lệnh này sẽ lãi hay lỗ". Kết quả hết hạn sau **1 phút tính từ lúc bấm**; đổi một ô hoặc lưu hồ sơ mới thì mất ngay.
 
-## Vốn và bốn mức (DEC-73)
+## Vốn và các mức (DEC-73, DEC-87)
 
 Không biết vốn trong hồ sơ nhập lúc đầu tuần, sáng nay hay vừa xong. Mọi mức đều tăng theo vốn đầu tuần, nên lấy vốn đầu tuần nhỏ nhất trong ba trường hợp là ra lệnh nhỏ nhất.
 
@@ -24,16 +27,18 @@ vốn bây giờ  = vốn đầu tuần − lỗ tuần
 vốn đầu ngày = vốn bây giờ + lỗ hôm nay
 ```
 
-| Mức | Còn được lỗ |
-| --- | --- |
-| Mỗi lệnh | vốn bây giờ × % trong hồ sơ (≤ 2 %) |
-| Tổng | vốn bây giờ × 2 % − lệnh đang mở |
-| Ngày | vốn đầu ngày × 5 % − lỗ hôm nay − lệnh đang mở |
-| Tuần | vốn đầu tuần × 10 % − lỗ tuần − lệnh đang mở |
+| Mức | Còn được lỗ | Dùng để |
+| --- | --- | --- |
+| Mỗi lệnh | vốn bây giờ × % mỗi lệnh | **Tính khối lượng** |
+| Mọi lệnh đang mở | vốn bây giờ × % mỗi lệnh − lệnh đang mở | Cảnh báo |
+| Ngày | vốn đầu ngày × % ngày − lỗ hôm nay − lệnh đang mở | Cảnh báo |
+| Tuần | vốn đầu tuần × % tuần − lỗ tuần − lệnh đang mở | Cảnh báo |
 
-Lệnh được lỗ tối đa số **nhỏ nhất** trong bốn số. Ví dụ vốn 1.000, đang mở 5, lỗ hôm nay 20, lỗ tuần 30: còn 19,40 / 14,40 / 24,50 / 65,00 → 14,40 USDT.
+Mọi phần trăm là số người dùng nhập, tới 100 %. Lệnh **không bị thu nhỏ** vì ba mức sau: người dùng muốn bot tính theo đúng số mình nhập, và bot cũng không khóa được tài khoản của họ. Chạm SL mà vượt mức nào thì kết luận là "có cảnh báo", nêu còn bao nhiêu và lệnh này mất bao nhiêu; mức đã hết sạch thì nêu cả khi không tính ra lệnh.
 
-Ô để trống: tính như 0 (ô tuần trống thì lấy bằng lỗ hôm nay) và luôn ra "chưa kiểm đủ". Mức chỉ bị nêu khi hết chỗ cho lệnh nhỏ nhất của sàn; mức tổng, ngày, tuần chỉ bị nêu khi người dùng có khai số lớn hơn 0, vì lúc đó chúng mới là nguyên nhân.
+**Đòn bẩy vẫn là mức tối đa** (DEC-34, DEC-35): SL xa thì bot nêu mức thấp hơn để giá thanh lý cách giá vào ít nhất 1,5 lần khoảng SL, và trang ghi rõ "Bạn đặt tối đa x50. Với SL này bot tính x24". Khối lượng và số tiền mất khi chạm SL không đổi theo đòn bẩy; giữ nguyên x50 thì chỉ có thêm khả năng bị thanh lý trước khi tới SL. Phần này **khác** bảng tôi đưa lúc hỏi ý ("giữ đòn bẩy bạn nhập, cảnh báo"), chọn cách an toàn hơn và nói lại với người dùng.
+
+Ô để trống: tính như 0 (ô tuần trống thì lấy bằng lỗ hôm nay) và luôn ra "chưa kiểm đủ".
 
 ## Lựa chọn khi làm
 
@@ -51,8 +56,8 @@ Lệnh được lỗ tối đa số **nhỏ nhất** trong bốn số. Ví dụ 
 
 ## Giới hạn
 
-- Ba ô đã lỗ và đang mở: đọc được tài khoản thật thì bot tự lấy, vốn là số nhỏ hơn giữa số dư ví và vốn trong hồ sơ ([26](26-so-lai-lo.md)). Chưa có khóa hoặc đọc chưa đủ thì người dùng tự khai; sai thì kết quả sai theo.
-- Chưa trừ ký quỹ các lệnh đang mở, nên có thể ra lệnh mà ví không còn đủ ký quỹ.
+- Ba ô đã lỗ và đang mở: đọc được tài khoản thật thì bot tự lấy, vốn là số nhỏ hơn giữa số dư ví và vốn người dùng nhập ([26](26-so-lai-lo.md)). Chưa có khóa hoặc đọc chưa đủ thì người dùng tự khai; sai thì kết quả sai theo.
+- Chưa trừ ký quỹ các lệnh đang mở, nên có thể ra lệnh mà ví không còn đủ ký quỹ. Mức lỗ mỗi lệnh càng cao thì càng dễ gặp.
+- Không còn thẻ "Tính thử" (RPF-03): phần này không hiện giá hòa vốn và lãi ở mức chốt lời.
 - Số chỉ đúng với ký quỹ **isolated**. Bậc ký quỹ chép từ web, trượt giá là số giả định.
-- Vốn trong hồ sơ dùng chung với phần giả lập: GĐ8 bật giả lập thì phải tách.
 - Bộ lọc `PERCENT_PRICE` và giá đổi liên tục: sàn vẫn có thể từ chối lệnh vừa kiểm xong.

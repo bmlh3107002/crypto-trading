@@ -21,6 +21,8 @@ class LossPeriod(Contract):
     until: UtcDatetime
     #: Gốc để tính mức: số nhỏ hơn giữa số dư ví đầu kỳ và vốn trong hồ sơ (DEC-60).
     base: Decimal
+    #: Phần trăm của ``base``: người dùng tự đặt (DEC-87).
+    percent: Decimal
     limit: Usdt
     #: Đã chốt trong kỳ, **gồm** phí và funding.
     realized: Decimal

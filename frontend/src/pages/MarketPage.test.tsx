@@ -86,6 +86,8 @@ function stub(reply: (url: string) => Reply) {
       if (url.startsWith("/api/analysis/")) return new Response(JSON.stringify({ symbol: "BTCUSDT", timeframe: "1h", version: "x", status: "MISSING", as_of: null, computed_at: null, expires_at: null, bars: 0, data_quality: 0, drivers: [], risk_flags: [], quality_flags: [], features: null }));
       if (url.startsWith("/api/market/rules")) return new Response(JSON.stringify(rulesReply));
       if (url.startsWith("/api/market/spread")) return new Response(JSON.stringify(spreadReply));
+      // Lịch tin, bản tin, nhận định tự hỏi API của chúng; có test riêng.
+      if (["/api/official/", "/api/market-views"].some((p) => url.startsWith(p))) return new Response("{}", { status: 503 });
       calls.push(url);
       const r = await reply(url);
       return new Response(JSON.stringify(r), { status: "status" in r && r.status ? r.status : 200 });

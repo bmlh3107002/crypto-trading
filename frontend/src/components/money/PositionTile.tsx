@@ -1,18 +1,56 @@
-import { ShieldAlert, ShieldCheck, ShieldX, TriangleAlert } from "lucide-react";
+import { Hourglass, ShieldAlert, ShieldCheck, ShieldX, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { AccountPosition, ExitOrder } from "../../api/client";
-import { formatAnyPrice, formatQty, formatShortPrice, pnlTone } from "../../lib/format";
+import type { AccountPosition, ExitOrder, OpenTrade } from "../../api/client";
+import { formatAnyPrice, formatQty, formatShort, formatShortPrice, pnlTone } from "../../lib/format";
 import { countedStops, priceRuler } from "../../lib/priceRuler";
 import { Badge } from "../ui/Badge";
 import { Money } from "./Money";
 
+/** Vị thế của tài khoản thật hoặc của bot tiền giả. Số nào sàn chưa cho thì là ``null``, không bịa. */
+export type Position = Omit<AccountPosition, "mark" | "entry" | "unrealized" | "notional"> & {
+  mark: string | null;
+  entry: string | null;
+  unrealized: string | null;
+  /** Bot đang vào hoặc đang đóng lệnh này; ``PLACING``: đã khớp mà chưa thấy SL trên sàn. */
+  phase?: "ENTERING" | "PLACING" | "CLOSING";
+  opened_at?: string;
+  exit_at?: string | null;
+};
+
+/** Lệnh bot đang giữ, đưa về cùng dạng với vị thế của tài khoản thật. SL chưa thấy trên sàn thì không kể là SL. */
+export function fromBot(x: OpenTrade): Position {
+  return {
+    symbol: x.symbol,
+    side: x.side,
+    leverage: x.leverage,
+    isolated: true,
+    qty: x.qty,
+    margin: x.margin ?? null,
+    margin_asset: "USDT",
+    mark: x.mark ?? null,
+    entry: x.entry ?? null,
+    liquidation: x.liquidation ?? null,
+    unrealized: x.unrealized ?? null,
+    protection: x.protected ? "FULL" : "NONE",
+    covered: x.protected ? x.qty : "0",
+    exits: x.protected
+      ? [{ kind: "STOP", trigger: x.stop, limit: null, qty: null, closes_all: true, counted: true, notes: [] }]
+      : [],
+    other_orders: 0,
+    phase: x.closing ? "CLOSING" : !x.filled ? "ENTERING" : !x.protected ? "PLACING" : undefined,
+    opened_at: x.sent_at,
+    exit_at: x.exit_at,
+  };
+}
+
+const price = (v: string | null) => (v === null ? "—" : formatShortPrice(v));
 const SHIELD = { FULL: ShieldCheck, PARTIAL: ShieldAlert, NONE: ShieldX };
 /** Thiếu SL phải được đọc to như lời báo; đủ SL thì không. */
 const ROLE = { FULL: undefined, PARTIAL: "status", NONE: "alert" };
 
-/** MAN-03: một vị thế một ô. Chỉ xem. */
-export function PositionTile({ position: p }: { position: AccountPosition }) {
+/** MAN-03, EXE-06: một vị thế một ô, tiền thật và tiền giả vẽ như nhau. Chỉ xem. ``tag``: ai đánh lệnh này. */
+export function PositionTile({ position: p, tag }: { position: Position; tag?: string }) {
   const { t } = useTranslation();
   const Shield = SHIELD[p.protection];
   const stops = countedStops(p);
@@ -22,28 +60,33 @@ export function PositionTile({ position: p }: { position: AccountPosition }) {
   return (
     <article className="card position-tile">
       <header className="position-tile__head">
-        <h2 className="card__title">
-          {p.symbol} <Badge tone={p.side === "LONG" ? "profit" : "loss"}>{t(`risk.side.${p.side}`)}</Badge>
-        </h2>
+        <h3 className="card__title">
+          {p.symbol} <Badge tone={p.side === "LONG" ? "profit" : "loss"}>{t(`side.${p.side}`)}</Badge>
+        </h3>
         <Badge>{t(p.isolated ? "account.position.isolated" : "account.position.cross", { leverage: p.leverage })}</Badge>
-        <strong className={`position-tile__pnl tone-${pnlTone(Number(p.unrealized))}`}>
-          <Money value={p.unrealized} unit={p.margin_asset} signed />
-        </strong>
+        {tag && <Badge tone="info">{tag}</Badge>}
+        {p.unrealized !== null && (
+          <strong className={`position-tile__pnl tone-${pnlTone(Number(p.unrealized))}`}>
+            <Money value={p.unrealized} unit={p.margin_asset} signed />
+          </strong>
+        )}
       </header>
 
       <Ruler position={p} />
       <dl className="position-tile__prices">
         <Price dot="mark" name={t("account.position.mark")}>
-          {formatShortPrice(p.mark)}
+          {price(p.mark)}
         </Price>
         <Price dot="entry" name={t("account.position.entry")}>
-          {formatShortPrice(p.entry)}
+          {price(p.entry)}
         </Price>
         <Price dot="stop" name={t("account.position.stop")}>
           {only ? (
             formatAnyPrice(only.trigger!)
           ) : stops.length > 0 ? (
             t("account.position.stops", { n: stops.length })
+          ) : p.phase === "ENTERING" ? (
+            "—"
           ) : (
             <span className="tone-loss">{t("account.position.noStop")}</span>
           )}
@@ -59,8 +102,28 @@ export function PositionTile({ position: p }: { position: AccountPosition }) {
         </div>
         <div>
           <dt>{t("account.position.margin")}</dt>
-          <dd>{p.margin ? <Money value={p.margin} unit={p.margin_asset} /> : t("account.position.marginShared")}</dd>
+          <dd>
+            {p.margin ? (
+              <Money value={p.margin} unit={p.margin_asset} />
+            ) : p.isolated ? (
+              "—"
+            ) : (
+              t("account.position.marginShared")
+            )}
+          </dd>
         </div>
+        {p.opened_at && (
+          <div>
+            <dt>{t("bot.trade.sentAt")}</dt>
+            <dd>{formatShort(p.opened_at)}</dd>
+          </div>
+        )}
+        {p.exit_at && (
+          <div>
+            <dt>{t("bot.trade.exitAt")}</dt>
+            <dd>{formatShort(p.exit_at)}</dd>
+          </div>
+        )}
       </dl>
       {(listed.length > 0 || p.other_orders > 0) && (
         <div className="position-tile__orders">
@@ -84,21 +147,33 @@ export function PositionTile({ position: p }: { position: AccountPosition }) {
             <div>{t("account.position.crossNote")}</div>
           </div>
         )}
-        <div className="position-tile__strip" data-protection={p.protection} role={ROLE[p.protection]}>
-          <Shield size={16} aria-hidden="true" />
-          <div>
-            {t(`account.stop.${p.protection}`, { covered: formatQty(p.covered), qty: formatQty(p.qty) })}
-            {only && <Notes order={only} />}
+        {(p.phase === "CLOSING" || p.phase === "ENTERING") && (
+          <div className="position-tile__strip" data-protection="PARTIAL" role="status">
+            <Hourglass size={16} aria-hidden="true" />
+            <div>{t(`bot.trade.phase.${p.phase}`)}</div>
           </div>
-        </div>
+        )}
+        {/* Lệnh vào chưa khớp thì chưa có vị thế nào để SL che. */}
+        {p.phase !== "ENTERING" && (
+          <div className="position-tile__strip" data-protection={p.protection} role={ROLE[p.protection]}>
+            <Shield size={16} aria-hidden="true" />
+            <div>
+              {p.phase === "PLACING"
+                ? t("bot.trade.phase.PLACING")
+                : t(`account.stop.${p.protection}`, { covered: formatQty(p.covered), qty: formatQty(p.qty) })}
+              {only && <Notes order={only} />}
+            </div>
+          </div>
+        )}
       </div>
     </article>
   );
 }
 
 /** Giá đang ở đâu so với giá vào, SL và thanh lý. Các số nằm ngay bên dưới nên trình đọc màn hình bỏ qua thanh này. */
-function Ruler({ position }: { position: AccountPosition }) {
+function Ruler({ position }: { position: Position }) {
   const r = priceRuler(position);
+  if (!r) return null;
   const bar = (span: [number, number] | null, name: string) =>
     span && <i className={`ruler__bar ruler__bar--${name}`} style={{ left: `${span[0]}%`, width: `${span[1] - span[0]}%` }} />;
   const dot = (at: number, name: string, key?: number) => (

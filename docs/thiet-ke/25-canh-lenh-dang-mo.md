@@ -10,7 +10,7 @@ Bot chỉ nêu sự việc. Không khuyên đóng hay giữ, không nêu hướn
 
 - Đếm theo **lần đọc mới**, không theo nhịp: số cũ nhìn lại không tính thêm.
 - Không đọc được tài khoản → mọi sự cố **giữ nguyên**. Không bao giờ vì không thấy mà báo là đã hết.
-- Mất DB → vẫn báo thiếu SL (vốn trong hồ sơ dùng số đọc được lần cuối, chưa có thì dùng số dư ví).
+- Mất DB → vẫn báo thiếu SL (năm số dùng bản đọc được lần cuối, chưa có thì dùng số dư ví và các mức mặc định).
 
 ## Khi nào báo
 
@@ -22,7 +22,7 @@ Bot chỉ nêu sự việc. Không khuyên đóng hay giữ, không nêu hướn
 | 🚨 `ACCOUNT_BLIND` không canh được lệnh | Khoảng **2 phút** không đọc được mà lần đọc cuối đang giữ lệnh; hoặc chưa đọc được lần nào từ lúc bật | Đọc lại được 1 phút |
 | ⚠️ `ACCOUNT_IDLE` không đọc được tài khoản | Như trên nhưng lần đọc cuối không có lệnh: **15 phút** | Như trên |
 | ⚠️ `LIQ_CLOSE` thanh lý quá gần SL | Từ giá vào, giá thanh lý gần hơn **1,5 lần** SL xa nhất (DEC-35), liền 1 phút. SL đã qua giá vào thì không xét | Đủ xa |
-| ⚠️ `OPEN_RISK` có thể lỗ quá mức | Tổng mọi lệnh, mọi cặp có thể mất hơn **2 %** vốn (DEC-36), liền 1 phút. Báo lại khi vượt 4 % và 8 % | Trong mức |
+| ⚠️ `OPEN_RISK` có thể lỗ quá mức | Tổng mọi lệnh, mọi cặp có thể mất hơn **mức lỗ mỗi lệnh người dùng nhập** (DEC-87; chưa nhập thì 2 %, DEC-36), liền 1 phút. Báo lại khi vượt gấp 2 và gấp 4 mức đó | Trong mức |
 | ⚠️ `CROSS`, `HEDGE`, `MULTI` | Đang giữ lệnh mà dùng ký quỹ chung, chế độ hai chiều, nhiều loại tài sản ký quỹ | Tắt chế độ đó |
 | ⚠️ `FUNDING` | Người dùng là bên trả và mức dự kiến từ **0,03 %** mỗi kỳ (mức của DEC-25) | Khoảng 30 phút dưới mức |
 | 🚨 `LOSS_DAY`, `LOSS_WEEK`; ⚠️ `NEAR_DAY`, `NEAR_WEEK`, `NO_LEDGER` | Mức lỗ ngày, tuần: xem [26](26-so-lai-lo.md) | |
@@ -47,7 +47,7 @@ Bot chỉ nêu sự việc. Không khuyên đóng hay giữ, không nêu hướn
 - Không tính phí vào và funding đã trả: sàn đã trừ vào số dư.
 - Ký quỹ không phải USDT → không quy đổi, nói rõ là chưa tính. Khi đó không kết luận "đã trong mức".
 
-Vốn = số nhỏ hơn giữa **số dư ví** và **vốn trong Hồ sơ rủi ro** (DEC-60). Phần trăm vốn làm tròn **lên**: 2,01 % không được hiện thành 2 %.
+Vốn = số nhỏ hơn giữa **số dư ví** và **vốn người dùng nhập** (DEC-60). Phần trăm vốn làm tròn **lên**: 2,01 % không được hiện thành 2 %.
 
 Đối chiếu: chương trình viết riêng trong `tests/test_held.py` (thoát từng mẩu 1/200 khối lượng theo đường giá), 3.000 lệnh ngẫu nhiên, khớp hết.
 

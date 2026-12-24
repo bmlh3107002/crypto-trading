@@ -12,7 +12,6 @@ from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta
-from decimal import Decimal
 from typing import TYPE_CHECKING, Literal
 
 from binance_gateway.errors import GatewayError
@@ -313,12 +312,8 @@ def create_app(
             return [disk_usage(n, p) for n, p in disk_paths]
 
         facts, notice_store, env = AlertFacts(repo), NoticeStore(repo), BinanceEnv(binance_env)
-        def capital() -> Decimal | None:
-            p = last_profile()
-            return p.paper_capital if p is not None else None
-
         held = Held(HeldSources(
-            account.view, account.env, capital,
+            account.view, account.env, last_profile,
             lambda s: rules_feed.ends_at(account.env, s) if rules_feed is not None
             else (False, None), account.funding, books.view)) if account is not None else None
         bot_trades = BotTrades(BotSources(
@@ -458,8 +453,7 @@ def create_app(
     app.include_router(analysis_api.router(job_log, NewsStore(repo), clock))
     app.include_router(market_view_api.router(job_log, clock))
     app.include_router(strategy_api.router(job_log, DecisionStore(repo), clock))
-    app.include_router(risk_api.router(repo, RiskProfileStore(repo), paper, job_log,
-                                       RulesStore(repo), auth, clock))
+    app.include_router(risk_api.router(repo, RiskProfileStore(repo), auth, clock))
     app.include_router(account_api.router(account, account_setup, books, reviews))
     app.include_router(trade_check_api.router(
         RiskProfileStore(repo), gate, rules_feed,

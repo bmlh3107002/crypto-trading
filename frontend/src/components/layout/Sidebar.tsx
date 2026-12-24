@@ -1,4 +1,4 @@
-import { BookOpenText, CandlestickChart, LayoutDashboard, ListOrdered, ShieldAlert, Workflow, X } from "lucide-react";
+import { CandlestickChart, LayoutDashboard, ListOrdered, ServerCog, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { Page } from "../../hooks/usePage";
@@ -9,11 +9,9 @@ import { Logo } from "./Logo";
 /** ``bot`` nằm trong mục Lệnh & vị thế (chọn Tiền giả), không có mục riêng. */
 const PAGES = [
   { key: "overview", icon: LayoutDashboard },
-  { key: "market", icon: CandlestickChart },
   { key: "orders", icon: ListOrdered },
-  { key: "journal", icon: BookOpenText },
-  { key: "risk", icon: ShieldAlert },
-  { key: "orchestrator", icon: Workflow },
+  { key: "market", icon: CandlestickChart },
+  { key: "system", icon: ServerCog },
 ] as const;
 
 export const connectionTone: Record<ConnectionState, string> = {

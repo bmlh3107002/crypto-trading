@@ -91,7 +91,7 @@ H1 tốn phí gần gấp đôi cho cùng mức rủi ro, nên cần lợi thế
 | Không có lợi thế, trung bình 0 R | 2 % | 54 % | 77 % |
 | | 1 % | 31 % | 51 % |
 
-Trong giả định có lãi, chuỗi thua dài nhất thường là 11 lệnh liền. 2 % là mức **trần** (DEC-05); mức đang dùng chỉnh ở trang Rủi ro.
+Trong giả định có lãi, chuỗi thua dài nhất thường là 11 lệnh liền. 2 % là mức **trần** (DEC-05); mức đang dùng chỉnh ở khối Năm số của bạn (phần tự động vẫn bị kẹp ở 2 %, DEC-87).
 
 **Funding dự phòng phải tăng.** 0,03 % (DEC-38) là ba kỳ, trong khi lệnh H4 thường giữ 2 ngày và có khi tới 2 tuần. Theo funding thật, 13 % (BTC) và 23 % (ETH) số lệnh đã trả quá 0,03 % trước khi SL kịp dời qua giá vào; nhiều nhất là 0,10 %. Vì vậy dự phòng **0,10 %** (DEC-43), lệnh nhỏ đi khoảng 2 %.
 

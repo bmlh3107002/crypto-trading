@@ -141,3 +141,8 @@ export function parseAmount(text: string): number | null {
   const s = text.trim();
   return /^\d{1,9}([.,]\d{1,2})?$/.test(s) ? Number(s.replace(",", ".")) : null;
 }
+
+/** Số tiền còn được dùng: làm tròn xuống, để không hiện nhiều hơn thật. */
+export const floorUsdt = (v: string) => formatMoney(Math.floor(Number(v) * 100 + 1e-6) / 100, "USDT");
+/** Số tiền cần có: làm tròn lên, để không hiện ít hơn thật. */
+export const ceilUsdt = (v: string) => formatMoney(Math.ceil(Number(v) * 100 - 1e-6) / 100, "USDT");

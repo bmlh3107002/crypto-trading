@@ -12,9 +12,10 @@ from fractions import Fraction as F
 FEE, SLIP_IN, SLIP_OUT, FUNDING = F(5, 10000), F(2, 10000), F(1, 1000), F(1, 1000)
 
 
-def allowed(capital, risk, held, today, week) -> dict[str, F]:
+def allowed(capital, risk, daily, weekly, held, today, week) -> dict[str, F]:
     """Mức còn lại theo từng luật, nhỏ nhất trong ba cách hiểu số vốn đã nhập."""
-    capital, risk, held, today, week = map(F, (capital, risk, held, today, week))
+    capital, risk, daily, weekly, held, today, week = map(
+        F, (capital, risk, daily, weekly, held, today, week))
     out: dict[str, list[F]] = {k: [] for k in ("PER_TRADE", "OPEN", "DAY", "WEEK")}
     for start_of_week in (capital,  # nhập từ đầu tuần
                           capital + (week - today),  # nhập sáng nay
@@ -22,9 +23,9 @@ def allowed(capital, risk, held, today, week) -> dict[str, F]:
         now = start_of_week - week
         this_morning = now + today
         out["PER_TRADE"].append(now * risk / 100)
-        out["OPEN"].append(now / 50 - held)
-        out["DAY"].append(this_morning / 20 - today - held)
-        out["WEEK"].append(start_of_week / 10 - week - held)
+        out["OPEN"].append(now * risk / 100 - held)
+        out["DAY"].append(this_morning * daily / 100 - today - held)
+        out["WEEK"].append(start_of_week * weekly / 100 - week - held)
     return {k: max(F(0), min(v)) for k, v in out.items()}
 
 

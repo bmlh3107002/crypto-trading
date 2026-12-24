@@ -1,5 +1,8 @@
 import type { AccountPosition } from "../api/client";
 
+/** Chỉ những gì thước cần. Chưa có giá đang chạy hoặc giá vào thì không vẽ. */
+type Priced = Pick<AccountPosition, "side" | "liquidation" | "exits" | "protection"> & { mark: string | null; entry: string | null };
+
 /** Hai đầu thanh chừa một đoạn, để vạch ở mép không bị cắt. Đơn vị: % chiều dài thanh. */
 const PAD = 4;
 
@@ -15,7 +18,8 @@ export interface Ruler {
 }
 
 /** Vị trí các mức giá trên thanh, giá thấp bên trái. Chỉ để vẽ, không dùng để tính tiền. */
-export function priceRuler(p: AccountPosition): Ruler {
+export function priceRuler(p: Priced): Ruler | null {
+  if (p.mark === null || p.entry === null) return null;
   const mark = Number(p.mark);
   const entry = Number(p.entry);
   const liquidation = p.liquidation === null ? null : Number(p.liquidation);
@@ -42,6 +46,6 @@ export function priceRuler(p: AccountPosition): Ruler {
 }
 
 /** Các lệnh máy chủ đã tính là SL. */
-export function countedStops(p: AccountPosition) {
+export function countedStops(p: Pick<AccountPosition, "exits">) {
   return p.exits.filter((x) => x.counted && x.trigger != null);
 }

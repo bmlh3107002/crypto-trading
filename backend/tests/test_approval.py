@@ -146,9 +146,10 @@ class World:
     def resume(self):
         self.safety.resume("USER_RESUME", trigger_source="dashboard", actor="user")
 
-    def profile(self, capital, percent="2", leverage=30):
+    def profile(self, capital, percent="2", leverage=30, day=5, week=10):
         self.version = RiskProfileStore(self.repo).save(
-            RiskSettings(paper_capital=capital, risk_percent=percent, max_leverage=leverage),
+            RiskSettings(paper_capital=capital, risk_percent=percent, max_leverage=leverage,
+                         daily_loss_percent=day, weekly_loss_percent=week),
             after=self.version, at=self.t, actor="user").version
 
     def lose(self, pnl, n):
@@ -470,6 +471,17 @@ def test_results_of_another_strategy_never_count(s):
         "OTHER_PAIR_UNKNOWN",)
     ok = facts(s, p, results=(*mine, result(ETH)))
     assert judge(p, ok, started=now, now=now).outcome is Outcome.APPROVED
+
+
+def test_the_users_big_numbers_do_not_reach_the_bot(w):  # CL-C75, DEC-87
+    back, w.t = w.t, BAR - 2 * 24 * 60 * MIN
+    w.profile("1000", percent="100", leverage=125, day=100, week=100)
+    w.t = back
+    d = w.go()
+    b = d.budget
+    assert (d.outcome, d.profile_version, d.max_leverage) == (Outcome.APPROVED, 2, 30)
+    assert (b.per_trade, b.open_left, b.day.limit, b.week.limit) == (20, 20, 50, 100)
+    assert d.order.loss_at_stop <= 20 and d.order.leverage <= 30
 
 
 def test_margin_is_checked_against_the_money_left(w):

@@ -122,7 +122,7 @@ function History({ view }: { view: StrategyView }) {
                   <tr key={h.proposal_id}>
                     <td>{formatShort(h.bar_close)}</td>
                     <td>{h.symbol}</td>
-                    <td>{t(`risk.side.${h.side}`)}</td>
+                    <td>{t(`side.${h.side}`)}</td>
                     <td>{price(h.close)}</td>
                     <td>{price(h.stop)}</td>
                     <td>

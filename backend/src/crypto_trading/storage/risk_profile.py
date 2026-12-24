@@ -1,4 +1,4 @@
-"""Các phiên bản hồ sơ rủi ro (RPF-01) và hồ sơ của bot tiền giả (EXE-04): chỉ thêm, đánh số liền
+"""Các phiên bản năm số của tiền thật (RPF-01) và của bot tiền giả (EXE-04): chỉ thêm, đánh số liền
 nhau từ 1. Mỗi loại một bảng riêng."""
 
 from __future__ import annotations
@@ -23,9 +23,15 @@ class Book:
     mode: str
     profiles: Table
     model: type[Any]
+    #: Sổ của phần tự động đọc hồ sơ đã kẹp theo luật cứng.
+    capped: bool = False
+
+    def for_bot(self, row: Any) -> Any:
+        p = self.model.model_validate(row)
+        return p.capped() if self.capped else p
 
 
-PAPER = Book("PAPER", risk_profiles, RiskProfile)
+PAPER = Book("PAPER", risk_profiles, RiskProfile, capped=True)
 DEMO = Book("TESTNET", demo_profiles, DemoProfile)
 
 

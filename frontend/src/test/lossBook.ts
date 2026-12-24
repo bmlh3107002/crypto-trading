@@ -1,6 +1,6 @@
 import type { LedgerView, LossBook, LossPeriod } from "../api/client";
 
-/** Vốn 1.000: mức ngày 50. ``used``, ``left`` tính theo ``realized`` như máy chủ, trừ khi ghi đè. */
+/** Vốn 1.000: mức ngày 50, tức 5 %. ``used``, ``left``, ``percent`` tính như máy chủ, trừ khi ghi đè. */
 export const lossPeriod = (over: Partial<LossPeriod> = {}): LossPeriod => {
   const realized = Number(over.realized ?? 0);
   const limit = Number(over.limit ?? 50);
@@ -9,6 +9,7 @@ export const lossPeriod = (over: Partial<LossPeriod> = {}): LossPeriod => {
     until: "2026-12-24T00:00:00Z",
     base: "1000",
     limit: String(limit),
+    percent: String(Number(over.base ?? 1000) > 0 ? (limit / Number(over.base ?? 1000)) * 100 : 5),
     realized: "0",
     fees: "0",
     funding: "0",

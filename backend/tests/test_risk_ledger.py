@@ -61,7 +61,8 @@ class Desk:
 
     def profile(self, capital, percent="2"):
         p = RiskProfileStore(self.repo).save(
-            RiskSettings(paper_capital=capital, risk_percent=percent, max_leverage=30),
+            RiskSettings(paper_capital=capital, risk_percent=percent, max_leverage=30,
+                         daily_loss_percent=5, weekly_loss_percent=10),
             after=self.version, at=self.t, actor="user")
         self.version = p.version
 
@@ -584,11 +585,10 @@ def client(repo, clock):
         yield c
 
 
-def test_api_shows_the_ledger_and_refuses_to_reopen(client, repo, clock):  # 5-C36
-    v = client.get("/api/risk").json()
-    assert (v["budget"], v["trades"]) == (None, [])
+def test_a_loss_limit_reached_refuses_to_reopen(client, repo, clock):  # 5-C36
     RiskProfileStore(repo).save(
-        RiskSettings(paper_capital="1000", risk_percent="2", max_leverage=30), after=0, at=clock.t,
+        RiskSettings(paper_capital="1000", risk_percent="2", max_leverage=30,
+                     daily_loss_percent=5, weekly_loss_percent=10), after=0, at=clock.t,
         actor="user")
     led = RiskLedger(repo, clock=clock)
     for n, pnl in ((1, "-20"), (2, "-19")):
@@ -598,13 +598,11 @@ def test_api_shows_the_ledger_and_refuses_to_reopen(client, repo, clock):  # 5-C
     led.reserve(tid(3), "ETHUSDT", Side.SHORT, D(1))
     led.release(tid(3), "ORDER_REJECTED")
     led.reserve(tid(4), "ETHUSDT", Side.SHORT, D(5))
-    v = client.get("/api/risk").json()
-    assert D(v["budget"]["equity"]) == 961 and D(v["budget"]["allowed"]) == 6
-    assert v["budget"]["limited_by"] == "DAY" and v["budget"]["lock"] is None
-    assert [(t["trade_id"][-1], t["ended_at"] is None, t["pnl"], t["released"])
-            for t in v["trades"]] == [("4", True, None, None), ("3", False, None, "ORDER_REJECTED"),
-                                      ("2", False, "-19.00000000", None),
-                                      ("1", False, "-20.00000000", None)]
+    b = led.budget()
+    assert (b.equity, b.allowed, b.limited_by, b.lock) == (961, 6, Cap.DAY, None)
+    assert [(t.trade_id[-1], t.ended_at is None, t.pnl, t.released) for t in led.trades()] == [
+        ("4", True, None, None), ("3", False, None, "ORDER_REJECTED"), ("2", False, -19, None),
+        ("1", False, -20, None)]
     assert client.get("/api/safety").json()["loss_lock"] is None
     led.close(tid(4), D("-30"))
     s = client.get("/api/safety").json()

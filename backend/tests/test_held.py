@@ -26,7 +26,7 @@ from crypto_trading.common.enums import BinanceEnv, Side
 from crypto_trading.common.time import utcnow
 from crypto_trading.contracts.account import AccountPosition, AccountSnapshot, ExitKind, ExitOrder
 from crypto_trading.contracts.account import Protection as Pr
-from crypto_trading.contracts.risk_profile import RiskProfile
+from crypto_trading.contracts.risk_profile import RiskProfile, RiskSettings
 from crypto_trading.notify import held as held_mod
 from crypto_trading.notify import texts, watch
 from crypto_trading.notify.held import HELD_RULES, Held, HeldSources, key
@@ -35,6 +35,7 @@ from crypto_trading.notify.sender import choose
 from crypto_trading.risk.open_risk import open_risk, position_loss
 from crypto_trading.risk.policy import COSTS
 from crypto_trading.storage.repository import SqlRepository
+from crypto_trading.storage.risk_profile import RiskProfileStore
 from tests.account_exchange import Exchange, algo, income, recorded_exit, recorded_short, risk
 from tests.telegram_server import fake_telegram
 from tests.test_alerts import STEP, Rig, cfg, db, kinds, one, sender, wait_for  # noqa: F401
@@ -57,7 +58,7 @@ class HRig(Rig):
         self.x, self.env = Exchange(), env
         self.capital: D | None | Exception = D(1000)
         self.ends: dict = {}
-        self.reading = True
+        self.reading, self.numbers = True, {}
         super().__init__(repo)
 
     def boot(self):
@@ -65,7 +66,7 @@ class HRig(Rig):
         self.x.now, self.next_read = self.now, self.now
         self.x.funding_due = self.now + 8 * H
         self.feed = self.x.feed(self.env)
-        self.held = Held(HeldSources(self.feed.view, self.env, self._capital,
+        self.held = Held(HeldSources(self.feed.view, self.env, self._profile,
                                      lambda s: self.ends.get(s, (True, None)), self.feed.funding,
                                      LossBooks(self.feed, self._profiles, clock=lambda: self.now
                                                ).view))
@@ -76,11 +77,18 @@ class HRig(Rig):
             raise self.capital
         return self.capital
 
+    def _profile(self):
+        """Vốn ở đây có thể lẻ hơn hai số: có test cần đứng đúng ranh giới."""
+        capital, each = self._capital(), self.numbers.get("risk_percent", D(2))
+        return None if capital is None else SimpleNamespace(paper_capital=capital,
+                                                            open_risk_percent=each)
+
     def _profiles(self):
         capital = self._capital()
-        return [] if capital is None else [RiskProfile(
-            paper_capital=capital, risk_percent=2, max_leverage=30, version=1,
-            at=datetime(2026, 1, 1, tzinfo=UTC), actor="user")]
+        return [] if capital is None else [RiskProfile(**{
+            "paper_capital": capital, "risk_percent": 2, "max_leverage": 30, "version": 1,
+            "daily_loss_percent": 5, "weekly_loss_percent": 10,
+            "at": datetime(2026, 1, 1, tzinfo=UTC), "actor": "user"} | self.numbers)]
 
     def long(self, until):
         """Nhiều giờ trôi qua: nhịp thưa tới sát ``until``, rồi nhịp thật."""
@@ -914,6 +922,19 @@ def test_open_risk_is_told_again_at_twice_and_four_times(h):
     assert got == [[], ["nặng"], [], ["nặng"], []]
 
 
+def test_limits_are_the_ones_the_user_typed(h):  # CL-C77, DEC-87
+    h.numbers = {"risk_percent": D("3.00")}
+    h.hold(risk(), orders=[SL])  # 19,02 USDT
+    h.capital = D(700)  # 2,7 %
+    assert h.mins(5) == []
+    h.capital = D(600)  # 3,2 %
+    n = one(h.mins(2))
+    assert names([n]) == ["OPEN_RISK"] and "3,2 % vốn. Mức của bạn là 3 %.\n" in n.body
+    h.x.algos = []
+    n = one([x for x in h.mins(3) if x.kind.startswith("NO_STOP")])
+    assert "(mức của bạn là 3 %)" in n.body
+
+
 @pytest.mark.parametrize("count,rest", [(8, None), (10, "• và 2 lệnh nữa.")])
 def test_many_positions_are_cut_short(h, count, rest):
     coins = [f"C{i}USDT" for i in range(count)]
@@ -932,7 +953,7 @@ def test_funding_cost_uses_the_margin_currency(h):
 
 def test_unreadable_capital_is_logged_once_each_time(h, caplog):
     def told():
-        return sum("không đọc được vốn" in r.getMessage() for r in caplog.records)
+        return sum("không đọc được năm số" in r.getMessage() for r in caplog.records)
     broken = OperationalError("x", {}, Exception())
     h.hold(risk(), orders=[SL])
     h.capital = broken
@@ -1306,6 +1327,10 @@ def test_missing_stop_reaches_telegram_through_the_real_app(db, cfg, monkeypatch
     x.risks, x.funding_due = [risk()], utcnow() + H
     ends = SimpleNamespace(start=lambda: None, stop=lambda: None, views=lambda s: [],
                            ends_at=lambda env, s: (env is TEST, utcnow() + 90 * H))
+    RiskProfileStore(db).save(  # DEC-87: mức nêu trong tin là số người dùng vừa nhập
+        RiskSettings(paper_capital=D(1000), risk_percent=D("0.7"), max_leverage=50,
+                     daily_loss_percent=D(30), weekly_loss_percent=D(70)),
+        after=0, at=utcnow(), actor="user")
     with fake_telegram() as tg:
         app = create_app(db, cfg, binance_env=TEST, disk_paths=(), telegram=sender(db, tg.url),
                          account=x.feed(), rules_feed=ends)
@@ -1316,3 +1341,4 @@ def test_missing_stop_reaches_telegram_through_the_real_app(db, cfg, monkeypatch
             assert wait_for(lambda: any("LỆNH ĐÃ CÓ ĐỦ SL" in t for t in tg.texts), 30)
     got = next(g for g in tg.got if "LỆNH THIẾU SL" in g["text"])
     assert got["disable_notification"] is False and got["text"].endswith("Tài khoản thử")
+    assert "(mức của bạn là 0,7 %)" in got["text"]

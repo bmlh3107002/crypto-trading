@@ -7,8 +7,11 @@ import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
 import { Choice } from "../components/ui/Choice";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/StateView";
+import { CalendarCard } from "../components/market/CalendarCard";
 import { EventCard } from "../components/market/EventCard";
 import { FedNewsCard } from "../components/market/FedNewsCard";
+import { MarketViewCard } from "../components/market/MarketViewCard";
+import { NewsCard } from "../components/market/NewsCard";
 import { PositioningCard } from "../components/market/PositioningCard";
 import { PositionsCard } from "../components/market/PositionsCard";
 import { RegimeCard } from "../components/market/RegimeCard";
@@ -73,6 +76,9 @@ export function MarketPage({ status, theme }: { status: Status | null; theme: Th
         {/* key: đổi cặp / khung → dựng lại hoàn toàn, phản hồi cũ về trễ không thể hiện dưới tên mới */}
         <ChartPanel key={`${symbol}-${tf}`} symbol={symbol} tf={tf} theme={theme} />
       </Card>
+      <MarketViewCard />
+      <CalendarCard />
+      <NewsCard />
       <EventCard />
       <FedNewsCard />
       <RegimeCard key={`g-${symbol}`} symbol={symbol} />

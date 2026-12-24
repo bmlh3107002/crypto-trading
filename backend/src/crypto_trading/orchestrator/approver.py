@@ -119,6 +119,8 @@ class Approver:
         # Thứ hay đổi nhất đọc sau cùng.
         results, view = src.results(name, started), src.view(p.symbol, started)
         rules, profile = src.rules(p.symbol), src.profile()
+        if isinstance(profile, RiskProfile):  # số của lệnh tự đánh không nới được luật của bot
+            profile = profile.capped()
         events, budget = self._ledger.events(), self._ledger.budget()
         mode, safety = src.mode(), src.safety()
         blocks = [b.reason.value for b in src.blocks() if b.symbol in (None, p.symbol)]

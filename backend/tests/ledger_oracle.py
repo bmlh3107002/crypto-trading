@@ -31,9 +31,10 @@ def monday(now: datetime) -> datetime:
     return d
 
 
-def walk(raw: list[dict], opening: int, start: datetime, percent: int,
-         capitals: list[tuple[datetime, int]]) -> dict[str, int | bool]:
-    """``opening``: số dư trước dòng đầu tiên. ``capitals``: (lúc lưu, vốn), cũ → mới."""
+def walk(raw: list[dict], opening: int, start: datetime, default: int,
+         saved: list[tuple[datetime, int, int]]) -> dict[str, int | bool]:
+    """``opening``: số dư trước dòng đầu tiên. ``saved``: (lúc lưu, vốn, mức lỗ), cũ → mới. Mức lỗ
+    tính bằng phần trăm của phần trăm."""
     from_ms = int(start.timestamp() * 1000)
     wallet, base = opening, None
     traded_at = None
@@ -67,13 +68,17 @@ def walk(raw: list[dict], opening: int, start: datetime, percent: int,
         pnl += trade
         worst = min(worst, pnl)
     base = wallet if base is None else base + shift_low
-    if capitals:
+    share = default
+    if saved:
         if traded_at is None:
-            base = min(base, capitals[-1][1])
+            counted = saved[-1:]
         else:
-            before = [c for at, c in capitals if at.timestamp() * 1000 < traded_at]
-            after = [c for at, c in capitals if at.timestamp() * 1000 >= traded_at]
-            base = min([base, *(before[-1:] or after[:1]), *after])
-    limit = max(0, base * percent // 100)
-    return {"base": base, "limit": limit, "realized": pnl, "fees": fees, "funding": funding,
+            before = [s for s in saved if s[0].timestamp() * 1000 < traded_at]
+            after = [s for s in saved if s[0].timestamp() * 1000 >= traded_at]
+            counted = (before[-1:] or after[:1]) + after
+        base = min([base, *(c for _, c, _ in counted)])
+        share = min(p for _, _, p in counted)
+    limit = max(0, base * share // 10_000)
+    return {"base": base, "limit": limit, "percent": share * 10 ** 6, "realized": pnl,
+            "fees": fees, "funding": funding,
             "worst": worst, "hit": worst < 0 and -worst >= limit, "moved": moved}

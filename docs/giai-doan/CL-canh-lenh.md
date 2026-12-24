@@ -14,6 +14,10 @@
 | DEC-75 | Mốc cảnh báo: thiếu SL sau 1 phút, giá đi 2/3 đường tới giá thanh lý, đã dùng 80 % mức lỗ; nhắc lại mỗi 15 phút | Đã chốt |
 | DEC-76 | Rủi ro của lệnh đang mở tính theo SL hiện có trên sàn | Đã chốt |
 | DEC-77 | **Code xong trước, chạy thử sau** (người dùng 2026-12-24: *"t muốn code xong rồi mới bắt đầu đi vào phần test"*): bỏ lượt đếm 5 ngày đang chạy trên máy Windows, cập nhật máy đó lúc nào cũng được. Làm xong bước 5, cài lần cuối, rồi mới đếm ngày cho các Gate. Test tự động và CI trước mỗi lần push vẫn giữ nguyên | Đã chốt |
+| DEC-86 | **Giao diện chung** cho tiền thật và tiền giả: sáu khối giống nhau; menu còn bốn mục (Tổng quan, Lệnh & vị thế, Thị trường, Hệ thống); bỏ trang Rủi ro, Nhật ký lệnh, Bộ điều phối và thẻ Tính thử. Không đổi cách bot tính. Chi tiết: [31](../thiet-ke/31-giao-dien-chung.md) | Đã chốt |
+| DEC-87 | **Năm số cho tiền thật** (vốn, lỗ mỗi lệnh, đòn bẩy tối đa, lỗ ngày, lỗ tuần) do người dùng nhập, bỏ khóa 2 % / x30 với **lệnh tự đánh**. Khối lượng tính đúng theo lỗ mỗi lệnh; mức ngày, tuần và tổng các lệnh đang mở chỉ cảnh báo. Giá thanh lý tới trước SL vẫn báo đỏ. Phần **tự động** trên tiền thật vẫn khóa ở 2 % / x30 / 5 % / 10 %. Thay phần "giữ nguyên 2 %, 5 %, 10 %, x30" của DEC-72 | Đã chốt |
+
+DEC-86, DEC-87: người dùng duyệt ngày 2026-12-24 (*"Duyệt, làm cả hai"*). Lý do của DEC-87: *"ở đây t muốn tự nhập rủi ro và đòn bẩy không theo rule cũ nữa mà"*; bot không khóa được tài khoản nên khóa ô nhập không bảo vệ thêm được gì, chỉ làm số tính ra không đúng với cách người dùng đánh.
 
 DEC-71..76: người dùng duyệt cả bảng ngày 2026-12-23, lý do ở kế hoạch.
 
@@ -22,11 +26,13 @@ DEC-71..76: người dùng duyệt cả bảng ngày 2026-12-23, lý do ở kế
 | Mã | Việc | TT | Vị trí / ghi chú |
 | --- | --- | --- | --- |
 | MAN-01 | Kiểm lệnh trước khi vào: phép tính và luật | `[x]` | `risk/check.py`, `api/trade_check.py`, `EntryGate.coming`; thiết kế [23](../thiet-ke/23-kiem-lenh.md) |
-| MAN-02 | Thẻ "Kiểm lệnh" trên trang Rủi ro | `[x]` | `TradeCheckCard.tsx` |
+| MAN-02 | Nút "Tính lệnh trước khi vào" (trước DEC-86: thẻ Kiểm lệnh ở trang Rủi ro) | `[x]` | `components/money/TradeCheck.tsx` |
 | MAN-03 | Đọc tài khoản bằng khóa chỉ để xem (bước 2) | `[~]` | Code xong: `binance_gateway/client.py` (6 đường GET), `account/`, `config/account.py`, `api/account.py`, `AccountPage.tsx`, lệnh `ct-account check`; thiết kế [24](../thiet-ke/24-doc-tai-khoan.md). Đã thử khóa Testnet và khóa thật 23/12; đọc được SL đang đặt trên tài khoản thật 24/12. **Còn:** người dùng đối chiếu với app Binance |
 | MAN-04 | Canh lệnh đang mở, báo Telegram (bước 3) | `[~]` | Code xong: `notify/held.py`, `notify/incident.py`, `risk/open_risk.py`, `notify/watch.py`; thiết kế [25](../thiet-ke/25-canh-lenh-dang-mo.md). Đã thử trên demo 24/12. Trên máy Windows từ 24/12. **Còn:** xem tin thật qua Telegram |
 | MAN-05 | Sổ lãi lỗ ngày / tuần lấy từ sàn (bước 4) | `[~]` | Code xong: `account/ledger.py`, `account/income.py`, `account/books.py`, `storage/account_income.py` (migration 0016), `notify/held.py`, `api/account.py`, `api/trade_check.py`, `LossCard.tsx`, `TradeCheckCard.tsx`; thiết kế [26](../thiet-ke/26-so-lai-lo.md). Trên máy Windows từ 24/12. **Còn:** người dùng so tổng với lịch sử tải từ Binance |
 | MAN-06 | Nhìn lại: tin tóm tắt, thống kê (bước 5) | `[~]` | Code xong: `account/trades.py`, `account/fills.py`, `account/entries.py`, `account/review.py`, `storage/account_trades.py` (migration 0017), `notify/my_day.py`, `api/account.py`, `ReviewPage.tsx`, `TradeRow.tsx`; thiết kế [27](../thiet-ke/27-nhin-lai.md). Trên máy Windows từ 24/12. **Còn:** người dùng so vài lệnh với app Binance |
+| MAN-07 | Giao diện chung, menu bốn mục (DEC-86) | `[~]` | Code xong: `components/money/`, `components/system/`, `lib/health.ts`, `SystemPage.tsx`; thiết kế [31](../thiet-ke/31-giao-dien-chung.md). **Còn:** cài lên máy Windows |
+| MAN-08 | Năm số cho tiền thật (DEC-87) | `[~]` | Code xong: `contracts/risk_profile.py`, `risk/check.py`, `account/ledger.py`, `notify/held.py`, migration 0020, `NumbersForm.tsx`. **Còn:** cài lên máy Windows; người dùng nhập năm số |
 
 ## Bảng case (bước 1)
 
@@ -42,7 +48,7 @@ Test: `tests/test_trade_check.py`, `tests/test_entry_gate.py`, `TradeCheckCard.t
 | CL-C06 | Chưa có hồ sơ rủi ro | "Chưa kiểm đủ", không ra số nào |
 | CL-C07 | Đang hoặc sắp ra tin mạnh | Đang chặn: vướng luật. Trong 4 giờ tới: báo trước |
 | CL-C08 | Để trống ba ô | Số tính như 0 nhưng luôn ra "chưa kiểm đủ", nói rõ ô nào trống |
-| CL-C09 | Gần hoặc chạm mức ngày / tuần; lệnh đang mở chiếm chỗ | Thu nhỏ lệnh; hết chỗ thì vướng luật |
+| CL-C09 | Gần hoặc chạm mức ngày / tuần; lệnh đang mở chiếm chỗ | Khối lượng giữ nguyên, có cảnh báo (DEC-87; trước đó thu nhỏ lệnh) |
 | CL-C10 | Không rõ vốn nhập lúc nào | Tính cách ra lệnh nhỏ nhất |
 | CL-C11 | Nhiều luật vướng cùng lúc | Nêu đủ, giá gõ nhầm nêu đầu tiên |
 | CL-C12 | Kết quả cũ còn trên màn hình, máy ngủ dậy, trả lời về muộn | Mất sau 1 phút, mất khi đổi ô, không lẫn bộ số |
@@ -136,17 +142,43 @@ Test: `tests/test_review.py` (đối chiếu: `tests/trades_oracle.py`), `tests/
 | CL-C72 | Tổng ngày hôm qua, tuần vừa hết | Khớp sổ bước 4; chưa đọc hết ngày thì chưa tổng kết |
 | CL-C73 | Tin 07:00: lịch sử chưa xong, DB hỏng, sáng thứ Hai | Chờ tối đa 10 phút; hỏng chỉ mất dòng của nó |
 
+## Bảng case (năm số cho tiền thật)
+
+Test: `tests/test_trade_check.py`, `tests/test_risk_profile.py`, `tests/test_approval.py`, `tests/test_ledger.py`, `tests/test_held.py`, `tests/test_db_postgres.py`, `NumbersForm.test.tsx`, `TradeCheck.test.tsx`.
+
+| Mã | Case | Hành vi |
+| --- | --- | --- |
+| CL-C74 | Vốn 100, lỗ 15 %, x50 | Khớp số tính tay và chương trình viết riêng; SL xa thì nêu đòn bẩy thấp hơn, nói rõ vì sao |
+| CL-C75 | Người dùng nhập số lớn | Phần tự động vẫn chỉ thấy tối đa 2 % / x30 / 5 % / 10 % |
+| CL-C76 | Mức ngày, tuần theo số người dùng nhập; nâng giữa kỳ sau khi đã lỗ | Không gỡ được mức của kỳ đang chạy; hạ thì siết ngay |
+| CL-C77 | Telegram: gần chạm, chạm mức, tổng lệnh đang mở | Theo số người dùng nhập, không theo 5 % / 10 % / 2 % cứng |
+| CL-C78 | Nâng cấp từ bản cũ, quay về bản cũ | Hồ sơ cũ được điền đúng mức đang chạy (5 %, 10 %), không mức nào tự đổi |
+
 ## Việc tiếp theo
 
+0. MAN-07, MAN-08: cài lên máy Windows sau 20:48 ngày 29/12 (hoặc sớm hơn nếu người dùng muốn, đổi lại 5 ngày của Gate GĐ1 đếm lại). Cài xong người dùng nhập năm số cho tiền thật.
 1. Người dùng dùng thử bước 1 trên máy Windows, báo chỗ nào khó hiểu hoặc sai.
 2. Bước 2 (MAN-03): người dùng so số trên trang Lệnh & vị thế với app Binance, nhất là SL đặt từ app điện thoại.
 3. Bước 4 (MAN-05): người dùng tải lịch sử giao dịch từ Binance, so tổng ngày và tuần với Dashboard.
 4. Bước 3 (MAN-04): người dùng xem tin thật qua Telegram. Nhịp nhắc 15 phút giữ nguyên theo DEC-75; đã hỏi có muốn giãn cho lệnh cố ý không SL không, người dùng chưa trả lời.
-5. Bước 5 (MAN-06): người dùng so vài lệnh trên trang Nhật ký lệnh với app Binance.
+5. Bước 5 (MAN-06): người dùng so vài lệnh ở khối Lệnh đã đóng với app Binance.
 6. Đồng hồ: Windows đã lấy giờ từ `time.windows.com` (24/12), nhưng đo từ 13:46 tới 13:58 bot vẫn chậm đều khoảng 0,42 giây so với Binance. Còn tìm xem lệch ở Windows hay ở máy ảo của Docker; quá 1 giây thì bot ngừng đọc tài khoản.
 7. ~~Không cập nhật máy Windows tới 13:13 ngày 29/12.~~ Thay bằng DEC-85 (GĐ9): cài bản có bot tiền giả tối 24/12, 5 ngày của Gate GĐ1 đếm lại.
 
 ## Nhật ký
+
+### 2026-12-24 — Giao diện chung và năm số cho tiền thật (MAN-07, MAN-08, DEC-86, DEC-87)
+
+- **Người dùng thấy gì khác:** hai loại tiền có cùng sáu khối, menu còn bốn mục, trang Tổng quan gọn lại, nhập được mức lỗ và đòn bẩy tùy ý cho tiền thật.
+- **Không đổi:** cách bot tiền giả vào lệnh, cách nhận SL, cách tính lãi lỗ, giới hạn của phần tự động trên tiền thật.
+- **Khác bảng đã hỏi ý:** bảng ghi "giữ đòn bẩy bạn nhập, cảnh báo". Bản làm ra vẫn nêu đòn bẩy **thấp hơn** khi SL xa (DEC-34, DEC-35), vì cùng khối lượng thì đòn bẩy cao chỉ thêm khả năng bị thanh lý trước SL. Cần nói với người dùng.
+- **Lỗi tự tìm ra:** (1) trang Lệnh đã đóng nói "không có lệnh nào" cả khi lịch sử chưa đọc xong; (2) số tiền còn được lỗ có chỗ làm tròn lên, nay luôn làm tròn xuống; (3) Tổng quan nói "đang cho phép lệnh mới" rồi ngay dưới nói "đang không mở lệnh mới"; (4) lịch tin hỏng thì cùng một lý do lặp bảy dòng.
+- **Số trong test:** chỉ dùng số bịa, không chép từ tài khoản của ai.
+- **Kiểm:** backend 4.152 bài đạt trên TimescaleDB thật (7 bài cần PowerShell bỏ qua trên máy Mac, CI có chạy), giao diện 458 bài đạt, dựng bản đạt, ruff sạch. Xem trên trình duyệt với sàn giả, 1280 px và 375 px: đủ sáu khối ở cả hai loại tiền, không tràn ngang.
+- **Phá thử trên bản sao:** backend 76 chỗ, giao diện 119 chỗ. Lượt đầu lọt 8 và 15 chỗ (mỗi phía thêm 1 chỗ kịch bản viết sai, chạy lại thì bắt được). Đã thêm test hoặc bỏ code thừa; còn 2 chỗ ở backend không đổi kết quả (làm tròn ở số lẻ thứ 8; một phép so không bao giờ gặp trường hợp bằng nhau).
+- **Lỗi có từ trước, tìm ra khi chạy đủ bộ (NTF-01):** tắt app đúng lúc Telegram đang treo thì luồng gửi tin sống thêm tới 30 giây, vì kết nối bị đóng trong lúc luồng còn đang đọc. Nay luồng còn chạy thì không đóng dưới tay nó. Thêm một khe hở hẹp: lệnh dừng tới đúng lúc luồng xóa tín hiệu thì mất tín hiệu, tắt chậm 5 giây. Đây mới là gốc của `test_hanging_telegram_does_not_slow_the_caller` chập chờn; lần sửa ghi ở nhật ký trước (chờ cứng 0,3 giây) chưa đủ. Không ảnh hưởng việc gửi tin khi app đang chạy.
+- **Chưa kiểm:** chưa chạy trên máy Windows, chưa dùng với tài khoản thật.
+- **Chưa thử:** máy Windows, tài khoản thật.
 
 ### 2026-12-24 — Cài bước 3, 4, 5 lên máy Windows (13:13)
 

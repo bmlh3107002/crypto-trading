@@ -309,8 +309,12 @@ class TelegramSender:
     # --- luồng nền --------------------------------------------------------------------------------
 
     def _loop(self) -> None:
-        while not self._stop.is_set():
+        while True:
+            # Xóa tín hiệu **rồi mới** xem cờ dừng: làm ngược lại thì ``stop()`` tới đúng giữa hai
+            # việc sẽ mất tín hiệu, luồng ngủ thêm cả nhịp và chạy tiếp với kết nối đã đóng.
             self._wake.clear()
+            if self._stop.is_set():
+                return
             sent = self.run_once()
             self._wake.wait(PACE if sent else TICK)
 
@@ -324,4 +328,6 @@ class TelegramSender:
         self._wake.set()
         if self._thread is not None:
             self._thread.join(timeout)
+            if self._thread.is_alive():
+                return  # còn đang gửi: đóng kết nối dưới tay nó thì nó treo tới hết giờ chờ
         self._client.close()

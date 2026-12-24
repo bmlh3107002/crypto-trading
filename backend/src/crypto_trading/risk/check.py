@@ -1,9 +1,12 @@
-"""Kiểm một lệnh người dùng **sắp tự đặt** (MAN-01). Thiết kế: ``docs/thiet-ke/23-kiem-lenh.md``.
+"""Tính và kiểm một lệnh người dùng **sắp tự đặt** (MAN-01). Thiết kế:
+``docs/thiet-ke/23-kiem-lenh.md``.
 
-Hàm thuần: nhận lệnh định vào và mọi thứ đã đọc, trả khối lượng tối đa và **đủ mọi** điều vướng.
-Không gửi lệnh, không lưu, không nêu hướng. Không dùng cổng duyệt và sổ rủi ro của phần tự động.
+Hàm thuần: nhận lệnh định vào và mọi thứ đã đọc, trả khối lượng và **đủ mọi** điều vướng. Không gửi
+lệnh, không lưu, không nêu hướng. Không dùng cổng duyệt và sổ rủi ro của phần tự động.
 
-Kết luận chỉ có ba loại. Thiếu bất cứ dữ liệu nào thì không bao giờ là ``CLEAR``.
+Khối lượng chỉ theo **vốn và mức lỗ mỗi lệnh** người dùng đặt. Mức lỗ ngày, tuần và tổng các lệnh
+đang mở không thu nhỏ lệnh nữa mà chỉ cảnh báo (DEC-87). Thiếu bất cứ dữ liệu nào thì không bao giờ
+là ``CLEAR``; lệnh có thể làm vượt mức nào thì cũng không.
 """
 
 from __future__ import annotations
@@ -28,7 +31,6 @@ from crypto_trading.contracts.risk_profile import RiskSettings
 from crypto_trading.contracts.symbol_rules import SymbolRules
 from crypto_trading.risk import policy
 from crypto_trading.risk.budget import DAY, WEEK, day_start, round_down, week_start
-from crypto_trading.risk.calculator import Typed
 from crypto_trading.risk.sizing import Refusal, SizedOrder, size_order
 from crypto_trading.safety.entry_gate import BlockReason, ComingBlock, EntryBlock
 
@@ -38,6 +40,7 @@ VALID = timedelta(minutes=1)
 #: Nêu trước các lần chặn theo lịch bắt đầu trong khoảng này.
 AHEAD = timedelta(hours=4)
 
+Typed = Annotated[Decimal, Field(gt=0, le=1_000_000_000, decimal_places=8)]
 Lost = Annotated[Decimal, Field(ge=0, le=1_000_000_000, decimal_places=8)]
 
 #: Cổng chặn **không biết** thì là chưa kiểm được. Lý do lạ thêm sau này rơi vào phía vướng luật.
@@ -70,6 +73,7 @@ class TradeToCheck(Contract):
 class Verdict(StrEnum):
     BLOCKED = "BLOCKED"
     INCOMPLETE = "INCOMPLETE"
+    WARNED = "WARNED"  # tính được, nhưng thua lệnh này là vượt một mức người dùng tự đặt
     CLEAR = "CLEAR"
 
 
@@ -79,7 +83,8 @@ class Finding(Contract):
     code: str
     event: EconomicEvent | None = None
     until: UtcDatetime | None = None
-    #: Mức tối đa, phần còn được lỗ (chỉ ``CAP_*``), và số USDT cần để hết vướng.
+    #: Mức tối đa và phần còn được lỗ (chỉ ``CAP_*``). ``need``: ở ``blocked`` là số USDT cần để hết
+    #: vướng; ở ``warned`` là số lệnh này lỗ khi chạm SL.
     limit: Decimal | None = None
     left: Decimal | None = None
     need: Decimal | None = None
@@ -99,35 +104,39 @@ class TradeCheck(Contract):
     verdict: Verdict
     #: Các số lãi lỗ và lệnh đang mở lấy từ tài khoản lúc này; ``None`` = dùng số người dùng khai.
     account_at: UtcDatetime | None = None
-    #: Vốn để tính (trong hồ sơ, hoặc số dư ví nếu ít hơn), số tiền lệnh này được lỗ và mức quyết
-    #: định nó. ``None`` = chưa có hồ sơ.
+    #: Vốn còn lại để tính (vốn người dùng nhập trừ phần đã lỗ, hoặc số dư ví nếu ít hơn), số tiền
+    #: lệnh này được lỗ, và đòn bẩy tối đa người dùng đặt. ``None`` = chưa có năm số.
     capital: Decimal | None
     room: Quantity | None
-    limited_by: Cap | None
-    #: Khối lượng và đòn bẩy **tối đa**. ``None`` = không tính được hoặc không có lệnh nào vừa.
+    max_leverage: int | None
+    #: ``None`` = không tính được. Đòn bẩy có thể thấp hơn ``max_leverage`` khi SL xa (DEC-35).
     order: SizedOrder | None
     #: Phần phí, trượt giá, funding dự phòng nằm trong ``order.loss_at_stop``. SL quá gần thì gần
     #: như cả khoản lỗ là phần này.
     costs_at_stop: Quantity | None
     blocked: tuple[Finding, ...]
     unchecked: tuple[Finding, ...]
+    warned: tuple[Finding, ...]
     coming: tuple[Coming, ...]
 
     @model_validator(mode="after")
     def _honest(self) -> TradeCheck:
-        want = Verdict.BLOCKED if self.blocked else Verdict.INCOMPLETE if self.unchecked \
-            else Verdict.CLEAR
+        want = _verdict(self.blocked, self.unchecked, self.warned)
         if self.verdict is not want or (want is Verdict.CLEAR and self.order is None):
             raise ValueError("kết luận không khớp với các điều đã nêu")
         return self
+
+
+def _verdict(blocked: Sequence[Finding], unchecked: Sequence[Finding],
+             warned: Sequence[Finding]) -> Verdict:
+    return Verdict.BLOCKED if blocked else Verdict.INCOMPLETE if unchecked \
+        else Verdict.WARNED if warned else Verdict.CLEAR
 
 
 @dataclass(frozen=True)
 class Room:
     cap: Cap
     limit: Decimal
-    #: Phần người dùng khai đã dùng của mức này. 0 = mức này không phải nguyên nhân.
-    used: Decimal
     left: Decimal
     until: datetime | None = None
 
@@ -149,7 +158,7 @@ class CheckFacts:
 
 
 def rooms(p: RiskSettings, t: TradeToCheck, now: datetime) -> tuple[Decimal, list[Room]]:
-    """Vốn hiện tại và bốn mức, theo đúng cách ``risk.budget`` tính cho phần tự động.
+    """Vốn hiện tại và bốn mức, mức mỗi lệnh đứng đầu.
 
     Không biết người dùng nhập vốn lúc đầu tuần, sáng nay hay vừa xong. Mọi mức đều tăng theo vốn
     đầu tuần, nên lấy vốn đầu tuần **nhỏ nhất** trong ba trường hợp là ra lệnh nhỏ nhất.
@@ -160,18 +169,16 @@ def rooms(p: RiskSettings, t: TradeToCheck, now: datetime) -> tuple[Decimal, lis
     equity = week_base - week
     day_base = equity + today
 
-    def room(cap: Cap, base: Decimal, percent: Decimal, used: Decimal, gone: Decimal,
+    def room(cap: Cap, base: Decimal, percent: Decimal, gone: Decimal,
              until: datetime | None = None) -> Room:
         limit = max(ZERO, base * percent / 100)
-        return Room(cap, limit, used, max(ZERO, round_down(limit - gone)), until)
+        return Room(cap, limit, max(ZERO, round_down(limit - gone)), until)
 
     return equity, [
-        room(Cap.PER_TRADE, equity, p.risk_percent, ZERO, ZERO),
-        room(Cap.OPEN, equity, policy.MAX_OPEN_RISK_PERCENT, held, held),
-        room(Cap.DAY, day_base, policy.DAILY_LOSS_PERCENT, today, today + held,
-             day_start(now) + DAY),
-        room(Cap.WEEK, week_base, policy.WEEKLY_LOSS_PERCENT, t.lost_week or ZERO, week + held,
-             week_start(now) + WEEK)]
+        room(Cap.PER_TRADE, equity, p.risk_percent, ZERO),
+        room(Cap.OPEN, equity, p.open_risk_percent, held),
+        room(Cap.DAY, day_base, p.daily_loss_percent, today + held, day_start(now) + DAY),
+        room(Cap.WEEK, week_base, p.weekly_loss_percent, week + held, week_start(now) + WEEK)]
 
 
 def book_rooms(p: RiskSettings | None, t: TradeToCheck, b: LossBook) -> tuple[Decimal, list[Room]]:
@@ -181,16 +188,16 @@ def book_rooms(p: RiskSettings | None, t: TradeToCheck, b: LossBook) -> tuple[De
     held = max(t.open_risk or ZERO, b.open_risk)
 
     def period(cap: Cap, x: LossPeriod, typed: Decimal | None) -> Room:
-        lost = max(typed or ZERO, -x.realized, ZERO)
-        return Room(cap, x.limit, max(lost, -x.worst) if x.hit else lost,
-                    ZERO if x.hit else max(ZERO, round_down(x.limit - lost - held)), x.until)
+        lost = max(typed or ZERO, -x.realized)
+        return Room(cap, x.limit, ZERO if x.hit else max(ZERO, round_down(x.limit - lost - held)),
+                    x.until)
     out = [period(Cap.DAY, b.day, t.lost_today), period(Cap.WEEK, b.week, t.lost_week)]
     equity = max(b.equity, ZERO)
     if p is None:
         return equity, out
-    each, total = (equity * x / 100 for x in (p.risk_percent, policy.MAX_OPEN_RISK_PERCENT))
-    return equity, [Room(Cap.PER_TRADE, each, ZERO, round_down(each)),
-                    Room(Cap.OPEN, total, held, max(ZERO, round_down(total - held))), *out]
+    each, total = (equity * x / 100 for x in (p.risk_percent, p.open_risk_percent))
+    return equity, [Room(Cap.PER_TRADE, each, round_down(each)),
+                    Room(Cap.OPEN, total, max(ZERO, round_down(total - held))), *out]
 
 
 def _price(t: TradeToCheck, f: CheckFacts) -> tuple[list[Finding], list[Finding]]:
@@ -210,7 +217,7 @@ def _price(t: TradeToCheck, f: CheckFacts) -> tuple[list[Finding], list[Finding]
     return blocked, unchecked
 
 
-def _size(t: TradeToCheck, f: CheckFacts, equity: Decimal, caps: Sequence[Room]) \
+def _size(t: TradeToCheck, f: CheckFacts, equity: Decimal, each: Room | None) \
         -> tuple[SizedOrder | None, list[Finding], list[Finding]]:
     p, need, order = f.profile, None, None
     blocked, unchecked = [], []
@@ -220,7 +227,7 @@ def _size(t: TradeToCheck, f: CheckFacts, equity: Decimal, caps: Sequence[Room])
         # Chưa có hồ sơ thì ngân sách 0: vẫn kiểm được giá và SL, không ra con số nào.
         got = size_order(
             side=t.side, entry=t.entry, stop=t.stop, available=equity,
-            risk_budget=min((c.left for c in caps), default=ZERO) if p is not None else ZERO,
+            risk_budget=each.left if each is not None else ZERO,
             max_leverage=p.max_leverage if p is not None else 1, costs=policy.COSTS,
             rules=f.rules, table=f.table)
         if isinstance(got, SizedOrder):
@@ -230,14 +237,20 @@ def _size(t: TradeToCheck, f: CheckFacts, equity: Decimal, caps: Sequence[Room])
         else:
             (unchecked if got.reason in CANNOT_SIZE else blocked).append(
                 Finding(code=got.reason.value, need=got.need))
-    full = [c for c in caps if (c.cap is Cap.PER_TRADE or c.used > 0)
-            and (c.left <= 0 or (need is not None and c.left < need))]
-    blocked += [Finding(code=f"CAP_{c.cap.value}", limit=c.limit, left=c.left, need=need,
-                        until=c.until) for c in full]
-    if need is not None and p is not None and not full:
+    if each is not None and (each.left <= 0 or (need is not None and each.left < need)):
+        blocked.append(Finding(code=f"CAP_{each.cap.value}", limit=each.limit, left=each.left,
+                               need=need))
+    elif each is not None and need is not None:
         # Đủ tiền mà vẫn không ra lệnh nào: các bộ lọc của sàn mâu thuẫn nhau.
         unchecked.append(Finding(code=Refusal.FILTERS_CONFLICT.value))
     return order, blocked, unchecked
+
+
+def _over(caps: Sequence[Room], loss: Decimal | None) -> list[Finding]:
+    """Mức ngày, tuần, tổng các lệnh đang mở: đã hết, hoặc thua lệnh này là vượt."""
+    return [Finding(code=f"CAP_{c.cap.value}", limit=c.limit, left=c.left, need=loss,
+                    until=c.until) for c in caps
+            if c.left <= 0 or (loss is not None and loss > c.left)]
 
 
 def check(t: TradeToCheck, f: CheckFacts, *, now: datetime) -> TradeCheck:
@@ -246,7 +259,9 @@ def check(t: TradeToCheck, f: CheckFacts, *, now: datetime) -> TradeCheck:
     p, book = f.profile, f.book
     equity, caps = book_rooms(p, t, book) if book is not None else rooms(p, t, now) \
         if p is not None else (ZERO, [])
-    order, blocked, unchecked = _size(t, f, equity, caps)
+    each = next((c for c in caps if c.cap is Cap.PER_TRADE), None)
+    order, blocked, unchecked = _size(t, f, equity, each)
+    warned = _over([c for c in caps if c is not each], order.loss_at_stop if order else None)
 
     price_blocked, price_unchecked = _price(t, f)
     # Giá gõ nhầm làm mọi con số khác vô nghĩa: nêu đầu tiên.
@@ -268,14 +283,13 @@ def check(t: TradeToCheck, f: CheckFacts, *, now: datetime) -> TradeCheck:
         ("LEDGER_INCOMPLETE", book is not None and not book.complete)) if missing]
 
     unchecked = list(dict.fromkeys(unchecked))  # cổng chặn và phần này cùng thấy giá đứng
-    tight = min(caps, key=lambda c: c.left) if p is not None else None
     return TradeCheck(
         at=now, expires_at=now + VALID, order=order,
         costs_at_stop=order.loss_at_stop - order.qty * abs(t.entry - t.stop) if order else None,
-        verdict=Verdict.BLOCKED if blocked else Verdict.INCOMPLETE if unchecked else Verdict.CLEAR,
+        verdict=_verdict(blocked, unchecked, warned),
         account_at=book.read_at if book is not None else None,
-        capital=None if p is None else p.paper_capital if book is None else round_down(equity),
-        room=tight.left if tight else None, limited_by=tight.cap if tight else None,
-        blocked=tuple(blocked), unchecked=tuple(unchecked),
+        capital=None if p is None else round_down(equity),
+        room=each.left if each else None, max_leverage=p.max_leverage if p else None,
+        blocked=tuple(blocked), unchecked=tuple(unchecked), warned=tuple(warned),
         coming=tuple(Coming(code=c.reason.value, event=c.event, start=c.start, end=c.end)
                      for c in f.coming or ()))

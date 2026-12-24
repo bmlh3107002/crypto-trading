@@ -1,11 +1,11 @@
 import { useTranslation } from "react-i18next";
-import { api, type OrchestratorJob, type OrchestratorView } from "../api/client";
-import { Badge, type BadgeTone } from "../components/ui/Badge";
-import { Card } from "../components/ui/Card";
-import { ErrorState, LoadingState } from "../components/ui/StateView";
-import { usePolling } from "../hooks/usePolling";
-import { formatDateTime } from "../lib/format";
-import { CANDLE_TONE } from "../lib/tones";
+import { api, type OrchestratorJob, type OrchestratorView } from "../../api/client";
+import { Badge, type BadgeTone } from "../ui/Badge";
+import { Card } from "../ui/Card";
+import { ErrorState, LoadingState } from "../ui/StateView";
+import { usePolling } from "../../hooks/usePolling";
+import { formatDateTime } from "../../lib/format";
+import { CANDLE_TONE } from "../../lib/tones";
 
 const JOB_TONE: Record<OrchestratorJob["state"], BadgeTone> = {
   RUNNING: "info",
@@ -26,52 +26,40 @@ function useSubjectText() {
 }
 
 /** DSH-03: trạng thái bộ điều phối. Chỉ xem, không có nút điều khiển. */
-export function OrchestratorPage() {
+export function OrchestratorCards() {
   const { t } = useTranslation();
   const { data: d, loading, stale, refresh } = usePolling(api.orchestrator, 10_000, 40_000);
-
+  if (!d) {
+    return loading ? (
+      <LoadingState label={t("common.loading")} />
+    ) : (
+      <ErrorState title={t("orchestrator.loadError")} retryLabel={t("common.retry")} onRetry={() => void refresh()} />
+    );
+  }
   return (
-    <div className="page">
-      <div className="page__head">
-        <div>
-          <h1 className="page__title">{t("orchestrator.title")}</h1>
-          <p className="page__subtitle">{t("orchestrator.subtitle")}</p>
-        </div>
-      </div>
-      {!d && loading && <LoadingState label={t("common.loading")} />}
-      {!d && !loading && (
-        <ErrorState
-          title={t("orchestrator.loadError")}
-          retryLabel={t("common.retry")}
-          onRetry={() => void refresh()}
-        />
-      )}
-      {d && stale && (
+    <>
+      {stale && (
         <div className="banner banner--error" role="alert">
           <span className="banner__body">{t("orchestrator.stale")}</span>
         </div>
       )}
-      {d && (
-        <>
-          <StateCard d={d} />
-          <JobsCard
-            title={t("orchestrator.dead")}
-            desc={t("orchestrator.deadDesc")}
-            empty={t("orchestrator.deadNone")}
-            jobs={d.dead}
-            testId="dead-job"
-          />
-          <JobsCard
-            title={t("orchestrator.jobs")}
-            desc={t("orchestrator.jobsDesc")}
-            empty={t("orchestrator.jobsNone")}
-            jobs={d.jobs}
-            testId="recent-job"
-          />
-          <EventsCard d={d} />
-        </>
-      )}
-    </div>
+      <StateCard d={d} />
+      <JobsCard
+        title={t("orchestrator.dead")}
+        desc={t("orchestrator.deadDesc")}
+        empty={t("orchestrator.deadNone")}
+        jobs={d.dead}
+        testId="dead-job"
+      />
+      <JobsCard
+        title={t("orchestrator.jobs")}
+        desc={t("orchestrator.jobsDesc")}
+        empty={t("orchestrator.jobsNone")}
+        jobs={d.jobs}
+        testId="recent-job"
+      />
+      <EventsCard d={d} />
+    </>
   );
 }
 

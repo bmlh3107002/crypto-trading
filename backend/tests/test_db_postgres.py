@@ -74,7 +74,8 @@ def seed(repo: SqlRepository) -> None:
             known_at=T0, recorded_at=T0, payload={}))
     JobLogStore(repo).write(JobRow("j", event.event_id, "X", "1", JobState.RUNNING, 1, T0))
     RiskProfileStore(repo).save(
-        RiskSettings(paper_capital=1000, risk_percent=2, max_leverage=30), after=0, at=T0,
+        RiskSettings(paper_capital=1000, risk_percent=2, max_leverage=30,
+                     daily_loss_percent=5, weekly_loss_percent=10), after=0, at=T0,
         actor="user")
     RiskProfileStore(repo, DEMO).save(
         DemoSettings(paper_capital=100, risk_percent=15, max_leverage=50, daily_loss_percent=15,
@@ -218,6 +219,40 @@ def test_migration_matches_schema(pg_repo):
     with pg_repo.engine.connect() as conn:
         diff = compare_metadata(MigrationContext.configure(conn), metadata)
     assert diff == []
+
+
+def test_old_profiles_keep_the_limits_they_ran_with(pg_template):  # CL-C78, DEC-87
+    url = fresh_database(pg_template, template=None)
+    try:
+        migrate(url, "0019")
+        eng = create_engine(url, poolclass=NullPool)
+        with eng.begin() as conn:
+            conn.execute(text(
+                "INSERT INTO risk_profiles (version, at, actor, paper_capital, risk_percent, "
+                "max_leverage) VALUES (1, now(), 'user', 100, 2, 30)"))
+        migrate(url)
+        store = RiskProfileStore(SqlRepository(eng))
+        (old,) = store.history()
+        assert (old.paper_capital, old.risk_percent, old.daily_loss_percent,
+                old.weekly_loss_percent, old.max_leverage) == (100, 2, 5, 10, 30)
+        with pytest.raises(DBAPIError), eng.begin() as conn:  # vẫn chỉ thêm
+            conn.execute(text("UPDATE risk_profiles SET daily_loss_percent = 50"))
+        with pytest.raises(IntegrityError), eng.begin() as conn:  # không còn giá trị mặc định
+            conn.execute(text(
+                "INSERT INTO risk_profiles (version, at, actor, paper_capital, risk_percent, "
+                "max_leverage) VALUES (2, now(), 'user', 100, 2, 30)"))
+        store.save(RiskSettings(paper_capital=100, risk_percent=100, max_leverage=125,
+                                daily_loss_percent=100, weekly_loss_percent=100),
+                   after=1, at=T0, actor="user")
+        eng.dispose()
+        from alembic import command
+        from alembic.config import Config
+        cfg = Config("alembic.ini")
+        cfg.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+        command.downgrade(cfg, "0019")
+        command.upgrade(cfg, "head")
+    finally:
+        drop_database(pg_template, url)
 
 
 def test_migration_downgrade_and_upgrade_again(pg_template):

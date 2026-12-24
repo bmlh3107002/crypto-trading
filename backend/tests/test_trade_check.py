@@ -45,8 +45,9 @@ def idea(**over) -> TradeToCheck:
                                   else v for k, v in over.items()})
 
 
-def settings(capital="1000", risk="2", lev=30) -> RiskSettings:
-    return RiskSettings(paper_capital=D(capital), risk_percent=D(risk), max_leverage=lev)
+def settings(capital="1000", risk="2", lev=30, day="5", week="10") -> RiskSettings:
+    return RiskSettings(paper_capital=D(capital), risk_percent=D(risk), max_leverage=lev,
+                        daily_loss_percent=D(day), weekly_loss_percent=D(week))
 
 
 def facts(symbol=ETH, **over) -> CheckFacts:
@@ -81,7 +82,7 @@ def test_long_by_hand():  # CL-C01
     assert o.margin.quantize(D("0.0001")) == D("31.3507")
     assert o.liquidation.quantize(D("0.001")) == D("1471.618")
     assert c.costs_at_stop == D("1.77803626")  # 19,97803626 − 0,364 × 50
-    assert (c.capital, c.room, c.limited_by) == (1000, 20, Cap.PER_TRADE)
+    assert (c.capital, c.room, c.max_leverage, c.warned) == (1000, 20, 30, ())
     assert (c.at, c.expires_at) == (NOW, NOW + timedelta(minutes=1))
 
 
@@ -93,47 +94,100 @@ def test_short_by_hand():  # CL-C01
     assert c.verdict is Verdict.CLEAR and c.order.liquidation > 1600
 
 
-def test_near_the_daily_limit_the_order_shrinks():  # CL-C09, DEC-59
+def test_the_users_own_numbers_by_hand():  # CL-C74, DEC-87
+    # Vốn 100, lỗ 15 %, x50, SL cách 0,5 %. Khớp xấu nhất 1.550,31; SL khớp 1.540,70775. Lỗ 1 ETH:
+    #   9,60225 + 0,0005 × 3.091,01775 + 1,55031 = 12,698068875 → 15 / 12,698… = 1,181 ETH.
+    # Ký quỹ x50: 1,181 × 1.550,31 / 50 = 36,6183222. Thanh lý (1.830,91611 − 36,6183222 +
+    #   1,83091611) / (1,181 × 0,996) = 1.526,96, cách 23,3 ≥ 1,5 × 8,06.
+    mine = settings("100", "15", 50, day="30", week="70")
+    c = run(facts(profile=mine), stop="1542.25")
+    assert (c.verdict, c.warned, c.capital, c.room, c.max_leverage) == (
+        Verdict.CLEAR, (), 100, 15, 50)
+    o = c.order
+    assert (o.qty, o.leverage, o.notional, o.margin) == (
+        D("1.181"), 50, D("1830.91611"), D("36.6183222"))
+    assert o.loss_at_stop == D("14.996419341375") and o.liquidation.quantize(D("0.01")) == D(
+        "1526.96")
+    # Thua một lệnh: vốn còn 85 → 12,75; ngày còn 30 − 15 = 15, vẫn trong mức.
+    c = run(facts(profile=mine), stop="1542.25", lost_today="15", lost_week="15")
+    assert (c.capital, c.room, c.warned) == (85, D("12.75"), ())
+    # Thua hai lệnh: ngày chỉ còn 2,25. Khối lượng vẫn theo 15 % của vốn còn lại, kèm cảnh báo.
+    c = run(facts(profile=mine), stop="1542.25", lost_today="27.75", lost_week="27.75")
+    assert (c.verdict, c.capital, c.room, codes(c.warned)) == (
+        Verdict.WARNED, D("72.25"), D("10.8375"), ["CAP_DAY"])
+    assert c.warned[0].left == D("2.25") and c.order.loss_at_stop > 10
+
+
+def test_a_broken_rule_outranks_missing_data_and_warnings():  # CL-C11
+    c = run(facts(mark=None), stop="1600", lost_today="50", lost_week="50")
+    assert c.blocked and c.unchecked and c.warned and c.verdict is Verdict.BLOCKED
+    c = run(facts(mark=None), lost_today="50", lost_week="50")
+    assert not c.blocked and c.unchecked and c.warned and c.verdict is Verdict.INCOMPLETE
+
+
+def test_no_money_left_is_a_broken_rule_even_without_the_filters():  # CL-C04
+    c = run(facts(rules=None), lost_today="1000", lost_week="1000")
+    assert codes(c.blocked) == ["CAP_PER_TRADE"] and c.verdict is Verdict.BLOCKED
+    assert (c.order, c.room, c.capital) == (None, 0, 0)
+
+
+def test_a_far_stop_lowers_the_leverage_not_the_size():  # DEC-34, DEC-35
+    near, far = (run(facts(profile=settings("100", "15", 50)), stop=x) for x in ("1542.25", "1500"))
+    assert (near.order.leverage, far.order.leverage) == (50, 18) and far.max_leverage == 50
+    assert far.order.loss_at_stop > D("14.9")
+
+
+def test_near_the_daily_limit_only_warns():  # CL-C09, DEC-87
     # Vốn 1.000 nhập vừa xong hay từ sáng đều không rõ: coi như từ sáng. Lỗ hôm nay 45 → vốn còn
-    # 955, mỗi lệnh 19,1; mức ngày 50 − 45 = 5 → 5 / 54,884715 = 0,091 ETH.
+    # 955, mỗi lệnh 19,1 → 0,348 ETH, lỗ 19,09988082; mức ngày chỉ còn 50 − 45 = 5.
     c = run(lost_today="45", lost_week="45")
-    assert (c.room, c.limited_by, c.order.qty) == (5, Cap.DAY, D("0.091"))
-    assert c.verdict is Verdict.CLEAR
+    assert (c.room, c.order.qty, c.verdict) == (D("19.1"), D("0.348"), Verdict.WARNED)
+    assert c.warned == (Finding(code="CAP_DAY", limit=D(50), left=D(5), need=D("19.09988082"),
+                                until=datetime(2026, 12, 24, tzinfo=UTC)),)
+    assert not c.blocked and not c.unchecked
 
 
-def test_open_orders_take_room():  # CL-C09
+def test_open_orders_only_warn():  # CL-C09, DEC-87
     c = run(open_risk="12")
-    assert (c.room, c.limited_by, c.order.qty) == (8, Cap.OPEN, D("0.145"))
-    # Lệnh nhỏ nhất: 20 / (1.550 × 0,9998) = 0,012906 → 0,013 ETH, lỗ 0,713501295.
-    c = run(open_risk="19.5")
-    assert c.order is None and c.verdict is Verdict.BLOCKED
-    assert c.blocked == (Finding(code="CAP_OPEN", limit=D(20), left=D("0.5"),
-                                 need=D("0.713501295")),)
+    assert c.order == run().order and c.verdict is Verdict.WARNED
+    assert c.warned == (Finding(code="CAP_OPEN", limit=D(20), left=D(8),
+                                need=D("19.97803626")),)
+    # Vừa khít thì không cảnh báo, hơn một chút thì có.
+    assert run(open_risk="0.02196374").verdict is Verdict.CLEAR
+    assert codes(run(open_risk="0.02196375").warned) == ["CAP_OPEN"]
 
 
-def test_limits_reached():  # CL-C09
+def test_limits_reached_are_never_clear():  # CL-C09
     c = run(lost_today="50", lost_week="50")
-    assert codes(c.blocked) == ["CAP_DAY"] and c.order is None and c.room == 0
-    f = c.blocked[0]
+    assert (codes(c.warned), c.verdict, c.room) == (["CAP_DAY"], Verdict.WARNED, 19)
+    f = c.warned[0]
     assert (f.limit, f.left, f.until) == (50, 0, datetime(2026, 12, 24, tzinfo=UTC))
+    assert f.need == c.order.loss_at_stop
     c = run(lost_today="0", lost_week="100")
-    assert codes(c.blocked) == ["CAP_WEEK"]
-    f = c.blocked[0]
+    assert codes(c.warned) == ["CAP_WEEK"]
+    f = c.warned[0]
     assert (f.limit, f.left, f.until) == (100, 0, datetime(2026, 12, 28, tzinfo=UTC))
-    # Chạm cả ba mức một lúc thì nêu cả ba.
-    c = run(open_risk="50", lost_today="60", lost_week="100")
-    assert codes(c.blocked) == ["CAP_OPEN", "CAP_DAY", "CAP_WEEK"]
+    # Chạm cả ba mức một lúc thì nêu cả ba, kể cả khi không tính được lệnh.
+    for over in ({}, {"stop": "1600"}):
+        c = run(open_risk="50", lost_today="60", lost_week="100", **over)
+        assert codes(c.warned) == ["CAP_OPEN", "CAP_DAY", "CAP_WEEK"]
+        assert (c.order is None) == bool(over) and {f.left for f in c.warned} == {0}
 
 
-def test_room_left_but_not_for_the_smallest_order():  # DEC-63
-    c = run(lost_today="49.5", lost_week="49.5")
-    assert codes(c.blocked) == ["CAP_DAY"] and c.blocked[0].left == D("0.5")
-    assert c.blocked[0].need == D("0.713501295")
+def test_limits_follow_the_users_numbers():  # DEC-87
+    f = facts(profile=settings(risk="4", day="6", week="7"))
+    _, caps = rooms(f.profile, idea(), NOW)
+    assert [(c.cap, c.limit) for c in caps] == [
+        (Cap.PER_TRADE, 40), (Cap.OPEN, 40), (Cap.DAY, 60), (Cap.WEEK, 70)]
+    assert codes(run(f, lost_today="20", lost_week="20").warned) == []
+    assert codes(run(f, lost_today="24", lost_week="24").warned) == ["CAP_DAY"]
+    assert codes(run(f, lost_week="35").warned) == ["CAP_WEEK"]
 
 
 def test_capital_too_small_blames_only_the_capital():  # CL-C04
+    # Lệnh nhỏ nhất: 20 / (1.550 × 0,9998) = 0,012906 → 0,013 ETH, lỗ 0,713501295.
     c = run(facts(profile=settings("30")))
-    assert codes(c.blocked) == ["CAP_PER_TRADE"] and c.order is None
+    assert codes(c.blocked) == ["CAP_PER_TRADE"] and c.order is None and c.warned == ()
     assert (c.blocked[0].left, c.blocked[0].need) == (D("0.6"), D("0.713501295"))
     assert run(facts(profile=settings("35.68"))).order.qty == D("0.013")
     # Lỗ hết sạch vốn.
@@ -165,8 +219,10 @@ def test_room_is_rounded_down_and_never_negative():
     # (1.000 − 0,00000001) × 2 % = 19,9999999998.
     assert run(lost_today="0.00000001", lost_week="0.00000001").room == D("19.99999999")
     c = run(lost_today="1200", lost_week="1200", open_risk="5")
-    assert codes(c.blocked) == ["CAP_PER_TRADE", "CAP_OPEN", "CAP_DAY", "CAP_WEEK"]
-    assert [f.limit for f in c.blocked] == [0, 0, 50, 100] and {f.left for f in c.blocked} == {0}
+    assert codes(c.blocked) == ["CAP_PER_TRADE"]
+    assert codes(c.warned) == ["CAP_OPEN", "CAP_DAY", "CAP_WEEK"]
+    assert [f.limit for f in c.blocked + c.warned] == [0, 0, 50, 100]
+    assert {f.left for f in c.blocked + c.warned} == {0}
 
 
 # --- chưa kiểm đủ ---------------------------------------------------------------------------------
@@ -182,15 +238,16 @@ def test_blank_boxes_are_unknown_not_zero():  # CL-C08
     # Khai hôm nay mà bỏ trống tuần: tuần này ít nhất phải tính như đã lỗ chừng đó.
     assert run(lost_today="45", lost_week=None).order == run(lost_today="45",
                                                              lost_week="45").order
-    # Mức tuần chỉ bị nêu khi người dùng đã khai nó.
-    assert codes(run(lost_today="100", lost_week=None).blocked) == ["CAP_DAY"]
+    # Bỏ trống mà đã vượt mức khác thì vẫn nêu mức đó, nhưng kết luận là chưa kiểm đủ.
+    c = run(lost_today="60", lost_week=None)
+    assert (codes(c.warned), c.verdict) == (["CAP_DAY"], Verdict.INCOMPLETE)
 
 
 def test_no_profile_gives_no_numbers_but_still_checks():  # CL-C06
     f = facts(profile=None)
     c = run(f)
-    assert (c.verdict, c.order, c.capital, c.room, c.limited_by) == (
-        Verdict.INCOMPLETE, None, None, None, None)
+    assert (c.verdict, c.order, c.capital, c.room, c.max_leverage, c.warned) == (
+        Verdict.INCOMPLETE, None, None, None, None, ())
     assert codes(c.unchecked) == ["NO_PROFILE"]
     assert codes(run(f, stop="1500.005").blocked) == ["STOP_OFF_TICK"]
     assert codes(run(f, stop="1600").blocked) == ["STOP_WRONG_SIDE"]
@@ -205,7 +262,7 @@ def test_missing_data_is_never_clear():  # CL-C05
     # Không có bộ lọc vẫn thấy SL sai phía và mức lỗ đã chạm.
     for stop in ("1600", "1550"):
         c = run(facts(rules=None), stop=stop, lost_today="50", lost_week="50")
-        assert codes(c.blocked) == ["STOP_WRONG_SIDE", "CAP_DAY"]
+        assert (codes(c.blocked), codes(c.warned)) == (["STOP_WRONG_SIDE"], ["CAP_DAY"])
 
 
 def test_same_gap_is_named_once():
@@ -291,7 +348,7 @@ def test_not_enough_money_for_the_margin():
     c = run(facts(profile=settings("100", lev=1)), stop="1549")
     assert codes(c.blocked) == ["MARGIN_TOO_SMALL"] and c.blocked[0].need > 100
     # Ký quỹ lấy từ vốn **còn lại**: nhập 100, tuần này đã lỗ 9 thì chỉ còn 91.
-    c = run(facts(profile=settings("100", lev=1)), stop="1538", lost_week="9")
+    c = run(facts(profile=settings("100", lev=1)), stop="1525", lost_week="9")
     assert codes(c.blocked) == ["MARGIN_TOO_SMALL"] and 91 < c.blocked[0].need < 100
 
 
@@ -323,8 +380,9 @@ def test_every_broken_rule_is_named_at_once():  # CL-C11
     f = facts(blocks=[EntryBlock(R.CALENDAR_HIGH, None, EconomicEvent.CPI, NOW),
                       EntryBlock(R.FUNDING_HIGH, ETH), EntryBlock(R.CALENDAR_UNKNOWN)])
     c = check(idea(entry="1600", stop="1560.001", lost_today="50", lost_week=None), f, now=NOW)
-    assert codes(c.blocked) == ["ENTRY_REJECTED", "STOP_PASSED", "STOP_OFF_TICK", "CAP_DAY",
+    assert codes(c.blocked) == ["ENTRY_REJECTED", "STOP_PASSED", "STOP_OFF_TICK",
                                 "CALENDAR_HIGH", "FUNDING_HIGH"]
+    assert codes(c.warned) == ["CAP_DAY"]
     assert codes(c.unchecked) == ["CALENDAR_UNKNOWN", "NO_LOST_WEEK"]
 
 
@@ -342,7 +400,10 @@ def test_conclusion_cannot_disagree_with_the_findings():
     ok = run()
     for bad in ({"verdict": "BLOCKED"}, {"verdict": "INCOMPLETE"}, {"order": None},
                 {"blocked": (Finding(code="X"),)}, {"unchecked": (Finding(code="X"),)},
-                {"blocked": (Finding(code="X"),), "verdict": "INCOMPLETE"}):
+                {"blocked": (Finding(code="X"),), "verdict": "INCOMPLETE"},
+                {"warned": (Finding(code="X"),)}, {"verdict": "WARNED"},
+                {"warned": (Finding(code="X"),), "unchecked": (Finding(code="Y"),),
+                 "verdict": "WARNED"}):
         with pytest.raises(ValidationError):
             ok.model_copy(update=bad)
 
@@ -370,31 +431,35 @@ def random_case(rnd: random.Random):
     gap = D(rnd.choice([rnd.uniform(0.0005, 0.02), rnd.uniform(0.01, 0.6), rnd.uniform(0.6, 0.95)]))
     stop = (entry * (1 - side.sign * gap)).quantize(D("0.1"))
     p = settings(str(rnd.choice([50, 300, 1000, 5000, 100000, 3000000])),
-                 str(rnd.choice([2, 2, 1, D("0.5")])), rnd.choice([30, 30, 10, 3, 1]))
+                 str(rnd.choice([2, 2, 1, D("0.5"), 15, 60, 100])),
+                 rnd.choice([30, 30, 10, 3, 1, 50, 125]), str(rnd.choice([5, D("2.5"), 30, 100])),
+                 str(rnd.choice([10, 4, 70, 100])))
     c = p.paper_capital
 
     def lost(top):
         x = D(rnd.uniform(0, top)).quantize(D("0.01")) if rnd.random() < 0.6 else D(0)
         return (c * x / 100).quantize(D("0.01"))
     t = TradeToCheck(symbol=symbol, side=side, entry=entry, stop=stop,
-                     open_risk=lost(2.2), lost_today=lost(5.5), lost_week=lost(11))
+                     open_risk=lost(rnd.choice([2.2, 20])),
+                     lost_today=lost(rnd.choice([5.5, 40])), lost_week=lost(rnd.choice([11, 80])))
     return t, p, r
 
 
 def compare(rnd: random.Random) -> str:
     t, p, r = random_case(rnd)
     c = check(t, facts(t.symbol, profile=p, rules=r, mark=t.entry), now=NOW)
-    left = check_oracle.allowed(p.paper_capital, p.risk_percent, t.open_risk, t.lost_today,
-                                t.lost_week)
-    room = min(left.values())
+    left = check_oracle.allowed(p.paper_capital, p.risk_percent, p.daily_loss_percent,
+                                p.weekly_loss_percent, t.open_risk, t.lost_today, t.lost_week)
+    room = left.pop("PER_TRADE")
     assert 0 <= room - Fraction(c.room) < Fraction(1, 10**8), t
     want = check_oracle.order(t.side is LONG, t.entry, t.stop, Fraction(c.room), p.max_leverage, r,
                               WEB_TABLES[t.symbol].brackets)
+    # Vượt mức nào thì phải nêu mức đó, và chỉ mức đó.
+    loss = want[3] if c.order is not None else 0
+    assert codes(c.warned) == [f"CAP_{k}" for k, v in left.items() if v <= 0 or loss > v], t
     if want[0] == "SMALL":
-        used = {"PER_TRADE": 1, "OPEN": t.open_risk, "DAY": t.lost_today, "WEEK": t.lost_week}
-        full = [f"CAP_{k}" for k, v in left.items() if used[k] and v < want[1]]
-        assert c.order is None and codes(c.blocked) == full and full, t
-        assert all(Fraction(b.need) == want[1] for b in c.blocked), t
+        assert c.order is None and codes(c.blocked) == ["CAP_PER_TRADE"], t
+        assert Fraction(c.blocked[0].need) == want[1], t
         return "SMALL"
     if want[0] == "FAR":
         assert c.order is None and codes(c.blocked) == ["STOP_TOO_FAR"], t
@@ -412,15 +477,16 @@ def compare(rnd: random.Random) -> str:
     assert (Fraction(o.qty), o.leverage, Fraction(o.loss_at_stop)) == (qty, lev, loss), t
     assert (o.liquidation is None) == (liq is None), t
     assert liq is None or abs(Fraction(o.liquidation) - liq) < Fraction(1, 10**12), t
-    assert loss <= room and c.verdict is Verdict.CLEAR, t
-    return "ORDER"
+    assert loss <= room and c.verdict is (Verdict.WARNED if c.warned else Verdict.CLEAR), t
+    return "WARNED" if c.warned else "ORDER"
 
 
 def test_random_orders_match_a_separate_program():  # CL-C01
     rnd = random.Random(20261223)
-    seen = [compare(rnd) for _ in range(1500)]
-    assert {k: seen.count(k) > 20 for k in ("ORDER", "SMALL", "FAR", "MARGIN")} == {
-        "ORDER": True, "SMALL": True, "FAR": True, "MARGIN": True}
+    seen = [compare(rnd) for _ in range(3000)]
+    assert {k: seen.count(k) > 20 for k in (
+        "ORDER", "WARNED", "SMALL", "FAR", "MARGIN")} == dict.fromkeys(
+        ("ORDER", "WARNED", "SMALL", "FAR", "MARGIN"), True)
 
 
 def test_the_amount_named_is_really_enough():
@@ -439,7 +505,8 @@ def period(base="1000", percent=5, realized="0", worst=None, days=1) -> LossPeri
     worst = min(realized, D(0)) if worst is None else D(worst)
     limit, start = base * percent / 100, datetime(2026, 12, 23 if days == 1 else 21, tzinfo=UTC)
     hit = worst < 0 and worst + limit <= 0
-    return LossPeriod(start=start, until=start + timedelta(days=days), base=base, limit=limit,
+    return LossPeriod(start=start, until=start + timedelta(days=days), base=base,
+                      percent=D(percent), limit=limit,
                       realized=realized, fees=D(0), funding=D(0), worst=worst, hit=hit,
                       used=max(-realized, D(0)), left=D(0) if hit else max(limit + realized, D(0)),
                       moved=D(0))
@@ -463,26 +530,32 @@ def with_book(b, **over) -> TradeCheck:
 def test_blank_boxes_are_filled_from_the_account():
     c = with_book(account())
     assert c.verdict is Verdict.CLEAR and not c.unchecked and c.account_at == NOW
-    assert (c.capital, c.room, c.limited_by) == (1000, 20, Cap.PER_TRADE)
+    assert (c.capital, c.room, c.warned) == (1000, 20, ())
     assert c.order == run().order  # vốn và mức như khi tự khai toàn số 0
 
 
 def test_account_numbers_by_hand():
     # Ví còn 950, đang mở 5, hôm nay lỗ 40 (vốn đầu ngày 990), tuần lỗ 50 (vốn đầu tuần 1.000).
-    # Mỗi lệnh 19; tổng 19 − 5 = 14; ngày 49,5 − 40 − 5 = 4,5; tuần 100 − 50 − 5 = 45.
+    # Mỗi lệnh 19; tổng 19 − 5 = 14; ngày 49,5 − 40 − 5 = 4,5; tuần 100 − 50 − 5 = 45. Lệnh lỗ
+    #   0,346 × 54,884715 = 18,99011139.
     c = with_book(account("950", period("990", realized="-40"),
                           period(percent=10, realized="-50", days=7), "5"))
-    assert (c.capital, c.room, c.limited_by) == (950, D("4.5"), Cap.DAY)
+    assert (c.capital, c.room, c.order.loss_at_stop) == (950, 19, D("18.99011139"))
+    assert [(f.code, f.limit, f.left) for f in c.warned] == [
+        ("CAP_OPEN", 19, 14), ("CAP_DAY", D("49.5"), D("4.5"))]
 
 
 def test_typed_numbers_only_ever_make_it_tighter():
     b = account(day=period(realized="-10"), week=period(percent=10, realized="-10", days=7),
                 open_risk="2")
-    assert with_book(b).room == 18
-    assert with_book(b, open_risk="0", lost_today="0", lost_week="0").room == 18
-    assert with_book(b, open_risk="15").room == 5
-    assert with_book(b, lost_today="45").room == 3  # 50 − 45 − 2
-    assert with_book(b, lost_week="95").room == 3
+
+    def left(**over):
+        return {f.code: f.left for f in with_book(b, **over).warned}
+    assert left() == {"CAP_OPEN": 18}
+    assert left(open_risk="0", lost_today="0", lost_week="0") == {"CAP_OPEN": 18}
+    assert left(open_risk="15") == {"CAP_OPEN": 5}
+    assert left(lost_today="45") == {"CAP_OPEN": 18, "CAP_DAY": 3}  # 50 − 45 − 2
+    assert left(lost_week="95") == {"CAP_OPEN": 18, "CAP_WEEK": 3}
 
 
 @pytest.mark.parametrize("day,week,code,until", [
@@ -490,27 +563,22 @@ def test_typed_numbers_only_ever_make_it_tighter():
     (period(realized="30", worst="-60"), None, "CAP_DAY", datetime(2026, 12, 24, tzinfo=UTC)),
     (None, period(percent=10, realized="5", worst="-100", days=7), "CAP_WEEK",
      datetime(2026, 12, 28, tzinfo=UTC))])
-def test_a_limit_reached_blocks_every_check_until_the_period_ends(day, week, code, until):
+def test_a_limit_reached_warns_on_every_check_until_the_period_ends(day, week, code, until):
     """DEC-61: kể cả khi sau đó đã gỡ lại."""
     c = with_book(account(day=day, week=week))
-    assert c.verdict is Verdict.BLOCKED and c.order is None and c.room == 0
-    (f,) = c.blocked
-    assert (f.code, f.left, f.until) == (code, 0, until)
+    assert (c.verdict, c.blocked, c.room) == (Verdict.WARNED, (), 20)
+    (f,) = c.warned
+    assert (f.code, f.left, f.until, f.need) == (code, 0, until, c.order.loss_at_stop)
 
 
-def test_a_limit_reached_blocks_even_without_a_profile():
+def test_a_limit_reached_is_named_even_without_a_profile():
     c = check(idea(**BLANK), facts(profile=None, book=account(day=period(realized="-60"))),
               now=NOW)
-    assert codes(c.blocked) == ["CAP_DAY"] and codes(c.unchecked) == ["NO_PROFILE"]
+    assert codes(c.warned) == ["CAP_DAY"] and codes(c.unchecked) == ["NO_PROFILE"]
     assert (c.capital, c.room, c.order) == (None, None, None)
     free = check(idea(**BLANK), facts(profile=None, book=account()), now=NOW)
-    assert not free.blocked and codes(free.unchecked) == ["NO_PROFILE"] and free.order is None
-
-
-def test_room_too_small_for_the_smallest_order_is_a_block():  # DEC-63
-    c = with_book(account(day=period(realized="-49.9")))
-    assert codes(c.blocked) == ["CAP_DAY"] and c.blocked[0].left == D("0.1")
-    assert c.blocked[0].need > c.blocked[0].left
+    assert not free.blocked + free.warned and codes(free.unchecked) == ["NO_PROFILE"]
+    assert free.order is None
 
 
 @pytest.mark.parametrize("over", [
@@ -523,7 +591,7 @@ def test_an_incomplete_ledger_is_never_clear(over):
 
 def test_open_risk_that_cannot_be_counted_is_not_clear():
     c = with_book(account(open_risk="3", open_risk_partial=True))
-    assert codes(c.unchecked) == ["NO_OPEN_RISK"] and c.room == 17
+    assert codes(c.unchecked) == ["NO_OPEN_RISK"] and c.warned[0].left == 17
     assert not with_book(account(open_risk_partial=True), open_risk="4").unchecked
 
 

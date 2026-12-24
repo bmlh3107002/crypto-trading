@@ -48,6 +48,7 @@ Theo đúng bản đã kiểm: sau mỗi nến H4 đóng kể từ lúc vào, SL
 
 ## Năm số và mức lỗ
 
+- Đây là bộ số của **tiền giả**. Tiền thật có bộ số riêng, cùng một kiểu ô (DEC-87), không tự chép qua nhau.
 - Nhận: vốn tới 10 triệu, lỗ mỗi lệnh / ngày / tuần trên 0 tới 100 %, đòn bẩy 1 tới 125. Không chặn ở mức của tiền thật.
 - Màn hình nói trước hệ quả ngay lúc nhập: lệnh bị thu nhỏ vì mức ngày, tuần thấp hơn; thua mấy lệnh thì dừng; thua 5 lệnh liên tiếp còn bao nhiêu; ví demo ít hơn vốn nhập.
 - Kỳ (ngày, tuần) đã có lệnh thì **nâng số không nới mức** của kỳ đó, hạ thì siết ngay. Không gỡ được khóa lỗ bằng cách gõ lại số.
@@ -57,10 +58,10 @@ Theo đúng bản đã kiểm: sau mỗi nến H4 đóng kể từ lúc vào, SL
 
 Người dùng yêu cầu 24/12: *"T muốn tỉnh tổng lãi lỗi theo bảng như này được không"*, kèm ảnh lịch lãi lỗ của app Binance. Một component, hai chỗ, **không cộng chung**:
 
-| Trang | Tiền | Số lấy từ |
+| Lệnh & vị thế, phần | Tiền | Số lấy từ |
 | --- | --- | --- |
-| Nhật ký lệnh | Tài khoản của người dùng, chỉ Futures | Sổ thu chi của sàn (`account_income`), ghi vào ngày phát sinh, 90 ngày |
-| Bot tự đánh | Tiền giả | Sổ lệnh của bot, ghi vào ngày **đóng** |
+| Tiền thật | Tài khoản của người dùng, chỉ Futures | Sổ thu chi của sàn (`account_income`), ghi vào ngày phát sinh, 90 ngày |
+| Tiền giả (bot) | Tiền giả | Sổ lệnh của bot, ghi vào ngày **đóng** |
 
 - Ngày bắt đầu 7 giờ sáng VN (DEC-58), nên có thể lệch với lịch trong app Binance ở các lệnh đóng ban đêm. Đơn vị USDT.
 - Ô có dấu + / − chứ không chỉ có màu. Ngày trước khi có lịch sử là "chưa biết", không phải 0.
@@ -72,6 +73,6 @@ Theo mẫu đã duyệt ở [14](14-thong-bao-telegram.md): vào lệnh, dời S
 
 ## Chưa làm, chưa kiểm
 
-- **Chưa chạy với sàn demo thật.** Mọi bài kiểm dùng sàn giả, đã chỉnh theo câu trả lời thật ở [28](28-gui-lenh-demo.md).
+- Đã chạy với sàn demo thật từ 20:12 ngày 24/12; mới xong một lệnh tập, đóng vì hết giờ. Chưa thấy lệnh nào chạm SL, dời SL hay đóng khẩn trên sàn thật.
 - Kế hoạch có nói trang web sẽ ghi rõ lệnh nào bị quét SL bởi giá chỉ có trên sàn demo. **Chưa làm**: muốn biết phải tự so với biểu đồ sàn thật.
 - Bot có lãi hay không: không chứng minh được ở đây. Phá vỡ giá đã kiểm và không đạt.

@@ -30,7 +30,7 @@ DAY, WEEK = timedelta(days=1), timedelta(days=7)
 
 
 class Profile(Protocol):
-    """Hồ sơ rủi ro, hoặc hồ sơ của bot tiền giả (DEC-81)."""
+    """Năm số của tiền thật (DEC-87) hoặc của bot tiền giả (DEC-81)."""
     @property
     def paper_capital(self) -> Decimal: ...
     @property
@@ -73,8 +73,8 @@ def _pnl(events: Sequence[LedgerEvent]) -> Decimal:
     return sum((e.pnl for e in events if e.pnl is not None), ZERO)
 
 
-def _least(profiles: Sequence[Profile], first: datetime | None,
-           of: Callable[[Profile], Decimal]) -> Decimal:
+def least_since(profiles: Sequence[Profile], first: datetime | None,
+                of: Callable[[Profile], Decimal]) -> Decimal:
     """Số trong hồ sơ dùng cho một kỳ có lệnh đầu tiên lúc ``first``. Kỳ đã có lệnh thì **nâng số
     không nới mức** của kỳ đó (không thì lỗ chạm mức rồi vẫn gỡ được bằng cách gõ lại); hạ thì siết
     ngay."""
@@ -87,7 +87,7 @@ def _least(profiles: Sequence[Profile], first: datetime | None,
 
 
 def capital_since(profiles: Sequence[Profile], first: datetime | None) -> Decimal:
-    return _least(profiles, first, lambda p: p.paper_capital)
+    return least_since(profiles, first, lambda p: p.paper_capital)
 
 
 def _period(profiles: Sequence[Profile], events: Sequence[LedgerEvent], start: datetime,
@@ -97,7 +97,7 @@ def _period(profiles: Sequence[Profile], events: Sequence[LedgerEvent], start: d
     before = events[:len(events) - len(inside)]
     first = inside[0].at if inside else None
     base, percent = capital_since(profiles, first) + _pnl(before), \
-        _least(profiles, first, percent_of)
+        least_since(profiles, first, percent_of)
     limit, pnl = max(ZERO, base * percent / 100), _pnl(inside)
     return Period(start=start, until=start + length, base=base, limit=limit, pnl=pnl,
                   left=max(ZERO, limit + pnl - at_risk))

@@ -122,6 +122,8 @@ class EntryWatch:
             f.broken.append(OVER_LEVERAGE)
         equity = min(a.wallet, profile.paper_capital) if profile is not None else a.wallet
         each = profile.risk_percent if profile is not None else policy.MAX_RISK_PERCENT
+        whole = profile.open_risk_percent if profile is not None \
+            else policy.MAX_OPEN_RISK_PERCENT
         loss, total = position_loss(p, a.wallet, policy.COSTS), open_risk(a, policy.COSTS)
         if not known or loss is None or equity <= 0:
             f.unknown.append(RISK)
@@ -131,7 +133,7 @@ class EntryWatch:
             f.broken.append(OVER_RISK)
         # Một lệnh thì hai mức là một; nhiều lệnh thì xét thêm tổng (DEC-36).
         if len(a.positions) > 1:
-            if total.total * 100 > policy.MAX_OPEN_RISK_PERCENT * equity:
+            if total.total * 100 > whole * equity:
                 f.broken.append(OVER_TOTAL)
             elif total.partial:
                 f.unknown.append(RISK)

@@ -1,10 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BotTrade, BotView, OpenTrade, SafetyView } from "../api/client";
-import openapi from "../../../contracts/openapi.json?raw";
 import auto from "../../../backend/src/crypto_trading/execution/auto.py?raw";
 import keeper from "../../../backend/src/crypto_trading/execution/keeper.py?raw";
-import { MAX } from "../components/bot/NumbersForm";
+import { SECTIONS } from "../components/money/MoneyFrame";
 import vi_ from "../i18n/vi";
 import { budget } from "../test/riskBudget";
 import { BotPage } from "./BotPage";
@@ -85,11 +84,12 @@ async function show(v: BotView | Response, answers: Record<string, () => Respons
     }),
   );
   const onChanged = vi.fn();
-  render(<BotPage safety={safety} onChanged={onChanged} />);
+  const { unmount } = render(<BotPage safety={safety} onChanged={onChanged} />);
   await act(async () => {});
-  return { calls, server, onChanged };
+  return { calls, server, onChanged, unmount };
 }
-const card = (name: string) => screen.getByRole("heading", { name }).closest("section")!;
+const card = (name: string) => screen.getByRole("heading", { name, level: 2 }).closest("section")!;
+const edit = () => fireEvent.click(within(card("Năm số của bạn")).getByRole("button", { name: "Sửa" }));
 const fill = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const five = (capital: string, risk: string, leverage: string, day: string, week: string) => {
   fill(/^Vốn/, capital);
@@ -100,14 +100,16 @@ const five = (capital: string, risk: string, leverage: string, day: string, week
 };
 
 describe("bot đang làm gì", () => {
-  it("thẻ có chữ TIỀN GIẢ, nói giai đoạn và lý do chưa vào lệnh", async () => {
+  it("khối nào cũng có chữ TIỀN GIẢ; nói giai đoạn và lý do chưa vào lệnh", async () => {
     await show(view());
-    const now = card("Bot đang làm gì");
-    for (const c of [now, card("Lãi lỗ theo ngày"), card("Các lệnh bot đã đóng")]) expect(c).toHaveTextContent("TIỀN GIẢ");
+    for (const k of SECTIONS) expect(card(vi_.money.section[k])).toHaveTextContent("TIỀN GIẢ");
+    const now = card("Bot tự đánh");
     expect(now).toHaveTextContent("Lệnh tập 1/100");
     expect(now).toHaveTextContent("Đã xong lệnh tập của giờ này");
-    expect(now).toHaveTextContent("12.345,67 USDT");
-    expect(card("Các lệnh bot đã đóng")).toHaveTextContent("Đóng vì hết 30 phút giữ.");
+    expect(within(now).getByText("Đang bật")).toHaveClass("badge");
+    expect(card("Tài khoản")).toHaveTextContent("Số dư ví12.345,67 USDT");
+    expect(card("Vị thế đang mở")).toHaveTextContent("Không có vị thế nào đang mở.");
+    expect(card("Lệnh đã đóng")).toHaveTextContent("Đóng vì hết 30 phút giữ.");
   });
 
   it.each([
@@ -121,26 +123,31 @@ describe("bot đang làm gì", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("đang giữ lệnh: thấy SL, giá thanh lý và trạng thái bảo vệ", async () => {
+  it("đang giữ lệnh: ô vị thế đủ số, không nói lý do chưa vào lệnh", async () => {
     await show(view({ trade: open(), waiting: "HOLDING" }));
-    const now = card("Bot đang làm gì");
-    for (const x of ["+0,42 USDT", "1.542,2", "1.402,5", "SL đã nằm trên sàn"]) expect(now).toHaveTextContent(x);
-    expect(now).not.toHaveTextContent("Bot đang xử lý một lệnh.");
+    const held = card("Vị thế đang mở");
+    for (const x of ["ETHUSDT Mua", "Lệnh tập", "+0,42 USDT", "1.542,2", "1.402,5", "SL đã nằm trên sàn"]) expect(held).toHaveTextContent(x);
+    expect(held).not.toHaveTextContent("Không có vị thế nào");
+    expect(card("Bot tự đánh")).not.toHaveTextContent("Bot đang xử lý một lệnh.");
+    expect(card("Tài khoản")).toHaveTextContent("Đang lãi lỗ+0,42 USDT");
   });
 
-  it("SL đã dời thì hiện SL đang có, không hiện SL lúc vào; đang đóng thì nói đang đóng", async () => {
-    await show(view({ trade: open({ side: "SHORT", first_stop: "1558.3", stop: "1541.7", closing: "EXEC_HALT" }) }));
-    const now = card("Bot đang làm gì");
-    expect(now).toHaveTextContent("1.541,7");
-    expect(now).not.toHaveTextContent("1.558,3");
-    expect(within(now).getByText("Đang đóng lệnh")).toBeInTheDocument();
-    expect(within(now).getByText("Bán")).toHaveClass("badge--loss");
+  it("lệnh đánh theo năm số ghi là bot đánh, không phải lệnh tập", async () => {
+    await show(view({ trade: open({ source: "breakout-1" }) }));
+    expect(card("Vị thế đang mở")).toHaveTextContent("Bot đánh");
+    expect(card("Vị thế đang mở")).not.toHaveTextContent("Lệnh tập");
+  });
+
+  it("chưa đọc được sàn lần nào: không nói là không có vị thế", async () => {
+    await show(view({ read_at: null, balance: null, waiting: "NOT_READ" }));
+    expect(card("Vị thế đang mở")).toHaveTextContent("chưa biết có vị thế nào");
+    expect(card("Tài khoản")).toHaveTextContent("Đang lãi lỗ— ");
   });
 
   it("lệnh đã đóng: phí ghi số âm, tách lệnh tập với phá vỡ giá, nói rõ SL đã dời", async () => {
     const moved = trade({ trade_id: "b".repeat(40), source: "breakout-1", first_stop: "1463.1", stop: "1600", fee: "0.55", result: "11.85", reason: "EXEC_STOP_HIT" });
     await show(view({ history: [moved, trade({ reason: "EXEC_STOP_HIT" })], more: 7 }));
-    const h = card("Các lệnh bot đã đóng");
+    const h = card("Lệnh đã đóng");
     const [first, second] = within(h).getAllByRole("listitem");
     expect(first).toHaveTextContent("-0,55 USDT");
     expect(first).toHaveTextContent("Đóng vì chạm SL đã dời.");
@@ -153,15 +160,17 @@ describe("bot đang làm gì", () => {
 
   it("vừa khởi động, chưa đọc được ví: nói đang khởi động, không ghi 0", async () => {
     await show(view({ waiting: null, balance: null }));
-    const now = card("Bot đang làm gì");
+    const now = card("Bot tự đánh");
     expect(now).toHaveTextContent("Bot đang khởi động.");
-    expect(now).toHaveTextContent("Ví demo—");
-    expect(now).not.toHaveTextContent("Chưa có năm số bên dưới"); // còn ở lệnh tập, chưa cần
+    expect(card("Tài khoản")).toHaveTextContent("Số dư ví— ");
+    expect(now).not.toHaveTextContent("Chưa có năm số"); // còn ở lệnh tập, chưa cần
   });
 
   it("bảng lịch lấy đúng các ngày của bot", async () => {
     await show(view({ days: [{ day: "2026-12-23", result: "-3.21", closed: 2, partial: false }] }));
     expect(screen.getAllByText(/-3,21 USDT/).length).toBeGreaterThan(0);
+    // Sổ của bot đủ từ lệnh đầu tiên: ngày trước đó là không có lệnh, không phải "chưa biết".
+    expect(card("Lãi lỗ theo ngày")).not.toHaveTextContent("Bot chỉ có lịch sử từ");
   });
 
   it("mất kết nối sau khi đã có số: giữ số cũ và nói là số cũ", async () => {
@@ -172,23 +181,26 @@ describe("bot đang làm gì", () => {
       server.view = new Response("{}", { status: 503 });
       await act(async () => void (await vi.advanceTimersByTimeAsync(40_000)));
       expect(screen.getByText(/Mất kết nối với bot/)).toBeInTheDocument();
-      expect(card("Bot đang làm gì")).toHaveTextContent("12.345,67 USDT");
+      expect(card("Tài khoản")).toHaveTextContent("12.345,67 USDT");
     } finally {
       vi.useRealTimers();
     }
   });
 
   it("chưa thấy SL thì báo đỏ, sàn chưa cho số thì không bịa", async () => {
-    await show(view({ trade: open({ protected: false, entry: null, mark: null, liquidation: null, margin: null, unrealized: null }) }));
-    const now = card("Bot đang làm gì");
-    expect(within(now).getByText("Chưa thấy SL trên sàn, bot đang đặt")).toHaveClass("badge--loss");
-    expect(now).not.toHaveTextContent("NaN");
-    expect(now).not.toHaveTextContent("0,00 USDT");
+    await show(view({ trade: open({ protected: false, mark: null, liquidation: null, margin: null, unrealized: null }) }));
+    const held = card("Vị thế đang mở");
+    expect(within(held).getByRole("alert")).toHaveTextContent("Chưa thấy SL trên sàn, bot đang đặt.");
+    for (const x of [held, card("Tài khoản")]) {
+      expect(x).not.toHaveTextContent("NaN");
+      expect(x).not.toHaveTextContent("0,00 USDT");
+    }
+    expect(card("Tài khoản")).toHaveTextContent("Đang lãi lỗ— ");
   });
 
   it("chưa rõ lãi lỗ thì nói vậy, không ghi 0", async () => {
     await show(view({ history: [trade({ result: null, fee: null, funding: null, reason: "EXEC_LA" })] }));
-    const h = card("Các lệnh bot đã đóng");
+    const h = card("Lệnh đã đóng");
     expect(h).toHaveTextContent("Chưa rõ lãi lỗ");
     expect(h).toHaveTextContent("lý do khác (EXEC_LA)");
   });
@@ -205,10 +217,10 @@ describe("bot đang làm gì", () => {
 
   it("đủ lệnh tập: chuyển giai đoạn, thiếu năm số thì nhắc", async () => {
     await show(view({ drills: 100, waiting: "NO_SIGNAL" }));
-    const now = card("Bot đang làm gì");
+    const now = card("Bot tự đánh");
     expect(now).toHaveTextContent("Phá vỡ giá");
     expect(now).toHaveTextContent("không đạt, chỉ dùng để thử bot");
-    expect(now).toHaveTextContent("Chưa có năm số bên dưới");
+    expect(now).toHaveTextContent("Chưa có năm số nên bot chưa vào lệnh nào");
   });
 
   it("mọi lý do máy chủ có thể trả đều có chữ tiếng Việt", () => {
@@ -254,18 +266,6 @@ describe("bật, tạm dừng, dừng khẩn", () => {
 });
 
 describe("năm số", () => {
-  it("giới hạn trên màn hình đúng bằng của máy chủ", () => {
-    const p = JSON.parse(openapi).components.schemas.SaveDemo.properties as Record<string, { maximum?: number; anyOf?: { maximum?: number }[] }>;
-    const max = (k: string) => p[k]!.maximum ?? p[k]!.anyOf?.find((x) => x.maximum !== undefined)?.maximum;
-    expect([max("paper_capital"), max("risk_percent"), max("max_leverage"), max("daily_loss_percent"), max("weekly_loss_percent")]).toEqual([
-      MAX.capital,
-      MAX.risk,
-      MAX.leverage,
-      MAX.day,
-      MAX.week,
-    ]);
-  });
-
   it("chưa có hồ sơ thì các ô trống, không điền sẵn số nào", async () => {
     await show(view());
     expect(screen.getByLabelText(/^Vốn/)).toHaveValue("");
@@ -318,12 +318,14 @@ describe("năm số", () => {
 
   it("chưa đổi số nào mà bấm Enter thì không hỏi mật khẩu", async () => {
     await show(view({ profile }));
+    edit();
     fireEvent.submit(screen.getByLabelText(/^Vốn/).closest("form")!);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("máy khác vừa lưu số mới: không ghi đè, hiện số mới", async () => {
     const { server } = await show(view({ profile }), { "/api/bot/profile": () => new Response("{}", { status: 409 }) });
+    edit();
     fill(/^Lỗ mỗi lệnh/, "7");
     fireEvent.click(within(card("Năm số của bạn")).getByRole("button", { name: "Lưu" }));
     const box = screen.getByRole("dialog");
@@ -331,7 +333,9 @@ describe("năm số", () => {
     server.view = view({ profile: { ...profile, risk_percent: "3", version: 2 } });
     fireEvent.click(within(box).getByRole("button", { name: "Lưu" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByLabelText(/^Lỗ mỗi lệnh/)).toHaveValue("3");
+    expect(screen.queryByLabelText(/^Lỗ mỗi lệnh/)).toBeNull();
+    expect(card("Năm số của bạn")).toHaveTextContent("Lỗ mỗi lệnh (% vốn)3 %");
+    expect(card("Năm số của bạn")).toHaveTextContent("các số vừa đổi ở nơi khác");
     expect(card("Năm số của bạn")).not.toHaveTextContent("Đã lưu");
   });
 
@@ -339,6 +343,7 @@ describe("năm số", () => {
     let done = () => {};
     const slow = new Promise<Response>((r) => (done = () => r(new Response("{}"))));
     const { calls } = await show(view({ profile }), { "/api/auth/reauth": () => slow });
+    edit();
     fill(/^Lỗ mỗi lệnh/, "7");
     fireEvent.click(within(card("Năm số của bạn")).getByRole("button", { name: "Lưu" }));
     const box = screen.getByRole("dialog");
@@ -375,6 +380,7 @@ describe("năm số", () => {
 
   it("lưu: hỏi mật khẩu trước, gửi đúng năm số kèm phiên bản đang xem", async () => {
     const { calls } = await show(view({ profile }));
+    edit();
     fill(/^Lỗ mỗi lệnh/, "7,5");
     fill(/^Lỗ tối đa một ngày/, "20");
     fill(/^Lỗ tối đa một tuần/, "30");
@@ -404,6 +410,7 @@ describe("năm số", () => {
     [503, "/api/bot/profile", "Không ghi được vào DB"],
   ])("lỗi %s ở %s: nói rõ, giữ số đang nhập", async (status, url, text) => {
     await show(view({ profile }), { [url]: () => new Response("{}", { status }) });
+    edit();
     fill(/^Đòn bẩy tối đa/, "20");
     fireEvent.click(within(card("Năm số của bạn")).getByRole("button", { name: "Lưu" }));
     const box = screen.getByRole("dialog");
@@ -413,11 +420,14 @@ describe("năm số", () => {
     expect(screen.getByLabelText(/^Đòn bẩy tối đa/)).toHaveValue("20");
   });
 
-  it("có sổ thì hiện còn được lỗ bao nhiêu, không hiện bảng trống", async () => {
-    await show(view({ profile, budget: budget() }));
-    const c = card("Bot còn được lỗ bao nhiêu");
-    expect(c).toHaveTextContent("Tiền giả");
-    expect(within(c).queryByRole("table")).toBeNull();
-    expect(c).not.toHaveTextContent("Chưa có lệnh nào");
+  it("có sổ thì hiện mức lỗ ngay dưới bảng lịch; chưa có năm số thì nói cần gì", async () => {
+    const r = await show(view({ profile, budget: budget() }));
+    const c = card("Lãi lỗ theo ngày");
+    expect(within(c).getByRole("region", { name: "Mức lỗ hôm nay" })).toHaveTextContent("50,00 USDT");
+    expect(within(c).getByRole("region", { name: "Mức lỗ tuần này" })).toHaveTextContent("100,00 USDT");
+    r.unmount();
+    await show(view());
+    expect(within(card("Lãi lỗ theo ngày")).queryByRole("region")).toBeNull();
+    expect(card("Lãi lỗ theo ngày")).toHaveTextContent(vi_.limits.needNumbers);
   });
 });

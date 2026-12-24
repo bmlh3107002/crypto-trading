@@ -41,6 +41,7 @@ from crypto_trading.safety.entry_gate import (
 )
 from crypto_trading.storage.market_facts import RulesStore
 from crypto_trading.storage.official import CalendarRow, CalendarStore, NewsStore
+from crypto_trading.storage.risk_ledger import RiskLedger
 from crypto_trading.storage.risk_profile import RiskProfileStore
 from tests.test_auth import HASH, PASSWORD, URL
 from tests.test_calendar import DATES, ICS
@@ -578,7 +579,8 @@ def check_codes(r):
 
 def capital(w, amount="1000"):
     RiskProfileStore(w.repo).save(
-        RiskSettings(paper_capital=amount, risk_percent="2", max_leverage=30),
+        RiskSettings(paper_capital=amount, risk_percent="2", max_leverage=30,
+                     daily_loss_percent=5, weekly_loss_percent=10),
         after=0, at=w.now, actor="user")
 
 
@@ -604,7 +606,7 @@ def test_check_api_end_to_end(w, ask):
     assert ask.client.get("/api/status").json()["safety"] == "PAUSED"
     # Chỉ tính: không để lại gì trong sổ rủi ro hay nhật ký thao tác.
     risk = ask.client.get("/api/risk").json()
-    assert risk["trades"] == [] and risk["profile"]["version"] == 1
+    assert risk["profile"]["version"] == 1 and RiskLedger(w.repo).events() == []
     assert [a for a in w.repo.audit() if a.action.startswith("risk")] == []
 
 
@@ -620,10 +622,11 @@ def test_check_api_refuses_what_it_should(w, ask):
 def test_check_api_uses_the_latest_profile(w, ask):
     capital(w)
     RiskProfileStore(w.repo).save(
-        RiskSettings(paper_capital="2000", risk_percent="1", max_leverage=5),
+        RiskSettings(paper_capital="2000", risk_percent="1", max_leverage=5,
+                     daily_loss_percent=5, weekly_loss_percent=10),
         after=1, at=w.now, actor="user")
     c = ask().json()["check"]
-    assert (c["capital"], c["order"]["leverage"], D(c["room"])) == ("2000.00", 5, 20)
+    assert (D(c["capital"]), c["order"]["leverage"], D(c["room"])) == (2000, 5, 20)
 
 
 def test_check_api_news_now_and_soon(w, ask):  # CL-C07

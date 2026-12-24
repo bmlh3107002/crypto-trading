@@ -37,8 +37,8 @@ DEC-40..44: người dùng duyệt 2026-12-23 (*"Duyệt, làm bước 4"*), chi
 | RSK-02 | Khối lượng từ số tiền được phép lỗ, gồm phí, trượt giá, funding; đủ bộ lọc sàn; làm tròn xuống | `[x]` | `risk/sizing.py` |
 | RSK-03 | Chọn đòn bẩy (DEC-34, DEC-35), kiểm số dư | `[x]` | như trên |
 | RPF-01 | Hồ sơ rủi ro có phiên bản: vốn giả lập, % rủi ro (≤ 2 %), trần đòn bẩy. Chi phí và ngưỡng cứng ở `risk/policy.py` | `[x]` | `contracts/risk_profile.py`, `storage/risk_profile.py`, bảng chỉ-thêm `risk_profiles` (migration 0012) |
-| RPF-02 | API + trang Rủi ro; **mọi** lần lưu phải nhập lại mật khẩu (DEC-07 chỉ bắt buộc với đòn bẩy) | `[x]` | `api/risk.py`, `pages/RiskPage.tsx` |
-| RPF-03 | Tính thử một lệnh tự nhập trên trang Rủi ro: giá thanh lý, giá hòa vốn, lãi, lỗ, khối lượng. Chỉ để xem | `[x]` | `risk/calculator.py`, `POST /api/risk/calc`, `components/risk/TradeCalculator.tsx` |
+| RPF-02 | API + trang Rủi ro (từ DEC-86: khối Năm số của bạn); **mọi** lần lưu phải nhập lại mật khẩu (DEC-07 chỉ bắt buộc với đòn bẩy) | `[x]` | `api/risk.py`, `components/money/NumbersForm.tsx` |
+| RPF-03 | Tính thử một lệnh tự nhập trên trang Rủi ro: giá thanh lý, giá hòa vốn, lãi, lỗ, khối lượng. Chỉ để xem | Bỏ | Đã làm, **bỏ ngày 24/12** (DEC-86): trùng phần Tính lệnh ([23](../thiet-ke/23-kiem-lenh.md)). Case 5-C28..C31 bỏ theo |
 | STR-01 | Văn bản chiến lược v1, người dùng duyệt | `[x]` | `docs/thiet-ke/12-chien-luoc-v1.md`, duyệt 2026-12-23. Mọi ngưỡng viết ra **trước** khi backtest ở GĐ6 |
 | STR-02 | Contract đề xuất lệnh, sinh từ chiến lược, chống trùng | `[x]` | `contracts/strategy.py`, `strategy/breakout.py` (job `STRATEGY`), `api/strategy.py`, thẻ `StrategyCard.tsx` ở Tổng quan |
 | LED-01 | Sổ rủi ro: giữ chỗ, trả lại, tổng ≤ 2 % (DEC-36), khôi phục sau khi máy sập | `[x]` | `risk/budget.py`, `storage/risk_ledger.py`, `contracts/risk_ledger.py`, bảng chỉ-thêm `risk_ledger` (migration 0014), thẻ Sổ rủi ro trên trang Rủi ro. Người gọi: cổng duyệt và GĐ8 |
@@ -76,10 +76,10 @@ DEC-40..44: người dùng duyệt 2026-12-23 (*"Duyệt, làm bước 4"*), chi
 | 5-C25 | Job chạy lại, máy khởi động lại, hoặc sàn sửa nến | Một nến một mã đề xuất, giữ bản đầu tiên | `[x]` như trên |
 | 5-C26 | Dời SL | Không bao giờ nới; thiếu nến thì giữ nguyên | `[x]` như trên. Người gọi: GĐ8 |
 | 5-C27 | Đề xuất hết hạn, kết quả đã cũ, đồng hồ máy bị lùi, mất kết nối | Trang không hiện như tín hiệu còn dùng được | `[x]` như trên, `StrategyCard.test.tsx` |
-| 5-C28 | Tính thử vượt luật của bot (quá 2 %, quá x30) | Vẫn tính, kèm cảnh báo; luật của bot và hồ sơ không đổi | `[x]` `tests/test_calculator.py` |
-| 5-C29 | Tính thử: giá thanh lý tới trước SL | Báo đỏ, không hiện "lỗ khi chạm SL" vì SL không bao giờ khớp | `[x]` như trên, `TradeCalculator.test.tsx` |
-| 5-C30 | Tính thử: SL/TP sai phía, lệnh nhỏ hoặc lớn quá mức sàn, đòn bẩy quá mức sàn | Không hiện số nào, nói lý do và số cần có | `[x]` như trên |
-| 5-C31 | Tính thử: số viết sai, đổi một ô khi đang tính, mất kết nối | Không tính; kết quả cũ biến mất ngay, không hiện nhầm | `[x]` như trên |
+| 5-C28 | Tính thử vượt luật của bot (quá 2 %, quá x30) | Vẫn tính, kèm cảnh báo; luật của bot và hồ sơ không đổi | Bỏ (DEC-86) |
+| 5-C29 | Tính thử: giá thanh lý tới trước SL | Báo đỏ, không hiện "lỗ khi chạm SL" vì SL không bao giờ khớp | Bỏ (DEC-86) |
+| 5-C30 | Tính thử: SL/TP sai phía, lệnh nhỏ hoặc lớn quá mức sàn, đòn bẩy quá mức sàn | Không hiện số nào, nói lý do và số cần có | Bỏ (DEC-86) |
+| 5-C31 | Tính thử: số viết sai, đổi một ô khi đang tính, mất kết nối | Không tính; kết quả cũ biến mất ngay, không hiện nhầm | Bỏ (DEC-86) |
 | 5-C32 | Thua, thắng nhiều lệnh | Vốn hiện tại và mức mỗi lệnh đổi theo, đúng số tính tay | `[x]` `tests/test_risk_ledger.py` |
 | 5-C33 | Còn ít chỗ trước mức lỗ ngày / tuần | Lệnh tới chỉ được lỗ phần còn lại, thừa một phần trăm triệu USDT cũng từ chối | `[x]` như trên |
 | 5-C34 | Nhiều lệnh mở, hai cặp, hai nơi xin chỗ cùng lúc | Tổng ≤ 2 % vốn; lệnh đang mở tính như đã thua | `[x]` như trên |

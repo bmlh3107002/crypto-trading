@@ -1,11 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CalendarEventOut, CalendarOut, NewsView } from "../../api/client";
-import { BlockHistoryCard } from "./BlockHistoryCard";
-import { CalendarCard } from "./CalendarCard";
+import { BlockHistoryCard } from "../system/BlockHistoryCard";
+import { CalendarCard } from "../market/CalendarCard";
 import { EntryBlocks } from "./EntryBlocks";
-import { NewsCard } from "./NewsCard";
-import { SourcesCard } from "./SourcesCard";
+import { NewsCard } from "../market/NewsCard";
+import { SourcesCard } from "../system/SourcesCard";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -179,6 +179,28 @@ describe("EntryBlocks", () => {
     expect(rows[0]).toHaveTextContent(/Mọi cặp: sắp hoặc vừa ra tin mạnh — Lạm phát PCE \(tới .*2026\)/);
     expect(rows[1]).toHaveTextContent("chưa biết lịch tin — Lạm phát CPI (tới khi hết nguyên nhân)");
     expect(rows[2]).toHaveTextContent("BTCUSDT: cặp sắp bị sàn gỡ (tới khi hết nguyên nhân)");
+  });
+
+  it("nhiều loại tin cùng một lý do thì gộp một dòng; khác giờ hoặc khác cặp thì tách", () => {
+    const unknown = { reason: "CALENDAR_UNKNOWN", symbol: null, until: null } as const;
+    const at = (until: string, event: "CPI" | "PCE") => ({ reason: "CALENDAR_HIGH", symbol: null, event, until }) as const;
+    render(
+      <EntryBlocks
+        blocks={[
+          { ...unknown, event: "CPI" },
+          { ...unknown, event: "PCE" },
+          at("2026-12-23T13:45:00Z", "PCE"),
+          at("2026-12-23T19:15:00Z", "CPI"),
+          { reason: "PRICE_STALE", symbol: "BTCUSDT", event: null, until: null },
+          { reason: "PRICE_STALE", symbol: "ETHUSDT", event: null, until: null },
+        ]}
+      />,
+    );
+    const rows = screen.getAllByTestId("entry-block").map((x) => x.textContent!);
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toContain("chưa biết lịch tin — Lạm phát CPI, Lạm phát PCE");
+    expect(rows[3]).toMatch(/^BTCUSDT: /);
+    expect(rows[4]).toMatch(/^ETHUSDT: /);
   });
 
   it("không có lý do chặn → không hiện gì", () => {

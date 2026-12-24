@@ -4,6 +4,8 @@ Người dùng duyệt 2026-12-23 (*"Làm theo khuyên"*). Code: `risk/budget.py
 
 **Hồ sơ rủi ro** là luật bạn đặt. **Sổ rủi ro** là thứ bot ghi lại và dựa vào để tự chặn: lệnh đang mở có thể lỗ bao nhiêu, hôm nay và tuần này đã lỗ bao nhiêu, lệnh tới còn được lỗ bao nhiêu.
 
+> **Từ DEC-87 (2026-12-24)** hồ sơ tiền thật nhận mọi con số người dùng nhập. Phần tự động **không** đọc thẳng hồ sơ đó mà đọc bản đã kẹp (`RiskProfile.capped()`): cao hơn 2 % / x30 / 5 % / 10 % thì hạ xuống đúng luật, thấp hơn thì giữ. Bảng trống của sổ này không còn hiện trên web; sổ của bot tiền giả hiện ở khối Lãi lỗ theo ngày.
+
 ## Quyết định
 
 | Mã | Nội dung | Lý do |

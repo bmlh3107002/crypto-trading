@@ -30,7 +30,7 @@ const at = (side: "LONG" | "SHORT", mark: number, liquidation: number | null, ov
     exits: [],
     other_orders: 0,
     ...over,
-  });
+  })!;
 
 // Thanh chừa 4% mỗi đầu: giá thấp nhất ở 4, cao nhất ở 96, giữa là 50.
 describe("thước giá", () => {
@@ -69,6 +69,12 @@ describe("thước giá", () => {
     const r = at("SHORT", 180, 200, { protection: "PARTIAL", exits: [stop("160")] });
     expect(r.covered).toBeNull();
     expect(r.open).toEqual([r.mark, 96]);
+  });
+
+  it("chưa có giá đang chạy hoặc giá vào thì không vẽ", () => {
+    const p = { side: "LONG" as const, liquidation: null, exits: [], protection: "NONE" as const };
+    expect(priceRuler({ ...p, mark: null, entry: "150" })).toBeNull();
+    expect(priceRuler({ ...p, mark: "150", entry: null })).toBeNull();
   });
 
   it("mọi mức trùng nhau: nằm giữa, không chia cho 0", () => {

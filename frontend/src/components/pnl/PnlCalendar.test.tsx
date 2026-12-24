@@ -14,7 +14,7 @@ const DAYS = [
 beforeEach(() => vi.useFakeTimers({ now: new Date("2026-12-24T10:00:00Z") }));
 afterEach(() => vi.useRealTimers());
 const show = (days = DAYS, over: Partial<Parameters<typeof PnlCalendar>[0]> = {}) =>
-  render(<PnlCalendar title="Lịch" desc="x" days={days} since={null} {...over} />);
+  render(<PnlCalendar days={days} since={null} {...over} />);
 const cell = (name: RegExp) => screen.getByRole("button", { name });
 
 describe("phép tính của lịch", () => {

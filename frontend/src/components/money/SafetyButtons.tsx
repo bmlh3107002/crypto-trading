@@ -5,12 +5,11 @@ import { ApiError, api, type ApiErrorKind, type SafetyCommand, type SafetyView, 
 import { formatShort } from "../../lib/format";
 import { lossLockKey } from "../../lib/lossLock";
 import { Button } from "../ui/Button";
-import { Card } from "../ui/Card";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
 
-/** Dừng khẩn, tạm dừng, mở lại. Dùng chung cho Tổng quan và phần Tiền giả của trang Lệnh & vị thế. */
-export function ControlPanel({
+/** Dừng khẩn, tạm dừng, mở lại. Dùng chung cho Tổng quan và khối Bot tự đánh. */
+export function SafetyButtons({
   state,
   lock,
   onChanged,
@@ -54,7 +53,7 @@ export function ControlPanel({
   }
 
   return (
-    <Card title={t("control.title")} description={t("control.desc")}>
+    <>
       {error && (
         <div className="banner banner--error" role="alert">
           <span className="banner__body">{t(`control.error.${error}`)}</span>
@@ -91,6 +90,7 @@ export function ControlPanel({
           {t("control.resume")}
         </Button>
       </div>
+      <p className="card__desc">{t("control.desc")}</p>
       <Dialog
         open={confirmHalt}
         title={t("control.haltTitle")}
@@ -139,6 +139,6 @@ export function ControlPanel({
           />
         </form>
       </Dialog>
-    </Card>
+    </>
   );
 }

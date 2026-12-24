@@ -41,8 +41,9 @@ SEC, MIN, H, DAY = (timedelta(seconds=1), timedelta(minutes=1), timedelta(hours=
 OLD = datetime(2026, 1, 1, tzinfo=UTC)
 
 
-def profile(capital="1000", at=OLD, version=1) -> RiskProfile:
+def profile(capital="1000", at=OLD, version=1, day="5", week="10") -> RiskProfile:
     return RiskProfile(paper_capital=D(capital), risk_percent=2, max_leverage=30, version=version,
+                       daily_loss_percent=D(day), weekly_loss_percent=D(week),
                        at=at, actor="user")
 
 
@@ -190,6 +191,27 @@ def test_deposit_in_the_same_second_as_the_first_trade_does_not_loosen():
     assert book(rows, "1999", profiles=(profile("9999"),)).day.base == 1000
 
 
+def test_loss_limits_are_the_users_own():  # CL-C76, DEC-87
+    b = book(profiles=(profile("100", day="30", week="70"),))
+    assert (b.day.percent, b.day.limit, b.week.percent, b.week.limit) == (30, 30, 70, 70)
+    none = book(profiles=())  # chưa nhập năm số: theo mức cũ, DEC-05
+    assert (none.day.percent, none.day.limit, none.week.percent, none.week.limit) == (
+        5, 50, 10, 100)
+
+
+def test_raising_the_limits_after_a_trade_waits_for_the_next_period():  # CL-C76, DEC-61
+    lost = [pnl("-50", TODAY + H)]
+    old, wide = profile(day="5"), profile(at=TODAY + 2 * H, version=2, day="30", week="70")
+    b = book(lost, "950", profiles=(old, wide))
+    assert (b.day.percent, b.day.hit, b.week.percent) == (5, True, 10)
+    # Lưu trước lệnh đầu tiên của kỳ thì dùng ngay; hạ xuống thì siết ngay.
+    early = profile(at=TODAY, version=2, day="30", week="70")
+    assert not book(lost, "950", profiles=(old, early)).day.hit
+    tight = profile(at=TODAY + 2 * H, version=2, day="2", week="4")
+    b = book(lost, "950", profiles=(old, tight))
+    assert (b.day.percent, b.week.percent, b.week.hit) == (2, 4, True)
+
+
 def test_smaller_of_wallet_and_profile():
     assert book(wallet="80").day.base == book(wallet="80").equity == 80
     assert book(wallet="5000").day.base == book(wallet="5000").equity == 1000
@@ -318,15 +340,18 @@ def test_against_a_separate_program():
         wallet = first + sum(oracle.units(x["income"]) for x in raw)
         times = sorted(MON + timedelta(seconds=r.randrange(-90000, span))
                        for _ in range(r.randrange(4)))
-        ps = [profile(str(r.randrange(20, 2000)), at, i + 1) for i, at in enumerate(times)]
+        ps = [profile(str(r.randrange(20, 2000)), at, i + 1,
+                      day=str(D(r.randrange(1, 10001)) / 100),
+                      week=str(D(r.randrange(1, 10001)) / 100)) for i, at in enumerate(times)]
         got = loss_book(
             Facts(MON, tuple(sorted((parse_income(x) for x in raw), key=lambda x: (x.at, x.key))),
                   D(first) / 10 ** 8, {}, now),
             snap(str(D(wallet) / 10 ** 8)), ps, now)
-        capitals = [(p.at, int(p.paper_capital) * 10 ** 8) for p in ps]
-        for mine, start, percent in ((got.day, oracle.midnight(now), 5),
-                                     (got.week, oracle.monday(now), 10)):
-            want = oracle.walk(raw, first, start, percent, capitals)
+        for mine, start, percent, key in (
+                (got.day, oracle.midnight(now), 500, "daily_loss_percent"),
+                (got.week, oracle.monday(now), 1000, "weekly_loss_percent")):
+            want = oracle.walk(raw, first, start, percent, [
+                (p.at, int(p.paper_capital) * 10 ** 8, int(getattr(p, key) * 100)) for p in ps])
             assert {k: v if isinstance(v, bool) else int(v * 10 ** 8)
                     for k in want for v in (getattr(mine, k),)} == want
             assert mine.start == start
@@ -953,8 +978,9 @@ def test_api_shows_the_ledger_and_fills_the_check(db, cfg, env):  # noqa: F811
     assert client.get("/api/account/ledger").status_code == 401
     login(client)
     assert client.get("/api/account/ledger").json()["status"] == "PENDING"
-    RiskProfileStore(db).save(RiskSettings(paper_capital=500, risk_percent=2, max_leverage=30),
-                              after=0, at=OLD, actor="user")
+    RiskProfileStore(db).save(RiskSettings(
+        paper_capital=500, risk_percent=2, max_leverage=30, daily_loss_percent=5,
+        weekly_loss_percent=10), after=0, at=OLD, actor="user")
     for _ in range(8):
         feed.run_once()
         x.later(10)
@@ -971,9 +997,10 @@ def test_api_shows_the_ledger_and_fills_the_check(db, cfg, env):  # noqa: F811
     got = r.json()["check"]
     left = {"NO_OPEN_RISK", "NO_LOST_TODAY", "NO_LOST_WEEK"} & {f["code"] for f in got["unchecked"]}
     if env is MAIN:
-        # Lệnh đang mở không có SL: mất hết ký quỹ 31,35, quá mức tổng 10 → hết chỗ.
-        assert got["account_at"] is not None and not left and D(got["room"]) == 0
-        assert "CAP_OPEN" in {f["code"] for f in got["blocked"]}
+        # Lệnh đang mở không có SL: mất hết ký quỹ 31,35, quá mức tổng 10 → cảnh báo.
+        assert got["account_at"] is not None and not left and D(got["room"]) == 10
+        (f,) = [f for f in got["warned"] if f["code"] == "CAP_OPEN"]
+        assert (D(f["limit"]), D(f["left"])) == (10, 0) and got["verdict"] != "CLEAR"
     else:  # tài khoản thử không nói gì về tiền thật
         assert got["account_at"] is None and len(left) == 3
 

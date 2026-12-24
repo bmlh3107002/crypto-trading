@@ -59,6 +59,7 @@ class World:
         self.list, self.blocks, self.state = [offer()], [], SafetyState.ACTIVE
         self.quote = (Quote(NOW, D("1546.22"), D("1546.23")), OK)
         self.profile = RiskProfile(paper_capital=D(1000), risk_percent=D(2), max_leverage=30,
+                                   daily_loss_percent=5, weekly_loss_percent=10,
                                    version=1, at=BAR, actor="user")
         self.rules = rules(TEST, ETH)
         self.asked, self.passed, self.sent = [], passed, set()
@@ -173,6 +174,13 @@ def test_never_above_the_leverage_the_user_set(w):
     assert "Đòn bẩy: x5\n" in w.text()
 
 
+def test_the_users_big_numbers_do_not_reach_the_bots_proposal(w):  # CL-C75, DEC-87
+    normal = w.text()
+    w.boot()
+    w.profile = w.profile.model_copy(update={"risk_percent": D(100), "max_leverage": 125})
+    assert w.text() == normal and "rủi ro 2 %" in normal
+
+
 def test_missing_numbers_are_named_not_guessed(w):
     w.profile = None
     text = w.text()
@@ -251,8 +259,9 @@ def test_through_the_real_backend(db, monkeypatch):  # noqa: F811
     assert [p.created_at for p in recent_proposals(JobLogStore(db), "v9", NOW + 2 * MIN)] == [NOW]
     assert recent_proposals(JobLogStore(db), "v9", NOW + timedelta(hours=25)) == []
     RulesStore(db).save(TEST, rules(TEST, ETH), BAR)
-    RiskProfileStore(db).save(RiskSettings(paper_capital=D(1000), risk_percent=D(2),
-                                           max_leverage=30), after=0, at=BAR, actor="user")
+    RiskProfileStore(db).save(RiskSettings(
+        paper_capital=D(1000), risk_percent=D(2), max_leverage=30,
+        daily_loss_percent=5, weekly_loss_percent=10), after=0, at=BAR, actor="user")
 
     def run():
         got, at = [], [NOW + MIN]

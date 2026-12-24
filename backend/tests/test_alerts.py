@@ -907,6 +907,9 @@ def test_dead_telegram_does_not_slow_the_dashboard(db, cfg, monkeypatch):
             t = time.monotonic()
         assert time.monotonic() - t < 8  # tắt được dù Telegram vẫn treo
         tg.release.set()
+        # Bên kia nhả ra thì luồng gửi phải hết ngay, không sống tiếp tới hết 30 giây chờ.
+        app.state.telegram._thread.join(5)
+        assert not app.state.telegram._thread.is_alive()
 
 
 def view(c):

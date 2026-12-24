@@ -1,20 +1,18 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CalendarView, Review, ReviewTrade, ReviewView } from "../api/client";
-import openapi from "../../../contracts/openapi.json?raw";
-import entries from "../../../backend/src/crypto_trading/account/entries.py?raw";
-import check from "../../../backend/src/crypto_trading/risk/check.py?raw";
-import gate from "../../../backend/src/crypto_trading/safety/entry_gate.py?raw";
-import vi_ from "../i18n/vi";
-import { formatShort, formatTime } from "../lib/format";
-import { ReviewPage } from "./ReviewPage";
+import type { Review, ReviewTrade, ReviewView } from "../../api/client";
+import openapi from "../../../../contracts/openapi.json?raw";
+import entries from "../../../../backend/src/crypto_trading/account/entries.py?raw";
+import check from "../../../../backend/src/crypto_trading/risk/check.py?raw";
+import gate from "../../../../backend/src/crypto_trading/safety/entry_gate.py?raw";
+import vi_ from "../../i18n/vi";
+import { formatShort, formatTime } from "../../lib/format";
+import { PAGE } from "./ClosedList";
+import { ClosedTrades } from "./ClosedTrades";
 
 const OPENED = "2026-12-23T16:29:24Z";
 const CLOSED = "2026-12-23T16:31:35Z";
-beforeEach(() => {
-  calendar.now = NO_DAYS;
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-});
+beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -63,37 +61,41 @@ const review = (over: Partial<Review> = {}): Review => ({
   ...over,
 });
 
-const NO_DAYS: CalendarView = { status: "PENDING", env: null, since: null, read_at: null, days: [] };
-const calendar = { now: NO_DAYS };
-
 async function show(v: ReviewView | Response | Error) {
   const urls: string[] = [];
   const answer = { now: v };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
-      if (url === "/api/account/calendar") return new Response(JSON.stringify(calendar.now));
       urls.push(url);
       if (answer.now instanceof Error) throw answer.now;
       return answer.now instanceof Response ? answer.now.clone() : new Response(JSON.stringify(answer.now));
     }),
   );
-  render(<ReviewPage />);
+  render(<ClosedTrades />);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(50);
   });
   return { urls, answer };
 }
 const ok = (over: Partial<Review> = {}): ReviewView => ({ status: "OK", env: "MAINNET", review: review(over) });
-const summary = () => screen.getByRole("heading", { name: "Tổng kết" }).closest("section")!;
+const TITLE = vi_.review.summary;
+const summary = () => document.querySelector<HTMLElement>(`section[aria-label="${TITLE}"]`)!;
 const rows = () => within(document.querySelector<HTMLElement>(".trade-list")!).getAllByRole("listitem").filter((x) => x.className === "trade-row");
 
 describe("tổng kết", () => {
+  it("gập lại sẵn, danh sách lệnh nằm trước", async () => {
+    await show(ok());
+    const more = summary().closest("details")!;
+    expect(more.open).toBe(false);
+    expect(rows()[0].compareDocumentPosition(more)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it("chưa có lệnh nào: nói vậy, không hiện số 0 như một kết quả", async () => {
     await show(ok({ closed: 0, wins: 0, losses: 0, result: "0", fees: "0", booked: "0", judged: 0, trades: [] }));
-    expect(screen.getByText("Không có lệnh nào trong khoảng này.")).toBeVisible();
-    expect(summary()).toHaveTextContent("Đã đóng0 lệnh");
-    expect(summary()).not.toHaveTextContent("Lãi lỗ0");
+    expect(screen.getByText("Không có lệnh nào đóng trong khoảng này.")).toBeVisible();
+    expect(summary()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/0 lệnh|0,00/);
     expect(screen.queryByText(/chưa đủ để kết luận/)).toBeNull();
   });
 
@@ -134,7 +136,6 @@ describe("tổng kết", () => {
       "Sổ lãi lỗ cùng khoảng thời gian: -15,35 USDT. Lệch 3,00 USDT",
     ])
       expect(s).toHaveTextContent(said);
-    expect(s).toHaveTextContent("Tài khoản thật");
   });
 
   it("không có tỉ lệ thắng hay dự báo nào", async () => {
@@ -154,7 +155,7 @@ describe("tổng kết", () => {
 
   it("còn thiếu thì nói thiếu gì", async () => {
     await show(ok({ read_at: null, missing: 3, partial: 2, odd: ["ETHUSDT", "XRPUSDT"] }));
-    const s = summary();
+    const s = document.body;
     expect(s).toHaveTextContent("Bot đang tải lịch sử từ Binance");
     expect(s).toHaveTextContent("3 lần khớp có trong sổ lãi lỗ nhưng bot chưa lấy được");
     expect(s).toHaveTextContent("2 lệnh thiếu lần khớp nên không tính vào đâu cả");
@@ -172,7 +173,7 @@ describe("tổng kết", () => {
     expect(banner.querySelectorAll("div")).toHaveLength(1);
   });
 
-  it("lãi xanh, lỗ đỏ, hòa thì không màu; tiền thật và tiền thử khác màu", async () => {
+  it("lãi xanh, lỗ đỏ, hòa thì không màu", async () => {
     const { answer } = await show(
       ok({ closed: 8, broke: 3, rules: [{ code: "NO_STOP", trades: 2, result: "-21.5" }] }),
     );
@@ -184,9 +185,7 @@ describe("tổng kết", () => {
     ];
     expect(tones()).toEqual(["badge badge--loss", "tone-loss", "trade-row__pnl tone-loss", "badge badge--profit"]);
     expect(document.querySelector(".rule-list")).toHaveTextContent("2 lệnh");
-    expect(screen.getByText("Tài khoản thật")).toHaveClass("badge--info");
     answer.now = ok({
-      env: "TESTNET",
       result: "3",
       rules: [{ code: "NO_STOP", trades: 2, result: "4" }],
       trades: [trade({ side: "SHORT", result: "5" })],
@@ -195,7 +194,6 @@ describe("tổng kết", () => {
       await vi.advanceTimersByTimeAsync(30_000);
     });
     expect(tones()).toEqual(["badge badge--profit", "tone-profit", "trade-row__pnl tone-profit", "badge badge--loss"]);
-    expect(screen.getByText("Testnet, tiền thử")).toHaveClass("badge--gold");
     answer.now = ok({ result: "0.001" });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
@@ -218,7 +216,7 @@ describe("tổng kết", () => {
 
   it("luật bị vướng: số lệnh và tổng lãi lỗ", async () => {
     await show(ok({ judged: 9, broke: 3, rules: [{ code: "NO_STOP", trades: 3, result: "-21.5" }] }));
-    const card = screen.getByRole("heading", { name: "Luật bị vướng lúc vào" }).closest("section")!;
+    const card = document.querySelector<HTMLElement>('section[aria-label="Luật bị vướng lúc vào"]')!;
     expect(card).toHaveTextContent("Sau 1 phút vẫn chưa có SL che hết3 lệnh-21,50 USDT");
     expect(card).toHaveTextContent("trên 9 lệnh");
     expect(card).toHaveTextContent("không có nghĩa là do luật");
@@ -235,13 +233,30 @@ describe("từng lệnh", () => {
     expect(row).not.toHaveTextContent("Funding");
   });
 
-  it("đang mở: chưa có giá ra", async () => {
-    await show(ok({ trades: [trade({ closed_at: null, exit: null, funding: "-0.2" })] }));
-    const [row] = rows();
-    expect(row).toHaveTextContent("Đang mở");
-    expect(row).toHaveTextContent("→ nay");
-    expect(row).toHaveTextContent("Giá ra—");
-    expect(row).toHaveTextContent("Funding-0,20 USDT");
+  it("lệnh đang mở không nằm ở đây: khối Vị thế đang mở đã có", async () => {
+    await show(ok({ trades: [trade({ symbol: "BTCUSDT", closed_at: null, exit: null }), trade({ funding: "-0.2" })] }));
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent("Funding-0,20 USDT");
+    expect(document.body.textContent).not.toContain("BTCUSDT");
+  });
+
+  it.each([
+    ["còn lần khớp chưa lấy được chi tiết", { missing: 21 }],
+    ["chưa đọc xong lần đầu", { read_at: null }],
+  ])("%s: không nói là không có lệnh nào", async (_, over) => {
+    await show(ok({ closed: 0, trades: [], ...over }));
+    expect(document.body).toHaveTextContent("Chưa có lệnh nào lấy đủ chi tiết");
+    expect(document.body).not.toHaveTextContent("Không có lệnh nào đóng");
+  });
+
+  it("nhiều lệnh thì hiện từng phần, câu nói về lệnh cũ hơn chỉ hiện khi đã hết", async () => {
+    await show(ok({ closed: 25, more: 5, trades: Array.from({ length: PAGE + 3 }, () => trade()) }));
+    expect(rows()).toHaveLength(PAGE);
+    expect(screen.queryByText(/Còn 5 lệnh cũ hơn/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Hiện thêm 3 lệnh" }));
+    expect(rows()).toHaveLength(PAGE + 3);
+    expect(screen.queryByRole("button", { name: /Hiện thêm/ })).toBeNull();
+    expect(screen.getByText(/Còn 5 lệnh cũ hơn/)).toBeVisible();
   });
 
   it("SL khớp lệch: nói xấu hơn hay không", async () => {
@@ -317,24 +332,27 @@ describe("tải trang", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(50);
     });
-    expect(screen.queryByText("Tổng kết")).toBeNull();
-    expect(screen.getByText("Không tải được trang này")).toBeVisible();
+    expect(summary()).toBeNull();
+    expect(document.querySelector(".trade-list")).toBeNull();
+    expect(screen.getByText("Không tải được lệnh đã đóng")).toBeVisible();
   });
 
-  it("chưa cài khóa, khóa sai quyền: nói rõ", async () => {
-    const { answer } = await show({ status: "OFF", env: null, review: null });
-    expect(screen.getByText(/Chưa cài phần xem tài khoản/)).toBeVisible();
-    answer.now = { status: "KEY_UNSAFE", env: "MAINNET", review: null };
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(30_000);
-    });
-    expect(screen.getByRole("alert")).toHaveTextContent("Khóa có quyền không được phép");
+  it.each([
+    ["OFF", "chưa có khóa dùng được"],
+    ["BAD_CONFIG", "chưa có khóa dùng được"],
+    ["KEY_UNSAFE", "chưa có khóa dùng được"],
+    ["UNREADABLE", "Chưa đọc được lịch sử lệnh"],
+    ["PENDING", "Chưa đọc được lịch sử lệnh"],
+  ] as const)("chưa có lịch sử (%s): nói rõ, không nói là không có lệnh", async (status, said) => {
+    await show({ status, env: null, review: null });
+    expect(document.body).toHaveTextContent(said);
+    expect(document.body).not.toHaveTextContent("Không có lệnh nào");
   });
 
   it("không tải được: không có số nào", async () => {
     await show(new Response("{}", { status: 503 }));
-    expect(screen.getByText("Không tải được trang này")).toBeVisible();
-    expect(screen.queryByText("Tổng kết")).toBeNull();
+    expect(screen.getByText("Không tải được lệnh đã đóng")).toBeVisible();
+    expect(summary()).toBeNull();
   });
 
   it("mất kết nối sau đó: giữ số cũ nhưng nói rõ là cũ", async () => {
@@ -364,38 +382,4 @@ it("mã nào máy chủ có thể trả cũng có chữ", () => {
   );
   expect(Object.keys(vi_.review.unknown).sort()).toEqual([...unknown, ...lacks].sort());
   expect(openapi).toContain("/api/account/review");
-});
-
-describe("bảng lịch lãi lỗ của tài khoản", () => {
-  const days = [{ day: new Date().toISOString().slice(0, 10), result: "-1.25", closed: 2, partial: false }];
-  const cal = (over: Partial<CalendarView> = {}): CalendarView => ({
-    status: "OK",
-    env: "MAINNET",
-    since: "2026-09-26",
-    read_at: CLOSED,
-    days,
-    ...over,
-  });
-
-  it("có số thì hiện, kèm loại tài khoản", async () => {
-    calendar.now = cal();
-    await show(ok());
-    const c = screen.getByRole("heading", { name: "Lãi lỗ theo ngày" }).closest("section")!;
-    expect(c).toHaveTextContent("-1,25 USDT");
-    expect(c).toHaveTextContent(vi_.account.env.MAINNET);
-    expect(within(c).queryByRole("status")).toBeNull();
-    expect(c).toHaveTextContent("Bot chỉ có lịch sử từ 26/09");
-  });
-
-  it("chưa đọc xong lịch sử thì nói là thiếu", async () => {
-    calendar.now = cal({ read_at: null });
-    await show(ok());
-    expect(screen.getByText(/Lãi lỗ theo ngày/).closest("section")).toHaveTextContent("chưa đủ");
-  });
-
-  it("chưa cài khóa hay khóa không an toàn thì không hiện lịch trống", async () => {
-    calendar.now = cal({ status: "KEY_UNSAFE", days: [] });
-    await show({ status: "KEY_UNSAFE", env: "MAINNET", review: null });
-    expect(screen.queryByText("Lãi lỗ theo ngày")).toBeNull();
-  });
 });

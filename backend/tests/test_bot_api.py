@@ -123,9 +123,8 @@ def test_bad_numbers_are_refused(client, over):
 
 def test_demo_numbers_do_not_touch_the_real_profile(client):
     save(client)
-    v = client.get("/api/risk").json()
-    assert v["profile"] is None and v["limits"]["max_risk_percent"] == "2"
-    assert v["budget"] is None and client.get("/api/bot").json()["budget"] is not None
+    assert client.get("/api/risk").json() == {"profile": None}
+    assert client.get("/api/bot").json()["budget"] is not None
     # Cổng duyệt giữ chỗ trong đúng sổ tiền giả, không phải sổ của tiền thật.
     approver = client.app.state.approver
     assert approver._ledger.budget().day.limit == 15

@@ -17,6 +17,7 @@ Lý do từng dòng ở kế hoạch. Tất cả đã chốt 2026-12-24.
 | DEC-83 | **Tạm dừng**: không vào lệnh mới, vẫn canh lệnh đang giữ. **Dừng khẩn**: hủy lệnh chờ, đóng vị thế ngay |
 | DEC-84 | Tài khoản demo chỉ để bot dùng. Thấy vị thế hoặc lệnh lạ thì không đụng vào, không vào lệnh mới, báo Telegram |
 | DEC-85 | Làm liền bước 3–5 và cài lên máy Windows ngay tối 24/12, không đợi 13:13 ngày 29/12 (*"làm bước 3 nhưng tối nay dựng luôn không đợi được khong, t đã bảo làm xong hết mới test mà"*). Hệ quả đã nói với người dùng: 5 ngày của Gate GĐ1 đếm lại từ lúc cài. Thay phần "không cập nhật máy Windows" của DEC-77 |
+| DEC-86 | Phần tiền giả dùng chung khung sáu khối với tiền thật, ở [CL](CL-canh-lenh.md); thiết kế [31](../thiet-ke/31-giao-dien-chung.md). Không đổi cách bot vào lệnh |
 
 ## Việc
 
@@ -96,6 +97,10 @@ Test: `backend/tests/test_auto.py`, `test_keeper_exit.py`, `test_bot_api.py` (b�
 | 9-C44 | Bảng lịch: ngày trước khi có lịch sử, phí bằng đồng lạ, còn thiếu lần khớp | "Chưa biết", "còn thiếu", "chưa rõ số lệnh"; không hiện 0 |
 
 ## Nhật ký
+
+### 2026-12-24 — EXE-06: phần tiền giả dùng khung chung (DEC-86)
+
+- Lệnh bot đang giữ vẽ bằng cùng ô có thước giá như lệnh thật, thêm giờ vào và giờ tự đóng. Trang nói rõ "Hôm nay", "Tuần này" gồm cả lệnh tập, còn mức lỗ thì không. Chi tiết và kết quả kiểm: nhật ký [CL](CL-canh-lenh.md) cùng ngày.
 
 ### 2026-12-24 — EXE-07: cài bản có trang gộp (20:48), lệnh tập đầu tiên đóng xong
 

@@ -1,10 +1,9 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PnlDay } from "../../api/client";
 import { formatSignedMoney, pnlTone } from "../../lib/format";
 import { IconButton } from "../ui/Button";
-import { Card } from "../ui/Card";
 import { addMonths, cellText, dayKey, lastDays, monthKey, shortDay, sign, total, weeksOf, type Total } from "./calendar";
 
 const PERIODS = [7, 30, 90] as const;
@@ -14,21 +13,15 @@ const money = (v: number) => formatSignedMoney(sign(v) === 0 ? 0 : v, "USDT");
 const count = (s: Total) => (!s.unsure ? String(s.closed) : s.closed > 0 ? `≥ ${s.closed}` : "?");
 const tone = (v: number) => pnlTone(sign(v) === 0 ? 0 : v);
 
-/** Lãi lỗ theo ngày, xếp như tờ lịch. Màu luôn đi kèm dấu + hoặc -. */
+/** Lãi lỗ theo ngày, xếp như tờ lịch. Màu luôn đi kèm dấu + hoặc -. Nằm trong khối của khung chung. */
 export function PnlCalendar({
-  title,
-  desc,
   days,
   since,
-  badge,
   warning,
 }: {
-  title: string;
-  desc: string;
   days: PnlDay[];
   /** Trước ngày này là **không biết**; ``null`` = biết hết. */
   since: string | null;
-  badge?: ReactNode;
   warning?: string | null;
 }) {
   const { t } = useTranslation();
@@ -56,7 +49,7 @@ export function PnlCalendar({
     ].join(" ");
 
   return (
-    <Card title={title} description={desc} actions={badge} className="pnl-cal">
+    <div className="pnl-cal">
       {warning && (
         <div className="banner banner--warn" role="status">
           <span className="banner__body">{warning}</span>
@@ -134,7 +127,7 @@ export function PnlCalendar({
       </table>
       <p className="pnl-cal__detail">{detail ? say(detail) : t("pnl.none")}</p>
       <p className="card__desc">{since ? t("pnl.since", { day: shortDay(since) }) : t("pnl.turn")}</p>
-    </Card>
+    </div>
   );
 }
 

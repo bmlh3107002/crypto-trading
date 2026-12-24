@@ -629,6 +629,22 @@ def test_hanging_telegram_does_not_slow_the_caller(x):
     assert "ct-telegram" not in {t.name for t in threading.enumerate()}
 
 
+def test_stop_that_arrives_just_before_the_wake_flag_is_cleared(x, monkeypatch):
+    """``stop()`` rơi đúng vào lúc luồng nền sắp xóa tín hiệu: không được ngủ thêm một nhịp."""
+    x.sender = TelegramSender(client(x.server), x.store, "TESTNET")
+
+    class Late(threading.Event):
+        def clear(self):
+            x.sender._stop.set()
+            self.set()
+            super().clear()
+    monkeypatch.setattr(x.sender, "_wake", Late())
+    x.sender.start()
+    x.sender._thread.join(2)
+    assert not x.sender._thread.is_alive()
+    x.sender.stop()
+
+
 def test_background_thread_sends_and_survives_errors(x, monkeypatch):
     x.sender = TelegramSender(client(x.server), x.store, "TESTNET")
     real, calls = x.store.pending, []

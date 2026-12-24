@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { OrchestratorJob, OrchestratorView } from "../api/client";
-import { OrchestratorPage } from "./OrchestratorPage";
+import type { OrchestratorJob, OrchestratorView } from "../../api/client";
+import { OrchestratorCards } from "./OrchestratorCards";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -32,7 +32,7 @@ const base: OrchestratorView = {
 
 function show(over: Partial<OrchestratorView> = {}, status = 200) {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...base, ...over }), { status })));
-  render(<OrchestratorPage />);
+  render(<OrchestratorCards />);
 }
 
 it("chưa có loại việc nào và chưa có sự kiện thì nói rõ", async () => {

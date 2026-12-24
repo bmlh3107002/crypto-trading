@@ -26,6 +26,7 @@ from crypto_trading.risk.budget import (
     WEEK,
     capital_since,
     day_start,
+    least_since,
     round_down,
     round_up,
     week_start,
@@ -78,7 +79,7 @@ def lowest(steps: Iterable[tuple[datetime, Decimal]]) -> Decimal:
 
 def _period(facts: Facts, wallet: Decimal, profiles: Sequence[RiskProfile], floating: Decimal,
             value: Callable[[Income], Decimal], start: datetime, length: timedelta,
-            percent: Decimal) -> LossPeriod:
+            percent_of: Callable[[RiskProfile], Decimal], default: Decimal) -> LossPeriod:
     inside = [r for r in facts.rows if r.at >= start]
     trades = [(r.at, value(r)) for r in inside if r.kind in TRADING]
     moves = [(r.at, r.amount) for r in inside if r.kind not in TRADING and r.asset == USDT]
@@ -88,15 +89,19 @@ def _period(facts: Facts, wallet: Decimal, profiles: Sequence[RiskProfile], floa
     early = [m for m in moves if first is None or m[0] < first]
     base = opening(wallet, inside) + sum((x for _, x in early), ZERO) \
         + lowest(moves[len(early):])
+    percent = default
     if profiles:
+        # Đã có lệnh trong kỳ thì nâng mức chỉ có tác dụng từ kỳ sau, hạ thì siết ngay.
         base = min(base, capital_since(profiles, first))
+        percent = least_since(profiles, first, percent_of)
     base = round_down(base)
     limit = max(ZERO, round_down(base * percent / 100))
     realized, worst = sum((x for _, x in trades), ZERO), lowest(trades)
     hit = worst < 0 and worst + limit <= 0
     used = max(ZERO, -(realized + floating))
     return LossPeriod(
-        start=start, until=start + length, base=base, limit=limit, realized=realized,
+        start=start, until=start + length, base=base, percent=percent, limit=limit,
+        realized=realized,
         fees=sum((value(r) for r in inside if r.kind == FEE), ZERO),
         funding=sum((value(r) for r in inside if r.kind == FUNDING), ZERO),
         worst=worst, hit=hit, used=used, left=ZERO if hit else max(ZERO, limit - used),
@@ -128,11 +133,12 @@ def loss_book(facts: Facts, a: AccountSnapshot, profiles: Sequence[RiskProfile],
     risk = open_risk(a, policy.COSTS)
     since = week_start(now)
 
-    def period(start: datetime, length: timedelta, percent: Decimal) -> LossPeriod:
+    def period(start: datetime, length: timedelta, percent_of: Callable[[RiskProfile], Decimal],
+               default: Decimal) -> LossPeriod:
         return _period(facts, wallet, profiles, floating, lambda r: usdt(r.asset, r.amount), start,
-                       length, percent)
-    day = period(day_start(now), DAY, policy.DAILY_LOSS_PERCENT)
-    week = period(since, WEEK, policy.WEEKLY_LOSS_PERCENT)
+                       length, percent_of, default)
+    day = period(day_start(now), DAY, lambda p: p.daily_loss_percent, policy.DAILY_LOSS_PERCENT)
+    week = period(since, WEEK, lambda p: p.weekly_loss_percent, policy.WEEKLY_LOSS_PERCENT)
     capital = profiles[-1].paper_capital if profiles else None
     return LossBook(
         env=a.env, read_at=a.read_at, history_at=facts.read_at, capital=capital,

@@ -2,7 +2,7 @@
 
 > Bước 5 của [kế hoạch canh lệnh tự đánh](../ke-hoach/canh-lenh-ke-hoach.md). Dựa trên [24](24-doc-tai-khoan.md) (đọc tài khoản), [25](25-canh-lenh-dang-mo.md) (rủi ro của lệnh đang mở) và [26](26-so-lai-lo.md) (sổ lãi lỗ).
 
-Hai chỗ xem: trang **Nhật ký lệnh** và vài dòng trong tin Telegram 07:00. Chỉ kể chuyện đã xảy ra: không có tỉ lệ thắng, không dự báo lệnh sau, không khuyên vào hay ra.
+Hai chỗ xem: khối **Lệnh đã đóng** ở trang Lệnh & vị thế, phần Tiền thật (trước DEC-86 là trang Nhật ký lệnh), và vài dòng trong tin Telegram 07:00. Chỉ kể chuyện đã xảy ra: không có tỉ lệ thắng, không dự báo lệnh sau, không khuyên vào hay ra.
 
 ## Lấy số từ đâu
 
@@ -41,11 +41,12 @@ Xét khi bot **thấy lúc mở**: lần đọc trước chưa có vị thế, l
 | Lúc xét | Luật |
 | --- | --- |
 | Ngay lúc thấy | Tin mạnh, tin vừa, bảo trì, funding cao, chênh lệch giãn (cổng chặn tin của GĐ2); đã chạm mức lỗ ngày, tuần. Dùng sổ của lần đọc **trước** khi vào, nên lệnh này lỗ làm chạm mức thì không bị tính là vướng |
-| Sau 1 phút (DEC-75) | SL che hết chưa; lệnh có thể lỗ quá mức trong hồ sơ (chưa có thì 2 %); các lệnh cộng lại quá 2 %; giá thanh lý gần hơn 1,5 lần khoảng SL (DEC-35); đòn bẩy quá mức |
+| Sau 1 phút (DEC-75) | SL che hết chưa; lệnh có thể lỗ quá mức mỗi lệnh người dùng nhập, các lệnh cộng lại quá mức đó (chưa nhập thì 2 %); giá thanh lý gần hơn 1,5 lần khoảng SL (DEC-35); đòn bẩy quá mức |
 
-- Vừa đúng mức thì không vướng. Vốn là số nhỏ hơn giữa số dư ví và vốn trong hồ sơ (DEC-60).
+- Vừa đúng mức thì không vướng. Vốn là số nhỏ hơn giữa số dư ví và vốn người dùng nhập (DEC-60).
 - Không đọc được thứ gì thì ghi "chưa kiểm được", không ghi "không vướng".
 - App tắt hoặc mất kết nối lúc vào: "không biết", đứng riêng, không tính vào mẫu số.
+- Phần tổng kết gập sẵn dưới danh sách lệnh. Lệnh đang mở không nằm ở đây, vì khối Vị thế đang mở đã có.
 - Trang có tổng lãi lỗ của các lệnh vướng từng luật, kèm câu nói rõ đó không phải là do luật.
 
 ## Bao nhiêu thì đủ
@@ -65,7 +66,7 @@ Sáng thứ Hai thêm dòng "Tuần vừa hết". Tiền lỗ làm tròn lên, t
 
 ## Bảng lịch lãi lỗ
 
-Đầu trang Nhật ký lệnh có lịch theo tháng, mỗi ngày một ô, kèm tổng 7 / 30 / 90 ngày. Tiền lấy từ sổ thu chi nên đủ cả phí vào lệnh và funding của lệnh đang mở; vì vậy tổng có thể khác tổng "các lệnh đã đóng" bên dưới. Chi tiết: [30](30-bot-tu-danh.md).
+Khối **Lãi lỗ theo ngày** có lịch theo tháng, mỗi ngày một ô, kèm tổng 7 / 30 / 90 ngày. Tiền lấy từ sổ thu chi nên đủ cả phí vào lệnh và funding của lệnh đang mở; vì vậy tổng có thể khác tổng "các lệnh đã đóng" bên dưới. Chi tiết: [30](30-bot-tu-danh.md).
 
 ## Đối chiếu
 

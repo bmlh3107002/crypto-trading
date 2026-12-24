@@ -102,7 +102,7 @@ def test_fresh_db_migrated_and_app_works(pg_template, monkeypatch):
         assert ct_threads() == set() and live == ["start", "stop"]
         repo = SqlRepository.from_url(url)
         with repo.engine.connect() as conn:
-            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0019"
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0020"
         repo.engine.dispose()
     finally:
         drop_database(pg_template, url)

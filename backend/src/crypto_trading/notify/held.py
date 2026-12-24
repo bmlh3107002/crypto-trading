@@ -26,6 +26,7 @@ from crypto_trading.contracts.account import (
     Protection,
 )
 from crypto_trading.contracts.account_ledger import LossBook, LossPeriod
+from crypto_trading.contracts.risk_profile import RiskSettings
 from crypto_trading.notify import texts
 from crypto_trading.notify.incident import FINE, UNKNOWN, WHOLE, Rule, Seen
 from crypto_trading.risk.open_risk import (
@@ -34,13 +35,7 @@ from crypto_trading.risk.open_risk import (
     position_loss,
     stop_and_liquidation,
 )
-from crypto_trading.risk.policy import (
-    COSTS,
-    DAILY_LOSS_PERCENT,
-    MAX_OPEN_RISK_PERCENT,
-    NEAR_LOSS_PERCENT,
-    WEEKLY_LOSS_PERCENT,
-)
+from crypto_trading.risk.policy import COSTS, MAX_OPEN_RISK_PERCENT, NEAR_LOSS_PERCENT
 from crypto_trading.risk.sizing import LIQUIDATION_BUFFER
 from crypto_trading.safety.entry_gate import FUNDING_LIMIT
 
@@ -95,8 +90,8 @@ _EMPTY = Seen(False, ("Sàn không còn lệnh nào đang mở nên cảnh báo 
 class HeldSources:
     view: Callable[[], AccountView]
     env: BinanceEnv
-    #: Vốn trong Hồ sơ rủi ro; ``None`` = chưa nhập.
-    capital: Callable[[], Decimal | None]
+    #: Năm số của tiền thật; ``None`` = chưa nhập.
+    profile: Callable[[], RiskSettings | None]
     #: (có biết không, giờ sàn gỡ cặp).
     ends_at: Callable[[str], tuple[bool, datetime | None]]
     #: Funding dự kiến và lúc hỏi; ``None`` = chưa hỏi được, hoặc số đã cũ.
@@ -124,8 +119,8 @@ class Held:
     def __init__(self, src: HeldSources) -> None:
         self._src = src
         self._last: AccountSnapshot | None = None
-        self._capital: Decimal | None = None
-        self._capital_error = self._ledger_error = False
+        self._profile: RiskSettings | None = None
+        self._profile_error = self._ledger_error = False
         #: Ngày, tuần nào đã chạm mức: không báo hết trước khi kỳ đó qua (DEC-61).
         self._reached: dict[str, datetime] = {}
         #: Lệnh nào từng có SL che hết, trong lúc luồng này chạy.
@@ -179,16 +174,20 @@ class Held:
                 for k, s in found.items()}
 
     def _equity(self, a: AccountSnapshot) -> Decimal:
-        """DEC-60: số nhỏ hơn giữa vốn trong hồ sơ và số dư ví. Không đọc được hồ sơ (DB hỏng) thì
-        dùng số cũ: mất DB không được làm mất cảnh báo thiếu SL."""
+        """DEC-60: số nhỏ hơn giữa vốn người dùng nhập và số dư ví. Không đọc được năm số (DB hỏng)
+        thì dùng số cũ: mất DB không được làm mất cảnh báo thiếu SL."""
         try:
-            self._capital, self._capital_error = self._src.capital(), False
+            self._profile, self._profile_error = self._src.profile(), False
         except Exception as e:  # noqa: BLE001
-            if not self._capital_error:
-                log.warning("không đọc được vốn trong hồ sơ",
-                            extra={"error_type": type(e).__name__})
-            self._capital_error = True
-        return a.wallet if self._capital is None else min(a.wallet, self._capital)
+            if not self._profile_error:
+                log.warning("không đọc được năm số", extra={"error_type": type(e).__name__})
+            self._profile_error = True
+        return a.wallet if self._profile is None else min(a.wallet, self._profile.paper_capital)
+
+    def _open_limit(self) -> Decimal:
+        """Các lệnh đang mở được lỗ tối đa bao nhiêu phần trăm vốn. Chưa nhập thì theo DEC-36."""
+        return self._profile.open_risk_percent if self._profile is not None \
+            else MAX_OPEN_RISK_PERCENT
 
     def _ledger(self) -> LedgerView:
         """Tính sổ hỏng không được làm mất cảnh báo thiếu SL."""
@@ -248,9 +247,8 @@ class Held:
         text = f"{when} thì mất khoảng {texts.money(loss)} USDT"
         if equity <= 0:
             return text + "."
-        share = loss / equity * 100
-        over = f" (mức của bạn là {texts.number(MAX_OPEN_RISK_PERCENT)} %)" \
-            if share > MAX_OPEN_RISK_PERCENT else ""
+        share, limit = loss / equity * 100, self._open_limit()
+        over = f" (mức của bạn là {texts.number(limit)} %)" if share > limit else ""
         return f"{text}, {texts.share(share)} vốn{over}."
 
     def _stop(self, p: AccountPosition, a: AccountSnapshot, equity: Decimal) -> Seen:
@@ -385,7 +383,7 @@ class Held:
         if equity <= 0:
             return UNKNOWN
         share = r.total / equity * 100
-        limit = MAX_OPEN_RISK_PERCENT
+        limit = self._open_limit()
         if share <= limit:
             return UNKNOWN if r.partial else Seen(False, (
                 f"Các lệnh đang mở có thể mất tối đa khoảng {texts.money(r.total)} USDT, "
@@ -419,18 +417,17 @@ class Held:
         out = {key("NO_LEDGER", env): blind}
         if b is None:
             return out
-        for kind, x, percent, name, over in (
-                ("DAY", b.day, DAILY_LOSS_PERCENT, "Hôm nay", "Ngày mới"),
-                ("WEEK", b.week, WEEKLY_LOSS_PERCENT, "Tuần này", "Tuần mới")):
-            hit = self._hit(x, b, a, percent, name, over, now)
-            near = UNKNOWN if hit.bad else self._near_limit(x, b, percent, name)
+        for kind, x, name, over in (("DAY", b.day, "Hôm nay", "Ngày mới"),
+                                    ("WEEK", b.week, "Tuần này", "Tuần mới")):
+            hit = self._hit(x, b, a, name, over, now)
+            near = UNKNOWN if hit.bad else self._near_limit(x, b, name)
             # Sổ còn thiếu thì chỉ được báo xấu, không được báo là đã ổn.
             out |= {key(f"{k}_{kind}", env): replace(s, group=f"loss-{kind}") if s.bad or b.complete
                     else UNKNOWN for k, s in (("LOSS", hit), ("NEAR", near))}
         return out
 
-    def _hit(self, x: LossPeriod, b: LossBook, a: AccountSnapshot, percent: Decimal, name: str,
-             over: str, now: datetime) -> Seen:
+    def _hit(self, x: LossPeriod, b: LossBook, a: AccountSnapshot, name: str, over: str,
+             now: datetime) -> Seen:
         """Lỗ **đã chốt** tới mức. Đã chạm thì giữ tới hết kỳ, kể cả sau đó có lãi (DEC-61)."""
         if x.hit:
             self._reached[name] = x.start
@@ -438,8 +435,8 @@ class Held:
             return UNKNOWN  # phí bằng BNB quy theo giá đang chạy nên số lỗ có thể lùi lại một chút
         else:
             return Seen(False, (self._so_far(x, name),))
-        lines = [f"{name} đã lỗ {self._lost(-x.worst, x)}. Mức của bạn là {texts.number(percent)} "
-                 f"%, tức {texts.money(x.limit)} USDT."]
+        lines = [f"{name} đã lỗ {self._lost(-x.worst, x)}. Mức của bạn là "
+                 f"{texts.number(x.percent)} %, tức {texts.money(x.limit)} USDT."]
         if x.realized > x.worst:
             lines.append(f"Đó là lúc lỗ nhiều nhất. Giờ còn {texts.result(x.realized)}, nhưng mức "
                          "đã chạm thì tính tới hết kỳ.")
@@ -455,7 +452,7 @@ class Held:
         return Seen(True, tuple(lines), repeat=bool(a.positions),
                     level=1 + (-2 * x.worst >= 3 * x.limit) + (-x.worst >= 2 * x.limit))
 
-    def _near_limit(self, x: LossPeriod, b: LossBook, percent: Decimal, name: str) -> Seen:
+    def _near_limit(self, x: LossPeriod, b: LossBook, name: str) -> Seen:
         """DEC-75: đã dùng 80 % mức, tính cả lỗ đang treo."""
         if x.limit <= 0:
             return UNKNOWN
@@ -465,7 +462,7 @@ class Held:
         settled = f"{name} {texts.result(x.realized)}"
         lines = [f"{settled}, các lệnh đang mở treo lỗ {texts.money(-b.floating)} USDT."
                  if b.floating < 0 else f"{settled}.",
-                 f"Cộng lại là {texts.share(share)} của mức lỗ {texts.number(percent)} % "
+                 f"Cộng lại là {texts.share(share)} của mức lỗ {texts.number(x.percent)} % "
                  f"({texts.money(x.limit)} USDT)."]
         lines.append(f"Còn {texts.number(round_down_cent(x.left))} USDT là chạm mức." if x.left > 0
                      else "Các lệnh đang treo lỗ mà đóng ở giá này là chạm mức.")

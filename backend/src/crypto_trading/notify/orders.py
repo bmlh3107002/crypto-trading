@@ -97,6 +97,8 @@ class Orders:
     def _size(self, p: TradeProposal, price: Decimal | None, stop: Decimal,
               rules: SymbolRules | None) -> list[str]:
         profile = self._src.profile()
+        if profile is not None:  # đề xuất của bot thì theo luật của bot
+            profile = profile.capped()
         miss = [m for m, bad in (("chưa đặt hồ sơ rủi ro", profile is None),
                                  ("không có giá lúc này", price is None),
                                  ("không có quy định của sàn", rules is None),
