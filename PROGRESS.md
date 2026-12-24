@@ -15,7 +15,7 @@
 - **GĐ9** — [`GD9`](docs/giai-doan/GD9-testnet.md) (mở sớm phần Testnet, DEC-78..85): bot tự đặt lệnh bằng **tiền giả** trên sàn demo, bước 1–5 code xong, chạy trên máy Windows từ 24/12 (đang 100 lệnh tập). Tiếp: bước 6, đủ 100 lệnh tập rồi ≥ 14 ngày. **Không có đường gửi lệnh tiền thật**; thay khóa là chưa đủ.
 - **Canh lệnh tự đánh** — [`CL`](docs/giai-doan/CL-canh-lenh.md) (DEC-71..77, 86, 87): cả 5 bước chạy trên máy Windows bằng khóa thật chỉ có quyền đọc.
   - Chạy từ 22:23 ngày 24/12: giao diện chung cho tiền thật và tiền giả, menu bốn mục ([31](docs/thiet-ke/31-giao-dien-chung.md)); năm số cho tiền thật, lệnh tự đánh không còn khóa 2 % / x30 ([23](docs/thiet-ke/23-kiem-lenh.md)). Chờ người dùng nhập năm số.
-  - **Đồng hồ máy Windows trôi khoảng 35 ms mỗi giờ**, quá 1 giây thì bot ngừng đọc tài khoản: xem mục "Việc tiếp theo" của CL.
+  - **Đồng hồ máy Windows trôi khoảng 35 ms mỗi giờ**, quá 1 giây thì bot ngừng đọc tài khoản: chờ người dùng chạy câu chỉnh giờ (`deploy/README.md` mục 1).
   - Còn người dùng: đối chiếu SL, tổng ngày và tuần, vài lệnh với app Binance.
 - Repo: https://github.com/bmlh3107002/crypto-trading (push bằng tài khoản collaborator). CI: GitHub Actions 5 job, có TimescaleDB thật và dựng cả hệ thống — **kiểm sau mỗi push**.
 - Bản đồ giai đoạn, nguyên tắc, bất biến: [`docs/giai-doan/README.md`](docs/giai-doan/README.md).
