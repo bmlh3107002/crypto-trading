@@ -809,19 +809,20 @@ def test_check_on_the_real_exchange_and_bad_config(capsys):
 
 # --- thử kênh thông báo của Binance (ING-11) -----------------------------------------------------
 
-def news(heard=None, *, env=MAIN, x=None, items=(), setup=AccountSetup.READY):
+def news(heard=None, *, env=MAIN, x=None, items=(), setup=AccountSetup.READY, state=None, **kw):
     x, calls, out = x or Exchange(), [], io.StringIO()
 
-    def listen(url, key, secret, *, clock, guard, seconds, on_news):
+    def listen(url, key, secret, *, clock, guard, seconds, on_news, beat):
         calls.append((url, key.reveal(), secret.reveal(), clock.status(), seconds))
         for n in items:
             on_news(n)
+        assert state is None or beat(state) is True
         if isinstance(heard, Exception):
             raise heard
         return heard
     cfg = AccountConfig(setup, env, KEYS) if setup is AccountSetup.READY else AccountConfig(setup)
     code = account_check.run_news(cfg, out, transport=httpx.MockTransport(x), clock=x.clock,
-                                  listen=listen)
+                                  listen=listen, **kw)
     text = out.getvalue()
     assert "KKKK" not in text and "SSSS" not in text
     return code, text, calls, x
@@ -833,7 +834,8 @@ def test_news_channel_works():
     assert code == 0 and calls == [("wss://api.binance.com", KEYS.api_key.reveal(),
                                     KEYS.api_secret.reveal(), "OK", 40.0)]
     assert "đáp lại 2 lần" in text and "Sàn xác nhận đã đăng ký." in text
-    assert "[157 Maintenance Updates] Futures Maintenance" in text and "tin lạ" in text
+    assert text.count("NHẬN ĐƯỢC [157 Maintenance Updates] Futures Maintenance\n") == 1
+    assert "tin lạ" in text and "đợi 40 giây" in text
     assert x.calls == ["/fapi/v1/time"]  # chỉ đo giờ, không đọc tài khoản
 
 
@@ -842,6 +844,16 @@ def test_news_channel_works():
 def test_news_channel_needs_proof_of_life(heard, code):
     got = news(heard)
     assert got[0] == code and ("không gửi lời xác nhận" in got[1]) is not heard.confirmed
+
+
+def test_news_channel_lost_after_hours_keeps_what_was_heard():
+    item = Announcement(161, "Delisting", 1753257631403, "Notice of...", "")
+    lost = AnnouncementError("ConnectionClosedError")
+    code, text, calls, _ = news(lost, items=[item], state=Heard(pongs=9), seconds=43200)
+    assert code == 0 and "đợi 720 phút" in text and calls[0][4] == 43200 and len(calls) == 1
+    assert "MẤT KẾT NỐI: ConnectionClosedError. Đã nhận 1 thông báo." in text
+    code, text, *_ = news(lost, state=Heard(pongs=1))
+    assert code == 1 and "Đã nhận 0 thông báo" in text and "KHÔNG NGHE ĐƯỢC" not in text
 
 
 def test_news_channel_refused_is_tried_once():
@@ -866,10 +878,17 @@ def test_news_channel_is_not_opened_when_the_exchange_does_not_answer():
 
 def test_the_news_word_listens_and_does_not_read_the_account(monkeypatch):
     ran = []
-    monkeypatch.setattr(account_check, "run_news", lambda cfg, out: ran.append(cfg) or 0)
+    monkeypatch.setattr(account_check, "run_news",
+                        lambda cfg, out, seconds: ran.append(seconds) or 0)
     monkeypatch.setattr(account_check, "run_check", lambda cfg, out: pytest.fail("đọc tài khoản"))
     monkeypatch.setattr(account_check, "configure_logging", lambda *a, **k: None)
-    assert account_check.main(["news"], {}) == 0 and len(ran) == 1
+    for args in (["news"], ["news", "1"], ["news", "720"], ["news", "1380"]):
+        assert account_check.main(args, {}) == 0
+    assert ran == [40, 60, 43200, 82800]
+    for args in (["news", "0"], ["news", "1381"], ["news", "-5"], ["news", "2.5"], ["news", "²"],
+                 ["news", "60", "60"], ["check", "60"], ["60"], []):
+        assert account_check.main(args, {}) == 2
+    assert len(ran) == 4
 
 
 def test_news_channel_is_not_opened_without_a_real_key_or_a_good_clock():

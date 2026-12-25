@@ -207,6 +207,12 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 
 Khoảng chặn quanh giờ ra tin, chặn cặp có lịch gỡ, thêm kênh thông báo Binance khi có khóa API: xem [`01-chan-lenh-theo-tin.md`](../thiet-ke/01-chan-lenh-theo-tin.md). Chưa có trong code. Thay cho các mục "Chưa chốt (GĐ2)" / "người dùng quyết, GĐ2" ở nhật ký ING-10, ING-11.
 
+### 2026-12-25 — ING-11: khóa thật nối được kênh thông báo Binance
+
+- Người dùng chạy `ct-account news` trên máy Windows bằng khóa thật: nối được, sàn đáp 2 lần PING trong 40 giây, **không gửi lời xác nhận đăng ký**, chưa có thông báo nào.
+- **Vì sao không có lời xác nhận:** tài liệu chỉ hứa `SUCCESS` cho lệnh `SUBSCRIBE` gửi sau khi nối; bot đăng ký bằng `topic` trong URL. Gửi lệnh đó phải nới luật "`binance_gateway` không gửi gì" (`test_source_uses_only_get`), trong khi package này đang cầm khóa tài khoản thật → **không làm**. Bằng chứng đã đăng ký sẽ là nhận được một thông báo thật.
+- `ct-account news <số phút>` (tới 1380) để nghe lâu; thông báo in ra ngay khi nhận, mất kết nối giữa chừng thì nói rõ đã nhận bao nhiêu.
+
 ### 2026-12-25 — ING-11: phần nghe kênh thông báo Binance (DEC-18), chưa gắn vào bot
 
 - **Theo tài liệu Binance** (đọc 25/12): WebSocket có ký `wss://api.binance.com/sapi/wss`, chủ đề `com_announcement_en`, phải tự gửi PING mỗi 30 giây; ngắt nối lại nhiều lần có thể bị cấm IP. Sàn thử nghiệm không có kênh này.

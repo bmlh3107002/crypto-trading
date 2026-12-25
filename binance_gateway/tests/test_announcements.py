@@ -90,10 +90,10 @@ class Ws:
         return x
 
 
-def run(ws, seconds=60.0, got=None, clock=None, guard=None):
+def run(ws, seconds=60.0, got=None, clock=None, guard=None, **kw):
     return listen(BASE, KEY, SECRET, clock=clock or synced(), guard=guard or RateGuard(lambda: T0),
                   seconds=seconds, on_news=([] if got is None else got).append,
-                  connect=ws.connect, monotonic=lambda: ws.t)
+                  connect=ws.connect, monotonic=lambda: ws.t, **kw)
 
 
 # --- ký ------------------------------------------------------------------------------------------
@@ -158,6 +158,17 @@ def test_quiet_but_alive_connection():
     assert kw["additional_headers"] == {"X-MBX-APIKEY": "K" * 64} and kw["ping_interval"] is None
     assert kw["max_size"] == 1 << 20  # một tin quá lớn thì ngắt, không nuốt hết bộ nhớ
     assert "K" * 64 not in url and "S" * 64 not in url and 60 <= ws.t <= 61
+
+
+def test_beat_sees_the_state_and_can_stop():
+    ws, seen = Ws([(1, CONFIRM), (1, data())]), []
+
+    def beat(h):
+        seen.append((h.pongs, h.confirmed, h.received))
+        return len(seen) < 4
+    h = run(ws, 60, beat=beat)
+    assert seen == [(1, False, 0), (1, True, 0), (1, True, 1), (1, True, 1)]
+    assert h == Heard(True, 1, 1) and ws.t == 3
 
 
 def test_messages_are_told_apart():

@@ -5,7 +5,7 @@ In thêm số liệu gốc của từng lệnh chờ (không có mã lệnh) và
 so với số của sàn.
 
 ``ct-account news`` (ING-11, DEC-18): thử kênh thông báo của Binance bằng chính khóa đó, nghe 40
-giây rồi thôi. Chỉ nhận, không đọc tài khoản.
+giây rồi thôi; ``ct-account news 720`` nghe 720 phút. Chỉ nhận, không đọc tài khoản.
 
 Mã thoát: 0 đọc được · 1 không đọc được hoặc khóa có quyền không được phép · 2 cấu hình sai.
 """
@@ -34,6 +34,7 @@ from crypto_trading.config.account import AccountConfig, AccountSetup, load_acco
 from crypto_trading.config.binance import endpoints_for
 from crypto_trading.config.margin_tables import WEB_TABLES
 from crypto_trading.contracts.account import AccountPosition, Protection
+from crypto_trading.notify.notice import VN
 from crypto_trading.ops.logging import configure_logging
 from crypto_trading.risk.liquidation import OutOfTable, liquidation_price
 
@@ -131,12 +132,15 @@ def run_check(cfg: AccountConfig, out: TextIO, *, transport: httpx.BaseTransport
 
 #: Đủ cho hai lần PING (mỗi 25 giây) mà vẫn chưa phải đợi lâu.
 LISTEN = 40.0
+#: Phút. Sàn ngắt mọi kết nối sau 24 giờ.
+LONGEST = 23 * 60
 
 
 def run_news(cfg: AccountConfig, out: TextIO, *, transport: httpx.BaseTransport | None = None,
              clock: Clock = utcnow, seconds: float = LISTEN,
              listen: Callable[..., announcements.Heard] = announcements.listen) -> int:
-    """Nối **đúng một lần**: nối lại nhiều lần có thể bị sàn cấm IP."""
+    """Nối **đúng một lần**: nối lại nhiều lần có thể bị sàn cấm IP. Thông báo in ra ngay khi nhận:
+    nghe nhiều giờ thì xem giữa chừng được."""
     def say(text: str) -> None:
         print(text, file=out, flush=True)
 
@@ -149,26 +153,39 @@ def run_news(cfg: AccountConfig, out: TextIO, *, transport: httpx.BaseTransport 
         say("Sàn thử nghiệm không có kênh thông báo, phải dùng khóa của tài khoản thật.")
         return 2
     seen: list[Announcement] = []
+    state = announcements.Heard()
+
+    def at() -> str:
+        return f"{clock().astimezone(VN):%H:%M %d/%m}"
+
+    def heard_one(n: Announcement) -> None:
+        seen.append(n)
+        say(f"{at()} NHẬN ĐƯỢC [{n.catalog_id} {n.catalog}] {n.title}")
+
+    def beat(h: announcements.Heard) -> bool:
+        nonlocal state
+        state = h
+        return True
     http = BinanceReadClient(ep.futures_rest, guard=guard, server_clock=sc, clock=clock,
                              transport=transport)
     try:
         http.sync_time()
-        say(f"Đang nghe kênh thông báo của Binance, đợi {seconds:.0f} giây...")
+        say(f"Đang nghe kênh thông báo của Binance, đợi "
+            f"{f'{seconds / 60:.0f} phút' if seconds >= 120 else f'{seconds:.0f} giây'}...")
         heard = listen(ep.sapi_rest.replace("https://", "wss://", 1), keys.api_key,
                        keys.api_secret, clock=sc, guard=guard, seconds=seconds,
-                       on_news=seen.append)
+                       on_news=heard_one, beat=beat)
     except (AnnouncementError, GatewayError) as e:
-        say(f"KHÔNG NGHE ĐƯỢC: {e}")
+        say(f"{at()} ĐANG NGHE THÌ MẤT KẾT NỐI: {e}. Đã nhận {len(seen)} thông báo."
+            if state.pongs else f"KHÔNG NGHE ĐƯỢC: {e}")
         for raw in getattr(e, "said", ()):
             say(f"  sàn nói: {raw}")
-        return 1
+        return 0 if seen else 1
     finally:
         http.close()
     say(f"Nối được. Sàn đáp lại {heard.pongs} lần hỏi thăm.")
     say("Sàn xác nhận đã đăng ký." if heard.confirmed else "Sàn không gửi lời xác nhận đăng ký.")
     say(f"Thông báo nhận được: {len(seen)} (thường là 0, vì mỗi ngày chỉ có vài thông báo).")
-    for n in seen:
-        say(f"  [{n.catalog_id} {n.catalog}] {n.title}")
     for raw in heard.other:
         say(f"  tin chưa hiểu: {raw}")
     return 0 if heard.pongs or heard.confirmed or seen else 1
@@ -176,12 +193,17 @@ def run_news(cfg: AccountConfig, out: TextIO, *, transport: httpx.BaseTransport 
 
 def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    run = {("check",): run_check, ("news",): run_news}.get(tuple(args))
-    if run is None:
-        print("Cách dùng: ct-account check | news", file=sys.stderr)
+    minutes = int(args[1]) if len(args) == 2 and args[0] == "news" and args[1].isascii() \
+        and args[1].isdigit() else 0
+    long = 1 <= minutes <= LONGEST
+    if args not in (["check"], ["news"]) and not long:
+        print(f"Cách dùng: ct-account check | news [số phút, tới {LONGEST}]", file=sys.stderr)
         return 2
     configure_logging("WARNING", stream=sys.stderr)
-    return run(load_account(os.environ if env is None else env), sys.stdout)
+    cfg = load_account(os.environ if env is None else env)
+    if args == ["check"]:
+        return run_check(cfg, sys.stdout)
+    return run_news(cfg, sys.stdout, seconds=minutes * 60 if long else LISTEN)
 
 
 if __name__ == "__main__":  # pragma: no cover

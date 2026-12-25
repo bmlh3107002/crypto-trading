@@ -5,6 +5,11 @@ Tài liệu "Announcements" (developers.binance.com, đọc 2026-12-25): WebSock
 ``recvWindow``, ``timestamp``, ``topic`` + ``signature``; phải tự gửi PING mỗi 30 giây; ngắt nối lại
 nhiều lần có thể bị cấm IP.
 
+Đăng ký bằng ``topic`` trong URL. Tài liệu chỉ hứa lời đáp ``SUCCESS`` cho lệnh ``SUBSCRIBE`` gửi
+sau khi nối; package này **không gửi gì** (``test_source_uses_only_get``) nên không có lời đáp đó.
+Chạy bằng khóa thật 2026-12-25: sàn giữ kết nối, đáp PING, không xác nhận gì. Bằng chứng đã đăng ký
+là nhận được một thông báo.
+
 Tài liệu có hai chỗ nói khác nhau về chuỗi để ký: xếp tham số theo tên, hoặc theo đúng thứ tự trong
 URL. Ở đây URL **đã xếp theo tên** nên hai cách ra cùng một chữ ký.
 
@@ -114,8 +119,10 @@ def _refusal(e: InvalidStatus) -> str:
 def listen(base_url: str, api_key: Revealable, api_secret: Revealable, *, clock: ServerClock,
            guard: RateGuard, seconds: float, on_news: Callable[[Announcement], None],
            connect: Callable[..., Any] = ws_connect,
-           monotonic: Callable[[], float] = time.monotonic) -> Heard:
-    """Nghe ``seconds`` giây rồi thôi. Không nối được, mất kết nối, sàn không đáp PING →
+           monotonic: Callable[[], float] = time.monotonic,
+           beat: Callable[[Heard], bool] | None = None) -> Heard:
+    """Nghe ``seconds`` giây rồi thôi. ``beat``: gọi khoảng mỗi giây với những gì đã nghe được tới
+    lúc đó, trả ``False`` thì thôi nghe. Không nối được, mất kết nối, sàn không đáp PING →
     ``AnnouncementError``. Bị cấm IP hoặc đang phải lùi (``guard``) thì không nối."""
     guard.before_request()
     url = signed_url(base_url, api_secret.reveal(), clock.timestamp_ms(), secrets.token_hex(16))
@@ -128,6 +135,8 @@ def listen(base_url: str, api_key: Revealable, api_secret: Revealable, *, clock:
             while (now := monotonic()) - began < seconds:
                 if pong is not None and pong.is_set():
                     heard, pong = _with(heard, pongs=heard.pongs + 1), None
+                if beat is not None and not beat(heard):
+                    return heard
                 if now - pinged >= PING_EVERY:
                     if pong is not None:
                         raise AnnouncementError("NO_PONG", heard.other)
