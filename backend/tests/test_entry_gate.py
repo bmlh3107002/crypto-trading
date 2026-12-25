@@ -75,7 +75,9 @@ def test_importance_table(event, estimate, want):
 
 @pytest.mark.parametrize("r,before,after,reason", [
     (row(), 15, 15, R.CALENDAR_HIGH), (row(E.FOMC_MINUTES), 5, 10, R.CALENDAR_MEDIUM),
-    (row(E.GDP, estimate="THIRD"), 5, 10, R.CALENDAR_MEDIUM)])
+    (row(E.GDP, estimate="THIRD"), 5, 10, R.CALENDAR_MEDIUM),
+    (row(E.FOMC_STATEMENT), 15, 15, R.CALENDAR_HIGH),
+    (row(E.FOMC_PRESS_CONFERENCE), 15, 60, R.CALENDAR_HIGH)])
 def test_window_edges(r, before, after, reason):
     start, end = AT - before * MIN, AT + after * MIN
     assert calendar_block(r, start - SEC) is None
@@ -99,6 +101,14 @@ def test_unknown_time_blocks_the_whole_new_york_day(midnight, hours):
 
 def test_removed_event_does_not_block():
     assert calendar_block(replace(row(), removed=True), AT) is None
+    called_off = row(E.FOMC_PRESS_CONFERENCE, removed=True)
+    assert calendar_block(called_off, AT + 30 * MIN) is None
+
+
+def test_press_conference_without_a_time_still_blocks_the_whole_day():
+    midnight = datetime(2027, 1, 27, 5, tzinfo=UTC)
+    r = row(E.FOMC_PRESS_CONFERENCE, midnight, all_day=True)
+    assert calendar_block(r, midnight + 20 * H).until == midnight + 24 * H
 
 
 # --- cổng: nguồn thật (kho PostgreSQL), sàn giả --------------------------------------------------
@@ -510,6 +520,18 @@ def test_api_status_explains_why(w):
     assert s["safety"] == "ACTIVE" and s["allows_new_orders"] is False and not s["allowed_symbols"]
     assert {"reason": "CALENDAR_HIGH", "symbol": None, "event": "CPI",
             "until": "2026-12-23T13:45:00Z"} in s["entry_blocks"]
+
+
+def test_fed_day_is_closed_without_a_gap_until_an_hour_into_the_press_conference(w):
+    """Thông cáo 14:00, họp báo 14:30 New York (DEC-93). Quét từng phút qua cổng thật."""
+    w.calendar.sync(S.FED_CALENDAR, [CalendarEntry("s", E.FOMC_STATEMENT, AT),
+                                     CalendarEntry("p", E.FOMC_PRESS_CONFERENCE, AT + 30 * MIN)],
+                    w.now)
+    seen = []
+    for m in range(-20, 100):
+        w.at(AT + m * MIN)
+        seen.append((m, any(b.reason is R.CALENDAR_HIGH for b in w.gate.blocks())))
+    assert [m for m, shut in seen if shut] == list(range(-15, 90))
 
 
 # --- MAN-01: lần chặn sắp tới, kiểm lệnh tự đánh --------------------------------------------------

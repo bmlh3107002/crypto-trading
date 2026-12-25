@@ -153,11 +153,22 @@ def test_time_unknown_is_recent_only_after_the_day_ends(now, shown, unclear):
     assert (bool(names(o)), bool(o.quality_flags)) == (shown, unclear)
 
 
+def test_press_conference_counts_for_an_hour():
+    """Số cụ thể: đổi khoảng chặn là đổi kết quả, phải tăng ``VERSION``."""
+    assert VERSION == "event-2"
+    (e,) = run([ev(E.FOMC_PRESS_CONFERENCE, PCE_AT)]).features["events"]
+    assert (e["importance"], e["block_from"], e["block_until"]) == (
+        "HIGH", "2026-12-23T13:15:00+00:00", "2026-12-23T14:30:00+00:00")
+    assert run([ev(E.FOMC_PRESS_CONFERENCE, NOW - 59 * MIN)]).drivers == ("EVENTS_AHEAD",)
+    assert run([ev(E.FOMC_PRESS_CONFERENCE, NOW - H)]).drivers == ("NO_EVENTS_AHEAD",)
+
+
 # --- khớp cổng chặn ------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("r", [
     ev(E.CPI, PCE_AT), ev(E.GDP, PCE_AT, estimate="SECOND"), ev(E.GDP, PCE_AT, estimate="LẠ"),
-    ev(E.FOMC_MINUTES, PCE_AT), ev(E.FOMC_STATEMENT, MIDNIGHT, all_day=True),
+    ev(E.FOMC_MINUTES, PCE_AT), ev(E.FOMC_PRESS_CONFERENCE, PCE_AT),
+    ev(E.FOMC_STATEMENT, MIDNIGHT, all_day=True),
     ev(E.FOMC_STATEMENT, datetime(2026, 11, 1, 4, tzinfo=UTC), all_day=True)])  # ngày 25 giờ
 def test_windows_are_exactly_the_gates(r):
     """Quét từng phút: khoảng chặn ghi ra trùng với lúc cổng thật sự chặn."""

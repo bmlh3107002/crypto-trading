@@ -29,7 +29,7 @@ const gdp: EconomicEventOut = {
   block_until: "2026-12-23T13:40:00Z",
 };
 const base: EventView = {
-  version: "event-1",
+  version: "event-2",
   status: "HEALTHY",
   as_of: "2026-12-22T12:00:27Z",
   computed_at: "2026-12-22T12:00:27Z",

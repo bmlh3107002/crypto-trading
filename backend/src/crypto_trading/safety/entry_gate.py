@@ -33,6 +33,8 @@ ET = ZoneInfo("America/New_York")
 _MIN = timedelta(minutes=1)
 #: DEC-16: (chặn trước, chặn sau) giờ công bố.
 HIGH, MEDIUM = (15 * _MIN, 15 * _MIN), (5 * _MIN, 10 * _MIN)
+#: DEC-93: họp báo Fed kéo dài gần một tiếng nên chặn lâu hơn, tính từ lúc họp báo bắt đầu.
+PRESS_AFTER = 60 * _MIN
 #: DEC-25: funding dự kiến của kỳ đang chạy từ mức này trở lên, bất kể dấu → chặn cặp đó.
 FUNDING_LIMIT = Decimal("0.0003")
 #: DEC-26: chặn chừng này kể từ giờ Fed đăng thông cáo chính sách ngoài lịch.
@@ -111,6 +113,8 @@ def block_window(row: CalendarRow) -> tuple[BlockReason, datetime, datetime]:
     else:
         reason = importance(row.event, row.detail.get("estimate"))
         before, after = HIGH if reason is BlockReason.CALENDAR_HIGH else MEDIUM
+        if row.event is EconomicEvent.FOMC_PRESS_CONFERENCE:
+            after = PRESS_AFTER
         start, end = row.event_at - before, row.event_at + after
     # Ra UTC ngay: phép so hai giờ cùng múi New York bỏ qua đổi giờ.
     return reason, start.astimezone(UTC), end.astimezone(UTC)

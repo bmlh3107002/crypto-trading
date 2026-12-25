@@ -275,7 +275,7 @@ def test_statement_and_press_conference_share_one_reminder(eve):
     eve.calendar = [cal(E.FOMC_STATEMENT, vn("20:30")), cal(E.FOMC_PRESS_CONFERENCE, vn("21:00"))]
     n = one(eve.until("22:00"))
     assert "20:30 hôm nay: quyết định lãi suất Fed.\n21:00 hôm nay: họp báo Fed.\n" in n.body
-    assert "từ 20:15 tới 21:15." in n.body
+    assert "từ 20:15 tới 22:00." in n.body  # họp báo chặn 60 phút (DEC-93)
 
 
 def test_news_further_apart_gets_its_own_reminder(eve):

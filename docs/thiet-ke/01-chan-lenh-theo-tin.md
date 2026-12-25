@@ -1,6 +1,6 @@
 # Chặn lệnh theo tin và thông báo sàn (cho GĐ2)
 
-> **Trạng thái (2026-12-23):** DEC-16, 17, 20..23, 25..27 đang chạy trong code (`safety/entry_gate.py`, FAST-01, 03, 05, 06). **DEC-24 đã bỏ** (DEC-53). DEC-18: đã viết phần nghe, chờ thử bằng khóa thật (2026-12-25). Đã đo lại DEC-16, 26 trên giá thật, **chưa đổi số nào**, xem mục "Đo lại trên giá thật".
+> **Trạng thái (2026-12-23):** DEC-16, 17, 20..23, 25..27 đang chạy trong code (`safety/entry_gate.py`, FAST-01, 03, 05, 06). **DEC-24 đã bỏ** (DEC-53). DEC-18: đã viết phần nghe, chờ thử bằng khóa thật (2026-12-25). Đã đo lại DEC-16, 26 trên giá thật, giữ nguyên; riêng họp báo Fed chặn tới 60 phút (**DEC-93**), xem mục "Đo lại trên giá thật".
 
 ## Đã chốt (người dùng, 2026-12-22)
 
@@ -18,6 +18,7 @@
 | DEC-26 | **Fed ra thông cáo chính sách tiền tệ ngoài lịch** → chặn mọi lệnh mới **60 phút** kể từ giờ đăng | Hiếm, khó đoán, và bot có thể biết muộn 10 phút. Là phán đoán, chưa có số đo; xem lại ở GĐ6 |
 | DEC-27 | **Chênh lệch mua/bán giãn:** trung vị 10 giây từ **0,01 %** giá trở lên (BTC và ETH) → chặn cặp đó tới khi **60 giây** liền không còn vượt | Với x30 tốn thêm khoảng 0,3 % ký quỹ mỗi lượt vào + ra. Đo 6 ngày lịch sử 2023–2024 (sập, CPI, Fed): mức 0,02 % không chặn thêm gì so với các cổng khác. Đối chiếu lại với số đo sống quanh lần ra tin 23/12/2026 và ở GĐ6 |
 | DEC-53 | **Bỏ DEC-24:** giá chạy mạnh không còn chặn mở lệnh mới; bot cũng thôi đọc nến 5 phút cho việc này (người dùng 2026-12-23: *"phần giá chạy mạnh bỏ đi cũng được, t chấp nhận rủi ro"*) | Người dùng chấp nhận rủi ro. Xem mục dưới |
+| DEC-93 | **Họp báo Fed:** chặn mở lệnh mới từ 15 phút trước tới **60 phút** sau khi họp báo bắt đầu, thay cho 15 phút sau (người dùng 2026-12-25: *"Duyệt 60 phút"*). Các tin khác giữ DEC-16 | Đo 53 lần họp từ 2020: 15 phút sau khi bắt đầu, giá vẫn rộng 2–3 lần bình thường, tới khoảng một tiếng mới dịu. Thêm khoảng 6 giờ một năm. Chưa chứng minh là lời hơn |
 
 Tất cả chỉ nói về **mở lệnh mới**, không tự đóng hay sửa vị thế đang có.
 
@@ -55,7 +56,7 @@ Tách nửa đầu và nửa sau của các lần họp thì cả hai nửa đ�
 - **DEC-26, thông cáo ngoài lịch (123 lần):** đa số không làm giá giật (trung vị 1,1 lần). Bốn lần lớn (hạ lãi suất khẩn 03/03 và 15/03/2020, gói 23/03/2020, vụ SVB 12/03/2023) thì giật suốt hai tiếng. Bốn lần này **chọn tay** nên chỉ cho thấy trường hợp xấu. Không có lý do để rút ngắn 60 phút.
 - **DEC-27:** cần chênh lệch mua / bán sống trên máy Windows, xem lúc kiểm Gate GĐ1 (sau 22:23 ngày 29/12). Lần ra tin 23/12 chênh lệch không giãn nên chưa thử được ngưỡng.
 
-**Đề xuất, CHỜ người dùng duyệt:** chặn tới **60 phút** sau khi họp báo Fed bắt đầu, thay cho 15 phút. Mỗi năm 8 lần, thêm 45 phút mỗi lần, tức khoảng 6 giờ một năm. Các số khác giữ nguyên.
+**Đã duyệt (DEC-93, 2026-12-25):** chặn tới **60 phút** sau khi họp báo Fed bắt đầu, thay cho 15 phút. Mỗi năm 8 lần, thêm 45 phút mỗi lần, tức khoảng 6 giờ một năm. Các số khác giữ nguyên. Ngày Fed họp, bot nghỉ liền từ 13:45 tới 15:30 giờ New York (mùa đông 1:45–3:30 sáng Việt Nam, mùa hè 0:45–2:30).
 
 **Giới hạn:** độ rộng giá không phải lãi lỗ; bảng này không chứng minh chặn lâu hơn thì lời hơn. Thông cáo của Fed lấy theo giờ ghi trên trang, có thể lệch vài phút với lúc đăng thật.
 

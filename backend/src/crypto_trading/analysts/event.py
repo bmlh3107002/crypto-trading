@@ -2,8 +2,8 @@
 mới. Thiết kế, số đo: ``docs/thiet-ke/07-su-kien.md``.
 
 Chỉ mô tả lịch; **không** đoán số liệu hay chiều giá, và **không** phải cổng chặn. Mức quan trọng
-và khoảng chặn lấy từ chính hàm của cổng chặn (DEC-16, DEC-20, DEC-21) nên hai bên không lệch nhau.
-Đổi luật ở đây hoặc ở hàm đó → tăng ``VERSION``.
+và khoảng chặn lấy từ chính hàm của cổng chặn (DEC-16, DEC-20, DEC-21, DEC-93) nên hai bên không
+lệch nhau. Đổi luật ở đây hoặc ở hàm đó → tăng ``VERSION``.
 
 Kết quả chỉ ghi **giờ tuyệt đối**, không ghi "còn bao lâu" hay "đang trong khoảng chặn": nơi đọc tự
 so với giờ lúc đọc, nên kết quả không sai dần trong một giờ chờ lần chạy sau.
@@ -27,7 +27,7 @@ from crypto_trading.orchestrator.jobs import Handler
 from crypto_trading.safety.entry_gate import BlockReason, block_window, importance
 from crypto_trading.storage.official import CalendarRow, CalendarStore, CheckStore, LastChecks
 
-ANALYST, VERSION = "EVENT", "event-1"
+ANALYST, VERSION = "EVENT", "event-2"
 #: Nhịp chạy: bộ điều phối không có đồng hồ hẹn giờ, nên đi theo nến H1 (DEC-03) của **một** cặp.
 #: Nến cặp đó không về → kết quả tự hết hạn.
 TRIGGER = f"{MARKET_ENV.value}:{SYMBOLS[0]}:{Timeframe.H1.value}"

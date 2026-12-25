@@ -148,7 +148,7 @@ def test_running_app_needs_login_and_reports_its_own_scan(pg_repo):
         assert d["scan_status"] == "HEALTHY" and d["handlers"] == [
             {"job_type": "TECHNICAL", "version": "technical-2", "stuck": False},
             {"job_type": "REGIME", "version": "regime-2", "stuck": False},
-            {"job_type": "EVENT", "version": "event-1", "stuck": False},
+            {"job_type": "EVENT", "version": "event-2", "stuck": False},
             {"job_type": "POSITIONING", "version": "positioning-1", "stuck": False},
             {"job_type": "NEWS", "version": "news-1", "stuck": False},
             {"job_type": "STRATEGY", "version": "breakout-1", "stuck": False},

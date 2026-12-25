@@ -1,7 +1,7 @@
 # GĐ2 — Bộ điều phối sự kiện + làn nhanh
 
 > Làm song song khi Gate GĐ0 và Gate GĐ1 còn chờ máy Windows (DEC-19). **Hai Gate đó vẫn mở.** Kế hoạch: [`../ke-hoach/GD2-ke-hoach.md`](../ke-hoach/GD2-ke-hoach.md).
-> Chính sách chặn lệnh: [`../thiet-ke/01-chan-lenh-theo-tin.md`](../thiet-ke/01-chan-lenh-theo-tin.md) (DEC-16..18, DEC-20..23).
+> Chính sách chặn lệnh: [`../thiet-ke/01-chan-lenh-theo-tin.md`](../thiet-ke/01-chan-lenh-theo-tin.md) (DEC-16..18, DEC-20..23, DEC-93).
 
 ## Quyết định
 
@@ -69,6 +69,7 @@
 | 2-C37 | Loại việc bị treo; việc bị bỏ hẳn; vòng chạy lỗi | Hiện rõ, chỉ mã lỗi ngắn, không lộ thông điệp | `[x]` như trên |
 | 2-C38 | Chênh lệch giãn kéo dài; cú giãn 1–2 giây | Giãn kéo dài: chặn đúng cặp đó, mở sau 60 giây yên. Cú ngắn: không bật / tắt cổng | `[x]` `tests/test_spread_guard.py`, `test_entry_gate.py` |
 | 2-C39 | Mất giá giữa lúc đang giữ chặn vì giãn; tin giá đã cũ | Đếm lại 60 giây từ khi có giá; giá cũ không được tính | `[x]` như trên, `test_live.py` |
+| 2-C40 | Fed công bố lãi suất rồi họp báo 30 phút sau; họp báo bị gỡ khỏi lịch; họp báo chưa có giờ | Chặn liền từ 15 phút trước thông cáo tới 60 phút sau khi họp báo bắt đầu; không chặn; chặn trọn ngày New York | `[x]` DEC-93. `test_entry_gate.py`, `test_event.py`, `test_daily.py` |
 
 ## Gate GĐ2
 
@@ -79,6 +80,13 @@
 5. Người dùng xác nhận.
 
 ## Nhật ký
+
+### 2026-12-25 — FAST-01: họp báo Fed chặn tới 60 phút (DEC-93)
+
+- Người dùng: *"Duyệt 60 phút"*. Lý do và số đo: [01](../thiet-ke/01-chan-lenh-theo-tin.md) mục "Đo lại trên giá thật".
+- **Code:** `entry_gate.py::PRESS_AFTER`, chỉ cho `FOMC_PRESS_CONFERENCE`. Tin nhắc trên Telegram, trang Thị trường và thẻ Tính lệnh dùng chung hàm này nên tự đổi theo. Phân tích sự kiện lên `event-2`; nhật ký `event-1` giữ nguyên và `ct-replay` bỏ qua.
+- **Sau khi cài:** phần Sự kiện trên trang Thị trường chờ tới đầu giờ kế tiếp mới có kết quả `event-2`. Cổng chặn không phụ thuộc phần này nên đổi ngay.
+- Chưa cài lên máy Windows (DEC-92). Lần họp Fed kế tiếp có trong lịch: 27/01/2027.
 
 ### 2026-12-23 — Kết quả lần ra tin PCE + GDP 20:30: ĐẠT (điều kiện 2 của Gate, DEC-62)
 

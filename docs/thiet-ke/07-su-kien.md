@@ -1,12 +1,12 @@
 # Sự kiện kinh tế Mỹ (EVT-01)
 
-> Code: `backend/src/crypto_trading/analysts/event.py`, `storage/official.py::CheckStore`, bảng `source_checks` (migration 0010). Phiên bản `event-1`. Khung chung: [`05-phan-tich-ky-thuat.md`](05-phan-tich-ky-thuat.md). Mức quan trọng và khoảng chặn: [`01-chan-lenh-theo-tin.md`](01-chan-lenh-theo-tin.md). Ý tưởng: `gold_trading@72b7dd2` `analysts/event.py`.
+> Code: `backend/src/crypto_trading/analysts/event.py`, `storage/official.py::CheckStore`, bảng `source_checks` (migration 0010). Phiên bản `event-2` (`event-1`: họp báo Fed chỉ chặn 15 phút sau, trước DEC-93). Khung chung: [`05-phan-tich-ky-thuat.md`](05-phan-tich-ky-thuat.md). Mức quan trọng và khoảng chặn: [`01-chan-lenh-theo-tin.md`](01-chan-lenh-theo-tin.md). Ý tưởng: `gold_trading@72b7dd2` `analysts/event.py`.
 
 Nói tin nào **sắp ra** (7 ngày tới), tin nào **vừa ra** (24 giờ qua), mạnh hay vừa, và khoảng không mở lệnh mới quanh từng tin. Một kết quả chung cho mọi cặp. **Không** đoán số liệu hay chiều giá, **không** phải cổng chặn.
 
 ## Luật
 
-- **Mức quan trọng và khoảng chặn** gọi thẳng hàm của cổng chặn (`importance`, `block_window` trong `safety/entry_gate.py`: DEC-16, DEC-20, DEC-21), không chép lại. Test quét từng phút để chắc hai bên trùng nhau.
+- **Mức quan trọng và khoảng chặn** gọi thẳng hàm của cổng chặn (`importance`, `block_window` trong `safety/entry_gate.py`: DEC-16, DEC-20, DEC-21, DEC-93), không chép lại. Test quét từng phút để chắc hai bên trùng nhau.
 - **Chỉ ghi giờ tuyệt đối** (`event_at`, `block_from`, `block_until`), không ghi "còn bao lâu". Nơi đọc tự so với giờ lúc đọc; API trả thêm `phase`: `AHEAD`, `BLOCKING`, `DONE`. Nhờ vậy kết quả không sai dần trong một giờ chờ lần chạy sau.
 - **Chưa rõ giờ:** `time_known = false`, `event_at` chỉ là 0:00 giờ New York. Hết ngày New York mới coi là đã ra. Cờ `EVENT_TIME_UNKNOWN`, `data_quality = 0,5`.
 - **Cờ `EVENT_WINDOW`:** trong lúc kết quả còn hạn có lúc nằm trong khoảng chặn.
@@ -46,7 +46,7 @@ Biên độ nến H1 chứa giờ ra tin, so với trung vị cùng giờ New Yo
 | GDP từng lần ước tính | 3–4 mỗi loại | không đủ để kết luận | |
 
 - FOMC tách hẳn các tin khác; biên bản họp gần như giờ thường. Khớp với việc DEC-20 xếp FOMC là tin mạnh, biên bản là tin vừa.
-- Số đo theo **nến 1 giờ**, nên **không nói được** khoảng chặn 15 phút là đủ hay thừa. DEC-16 và DEC-20 giữ nguyên.
+- Số đo theo **nến 1 giờ**, nên **không nói được** khoảng chặn 15 phút là đủ hay thừa. DEC-16 và DEC-20 giữ nguyên. Đo lại bằng nến 1 phút ngày 25/12/2026 ở [`01`](01-chan-lenh-theo-tin.md): họp báo Fed đổi thành 60 phút (DEC-93).
 
 ## Giới hạn
 
