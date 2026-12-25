@@ -1,6 +1,6 @@
 # Chặn lệnh theo tin và thông báo sàn (cho GĐ2)
 
-> **Trạng thái (2026-12-23):** DEC-16, 17, 20..23, 25..27 đang chạy trong code (`safety/entry_gate.py`, FAST-01, 03, 05, 06). **DEC-24 đã bỏ** (DEC-53). DEC-18: đã viết phần nghe, chờ thử bằng khóa thật (2026-12-25). Đã đo lại DEC-16, 26 trên giá thật, giữ nguyên; riêng họp báo Fed chặn tới 60 phút (**DEC-93**), xem mục "Đo lại trên giá thật".
+> **Trạng thái (2026-12-23):** DEC-16, 17, 20..23, 25..27 đang chạy trong code (`safety/entry_gate.py`, FAST-01, 03, 05, 06). **DEC-24 đã bỏ** (DEC-53). DEC-18: code xong 2026-12-25, thông báo của Binance **chỉ để đọc trên trang, không chặn lệnh**. Đã đo lại DEC-16, 26 trên giá thật, giữ nguyên; riêng họp báo Fed chặn tới 60 phút (**DEC-93**), xem mục "Đo lại trên giá thật".
 
 ## Đã chốt (người dùng, 2026-12-22)
 

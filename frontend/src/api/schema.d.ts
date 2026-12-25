@@ -642,6 +642,11 @@ export interface components {
             setup: components["schemas"]["AccountSetup"];
             status: components["schemas"]["AccountStatus"];
         };
+        /**
+         * AnnouncementStatus
+         * @enum {string}
+         */
+        AnnouncementStatus: "OFF" | "WAITING_KEY" | "CONNECTING" | "LISTENING" | "DOWN";
         /** AssetBalance */
         AssetBalance: {
             /** Asset */
@@ -681,6 +686,37 @@ export interface components {
          * @enum {string}
          */
         BinanceEnv: "TESTNET" | "MAINNET";
+        /**
+         * BinanceFeedOut
+         * @description Danh sách trống chỉ có nghĩa là không có thông báo **từ lúc** ``since``, và chỉ khi
+         *     ``status`` = LISTENING.
+         */
+        BinanceFeedOut: {
+            /** Error */
+            error: string | null;
+            /** Since */
+            since: string | null;
+            status: components["schemas"]["AnnouncementStatus"];
+            /** Unsaved */
+            unsaved: number;
+        };
+        /**
+         * BinanceNewsOut
+         * @description Chữ gốc của sàn (tiếng Anh). Sàn không gửi địa chỉ trang thông báo.
+         */
+        BinanceNewsOut: {
+            /**
+             * Available At
+             * Format: date-time
+             */
+            available_at: string;
+            /** Category */
+            category: string | null;
+            /** Published At */
+            published_at: string | null;
+            /** Title */
+            title: string;
+        };
         /** BlockHistory */
         BlockHistory: {
             /**
@@ -1637,6 +1673,9 @@ export interface components {
              * Format: date-time
              */
             as_of: string;
+            /** Binance */
+            binance: components["schemas"]["BinanceNewsOut"][];
+            binance_feed: components["schemas"]["BinanceFeedOut"];
             /** Fed */
             fed: components["schemas"]["NewsOut"][];
             fed_status: components["schemas"]["SourceStatus"];
@@ -1652,7 +1691,7 @@ export interface components {
          * @description Nguồn chính thức ngoài dữ liệu giá (ING-10, ING-11).
          * @enum {string}
          */
-        OfficialSource: "FED_CALENDAR" | "BEA_CALENDAR" | "BLS_CALENDAR" | "FED_NEWS" | "BINANCE_STATUS";
+        OfficialSource: "FED_CALENDAR" | "BEA_CALENDAR" | "BLS_CALENDAR" | "FED_NEWS" | "BINANCE_STATUS" | "BINANCE_NEWS";
         /** OfficialSourceView */
         OfficialSourceView: {
             /** Error */

@@ -102,7 +102,7 @@ def test_fresh_db_migrated_and_app_works(pg_template, monkeypatch):
         assert ct_threads() == set() and live == ["start", "stop"]
         repo = SqlRepository.from_url(url)
         with repo.engine.connect() as conn:
-            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0020"
+            assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0021"
         repo.engine.dispose()
     finally:
         drop_database(pg_template, url)
@@ -129,7 +129,11 @@ def test_account_reading_is_optional_and_never_stops_the_app(pg_url, monkeypatch
         v = c.get("/api/account").json()
         assert (v["status"], v["setup"], v["account"]) == (status, setup, None)
         assert c.get("/api/status").json()["binance_env"] == "TESTNET"  # không đổi môi trường
-        assert ct_threads() == THREADS | ({"ct-account"} if setup == "READY" else set())
+        on = {"ct-account", "ct-announcements"} if setup == "READY" else set()
+        assert ct_threads() == THREADS | on
+        # Chưa kiểm được quyền khóa → kênh thông báo chỉ đợi, chưa nối ra ngoài.
+        feed = c.get("/api/official/news").json()["binance_feed"]
+        assert feed["status"] == ("WAITING_KEY" if on else "OFF")
     assert ct_threads() == set()
 
 

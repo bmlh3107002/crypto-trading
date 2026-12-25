@@ -640,7 +640,7 @@ def test_wiring_shares_one_guard_per_host(benv, aenv, sqlite_file_repo):
     cfg = AccountConfig(AccountSetup.READY, aenv, KEYS) if aenv else AccountConfig(AccountSetup.OFF)
     m = build_monitors({}, benv, safety, timedelta(seconds=1), sqlite_file_repo, cfg)
     if aenv is None:
-        assert m.account is None
+        assert m.account is None and m.announcements is None
         return
     fapi, sapi = m.account._fapi, m.account._sapi
     assert (fapi.base_url, m.account._env) == (endpoints_for(aenv).futures_rest, aenv)
@@ -652,10 +652,29 @@ def test_wiring_shares_one_guard_per_host(benv, aenv, sqlite_file_repo):
     if aenv is MAIN:
         assert sapi.base_url == "https://api.binance.com" and sapi.guard in m.guards
         assert sapi.guard is not fapi.guard and sapi.server_clock is fapi.server_clock
+        listen = m.announcements._listen
+        assert listen.args == ("wss://api.binance.com", KEYS.api_key, KEYS.api_secret)
+        assert listen.keywords["guard"] is sapi.guard
+        assert listen.keywords["clock"] is m.announcements._sync.__self__.server_clock
+        assert m.announcements._sync.__self__.guard is fapi.guard
     else:
-        assert sapi is None
+        assert sapi is None and m.announcements is None  # sàn thử nghiệm không có kênh này
     fapi.guard.after_response(418, {})
     assert safety.last().reason_code == "IP_BANNED"
+
+
+def test_announcements_wait_for_a_safe_key(sqlite_file_repo):
+    safety = SafetySupervisor(sqlite_file_repo, "safety-1")
+    m = build_monitors({}, TEST, safety, timedelta(seconds=1), sqlite_file_repo,
+                       AccountConfig(AccountSetup.READY, MAIN, KEYS))
+    assert m.announcements._allowed() is False  # chưa kiểm khóa
+    x = holding(algo())
+    f = x.feed(MAIN)
+    m.account.view = lambda: (f.run_once(), f.view())[1]
+    assert m.announcements._allowed() is True
+    x.key["ipRestrict"] = False
+    x.now += timedelta(hours=2)
+    assert m.announcements._allowed() is False
 
 
 # --- log, luồng nền, API ---------------------------------------------------------------------

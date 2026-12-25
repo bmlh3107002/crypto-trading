@@ -42,12 +42,13 @@ import logging
 import os
 from collections.abc import Mapping
 from datetime import timedelta
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from fastapi import FastAPI
 
-from crypto_trading.account.feed import AccountFeed
+from crypto_trading.account.feed import AccountFeed, AccountStatus
 from crypto_trading.api.app import SAFETY_POLICY, create_app
 from crypto_trading.common.enums import BinanceEnv
 from crypto_trading.common.time import utcnow
@@ -63,6 +64,7 @@ from crypto_trading.config.binance import (
 from crypto_trading.config.demo_trade import DemoTradeSetup, load_demo_trade
 from crypto_trading.config.telegram import TelegramSetup, load_telegram
 from crypto_trading.execution.desk import DemoDesk
+from crypto_trading.ingestion.announcement_feed import AnnouncementFeed
 from crypto_trading.ingestion.candle_feed import MARKET_ENV, SYMBOLS, CandleFeed
 from crypto_trading.ingestion.live import LiveFeed, LivePrices
 from crypto_trading.ingestion.official_feed import OfficialFeed, official_feed
@@ -152,7 +154,8 @@ def create_app_from_env(env: Mapping[str, str] | None = None) -> FastAPI:
                       official=m.official, disk_paths=disks,
                       presence=BackendPresence.from_url(url), backup_status_dir=backup_dir,
                       guards=m.guards, telegram=sender, telegram_setup=tg.setup,
-                      account=m.account, account_setup=acc.setup, demo_keys=demo,
+                      account=m.account, account_setup=acc.setup,
+                      announcements=m.announcements, demo_keys=demo,
                       demo_desk=lambda keys: DemoDesk(keys, guard=m.orders, clock=utcnow))
 
 
@@ -169,6 +172,7 @@ class Monitors(NamedTuple):
     #: Host sẽ nhận lệnh (``CT_BINANCE_ENV``).
     orders: RateGuard
     account: AccountFeed | None = None
+    announcements: AnnouncementFeed | None = None
 
 
 def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySupervisor,
@@ -199,17 +203,20 @@ def build_monitors(env: Mapping[str, str], benv: BinanceEnv, safety: SafetySuper
     # Trạng thái hệ thống: sàn thật (testnet không có /sapi), công khai, chung guard với kiểm khóa.
     system = public_client(endpoints_for(MARKET_ENV).sapi_rest or "", sapi_guard, max_skew)
     guards = {benv: fapi_guard, MARKET_ENV: market_guard}
-    account = None
+    account = announcements = None
     if acc is not None and acc.env is not None and acc.credentials is not None:
         guard = guards.setdefault(acc.env, binance_guard(safety))
         account = account_feed(acc.env, acc.credentials, guard, sapi_guard, max_skew,
                                IncomeStore(repo), TradeStore(repo))
+        announcements = announcement_feed(acc.env, acc.credentials, guard, sapi_guard, max_skew,
+                                          NewsStore(repo), account)
     return Monitors(key_monitor, ClockMonitor(binance_time_client(benv, fapi_guard, max_skew)),
                     candle_feed, live_feed, rules, spread, positioning,
                     official_feed(CalendarStore(repo), NewsStore(repo), CheckStore(repo), system,
                                   system.close),
                     tuple({id(g): g for g in (fapi_guard, sapi_guard, market_guard,
-                                              *guards.values())}.values()), fapi_guard, account)
+                                              *guards.values())}.values()), fapi_guard, account,
+                    announcements)
 
 
 def account_feed(aenv: BinanceEnv, keys: BinanceCredentials, guard: RateGuard,
@@ -223,6 +230,27 @@ def account_feed(aenv: BinanceEnv, keys: BinanceCredentials, guard: RateGuard,
     if sapi is not None:
         sapi.server_clock = fapi.server_clock
     return AccountFeed(aenv, keys, fapi, sapi, store=store, trades=trades)
+
+
+def announcement_feed(aenv: BinanceEnv, keys: BinanceCredentials, guard: RateGuard,
+                      sapi_guard: RateGuard, max_skew: timedelta, news: NewsStore,
+                      account: AccountFeed) -> AnnouncementFeed | None:
+    """Kênh thông báo của Binance (ING-11), dùng chính khóa chỉ để xem. Sàn thử nghiệm không có.
+    Bắt tay hỏng vì 418 / 429 thì guard chung của host lo, như mọi nơi khác."""
+    from binance_gateway.announcements import listen
+
+    host = endpoints_for(aenv).sapi_rest
+    if host is None:
+        return None
+    http = binance_time_client(aenv, guard, max_skew)
+
+    def allowed() -> bool:
+        v = account.view()
+        return v.key_checked_at is not None and v.status is not AccountStatus.KEY_UNSAFE
+    return AnnouncementFeed(
+        partial(listen, host.replace("https://", "wss://", 1), keys.api_key, keys.api_secret,
+                clock=http.server_clock, guard=sapi_guard),
+        news, allowed=allowed, sync_time=http.sync_time, close=http.close)
 
 
 def binance_time_client(benv: BinanceEnv, guard: RateGuard, max_skew: timedelta,

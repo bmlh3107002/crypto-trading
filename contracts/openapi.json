@@ -294,6 +294,17 @@
         "title": "AccountView",
         "type": "object"
       },
+      "AnnouncementStatus": {
+        "enum": [
+          "OFF",
+          "WAITING_KEY",
+          "CONNECTING",
+          "LISTENING",
+          "DOWN"
+        ],
+        "title": "AnnouncementStatus",
+        "type": "string"
+      },
       "AssetBalance": {
         "additionalProperties": false,
         "properties": {
@@ -404,6 +415,94 @@
         ],
         "title": "BinanceEnv",
         "type": "string"
+      },
+      "BinanceFeedOut": {
+        "description": "Danh sách trống chỉ có nghĩa là không có thông báo **từ lúc** ``since``, và chỉ khi\n``status`` = LISTENING.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnnouncementStatus"
+          },
+          "unsaved": {
+            "title": "Unsaved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "since",
+          "error",
+          "unsaved"
+        ],
+        "title": "BinanceFeedOut",
+        "type": "object"
+      },
+      "BinanceNewsOut": {
+        "description": "Chữ gốc của sàn (tiếng Anh). Sàn không gửi địa chỉ trang thông báo.",
+        "properties": {
+          "available_at": {
+            "format": "date-time",
+            "title": "Available At",
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "category",
+          "published_at",
+          "available_at"
+        ],
+        "title": "BinanceNewsOut",
+        "type": "object"
       },
       "BlockHistory": {
         "properties": {
@@ -3063,6 +3162,16 @@
             "title": "As Of",
             "type": "string"
           },
+          "binance": {
+            "items": {
+              "$ref": "#/components/schemas/BinanceNewsOut"
+            },
+            "title": "Binance",
+            "type": "array"
+          },
+          "binance_feed": {
+            "$ref": "#/components/schemas/BinanceFeedOut"
+          },
           "fed": {
             "items": {
               "$ref": "#/components/schemas/NewsOut"
@@ -3110,7 +3219,9 @@
           "fed",
           "maintenance",
           "maintenance_since",
-          "pairs"
+          "pairs",
+          "binance_feed",
+          "binance"
         ],
         "title": "NewsView",
         "type": "object"
@@ -3122,7 +3233,8 @@
           "BEA_CALENDAR",
           "BLS_CALENDAR",
           "FED_NEWS",
-          "BINANCE_STATUS"
+          "BINANCE_STATUS",
+          "BINANCE_NEWS"
         ],
         "title": "OfficialSource",
         "type": "string"

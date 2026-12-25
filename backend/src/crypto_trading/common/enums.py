@@ -119,6 +119,7 @@ class OfficialSource(StrEnum):
     BLS_CALENDAR = "BLS_CALENDAR"
     FED_NEWS = "FED_NEWS"
     BINANCE_STATUS = "BINANCE_STATUS"
+    BINANCE_NEWS = "BINANCE_NEWS"
 
 
 @unique

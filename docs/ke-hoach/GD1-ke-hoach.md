@@ -7,5 +7,5 @@ Chi tiết việc và case: [`../giai-doan/GD1-du-lieu-vao.md`](../giai-doan/GD1
 - [x] Bước 3 — WebSocket kline, bid/ask, mark price: ING-05, ING-07
 - [x] Bước 4 — Bộ lọc sàn: ING-06; thêm ING-13 (chênh lệch mỗi phút)
 - [x] Bước 5 — Funding, open interest, long/short: ING-08, ING-09
-- [ ] Bước 6 — Lịch kinh tế, tin chính thức: ING-10 xong, ING-12 xong; ING-11 còn thông báo bảo trì hẹn trước của Binance (phần nghe đã viết, chờ thử bằng khóa thật)
+- [ ] Bước 6 — Lịch kinh tế, tin chính thức: ING-10 xong, ING-12 xong; ING-11 code xong, chờ cài lên máy Windows sau 29/12 và nhận được một thông báo thật
 - [ ] Bước 7 — Chạy ≥ 5 ngày trên máy thật, Gate

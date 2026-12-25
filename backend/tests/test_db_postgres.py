@@ -280,6 +280,8 @@ def test_migration_downgrade_and_upgrade_again(pg_template):
         seed(repo)
         # Bảng chỉ-thêm đã có dòng của nguồn mới: vẫn lùi một bản rồi lên lại được.
         CheckStore(repo).write(OfficialSource.FED_NEWS, T0, None, False)
+        NewsStore(repo).write(OfficialSource.BINANCE_NEWS,
+                              [NewsItem("a", "t", "", None, None, "Delisting")], T0)
         command.downgrade(cfg, "0010")
         command.upgrade(cfg, "head")
         eng.dispose()

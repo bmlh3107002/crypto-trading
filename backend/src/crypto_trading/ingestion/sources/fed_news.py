@@ -33,6 +33,7 @@ class NewsItem:
     summary: str
     url: str | None
     published_at: datetime | None  # ``None`` = nguồn không ghi / ghi sai giờ; không đoán
+    category: str | None = None  # chỉ thông báo của Binance có
 
 
 def is_policy(url: str | None) -> bool:

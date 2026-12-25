@@ -394,6 +394,7 @@ def test_registered_and_wants_only_fed_news_and_its_trigger(pg_repo):
     assert h.group(news) == h.group(candle) == h.group(back)
     assert not h.wants(e(EventType.SOURCE_RECOVERED, "BLS_CALENDAR"))
     assert not h.wants(e(EventType.NEWS_PUBLISHED, "BINANCE_STATUS:a"))
+    assert not h.wants(e(EventType.NEWS_PUBLISHED, "BINANCE_NEWS:a"))
     assert not h.wants(e(EventType.CANDLE_CLOSED, "MAINNET:ETHUSDT:1h"))
     assert not h.wants(e(EventType.CALENDAR_UPDATED, "FED_NEWS:a"))
     assert not h.wants(e(EventType.METRIC_UPDATED, TRIGGER))

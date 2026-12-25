@@ -103,7 +103,7 @@ it("sự kiện và số đếm 24 giờ", async () => {
     ],
   });
   expect(await screen.findByTestId("event")).toHaveTextContent("ETHUSDT · OI (số coin)");
-  expect(screen.getByText(/Nến đóng 5; Tin Fed 2/)).toBeInTheDocument();
+  expect(screen.getByText(/Nến đóng 5; Tin Fed, thông báo Binance 2/)).toBeInTheDocument();
 });
 
 it("không tải được thì báo lỗi, không hiện như bình thường", async () => {

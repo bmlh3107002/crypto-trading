@@ -147,6 +147,7 @@ class NewsRow:
     url: str | None
     published_at: datetime | None
     available_at: datetime
+    category: str | None = None
 
 
 class NewsStore:
@@ -184,4 +185,4 @@ class NewsStore:
             rows = conn.execute(q.limit(limit)).all()
         return [NewsRow(OfficialSource(r.source), r.key, r.revision, r.title, r.summary, r.url,
                         ensure_utc(r.published_at) if r.published_at else None,
-                        ensure_utc(r.available_at)) for r in rows]
+                        ensure_utc(r.available_at), r.category) for r in rows]

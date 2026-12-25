@@ -6,7 +6,10 @@ import { CANDLE_TONE } from "../../lib/tones";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
 
-/** ING-11: bảo trì, lịch gỡ cặp, tin Fed. Không hỏi được sàn → "CHƯA BIẾT", không phải "bình thường". */
+/** Mục cần để ý khi đang giữ lệnh. Tên mục là chữ của sàn, có thể đổi: chỉ dùng để tô màu. */
+const WATCH = /delist|maintenance/i;
+
+/** ING-11: bảo trì, lịch gỡ cặp, tin Fed, thông báo của Binance. Không hỏi được sàn → "CHƯA BIẾT", không phải "bình thường". */
 export function NewsCard() {
   const { t } = useTranslation();
   const { data: d, stale, loading } = usePolling(api.news, 30_000, 120_000);
@@ -80,6 +83,40 @@ export function NewsCard() {
                         n.title
                       )}{" "}
                       {n.edited && <Badge tone="neutral">{t("news.edited")}</Badge>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {!stale && (
+            <p
+              className={d.binance_feed.status === "DOWN" ? "banner banner--warn" : "card__desc"}
+              data-testid="binance-feed"
+            >
+              {t(`news.feed.${d.binance_feed.status}`, {
+                at: formatDateTime(d.binance_feed.since),
+                code: d.binance_feed.error ?? "?",
+              })}
+              {d.binance_feed.unsaved > 0 && ` ${t("news.unsaved", { n: d.binance_feed.unsaved })}`}
+              {d.binance_feed.status === "LISTENING" && d.binance.length === 0 && ` ${t("news.binanceNone")}`}
+            </p>
+          )}
+          {d.binance.length > 0 && (
+            <table className="table table--wrap">
+              <thead>
+                <tr>
+                  <th>{t("news.at")}</th>
+                  <th>{t("news.binance")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.binance.map((n) => (
+                  <tr key={`${n.title}-${n.available_at}`} data-testid="binance-news">
+                    <td>{n.published_at ? formatDateTime(n.published_at) : t("news.noTime")}</td>
+                    <td className="news-title">
+                      {n.title}{" "}
+                      {n.category && <Badge tone={WATCH.test(n.category) ? "gold" : "neutral"}>{n.category}</Badge>}
                     </td>
                   </tr>
                 ))}

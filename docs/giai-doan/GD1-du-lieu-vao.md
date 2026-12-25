@@ -46,7 +46,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | Mã | Việc | TT | Ghi chú |
 | --- | --- | --- | --- |
 | ING-10 | Lịch kinh tế Mỹ (FOMC, CPI, NFP, PCE, GDP) | `[x]` | `ingestion/sources/` (Fed, BEA gọi thật; BLS bảng chép tay), `ingestion/official_feed.py`, bảng `calendar_events` có phiên bản, `GET /api/official/calendar`, thẻ trên Tổng quan. Nguồn hỏng → `unknown_events`. **Chưa** chặn lệnh (GĐ2). `tests/test_calendar.py` |
-| ING-11 | Tin chính thức: thông báo Binance (bảo trì, delist), Fed | `[~]` | Xong: tin Fed (2 RSS), sàn **đang** bảo trì hay không (hỏi mỗi phút), lịch gỡ cặp (`SymbolRules.delist_at`); bảng `official_news`, `GET /api/official/news`, thẻ Tin chính thức. **Còn:** thông báo bảo trì hẹn trước và nội dung thông báo gỡ cặp (DEC-15, DEC-18): phần nghe đã viết (`binance_gateway/announcements.py`, lệnh thử `ct-account news`), chờ người dùng thử bằng khóa thật trên máy Windows rồi mới lưu vào DB và hiện lên trang. Chưa chặn lệnh. `tests/test_official_news.py` |
+| ING-11 | Tin chính thức: thông báo Binance (bảo trì, delist), Fed | `[~]` | Xong: tin Fed (2 RSS), sàn **đang** bảo trì hay không (hỏi mỗi phút), lịch gỡ cặp (`SymbolRules.delist_at`); bảng `official_news`, `GET /api/official/news`, thẻ Tin chính thức. Thông báo của Binance (DEC-18): nghe suốt ngày bằng khóa chỉ để xem (`ingestion/announcement_feed.py`), lưu với nguồn `BINANCE_NEWS`, hiện cùng thẻ; chỉ để đọc, không chặn lệnh. **Còn:** chưa nhận được thông báo thật nào; có trên máy Windows từ lần cài sau 22:23 ngày 29/12. `tests/test_announcement_feed.py`, `tests/test_official_news.py` |
 
 ### 1E — Chung
 
@@ -86,6 +86,8 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 | 1-C25 | Cặp có lịch gỡ (`deliveryDate` khác mốc năm 2100) | Hiện "SẼ BỊ GỠ lúc …" | `[x]` `tests/test_official_news.py` |
 | 1-C26 | RSS Fed hỏng, chứa DTD / HTML / link lạ, bài bị sửa | Hỏng → bỏ cả lần tải, giữ tin cũ kèm cảnh báo; nội dung thành văn bản thuần, chỉ giữ link của Fed; bài sửa → phiên bản mới | `[x]` `tests/test_official_news.py`, `overview.test.tsx` |
 | 1-C27 | Hỏi nến ngay sau giờ đóng, sàn còn trả số thiếu (có khi đúng rồi lại thiếu) | Chờ 15 giây, chỉ lưu khi hai lần hỏi liền nhau giống hệt; đang chờ thì không lưu và không báo thiếu | `[x]` `tests/test_candles.py`, `test_candle_feed.py` |
+| 1-C28 | Kênh thông báo Binance đứt, máy ngủ, khóa có quyền thừa, 418 | Không bao giờ ghi "đang nghe" khi đã im quá 60 giây; nối lại sau 1 phút, lùi dần tới 1 giờ; khóa chưa kiểm hoặc có quyền thừa thì không nối; không chặn lệnh, không ảnh hưởng tin Fed | `[x]` `tests/test_announcement_feed.py`, `tests/test_account.py` |
+| 1-C29 | Đang nhận thông báo thì DB hỏng, hoặc sàn gửi trùng | Giữ tối đa 200 thông báo trong bộ nhớ, 10 giây thử ghi lại một lần; gửi trùng chỉ lưu một dòng; nhật ký sự kiện chạy lại vẫn khớp | `[x]` `tests/test_announcement_feed.py` |
 
 ## Gate GĐ1
 
@@ -206,6 +208,17 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 ### 2026-12-22 — Người dùng chốt DEC-16..18 (cho GĐ2)
 
 Khoảng chặn quanh giờ ra tin, chặn cặp có lịch gỡ, thêm kênh thông báo Binance khi có khóa API: xem [`01-chan-lenh-theo-tin.md`](../thiet-ke/01-chan-lenh-theo-tin.md). Chưa có trong code. Thay cho các mục "Chưa chốt (GĐ2)" / "người dùng quyết, GĐ2" ở nhật ký ING-10, ING-11.
+
+### 2026-12-25 — ING-11: nghe thông báo Binance suốt ngày, lưu và hiện lên trang
+
+- **Đã làm:** luồng nền riêng `AnnouncementFeed`, mỗi kết nối nghe 23 giờ rồi nối lại (sàn ngắt sau 24 giờ); migration 0021 thêm nguồn `BINANCE_NEWS` và cột `category`; `GET /api/official/news` thêm `binance` (20 thông báo mới nhất) và `binance_feed` (có đang nghe không, từ lúc nào); thẻ Tin chính thức hiện chữ gốc tiếng Anh, mục Delisting và Maintenance tô vàng.
+- **Chỉ để đọc.** Không chặn lệnh, không báo Telegram: chưa thấy thông báo thật nào nên chưa biết sàn ghi giờ bảo trì ra sao. Muốn chặn theo thông báo thì phải người dùng duyệt.
+- **Sàn chỉ gửi một lần, không hỏi lại được.** Thông báo ra lúc mất kết nối là mất hẳn, nên trang luôn ghi nghe từ lúc nào, và chỉ nói "chưa có thông báo nào" khi thật sự đang nghe. Đang nghe chỉ được tính khi sàn đã đáp PING.
+- **Không bịa:** sàn không gửi địa chỉ trang thông báo → không có link; giờ đăng vô lý → để trống.
+- **Lúc biết = lúc ghi được vào DB**, kể cả khi ghi muộn. Ghi lùi về lúc nhận thì bộ quét sự kiện đã đi qua, `ct-replay` sẽ báo lệch.
+- **Dùng khóa xem tài khoản thật**, chỉ nối sau khi đã kiểm quyền; đang nghe mà khóa có quyền thừa thì ngắt. Bộ đếm 418 / 429 dùng chung với phần kiểm khóa.
+- **Xem trên trình duyệt** với kênh giả, máy tính và điện thoại: sửa một lỗi, tiêu đề có chữ dài không khoảng trắng làm bảng tràn ngang trên điện thoại.
+- **Kiểm:** 25 test mới cho phần nghe; thử đột biến 50 / 50 bị bắt (lượt đầu lọt 1: câu kiểm viết trong hàm sàn giả bị luồng nền nuốt mất, đã sửa để báo đỏ). **Chưa kiểm được:** nhận một thông báo thật.
 
 ### 2026-12-25 — ING-11: khóa thật nối được kênh thông báo Binance
 

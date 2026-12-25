@@ -103,6 +103,8 @@ describe("NewsCard", () => {
       maintenance: false,
       maintenance_since: null,
       pairs: [],
+      binance_feed: { status: "OFF", since: null, error: null, unsaved: 0 },
+      binance: [],
       ...over,
     };
     vi.stubGlobal(
@@ -156,6 +158,49 @@ describe("NewsCard", () => {
     expect(rows[1].querySelector("a")).toHaveAttribute("rel", "noopener noreferrer");
     expect(rows[1]).toHaveTextContent("đã sửa");
     expect(screen.getByText(/có thể thiếu tin/)).toBeInTheDocument();
+  });
+
+  const LISTENING = { status: "LISTENING" as const, since: "2026-12-25T03:00:00Z", error: null, unsaved: 0 };
+
+  it("thông báo của Binance: chữ gốc, mục cần để ý tô vàng, không có địa chỉ bịa", async () => {
+    const n = { published_at: "2026-12-25T02:51:00Z", available_at: "2026-12-25T03:00:00Z" };
+    news({
+      binance_feed: LISTENING,
+      binance: [
+        { ...n, title: "Notice of Futures Maintenance", category: "Maintenance Updates" },
+        { ...n, title: "Binance Will Delist X", category: "Delisting" },
+        { ...n, title: "<b>Win</b> prizes", category: "Latest Activities", published_at: null },
+        { ...n, title: "Không mục", category: null },
+      ],
+    });
+    const rows = await screen.findAllByTestId("binance-news");
+    expect(rows).toHaveLength(4);
+    expect(rows.map((r) => r.querySelector(".badge")?.className.trim() ?? null)).toEqual([
+      "badge badge--gold",
+      "badge badge--gold",
+      "badge",
+      null,
+    ]);
+    expect(rows[2]).toHaveTextContent("<b>Win</b> prizes");
+    expect(rows[2]).toHaveTextContent("không ghi giờ");
+    for (const r of rows) expect(r.querySelector("a, b")).toBeNull();
+    expect(screen.getByTestId("binance-feed")).not.toHaveTextContent("Chưa nhận được thông báo nào");
+    expect(screen.getByText(/không chặn lệnh theo thông báo của Binance/)).toBeInTheDocument();
+  });
+
+  it.each([
+    [{ ...LISTENING, status: "OFF" as const }, /Chưa cài khóa/],
+    [{ ...LISTENING, status: "WAITING_KEY" as const }, /đang đợi kiểm quyền/],
+    [{ ...LISTENING, status: "CONNECTING" as const }, /Đang nối/],
+    [LISTENING, /Đang nghe thông báo của Binance từ .*25\/12.*Chưa nhận được thông báo nào\./],
+    [{ ...LISTENING, status: "DOWN" as const, error: "NO_PONG", unsaved: 2 }, /KHÔNG nghe được.*\(NO_PONG\).*thiếu.*Đã nhận 2 thông báo nhưng chưa lưu/],
+  ])("nói rõ có đang nghe hay không: %o", async (binance_feed, text) => {
+    news({ binance_feed });
+    const line = await screen.findByTestId("binance-feed");
+    expect(line).toHaveTextContent(text);
+    // "Chưa có thông báo nào" chỉ được nói khi thật sự đang nghe.
+    if (binance_feed.status !== "LISTENING") expect(line).not.toHaveTextContent("Chưa nhận được");
+    expect(line.classList.contains("banner--warn")).toBe(binance_feed.status === "DOWN");
   });
 
   it("API lỗi → coi như chưa biết", async () => {

@@ -899,8 +899,9 @@
   white-space: normal;
 }
 
-/* Bộ điều phối: khóa bản tin có thể dài, không có chỗ ngắt */
-.orchestrator-subject {
+/* Khóa bản tin, tiêu đề tin có thể dài mà không có chỗ ngắt */
+.orchestrator-subject,
+.news-title {
   overflow-wrap: anywhere;
 }
 .orchestrator-state {

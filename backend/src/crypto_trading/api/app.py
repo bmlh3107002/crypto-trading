@@ -59,6 +59,7 @@ from crypto_trading.contracts.symbol_rules import SymbolRules
 from crypto_trading.execution.bot import DemoBot, setup_of
 from crypto_trading.execution.desk import DemoDesk
 from crypto_trading.fusion.market_view import view_at
+from crypto_trading.ingestion.announcement_feed import AnnouncementFeed
 from crypto_trading.ingestion.candle_feed import SYMBOLS, CandleFeed
 from crypto_trading.ingestion.live import LiveFeed, Quote
 from crypto_trading.ingestion.official_feed import OfficialFeed
@@ -240,6 +241,7 @@ def create_app(
     telegram_setup: TelegramSetup = TelegramSetup.OFF,
     account: AccountFeed | None = None,
     account_setup: AccountSetup = AccountSetup.OFF,
+    announcements: AnnouncementFeed | None = None,
     demo_keys: BinanceCredentials | DemoTradeSetup = DemoTradeSetup.NO_KEY,
     demo_desk: Callable[[BinanceCredentials], DemoDesk] | None = None,
 ) -> FastAPI:
@@ -343,15 +345,16 @@ def create_app(
         if presence is not None and not presence.acquire():
             raise StartupError("Đã có backend khác đang chạy trên DB này (khóa có mặt bị giữ)")
         for m in (key_monitor, clock_monitor, candle_feed, live_feed, rules_feed, spread,
-                  positioning, official, recorder, events, approver, bot, account, alerts,
-                  telegram):
+                  positioning, official, recorder, events, approver, bot, account,
+                  announcements, alerts, telegram):
             if m is not None:
                 m.start()
         try:
             yield
         finally:
             for m in (approver, bot, events, recorder, key_monitor, clock_monitor, candle_feed,
-                      live_feed, rules_feed, spread, positioning, official, account):
+                      live_feed, rules_feed, spread, positioning, official, announcements,
+                      account):
                 if m is not None:
                     m.stop()
             for m in (alerts, telegram):  # sau cùng, và không chờ lâu
@@ -461,5 +464,5 @@ def create_app(
     app.include_router(market_api.router(CandleStore(repo), clock, live_feed, rules_feed,
                                          SpreadStore(repo), positioning, MetricStore(repo)))
     app.include_router(official_api.router(CalendarStore(repo), official, clock,
-                                           NewsStore(repo), rules_feed))
+                                           NewsStore(repo), rules_feed, announcements))
     return app

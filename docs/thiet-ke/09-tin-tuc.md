@@ -67,6 +67,6 @@ Biên bản lãi suất chiết khấu ra 8 lần mỗi năm, không có trên l
 
 ## Giới hạn
 
-- Chỉ có tin của Fed. Chưa có tin về crypto (sàn bị tấn công, quy định), chưa có thông báo bảo trì hẹn trước của Binance (ING-11, DEC-15).
+- Chỉ có tin của Fed. Chưa có tin về crypto (sàn bị tấn công, quy định), thông báo của Binance chỉ lưu và hiện trên trang, không vào phần nhận định này (ING-11, DEC-18).
 - Fed đổi cách đặt tiêu đề → bài rơi vào `POLICY_OTHER`, không mất bài và không giảm mức chặn.
 - Biết tin muộn nhất khoảng 10 phút sau khi Fed đăng (nhịp tải).

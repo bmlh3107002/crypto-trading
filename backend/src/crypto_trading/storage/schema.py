@@ -299,7 +299,8 @@ source_checks = Table(
 
 # --- Tin chính thức (ING-11) ---------------------------------------------------------------------
 # ``FED_NEWS``: một dòng = một phiên bản của một bài. ``BINANCE_STATUS``: một dòng = một lần **đổi**
-# trạng thái hệ thống, ``title`` = MAINTENANCE / NORMAL. ``published_at`` trống = nguồn không ghi.
+# trạng thái hệ thống, ``title`` = MAINTENANCE / NORMAL. ``BINANCE_NEWS``: một thông báo của sàn,
+# ``category`` = mục sàn xếp. ``published_at`` trống = nguồn không ghi.
 official_news = Table(
     "official_news",
     metadata,
@@ -311,8 +312,10 @@ official_news = Table(
     Column("url", String(1000)),
     Column("published_at", DateTime(timezone=True)),
     Column("available_at", DateTime(timezone=True), nullable=False),
+    Column("category", String(100)),
     PrimaryKeyConstraint("source", "key", "revision"),
-    CheckConstraint(_in("source", (OfficialSource.FED_NEWS, OfficialSource.BINANCE_STATUS)),
+    CheckConstraint(_in("source", (OfficialSource.FED_NEWS, OfficialSource.BINANCE_STATUS,
+                                   OfficialSource.BINANCE_NEWS)),
                     name="ck_news_source"),
     CheckConstraint("revision >= 0", name="ck_news_revision"),
 )

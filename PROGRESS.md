@@ -8,7 +8,7 @@
 ## Trạng thái hiện tại
 
 - **GĐ0** — [`GD0`](docs/giai-doan/GD0-nen-mong.md): code xong, chạy trên máy Windows từ 23/12. Còn Gate: chạy cùng bot vàng, 2 case một phần (0-C16, 0-C22) → người dùng xác nhận.
-- **GĐ1** — [`GD1`](docs/giai-doan/GD1-du-lieu-vao.md) (DEC-13): code xong. Còn Gate 5 ngày, **đếm từ 22:23 ngày 24/12** (`67636f0`), sớm nhất đủ 22:23 ngày 29/12. Trong lúc đó không cập nhật máy Windows trừ lỗi nặng. Kênh thông báo Binance (ING-11): phần nghe xong, chờ người dùng thử `ct-account news` bằng khóa thật.
+- **GĐ1** — [`GD1`](docs/giai-doan/GD1-du-lieu-vao.md) (DEC-13): code xong. Còn Gate 5 ngày, **đếm từ 22:23 ngày 24/12** (`67636f0`), sớm nhất đủ 22:23 ngày 29/12. Trong lúc đó không cập nhật máy Windows trừ lỗi nặng. Kênh thông báo Binance (ING-11): code xong, chỉ để đọc trên trang; cài cùng bản sau ngày 29/12.
 - **GĐ2** [`GD2`](docs/giai-doan/GD2-dieu-phoi-lan-nhanh.md), **GĐ3** [`GD3`](docs/giai-doan/GD3-analyst.md), **GĐ4** [`GD4`](docs/giai-doan/GD4-nhan-dinh.md), **GĐ5** [`GD5`](docs/giai-doan/GD5-ke-hoach-giao-dich.md): code xong, còn Gate. Bot không nêu hướng mua/bán cho người dùng (DEC-31). Cổng duyệt chỉ duyệt cho bot **tiền giả** (DEC-80).
 - **GĐ6** — [`GD6`](docs/giai-doan/GD6-backtest.md): bốn chiến lược đã kiểm, **cả bốn KHÔNG ĐẠT, đã bỏ** (thiết kế 13, 16, 21, 22). Đã dùng 4 / 5 lần thử; **dừng tìm, giữ lại lần thứ 5 (DEC-70).** Đã đo lại ngưỡng chặn theo tin (BTE-05, [01](docs/thiet-ke/01-chan-lenh-theo-tin.md)); còn DEC-27.
 - **GĐ8** — [`GD8`](docs/giai-doan/GD8-chay-gia-lap.md) (mở sớm riêng Telegram): code xong, gửi từ máy Windows. App ở máy Mac đã tắt, không bật lại. App chết thì `ct-canh-app` nhắn; mất điện thì healthchecks.io nhắn. Báo tín hiệu vào lệnh đang tắt.
@@ -44,4 +44,4 @@
 
 `backend/`, `binance_gateway/` và `binance_orders/`: `uv sync && uv run pytest -q && uv run ruff check .` · `frontend/`: `npm install && npm run check && npm run build`. Test trên TimescaleDB thật (bắt buộc trước push nếu sửa DB): `docs/ghi-chu-ky-thuat.md` mục "Test DB".
 
-Kết quả lần cuối (2026-12-25): backend 4253 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 248 passed, binance_orders 143 passed, frontend 474 passed + build đạt, ruff sạch.
+Kết quả lần cuối (2026-12-25): backend 4280 passed (TimescaleDB thật + `CT_TEST_DOCKER=1`), binance_gateway 249 passed, binance_orders 143 passed, frontend 480 passed + build đạt, ruff sạch.
