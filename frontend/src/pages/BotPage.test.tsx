@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BotTrade, BotView, OpenTrade, SafetyView } from "../api/client";
 import auto from "../../../backend/src/crypto_trading/execution/auto.py?raw";
 import keeper from "../../../backend/src/crypto_trading/execution/keeper.py?raw";
@@ -10,7 +10,13 @@ import { formatShort } from "../lib/format";
 import { budget } from "../test/riskBudget";
 import { BotPage } from "./BotPage";
 
-afterEach(() => vi.unstubAllGlobals());
+// Ghim ngày theo dữ liệu mẫu: "Hôm nay", "Tuần này" và bảng lịch tính từ giờ lúc xem.
+const NOW = new Date("2026-12-24T09:40:00Z");
+beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NOW }));
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const trade = (over: Partial<BotTrade> = {}): BotTrade => ({
   trade_id: "a".repeat(40),
@@ -217,17 +223,14 @@ describe("bot đang làm gì", () => {
   });
 
   it("mất kết nối sau khi đã có số: giữ số cũ và nói là số cũ", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      const { server } = await show(view());
-      expect(screen.queryByText(/Mất kết nối với bot/)).toBeNull();
-      server.view = new Response("{}", { status: 503 });
-      await act(async () => void (await vi.advanceTimersByTimeAsync(40_000)));
-      expect(screen.getByText(/Mất kết nối với bot/)).toBeInTheDocument();
-      expect(card("Tài khoản")).toHaveTextContent("12.345,67 USDT");
-    } finally {
-      vi.useRealTimers();
-    }
+    vi.useRealTimers(); // thay đồng hồ chỉ ghim ngày bằng đồng hồ tua được cả lịch tải lại
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
+    const { server } = await show(view());
+    expect(screen.queryByText(/Mất kết nối với bot/)).toBeNull();
+    server.view = new Response("{}", { status: 503 });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(40_000)));
+    expect(screen.getByText(/Mất kết nối với bot/)).toBeInTheDocument();
+    expect(card("Tài khoản")).toHaveTextContent("12.345,67 USDT");
   });
 
   it("chưa thấy SL thì báo đỏ, sàn chưa cho số thì không bịa", async () => {
@@ -239,6 +242,16 @@ describe("bot đang làm gì", () => {
       expect(x).not.toHaveTextContent("0,00 USDT");
     }
     expect(card("Tài khoản")).toHaveTextContent("Đang lãi lỗ— ");
+  });
+
+  it.each([
+    ["6:59 sáng 25/12, chưa sang ngày mới", "2026-12-24T23:59:59Z", "Hôm nay-0,02 USDT"],
+    ["7:00 sáng 25/12, ngày mới chưa đóng lệnh nào", "2026-12-25T00:00:00Z", "Hôm nay0,00 USDT"],
+  ])("lãi lỗ hôm nay đổi lúc 7 giờ sáng Việt Nam: %s", async (_, at, today) => {
+    vi.setSystemTime(new Date(at));
+    await show(view());
+    expect(card("Tài khoản")).toHaveTextContent(today);
+    expect(card("Tài khoản")).toHaveTextContent("Tuần này-0,02 USDT");
   });
 
   it("chưa rõ lãi lỗ thì nói vậy, không ghi 0", async () => {

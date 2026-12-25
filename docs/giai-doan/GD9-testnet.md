@@ -123,6 +123,11 @@ Test: `backend/tests/test_rules_demo.py` (luật), `test_rotation_bot.py` (từ 
 
 ## Nhật ký
 
+### 2026-12-25 — EXE-06: test trang Tiền giả hỏng khi sang ngày mới
+
+- Sau 7 giờ sáng 25/12, `BotPage.test.tsx` đỏ: dữ liệu mẫu ghi ngày 24/12 còn test lấy giờ thật của máy, nên "Hôm nay 0,00 USDT" (đúng) bị coi là số bịa. **Trang không sai**, chỉ test sai.
+- Ghim ngày cho cả file; thêm test "Hôm nay" đổi đúng 7 giờ sáng Việt Nam. Đã chạy cả bộ test giao diện với đồng hồ dời 0, 5 và 400 ngày: không file nào khác phụ thuộc ngày thật.
+
 ### 2026-12-25 — EXE-06: tin Telegram ghi rõ LONG / SHORT và lãi lỗ, nhãn "Bot: tiền giả"
 
 - Người dùng: *"thông báo vào lệnh sẽ rõ ràng hơn nữa, Hiển thị rõ sshort hay long, lãi lỗ"*. Mẫu mới ở [14](../thiet-ke/14-thong-bao-telegram.md): tiêu đề có chiều lệnh, tin đóng có số tiền lãi hay lỗ ngay đầu, tin vào lệnh có số tiền mất nếu chạm SL. Lệnh tập vẫn chỉ báo lúc đóng.
