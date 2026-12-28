@@ -1,4 +1,6 @@
 """``ct-market sync --env MAINNET|TESTNET [--days N]``: nạp / nạp tiếp / vá nến BTC + ETH.
+``ct-market verify --env MAINNET|TESTNET``: so mọi nến đã lưu với sàn, chỉ đọc
+(``candle_verify``).
 
 Dùng endpoint công khai, **không cần và không đọc khóa API**. ``--env`` bắt buộc (không mặc định).
 418 → HALT như mọi client Binance khác. Mã thoát 0 = đủ nến, 1 = lỗi hoặc còn thiếu nến.
@@ -14,6 +16,7 @@ from datetime import timedelta
 
 from crypto_trading.common.enums import BinanceEnv, Timeframe
 from crypto_trading.common.time import utcnow
+from crypto_trading.ingestion import candle_verify
 from crypto_trading.ingestion.candle_feed import HISTORY, SYMBOLS
 
 DEFAULT_DAYS = HISTORY.days
@@ -38,7 +41,11 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
     sp = sub.add_parser("sync")
     sp.add_argument("--env", required=True, choices=[e.value for e in BinanceEnv])
     sp.add_argument("--days", type=int, default=DEFAULT_DAYS)
+    sub.add_parser("verify").add_argument("--env", required=True,
+                                          choices=[e.value for e in BinanceEnv])
     args = ap.parse_args(argv)
+    if args.cmd == "verify":
+        return candle_verify.main(["--env", args.env], env)
     if not 1 <= args.days <= 3650:
         print("--days phải trong [1, 3650]", file=sys.stderr)
         return 2

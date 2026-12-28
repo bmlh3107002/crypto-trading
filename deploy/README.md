@@ -195,11 +195,22 @@ Không chạy `docker compose down -v` ở thư mục bot crypto khi chưa chắ
 | Kiểm kết nối Binance (giờ server, cặp BTC/ETH) | `docker exec ct-backend ct-gateway check` |
 | Chạy lại nhật ký, so với dữ liệu gốc (chỉ đọc) | `docker exec ct-backend ct-replay` |
 | Lúc nào có / không có nhận định thị trường, 72 giờ qua (chỉ đọc) | `docker exec ct-backend ct-views` |
+| So mọi nến đã lưu với Binance (chỉ đọc, khoảng 10 giây) | `docker exec ct-backend ct-market verify --env MAINNET` |
 | Gửi một tin thử tới Telegram của bạn (mục 10) | `docker exec ct-backend ct-telegram test` |
 | Phần canh app có hỏi được app không (mục 11) | `docker exec ct-canh-app ct-watchdog --check` |
 | Dừng (giữ dữ liệu) | `docker compose down` |
 | Chạy lại đúng bản đang cài | `docker compose up -d` |
 | Dọn image cũ sau nhiều lần cập nhật | `docker image prune -f` |
+
+**Bản đang cài chưa có `ct-market verify`** (cài trước 28/12/2026): ba lệnh dưới chép riêng file đó vào container rồi chạy. App không bị cập nhật, không khởi động lại; lần cài sau file tự mất.
+
+```powershell
+curl.exe -fsSLO https://raw.githubusercontent.com/bmlh3107002/crypto-trading/develop/backend/src/crypto_trading/ingestion/candle_verify.py
+docker cp candle_verify.py ct-backend:/tmp/candle_verify.py
+docker exec ct-backend python /tmp/candle_verify.py --env MAINNET
+```
+
+Dòng cuối là `KẾT QUẢ`: **ĐẠT**, **KHÔNG ĐẠT** (có nến thiếu hoặc khác số, kèm giờ từng nến), hoặc **CHƯA KIỂM XONG** (lỗi mạng, chạy lại sau vài phút). Báo Binance cấm địa chỉ mạng (418) thì đừng chạy lại.
 
 ## 9. Kiểm Gate GĐ0 trên máy này
 

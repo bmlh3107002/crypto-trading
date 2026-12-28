@@ -92,7 +92,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 ## Gate GĐ1
 
 1. Mọi việc `[x]` (trừ việc người dùng hoãn), mọi case có test, CI xanh.
-2. Trên máy chạy thật: ≥ 5 ngày liên tục, nến H1 của hai cặp không thiếu, đối chiếu REST khớp 100 %. **Đang đếm từ 22:23 ngày 24/12/2026** (`StartedAt` của `ct-backend` là 15:23:20 UTC, bản `67636f0`: giao diện chung và năm số cho tiền thật, nhật ký ở [CL-canh-lenh.md](CL-canh-lenh.md)); sớm nhất đủ lúc 22:23 ngày 29/12. Cập nhật app hay tắt máy trong lúc này thì đếm lại. Các lượt đếm trên máy Windows từ 22:03, 22:55, 23:46 ngày 23/12, 13:13, 20:03 và 20:48 ngày 24/12/2026 đều bỏ vì cập nhật app. Lúc 22:03: đủ 17.520 nến H1, 4.380 nến H4, 730 nến D1 cho mỗi cặp.
+2. Trên máy chạy thật: ≥ 5 ngày liên tục, nến H1 của hai cặp không thiếu, đối chiếu REST khớp 100 % (kiểm bằng `ct-market verify --env MAINNET`, [`deploy/README.md`](../../deploy/README.md) mục 8). **Đang đếm từ 22:23 ngày 24/12/2026** (`StartedAt` của `ct-backend` là 15:23:20 UTC, bản `67636f0`: giao diện chung và năm số cho tiền thật, nhật ký ở [CL-canh-lenh.md](CL-canh-lenh.md)); sớm nhất đủ lúc 22:23 ngày 29/12. Cập nhật app hay tắt máy trong lúc này thì đếm lại. Các lượt đếm trên máy Windows từ 22:03, 22:55, 23:46 ngày 23/12, 13:13, 20:03 và 20:48 ngày 24/12/2026 đều bỏ vì cập nhật app. Lúc 22:03: đủ 17.520 nến H1, 4.380 nến H4, 730 nến D1 cho mỗi cặp.
 3. Rút mạng / tắt máy vài giờ rồi bật lại: tự nạp bù đủ.
 4. Gate GĐ0 đã đóng.
 5. Người dùng xác nhận.
@@ -208,6 +208,17 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 ### 2026-12-22 — Người dùng chốt DEC-16..18 (cho GĐ2)
 
 Khoảng chặn quanh giờ ra tin, chặn cặp có lịch gỡ, thêm kênh thông báo Binance khi có khóa API: xem [`01-chan-lenh-theo-tin.md`](../thiet-ke/01-chan-lenh-theo-tin.md). Chưa có trong code. Thay cho các mục "Chưa chốt (GĐ2)" / "người dùng quyết, GĐ2" ở nhật ký ING-10, ING-11.
+
+### 2026-12-28 — ING-03: lệnh so mọi nến đã lưu với sàn, cho điều kiện 2 của Gate
+
+- **Vì sao:** Gate đòi khớp 100 % mà `ct-market sync` chỉ hỏi lại 3 nến cuối; số cũ sai thì không ai biết.
+- **`ct-market verify`** (`ingestion/candle_verify.py`): tải lại cả chuỗi, so đủ chín số của từng nến H1, H4, D1. Chỉ đọc, không tự vá. Cột của sàn đọc bằng bảng riêng, không dùng lại phần nạp nến, để lỗi nạp nhầm cột không tự khớp với chính nó.
+- **ĐẠT chỉ khi** mọi nến khớp **và** 5 ngày gần nhất đủ 120 nến H1 mỗi cặp. Nến cả hai bên đều không có vẫn là không đạt. Lỗi mạng ghi "CHƯA KIỂM XONG", không ghi "KHÔNG ĐẠT". 418 → HALT.
+- **Nêu nến tới trễ quá 2 phút** trong 5 ngày: dấu hiệu máy ngủ hoặc mất mạng lúc nến đóng. Chỉ để xem, không đổi kết quả; máy ngủ giữa giờ rồi dậy trước khi nến đóng thì không thấy ở đây.
+- **Chạy thật (sàn thật, DB nháp):** nạp 45.260 nến rồi so, khớp hết, 9 giây. Cố ý sửa một giá đóng lệch 0,1 của năm 2025, xóa hai nến H1 và một nến D1: báo đúng cả bốn chỗ.
+- **Chạy được trên máy Windows trước khi cài bản mới:** đã thử chép riêng file vào container chạy code của bản `67636f0`. Container thử dùng image cũ trên máy Mac gắn code bản đó vào, không phải đúng image của máy Windows.
+- **Kiểm:** 57 test mới; phá thử 54 chỗ, lượt đầu lọt 4 (đã thêm test), lượt cuối bắt hết. Đủ bộ backend: chạy 4 nhóm thì Docker trên Mac ngắt kết nối (lỗi đã biết), chạy lại các file bị dính thì đạt hết. Chưa chạy nhóm test dựng image (`CT_TEST_DOCKER`) ở máy; CI có chạy.
+- **Chưa biết:** kết quả trên kho thật của máy Windows.
 
 ### 2026-12-25 — ING-11: nghe thông báo Binance suốt ngày, lưu và hiện lên trang
 
