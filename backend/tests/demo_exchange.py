@@ -57,6 +57,10 @@ class DemoExchange:
         self.fill_ratio = D(1)  # thị trường cạn: lệnh chỉ khớp một phần rồi hết hiệu lực
         self.position_lag = 0.0  # vị thế trên danh sách trễ bao lâu
         self.fills_lag = 0.0  # lịch sử khớp trễ bao lâu
+        # SL vừa chạm: trong chừng này sàn còn trả trạng thái cũ, chưa có số lệnh sinh ra.
+        self.fired_lag = 0.0
+        self.fired_shown: str | None = "TRIGGERING"  # ``None`` = trả "không có lệnh này"
+        self.order_lag = 0.0  # hỏi một lệnh theo số của sàn trễ bao lâu
         self.limits: list[dict[str, Any]] = []  # lệnh chờ của người khác
         self.incomes: list[dict[str, Any]] = []
         self.naked = self.naked_run = self.worst_naked = 0.0  # số giây vị thế không có SL che
@@ -167,7 +171,7 @@ class DemoExchange:
             a["algoStatus"] = "FINISHED"
             qty = abs(held) if a["closePosition"] else min(abs(held), D(a["quantity"]))
             o = self.book(f"sl_{a['algoId']}", symbol, a["side"], qty, True)
-            a["actualOrderId"] = str(o["orderId"])
+            a["actualOrderId"], a["fired_at"] = str(o["orderId"]), self.t
 
     def fund(self, symbol: str, amount: str) -> None:
         """Sàn thu (âm) hoặc trả funding lúc này."""
@@ -245,9 +249,15 @@ class DemoExchange:
             found = [o for o in self.orders if o["symbol"] == sym and (
                 str(o["orderId"]) == p["orderId"] if "orderId" in p
                 else o["clientOrderId"] == p["origClientOrderId"])]
+            if found and "orderId" in p and self.ms() - found[-1]["updateTime"] \
+                    < self.order_lag * 1000:
+                return bad(-2013)
             return found[-1] if found else bad(-2013)
         if path == "/fapi/v1/algoOrder":
             found = [a for a in self.algos if a["clientAlgoId"] == p["clientAlgoId"]]
+            if found and self.t - found[-1].get("fired_at", -1e9) < self.fired_lag:
+                return bad(-2013) if self.fired_shown is None else (
+                    found[-1] | {"algoStatus": self.fired_shown, "actualOrderId": ""})
             return found[-1] if found else bad(-2013)
         return {
             "/fapi/v1/time": lambda: {"serverTime": self.ms()},

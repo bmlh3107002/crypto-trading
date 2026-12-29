@@ -36,7 +36,7 @@ DEC-88..92: người dùng duyệt ngày 2026-12-24 (*"Duyệt cả năm điều
 | EXE-04 | Hồ sơ năm ô, sổ riêng, nối cổng duyệt, hai nguồn tín hiệu (bước 3) | `[x]` | `execution/auto.py`, `strategy/drill.py`, `contracts/demo_profile.py`, migration 0019; thiết kế [30](../thiet-ke/30-bot-tu-danh.md) |
 | EXE-05 | Dời SL, thoát, tạm dừng, dừng khẩn (bước 4) | `[x]` | `execution/keeper.py` |
 | EXE-06 | Phần Tiền giả của trang "Lệnh & vị thế", bảng lịch lãi lỗ, Telegram (bước 5) | `[x]` | `execution/bot.py`, `api/bot.py`, `notify/bot_trades.py`, `TradingPage.tsx`, `BotPage.tsx`, `PnlCalendar.tsx`. Còn thiếu: ghi rõ lệnh bị quét SL bởi giá chỉ có trên sàn demo |
-| EXE-07 | Chạy trên máy Windows (bước 6), cài từ tối 24/12 (DEC-85) | `[ ]` | |
+| EXE-07 | Chạy trên máy Windows (bước 6), cài từ tối 24/12 (DEC-85) | `[ ]` | Đủ 100 lệnh tập 28/12, còn kiểm "SL trong 5 giây" |
 | EXE-08 | Hai luật mới và lịch luân phiên (DEC-88..92) | `[~]` | Code xong: `strategy/reversal.py`, `day_range.py`, `rotation.py`, `h4.py`; thiết kế [32](../thiet-ke/32-thu-nhieu-chien-luoc-demo.md). **Còn:** cài lên máy Windows sau 22:23 ngày 29/12 |
 
 ## Bảng case (bước 1)
@@ -83,6 +83,7 @@ Test: `backend/tests/test_keeper.py`, `backend/tests/test_execution_store.py` (b
 | 9-C29 | Bị thanh lý, bị sàn tự giảm vị thế | Dừng khẩn |
 | 9-C30 | Sàn xóa tài khoản demo | Khép lệnh sau 2 phút, không ghi lãi lỗ, tạm dừng |
 | 9-C31 | 418, 429, máy ngủ 3 giờ, đồng hồ máy lệch 5 giây lúc đang giữ lệnh | 418 dừng khẩn; còn lại giữ và đóng được lệnh |
+| 9-C55 | SL vừa chạm mà sàn chưa ghi số lệnh nó sinh ra, hoặc chưa tra được lệnh đóng | Đợi tối đa 60 giây rồi mới ghi lý do; không ghi nhầm là người dùng đóng |
 
 ## Bảng case (bước 3, 4, 5)
 
@@ -122,6 +123,17 @@ Test: `backend/tests/test_rules_demo.py` (luật), `test_rotation_bot.py` (từ 
 | 9-C54 | Đang tạm dừng mà tới lúc thoát | Vẫn thoát (DEC-83), không vào lệnh mới |
 
 ## Nhật ký
+
+### 2026-12-29 — EXE-03, EXE-07: đủ 100 lệnh tập; sửa lý do đóng ghi nhầm "bạn đóng trên trang demo"
+
+- **100 lệnh tập đã đóng**, từ 20:15 ngày 24/12 tới 23:30 ngày 28/12, đúng 100 giờ liền không sót giờ nào. 89 lệnh hết 30 phút giữ, 9 ghi "chạm SL", 2 ghi "bạn đóng trên trang demo". Đọc qua trang trên máy Windows lúc 15:38, chỉ xem.
+- Lãi lỗ trước phí +1,20517, phí 3,25285273, còn **-2,04768273 USDT** tiền giả. Tính lại cả 100 lệnh từ giá vào, giá ra, khối lượng, phí: khớp hết. Funding đều bằng 0 vì lệnh tập luôn vào ngay sau giờ thu, nên **funding chưa được thử trên sàn demo thật**.
+- 11 lần giá đánh dấu của sàn demo qua mức SL thì giá đánh dấu của sàn thật cũng qua: không lệnh nào bị quét bởi giá chỉ có trên sàn demo.
+- **Lỗi:** hai lệnh lúc 01:06 ngày 25/12 (BTCUSDT) và 11:16 ngày 28/12 (ETHUSDT) ghi là người dùng đóng, trong khi giá đánh dấu của sàn demo đã qua SL. Bot chỉ nhận "chạm SL" khi sàn đã ghi số lệnh do SL sinh ra; chưa có số đó thì kết luận luôn là người dùng đóng. Tài liệu Binance (Algo Order Update, đọc 2026-12-29): `TRIGGERING` là đã chạm và mới chuyển sang máy khớp lệnh. **Tiền không sai**, chỉ sai lý do trên trang và trong tin Telegram.
+- **Sửa:** chưa chắc thì đợi và hỏi lại mỗi nhịp, tối đa 60 giây (`WHO_BUDGET`, chọn tay, chưa có số đo), rồi mới kết luận; SL đã chạm mà sàn vẫn không cho số lệnh thì ghi "chưa rõ", không đoán. Thanh lý và lệnh do chính bot đóng không phải đợi. Vị thế lúc này đã hết nên đợi không thêm rủi ro. Bot ghi log câu sàn trả lời để lần sau tra được.
+- **Kiểm:** test tái hiện đỏ 41 bài trên code cũ. Đột biến 28 chỗ, ban đầu lọt 2, thêm test thì bắt đủ. Đủ bộ backend 3514 passed, 877 bỏ qua (cần TimescaleDB hoặc Docker, CI chạy).
+- **Chưa chắc:** không có log của hai lần đó nên nguyên nhân là suy ra, không phải nhìn thấy. Tra được một lệnh (28/12): bot ghi sổ khoảng 1 tới 2 giây sau lần khớp. Hai dòng cũ trong sổ giữ nguyên, không sửa tay.
+- **Còn mở:** điều kiện "SL trên sàn trong 5 giây" chờ người dùng chạy câu hỏi sổ trên máy Windows. Chưa cài bản này (DEC-92).
 
 ### 2026-12-25 — EXE-06: test trang Tiền giả hỏng khi sang ngày mới
 

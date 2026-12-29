@@ -61,6 +61,8 @@ HOUR_MS = 3_600_000
 FUNDING_LAG_MS = 60_000
 #: Không đọc được funding quá lâu thì khép lệnh, ghi funding là chưa biết.
 FUNDING_BUDGET = 120.0
+#: Vị thế đã hết mà sàn chưa ghi xong SL nào đóng: hỏi lại chừng này rồi mới kết luận.
+WHO_BUDGET = 60.0
 #: Dời SL bị từ chối thì thử thưa dần; SL cũ vẫn còn trên sàn.
 SHIFT_AGAIN, SHIFT_MAX = 10.0, 600.0
 LATE_CLOCK = "TIMESTAMP_OUT_OF_WINDOW"
@@ -606,7 +608,11 @@ class Keeper:
 
     def _finish(self, t: Trade, c: Count) -> None:
         self._clean(t)  # SL sót lại sẽ đóng nhầm lệnh sau; lỗi thì nhịp sau làm lại
-        why = self._who_closed(t, c)
+        now, seen = self._mono(), self._seen
+        seen.done_since = seen.done_since if seen.done_since is not None else now
+        why = self._who_closed(t, c, late=now - seen.done_since > WHO_BUDGET)
+        if why is None:
+            return
         if why == Why.LIQUIDATED:
             self._incident(t, Why.LIQUIDATED, SafetyState.HALTED)
         ready, funding = self._funding(t, c)
@@ -616,8 +622,6 @@ class Keeper:
 
     def _funding(self, t: Trade, c: Count) -> tuple[bool, Decimal | None]:
         """(đã chốt được chưa, funding). Chưa thì nhịp sau hỏi lại: vị thế đã hết, không vội."""
-        now, seen = self._mono(), self._seen
-        seen.done_since = seen.done_since if seen.done_since is not None else now
         hour = c.last_ms - c.last_ms % HOUR_MS
         if t.filled_ms <= hour and self._desk.clock.timestamp_ms() - hour < FUNDING_LAG_MS:
             return False, None
@@ -626,23 +630,37 @@ class Keeper:
         except IpBannedError:
             raise
         except (GatewayError, BadData):
-            if now - seen.done_since > FUNDING_BUDGET:
+            since = self._seen.done_since
+            if since is not None and self._mono() - since > FUNDING_BUDGET:
                 return True, None
             raise
 
-    def _who_closed(self, t: Trade, c: Count) -> str:
-        o, last = self._desk.orders, c.last_order
+    def _who_closed(self, t: Trade, c: Count, *, late: bool) -> str | None:
+        """Ai đóng phần cuối. ``None`` = sàn chưa ghi xong, nhịp sau hỏi lại: lần khớp có thể tới
+        trước số lệnh do SL sinh ra. ``late``: đã đợi đủ, phải kết luận bằng những gì đang có."""
+        o, last, sure, fired, states = self._desk.orders, c.last_order, True, False, []
         # Cộng một: SL cuối có thể đã gửi mà sổ chưa kịp ghi lúc máy sập.
         for n in range(1, t.next_stop + 1):
             s = o.stop_state(t.stop_id(n))
-            if s is not None and s.fired_order == last:
-                return Why.STOP_HIT.value
+            states.append(s.status if s is not None else "NOT_FOUND")
+            if s is None:
+                sure = sure and t.stops.get(n) is not StopNote.LIVE
+            elif s.fired_order is not None:
+                if s.fired_order == last:
+                    return Why.STOP_HIT.value
+            elif not s.gone:
+                sure, fired = False, fired or not s.waiting
         got = o.order_by_id(t.plan.symbol, last) if last else None
-        if got is None:
-            return Why.UNKNOWN.value
-        if got.client_id.startswith(f"{t.tag}-c"):
+        if got is not None and got.client_id.startswith(f"{t.tag}-c"):
             return t.must_close or Why.UNKNOWN.value
-        return (Why.LIQUIDATED if got.client_id.startswith(FORCED) else Why.BY_HAND).value
+        if got is not None and got.client_id.startswith(FORCED):
+            return Why.LIQUIDATED.value
+        why = Why.UNKNOWN if got is None or fired else Why.BY_HAND
+        wait = (got is None or not sure) and not late
+        log.info("không phải bot đóng, cũng chưa thấy SL nào đóng", extra={
+            "stops": states, "closed_by": got.client_id if got is not None else None,
+            "reason": None if wait else why.value})
+        return None if wait else why.value
 
     def _clean(self, t: Trade) -> None:
         """Hủy mọi SL của lệnh này còn trên sàn; không đụng lệnh của người khác."""

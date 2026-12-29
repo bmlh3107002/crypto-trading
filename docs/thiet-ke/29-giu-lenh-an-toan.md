@@ -32,6 +32,7 @@ Kiểm theo thứ tự, vướng cái nào thì dừng, **chưa gửi gì**: cò
 - **SL phải đọc lại thấy trên sàn** trong 5 giây (DEC-82), không thì đóng và tạm dừng bot. Mất câu trả lời lúc đặt SL thì đặt cái mới ngay, không chờ: thừa SL không hại gì, thiếu mới hại.
 - SL chỉ được tính khi đúng chiều, đúng giá, che đủ khối lượng. Người khác đã đặt SL đóng-hết (sàn chỉ cho một) thì bot đặt SL theo khối lượng.
 - **Lịch sử khớp là sự thật**, danh sách vị thế chỉ để so. Cả hai cùng nói hết thì mới ghi `CLOSED`.
+- **Ai đóng** thì xem lệnh khớp cuối cùng. Sàn có thể báo khớp trước khi ghi số lệnh do SL sinh ra, nên chưa chắc thì hỏi lại ở nhịp sau, tối đa 60 giây. Hết hạn: SL đã chạm mà không rõ lệnh nào → `EXEC_UNKNOWN`; SL chưa chạm → người dùng đóng.
 - Đóng luôn là lệnh chỉ-giảm, chỉ phần của bot, SL giữ nguyên tới khi sàn xác nhận. Sàn từ chối mãi thì thử thưa dần (5 giây một lần).
 
 ## Khi nào bot tự dừng

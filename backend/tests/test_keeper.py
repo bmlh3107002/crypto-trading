@@ -14,7 +14,14 @@ from crypto_trading.common.enums import SafetyState, Side
 from crypto_trading.common.ids import new_id
 from crypto_trading.contracts.execution import Step, TradeEvent
 from crypto_trading.execution.desk import DemoDesk
-from crypto_trading.execution.keeper import EVERY, FORCED, UNEXPLAINED, Why
+from crypto_trading.execution.keeper import (
+    EVERY,
+    FORCED,
+    FUNDING_BUDGET,
+    UNEXPLAINED,
+    WHO_BUDGET,
+    Why,
+)
 from crypto_trading.execution.trade import Trade
 from crypto_trading.notify import texts
 from tests.demo_exchange import DemoExchange, bad
@@ -388,6 +395,131 @@ def test_stop_fired_and_the_position_list_is_late(rig):
     rig.run(25)
     assert rig.last.reason == Why.STOP_HIT and rig.stopped is None
     assert len(ex.sent(*ORDER)) == 1
+
+
+# --- ai đóng: sàn ghi trễ --------------------------------------------------------------------
+# Lệnh tập ngày 25/12 và 28/12: SL chạm mà sổ ghi "bạn đóng trên trang demo".
+
+SHOWN = ["TRIGGERING", "TRIGGERED", "FINISHED", "NEW", "CHỮ_LẠ", None]
+
+
+@pytest.mark.parametrize("side", [Side.LONG, Side.SHORT])
+@pytest.mark.parametrize("lag", [0.5, 3.0, 25.0])
+@pytest.mark.parametrize("shown", SHOWN)
+def test_stop_hit_is_not_blamed_on_the_user_when_the_exchange_is_late(rig, side, lag, shown):
+    ex = opened(rig, side).ex
+    rig.run(12)
+    ex.fired_lag, ex.fired_shown = lag, shown
+    ex.go("ETHUSDT", "1529" if side is Side.LONG else "1571")
+    rig.run(45)
+    assert (rig.last.step, rig.last.reason) == (S.CLOSED, Why.STOP_HIT)
+    assert rig.stopped is None and len(ex.sent(*ORDER)) == 1 and rig.steps.count(S.CLOSED) == 1
+
+
+def test_waiting_for_the_exchange_survives_a_restart(rig):
+    ex = opened(rig).ex
+    ex.fired_lag = 25.0
+    ex.go("ETHUSDT", "1529")
+    rig.run(12)
+    assert rig.keeper.trade.end is None
+    assert rig.keeper.open(rig.plan()).reason == "TRADE_OPEN"  # chưa khép sổ thì chưa vào lệnh mới
+    rig.boot()
+    rig.run(25)
+    assert rig.last.reason == Why.STOP_HIT and rig.stopped is None
+
+
+def test_exchange_never_says_which_order_the_stop_made(rig):
+    """Không đoán: SL đã chạm nhưng không biết có phải nó đóng phần cuối không."""
+    ex = opened(rig).ex
+    ex.fired_lag = 1e9
+    ex.go("ETHUSDT", "1529")
+    rig.run(WHO_BUDGET - 5)
+    assert rig.keeper.trade.end is None
+    rig.run(20)
+    assert (rig.last.reason, rig.last.realized) == (Why.UNKNOWN, D("-0.424"))
+    assert rig.stopped is None and ex.flat
+
+
+@pytest.mark.parametrize("shown", ["NEW", None])
+def test_hand_close_is_still_a_hand_close_when_the_stop_never_settles(rig, shown):
+    """SL đặt quá ba ngày thì sàn quên luôn khi nó mất; chưa chạm thì không phải SL đóng."""
+    ex = opened(rig).ex
+    ex.by_hand("ETHUSDT", "SELL", "0.02")
+    ex.algos[0]["fired_at"], ex.fired_lag, ex.fired_shown = ex.t, 1e9, shown
+    rig.run(WHO_BUDGET - 5)
+    assert rig.keeper.trade.end is None
+    rig.run(20)
+    assert rig.last.reason == Why.BY_HAND and rig.stopped is None
+
+
+def test_hand_close_is_written_at_once_when_the_stop_is_known_to_be_gone(rig):
+    ex = opened(rig).ex
+    ex.by_hand("ETHUSDT", "SELL", "0.02")
+    rig.keeper.keep()
+    assert rig.last.reason == Why.BY_HAND
+
+
+@pytest.mark.parametrize(("lag", "why"), [(15.0, Why.BY_HAND), (1e9, Why.UNKNOWN)])
+def test_closing_order_is_looked_up_again(rig, lag, why):
+    ex = opened(rig).ex
+    ex.order_lag = lag
+    ex.by_hand("ETHUSDT", "SELL", "0.02")
+    rig.run(WHO_BUDGET + 20)
+    assert rig.last.reason == why and rig.stopped is None
+
+
+def test_stop_took_a_part_and_the_user_closed_the_rest(rig):
+    """Lý do ghi theo lệnh đóng phần **cuối**, không phải cứ có SL chạm là SL đóng."""
+    ex = opened(rig).ex
+    ex.price["ETHUSDT"] = D(1580)
+    rig.keeper.move_stop(D(1560))
+    rig.run(12)
+    ex.by_hand("ETHUSDT", "BUY", "0.01")
+    ex.go("ETHUSDT", "1559")  # SL theo khối lượng: chỉ đóng 0,02
+    assert rig.held == D("0.01")
+    ex.by_hand("ETHUSDT", "SELL", "0.01")
+    rig.keeper.keep()
+    assert rig.last.reason == Why.BY_HAND and ex.flat
+
+
+def test_waiting_leaves_time_to_read_the_funding():
+    assert EVERY < WHO_BUDGET <= FUNDING_BUDGET / 2
+
+
+def test_own_close_does_not_wait_for_the_stop(rig):
+    ex = opened(rig).ex
+    ex.algos[0]["fired_at"], ex.fired_lag = ex.t, 1e9
+    rig.halt = True
+    rig.run(3)
+    assert rig.last.reason == Why.HALT and ex.flat
+
+
+def test_liquidation_is_noticed_even_when_the_order_shows_up_late(rig):
+    ex = opened(rig).ex
+    ex.order_lag = 15.0
+    ex.liquidate("ETHUSDT")
+    rig.run(30)
+    assert rig.stopped == (HALTED, Why.LIQUIDATED) and rig.last.reason == Why.LIQUIDATED
+
+
+def test_log_says_what_the_exchange_answered(rig, caplog):
+    """Ghi nhầm lần nữa thì phải biết sàn đã trả gì."""
+    ex = opened(rig).ex
+    ex.fired_lag = 5.0
+    caplog.set_level("INFO", "crypto_trading.execution")
+    ex.go("ETHUSDT", "1529")
+    rig.run(20)
+    [seen] = [r for r in caplog.records if hasattr(r, "closed_by")]
+    assert (seen.stops, seen.closed_by, seen.reason) == (
+        ["TRIGGERING", "NOT_FOUND"], f"sl_{ex.algos[0]['algoId']}", None)
+
+
+def test_liquidation_does_not_wait_for_the_stop(rig):
+    ex = opened(rig).ex
+    ex.algos[0]["fired_at"], ex.fired_lag = ex.t, 1e9
+    ex.liquidate("ETHUSDT")
+    rig.keeper.keep()
+    assert rig.stopped == (HALTED, Why.LIQUIDATED) and rig.last.reason == Why.LIQUIDATED
 
 
 # --- đóng, người khác chen vào, thanh lý -----------------------------------------------------
