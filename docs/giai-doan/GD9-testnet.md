@@ -36,7 +36,7 @@ DEC-88..92: người dùng duyệt ngày 2026-12-24 (*"Duyệt cả năm điều
 | EXE-04 | Hồ sơ năm ô, sổ riêng, nối cổng duyệt, hai nguồn tín hiệu (bước 3) | `[x]` | `execution/auto.py`, `strategy/drill.py`, `contracts/demo_profile.py`, migration 0019; thiết kế [30](../thiet-ke/30-bot-tu-danh.md) |
 | EXE-05 | Dời SL, thoát, tạm dừng, dừng khẩn (bước 4) | `[x]` | `execution/keeper.py` |
 | EXE-06 | Phần Tiền giả của trang "Lệnh & vị thế", bảng lịch lãi lỗ, Telegram (bước 5) | `[x]` | `execution/bot.py`, `api/bot.py`, `notify/bot_trades.py`, `TradingPage.tsx`, `BotPage.tsx`, `PnlCalendar.tsx`. Còn thiếu: ghi rõ lệnh bị quét SL bởi giá chỉ có trên sàn demo |
-| EXE-07 | Chạy trên máy Windows (bước 6), cài từ tối 24/12 (DEC-85) | `[ ]` | Đủ 100 lệnh tập 28/12, còn kiểm "SL trong 5 giây" |
+| EXE-07 | Chạy trên máy Windows (bước 6), cài từ tối 24/12 (DEC-85) | `[ ]` | Điều kiện 1 (100 lệnh tập, SL trong 5 giây) đạt 29/12; còn điều kiện 2–5 |
 | EXE-08 | Hai luật mới và lịch luân phiên (DEC-88..92) | `[~]` | Code xong: `strategy/reversal.py`, `day_range.py`, `rotation.py`, `h4.py`; thiết kế [32](../thiet-ke/32-thu-nhieu-chien-luoc-demo.md). **Còn:** cài lên máy Windows sau 22:23 ngày 29/12 |
 
 ## Bảng case (bước 1)
@@ -133,7 +133,8 @@ Test: `backend/tests/test_rules_demo.py` (luật), `test_rotation_bot.py` (từ 
 - **Sửa:** chưa chắc thì đợi và hỏi lại mỗi nhịp, tối đa 60 giây (`WHO_BUDGET`, chọn tay, chưa có số đo), rồi mới kết luận; SL đã chạm mà sàn vẫn không cho số lệnh thì ghi "chưa rõ", không đoán. Thanh lý và lệnh do chính bot đóng không phải đợi. Vị thế lúc này đã hết nên đợi không thêm rủi ro. Bot ghi log câu sàn trả lời để lần sau tra được.
 - **Kiểm:** test tái hiện đỏ 41 bài trên code cũ. Đột biến 28 chỗ, ban đầu lọt 2, thêm test thì bắt đủ. Đủ bộ backend 3514 passed, 877 bỏ qua (cần TimescaleDB hoặc Docker, CI chạy).
 - **Chưa chắc:** không có log của hai lần đó nên nguyên nhân là suy ra, không phải nhìn thấy. Tra được một lệnh (28/12): bot ghi sổ khoảng 1 tới 2 giây sau lần khớp. Hai dòng cũ trong sổ giữ nguyên, không sửa tay.
-- **Còn mở:** điều kiện "SL trên sàn trong 5 giây" chờ người dùng chạy câu hỏi sổ trên máy Windows. Chưa cài bản này (DEC-92).
+- **SL trên sàn trong 5 giây: 100/100 lệnh, chậm nhất 1,69 giây.** Người dùng chạy câu hỏi sổ trên máy Windows: `drill-1` khớp 100, đóng 100, trong 5 giây 100. Đo từ giờ khớp của sàn tới giờ máy lúc bot đọc lại thấy SL, nên gồm cả độ lệch đồng hồ (dưới 1 giây). **Điều kiện 1 của bước 6 đạt.**
+- Chưa cài bản này (DEC-92). Còn điều kiện 2 (rút mạng, tắt máy khi đang giữ lệnh), 3 (vòng ba tuần), 4 (đối chiếu tổng với Binance), 5 (người dùng xác nhận).
 
 ### 2026-12-25 — EXE-06: test trang Tiền giả hỏng khi sang ngày mới
 

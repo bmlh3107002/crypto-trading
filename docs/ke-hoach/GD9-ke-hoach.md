@@ -135,7 +135,7 @@ Mỗi bước theo đúng quy trình: code → test cả trường hợp xấu �
 
 - **Làm:** cài tối 24/12 theo yêu cầu của người dùng (DEC-85); 5 ngày của Gate GĐ1 đếm lại từ lúc cài.
 - **Đạt khi đủ cả:**
-  1. Ít nhất **100 lệnh tập**, lệnh nào cũng có SL trên sàn trong 5 giây hoặc đã được đóng.
+  1. Ít nhất **100 lệnh tập**, lệnh nào cũng có SL trên sàn trong 5 giây hoặc đã được đóng. ✅ 29/12: 100/100, chậm nhất 1,69 giây.
   2. Rút mạng và tắt máy khi đang giữ lệnh, mỗi thứ ít nhất ba lần: bật lại thì sổ khớp sàn.
   3. **Một vòng ba tuần**, mỗi tuần một luật (DEC-90, thay cho 14 ngày chỉ có phá vỡ giá), không lần nào sổ lệch sàn mà bot không tự phát hiện.
   4. Tổng lãi lỗ, phí, funding khớp lịch sử của Binance.
