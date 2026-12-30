@@ -92,7 +92,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 ## Gate GĐ1
 
 1. Mọi việc `[x]` (trừ việc người dùng hoãn), mọi case có test, CI xanh.
-2. Trên máy chạy thật: ≥ 5 ngày liên tục, nến H1 của hai cặp không thiếu, đối chiếu REST khớp 100 % (kiểm bằng `ct-market verify --env MAINNET`, [`deploy/README.md`](../../deploy/README.md) mục 8). **Đang đếm từ 22:23 ngày 24/12/2026** (`StartedAt` của `ct-backend` là 15:23:20 UTC, bản `67636f0`: giao diện chung và năm số cho tiền thật, nhật ký ở [CL-canh-lenh.md](CL-canh-lenh.md)); sớm nhất đủ lúc 22:23 ngày 29/12. Cập nhật app hay tắt máy trong lúc này thì đếm lại. Các lượt đếm trên máy Windows từ 22:03, 22:55, 23:46 ngày 23/12, 13:13, 20:03 và 20:48 ngày 24/12/2026 đều bỏ vì cập nhật app. Lúc 22:03: đủ 17.520 nến H1, 4.380 nến H4, 730 nến D1 cho mỗi cặp.
+2. Trên máy chạy thật: ≥ 5 ngày liên tục, nến H1 của hai cặp không thiếu, đối chiếu REST khớp 100 % (kiểm bằng `ct-market verify --env MAINNET`, [`deploy/README.md`](../../deploy/README.md) mục 8). **Phần nến ĐẠT ngày 30/12/2026** (nhật ký cùng ngày); còn xem `StartedAt` lần cuối để chốt "liên tục". Đếm từ 22:23 ngày 24/12/2026 (`StartedAt` của `ct-backend` là 15:23:20 UTC, bản `67636f0`: giao diện chung và năm số cho tiền thật, nhật ký ở [CL-canh-lenh.md](CL-canh-lenh.md)), đủ 5 ngày lúc 22:23 ngày 29/12. Các lượt đếm trên máy Windows từ 22:03, 22:55, 23:46 ngày 23/12, 13:13, 20:03 và 20:48 ngày 24/12/2026 đều bỏ vì cập nhật app. Lúc 22:03: đủ 17.520 nến H1, 4.380 nến H4, 730 nến D1 cho mỗi cặp.
 3. Rút mạng / tắt máy vài giờ rồi bật lại: tự nạp bù đủ.
 4. Gate GĐ0 đã đóng.
 5. Người dùng xác nhận.
@@ -208,6 +208,16 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 ### 2026-12-22 — Người dùng chốt DEC-16..18 (cho GĐ2)
 
 Khoảng chặn quanh giờ ra tin, chặn cặp có lịch gỡ, thêm kênh thông báo Binance khi có khóa API: xem [`01-chan-lenh-theo-tin.md`](../thiet-ke/01-chan-lenh-theo-tin.md). Chưa có trong code. Thay cho các mục "Chưa chốt (GĐ2)" / "người dùng quyết, GĐ2" ở nhật ký ING-10, ING-11.
+
+### 2026-12-30 — Gate điều kiện 2: nến trên máy Windows khớp Binance 100 %
+
+- **Người dùng chạy** `candle_verify.py --env MAINNET` trong `ct-backend` của máy Windows (bản `67636f0`), sáng 30/12, sau mốc 22:23 ngày 29/12. Kết quả: **ĐẠT**.
+- **Cả kho, mỗi cặp:** H1 khớp 17.675 / 17.675 nến (mở từ 21:00 23/12/2024 tới 07:00 30/12/2026), H4 4.419 / 4.419, D1 737 / 737. Hai cặp như nhau, không thiếu, không khác số.
+- **5 ngày gần nhất:** mỗi cặp đủ 120 / 120 nến H1, chậm nhất 24 giây sau khi đóng. Không nến nào trễ quá 2 phút, nên không thấy dấu hiệu máy ngủ hay mất mạng lúc nến đóng.
+- **Không có nến nào bị sàn sửa số sau khi lưu** trong 5 ngày đó, nên thời gian chờ 15 giây (nhật ký 22/12) giữ nguyên.
+- **Chưa chốt:** `StartedAt` của `ct-backend` xem lần cuối ngày 28/12, vẫn là 15:23:20 UTC ngày 24/12. Phải xem lại một lần trước khi tắt máy hay cài bản mới, vì sau đó số này mất.
+- **Còn xem bằng số trong DB:** chênh lệch mua / bán (DEC-27) và độ trễ open interest, long/short.
+- **Tiếp:** điều kiện 3, tắt máy qua đêm rồi bật lại (qua cả giờ đóng H1, H4 và D1 lúc 07:00), chạy lại lệnh đối chiếu.
 
 ### 2026-12-28 — ING-03: lệnh so mọi nến đã lưu với sàn, cho điều kiện 2 của Gate
 
