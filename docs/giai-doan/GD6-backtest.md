@@ -25,7 +25,7 @@
 | BTE-02 | Chạy lệnh trên nến 1 phút: vào, dời SL, ra, phí, funding, cổng chặn | `[x]` | `backtest/engine.py` |
 | BTE-03 | Thống kê, vốn, năm điều kiện | `[x]` | `backtest/stats.py` |
 | BTE-04 | Lệnh `ct-backtest`, chạy chính thức một lần | `[x]` | `backtest/run.py`; kết quả ở `docs/ket-qua/breakout-1/` |
-| BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[~]` | Đã đo DEC-16, 26 ([01](../thiet-ke/01-chan-lenh-theo-tin.md) mục "Đo lại trên giá thật"); DEC-24 đã bỏ (DEC-53). DB riêng: không cần, các bài kiểm đọc thẳng file nến. Họp báo Fed đổi thành 60 phút (DEC-93). **Còn:** DEC-27 cần chênh lệch sống trên máy Windows |
+| BTE-05 | DB backtest riêng; xem lại các ngưỡng cổng chặn (DEC-16, 24, 26, 27) | `[x]` | Đã đo DEC-16, 26 ([01](../thiet-ke/01-chan-lenh-theo-tin.md) mục "Đo lại trên giá thật"); DEC-24 đã bỏ (DEC-53). DB riêng: không cần, các bài kiểm đọc thẳng file nến. Họp báo Fed đổi thành 60 phút (DEC-93). DEC-27 xem lại bằng số đo sống 30/12, giữ nguyên |
 | BTE-06 | Ý tưởng v2, người dùng chọn | `[x]` | [`../thiet-ke/15-y-tuong-v2.md`](../thiet-ke/15-y-tuong-v2.md); chọn bước 1 của ý A |
 | BTE-07 | Thu funding, bước 1: luật, code, chạy chính thức một lần | `[x]` | **Không đạt, bỏ.** Luật và kết quả [`../thiet-ke/16-thu-funding-buoc-1.md`](../thiet-ke/16-thu-funding-buoc-1.md). `backtest/carry.py`, `ct-carry`, `scripts/fetch_funding.py`, `scripts/check_carry.py`; số đầy đủ ở `docs/ket-qua/carry-1/` |
 | BTE-08 | Ý tưởng v3, người dùng chọn | `[x]` | [`../thiet-ke/19-y-tuong-v3.md`](../thiet-ke/19-y-tuong-v3.md); chọn ý G, qua [bước khả thi](../thiet-ke/20-kiem-kha-thi-bao-go.md) |
@@ -92,7 +92,7 @@ C01–C16 ở `tests/test_backtest.py`; C17–C24 ở `tests/test_carry.py`; C25
 
 - Đã dùng 4 / 5 lần thử, không chiến lược nào đạt. Lần thứ năm giữ lại, chưa dùng.
 - Hướng tiếp theo người dùng chọn: bot canh lệnh tự đánh. Kế hoạch chờ duyệt: [`../ke-hoach/canh-lenh-ke-hoach.md`](../ke-hoach/canh-lenh-ke-hoach.md).
-- BTE-05 và Gate GĐ6 vẫn mở.
+- BTE-05 và Gate GĐ6 vẫn mở. *(BTE-05 xong ngày 30/12, khi có số đo sống cho DEC-27.)*
 
 ### 2026-12-23 — Chạy chính thức `trend-1`: KHÔNG ĐẠT
 

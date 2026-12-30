@@ -92,7 +92,7 @@ Trạng thái: `[x]` xong · `[~]` một phần · `[ ]` chưa · `[!]` chờ ng
 ## Gate GĐ1
 
 1. Mọi việc `[x]` (trừ việc người dùng hoãn), mọi case có test, CI xanh.
-2. Trên máy chạy thật: ≥ 5 ngày liên tục, nến H1 của hai cặp không thiếu, đối chiếu REST khớp 100 % (kiểm bằng `ct-market verify --env MAINNET`, [`deploy/README.md`](../../deploy/README.md) mục 8). **Phần nến ĐẠT ngày 30/12/2026** (nhật ký cùng ngày); còn xem `StartedAt` lần cuối để chốt "liên tục". Đếm từ 22:23 ngày 24/12/2026 (`StartedAt` của `ct-backend` là 15:23:20 UTC, bản `67636f0`: giao diện chung và năm số cho tiền thật, nhật ký ở [CL-canh-lenh.md](CL-canh-lenh.md)), đủ 5 ngày lúc 22:23 ngày 29/12. Các lượt đếm trên máy Windows từ 22:03, 22:55, 23:46 ngày 23/12, 13:13, 20:03 và 20:48 ngày 24/12/2026 đều bỏ vì cập nhật app. Lúc 22:03: đủ 17.520 nến H1, 4.380 nến H4, 730 nến D1 cho mỗi cặp.
+2. Trên máy chạy thật: ≥ 5 ngày liên tục, nến H1 của hai cặp không thiếu, đối chiếu REST khớp 100 % (kiểm bằng `ct-market verify --env MAINNET`, [`deploy/README.md`](../../deploy/README.md) mục 8). **ĐẠT ngày 30/12/2026** (nhật ký cùng ngày). Đếm từ 22:23 ngày 24/12/2026 (`StartedAt` của `ct-backend` là 15:23:20 UTC, bản `67636f0`: giao diện chung và năm số cho tiền thật, nhật ký ở [CL-canh-lenh.md](CL-canh-lenh.md)), đủ 5 ngày lúc 22:23 ngày 29/12. Các lượt đếm trên máy Windows từ 22:03, 22:55, 23:46 ngày 23/12, 13:13, 20:03 và 20:48 ngày 24/12/2026 đều bỏ vì cập nhật app. Lúc 22:03: đủ 17.520 nến H1, 4.380 nến H4, 730 nến D1 cho mỗi cặp.
 3. Rút mạng / tắt máy vài giờ rồi bật lại: tự nạp bù đủ.
 4. Gate GĐ0 đã đóng.
 5. Người dùng xác nhận.
@@ -215,8 +215,9 @@ Khoảng chặn quanh giờ ra tin, chặn cặp có lịch gỡ, thêm kênh th
 - **Cả kho, mỗi cặp:** H1 khớp 17.675 / 17.675 nến (mở từ 21:00 23/12/2024 tới 07:00 30/12/2026), H4 4.419 / 4.419, D1 737 / 737. Hai cặp như nhau, không thiếu, không khác số.
 - **5 ngày gần nhất:** mỗi cặp đủ 120 / 120 nến H1, chậm nhất 24 giây sau khi đóng. Không nến nào trễ quá 2 phút, nên không thấy dấu hiệu máy ngủ hay mất mạng lúc nến đóng.
 - **Không có nến nào bị sàn sửa số sau khi lưu** trong 5 ngày đó, nên thời gian chờ 15 giây (nhật ký 22/12) giữ nguyên.
-- **Chưa chốt:** `StartedAt` của `ct-backend` xem lần cuối ngày 28/12, vẫn là 15:23:20 UTC ngày 24/12. Phải xem lại một lần trước khi tắt máy hay cài bản mới, vì sau đó số này mất.
-- **Còn xem bằng số trong DB:** chênh lệch mua / bán (DEC-27) và độ trễ open interest, long/short.
+- **Chạy liên tục:** 09:05 ngày 30/12 `StartedAt` của `ct-backend` vẫn là 15:23:20 UTC ngày 24/12, tức 5 ngày 10 giờ không khởi động lại.
+- **Chênh lệch mua / bán (ING-13):** 7.843 phút liền từ 22:23 ngày 24/12, không sót phút nào ở cả hai cặp. Số đọc được: [01](../thiet-ke/01-chan-lenh-theo-tin.md) mục "DEC-27 trên số đo sống".
+- **Độ trễ open interest, long/short (ING-09), việc hẹn từ 22/12:** 131 mốc giờ × 2 cặp × 5 chỉ số và 17 kỳ funding, không sót mốc nào. Thường 1 phút 8 giây, 99 % dưới 1 phút 16 giây, chậm nhất 1 phút 16 giây. `SETTLE`, `POLL`, `GRACE`, `STATS_LAG` giữ nguyên.
 - **Tiếp:** điều kiện 3, tắt máy qua đêm rồi bật lại (qua cả giờ đóng H1, H4 và D1 lúc 07:00), chạy lại lệnh đối chiếu.
 
 ### 2026-12-28 — ING-03: lệnh so mọi nến đã lưu với sàn, cho điều kiện 2 của Gate

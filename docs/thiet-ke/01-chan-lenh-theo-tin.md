@@ -54,13 +54,30 @@ Tách nửa đầu và nửa sau của các lần họp thì cả hai nửa đ�
 - **DEC-20:** PCE và GDP lần 1 yếu hơn CPI, NFP nhiều. Vẫn để loại mạnh, vì chặn thừa chỉ mất nửa giờ mỗi tháng.
 - **Họp báo Fed: 15 phút là ngắn.** Lúc bot mở lại (14:45 New York) giá vẫn rộng 2–3 lần bình thường và kéo dài tới khoảng một tiếng sau khi họp báo bắt đầu.
 - **DEC-26, thông cáo ngoài lịch (123 lần):** đa số không làm giá giật (trung vị 1,1 lần). Bốn lần lớn (hạ lãi suất khẩn 03/03 và 15/03/2020, gói 23/03/2020, vụ SVB 12/03/2023) thì giật suốt hai tiếng. Bốn lần này **chọn tay** nên chỉ cho thấy trường hợp xấu. Không có lý do để rút ngắn 60 phút.
-- **DEC-27:** cần chênh lệch mua / bán sống trên máy Windows, xem lúc kiểm Gate GĐ1 (sau 22:23 ngày 29/12). Lần ra tin 23/12 chênh lệch không giãn nên chưa thử được ngưỡng.
+- **DEC-27:** xem lại ngày 30/12 bằng số đo sống, giữ nguyên ngưỡng. Mục dưới.
 
 **Đã duyệt (DEC-93, 2026-12-25):** chặn tới **60 phút** sau khi họp báo Fed bắt đầu, thay cho 15 phút. Mỗi năm 8 lần, thêm 45 phút mỗi lần, tức khoảng 6 giờ một năm. Các số khác giữ nguyên. Ngày Fed họp, bot nghỉ liền từ 13:45 tới 15:30 giờ New York (mùa đông 1:45–3:30 sáng Việt Nam, mùa hè 0:45–2:30).
 
 **Giới hạn:** độ rộng giá không phải lãi lỗ; bảng này không chứng minh chặn lâu hơn thì lời hơn. Thông cáo của Fed lấy theo giờ ghi trên trang, có thể lệch vài phút với lúc đăng thật.
 
 **Chạy lại:** `docs/ket-qua/tin/do_tin.py` (nguồn ngày giờ ghi ở đầu file), kết quả đầy đủ `BTCUSDT.txt`, `ETHUSDT.txt` cùng thư mục.
+
+## DEC-27 trên số đo sống (2026-12-30)
+
+Máy Windows, sàn thật, 22:23 ngày 24/12 tới 09:05 ngày 30/12, 7.843 phút mỗi cặp (`spread_minutes`). Đơn vị: phần vạn giá; ngưỡng chặn là 1.
+
+| | BTC | ETH |
+| --- | --- | --- |
+| Trung vị của một phút, thường ngày | 0,020 | 0,064 |
+| Trung vị của một phút, cao nhất | 0,021 | 0,066 |
+| Mẫu rộng nhất (20:01 ngày 25/12) | 9,4 | 66,4 |
+| Số phút có ít nhất một mẫu từ 1 trở lên | 67 (0,9 %) | 55 (0,7 %) |
+| Số lần cổng chặn | 0 | 0 |
+
+- **Giữ ngưỡng 0,01 %:** cao gấp khoảng 50 lần (BTC) và 15 lần (ETH) mức thường ngày, hơn 5 ngày không chặn nhầm lần nào. Nhưng cũng chưa chặn lần nào, nên **chưa có bằng chứng sống là nó chặn đúng lúc**.
+- **20:01 ngày 25/12 là cú sập thật:** nến 1 phút của sàn thật giảm 1,2 % (BTC, 50.156 xuống 49.533) và 1,3 % (ETH, 1.604 xuống 1.583), khối lượng gấp nhiều lần phút trước. Chênh lệch chỉ giãn từng nhịp ngắn, trung vị 10 giây không tới ngưỡng, nên cổng không chặn. Đúng như thiết kế: cổng chỉ bắt cú giãn kéo dài.
+- **Còn thiếu:** nhật ký GĐ2 đã dặn lúc gửi lệnh (GĐ9) phải xét thêm chênh lệch **tức thời**. Kiểm code ngày 30/12: `execution/` **chưa có** bước này. Lệnh vào là lệnh thị trường; trước khi gửi chỉ có cổng chặn và kiểm giá đã chạy quá xa tín hiệu (`TOO_FAR`). Vào đúng nhịp giãn 66 phần vạn thì khớp có thể xấu hơn nhiều mức trượt dự phòng 0,02 % lúc vào. Hiện chỉ ảnh hưởng tiền giả; phải có trước GĐ10.
+- **Giới hạn:** DB chỉ giữ số tổng hợp mỗi phút nên không biết mỗi nhịp giãn dài bao lâu; mới hơn 5 ngày, và chưa đối chiếu từng phút giãn với lịch tin.
 
 ## Bỏ DEC-24 thì mất gì, còn gì
 

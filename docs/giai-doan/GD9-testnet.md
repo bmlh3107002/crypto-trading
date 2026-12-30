@@ -124,6 +124,11 @@ Test: `backend/tests/test_rules_demo.py` (luật), `test_rotation_bot.py` (từ 
 
 ## Nhật ký
 
+### 2026-12-30 — Thiếu: lúc gửi lệnh chưa xét chênh lệch mua / bán tức thời
+
+- Nhật ký GĐ2 (22/12) dặn GĐ9 phải làm vì cổng DEC-27 không bắt được cú giãn vài giây. Xem số đo sống thì thấy cú đó có thật (ETH giãn 0,66 % lúc 20:01 ngày 25/12), kiểm lại code thì **bước này chưa có**. Chi tiết: [01](../thiet-ke/01-chan-lenh-theo-tin.md) mục "DEC-27 trên số đo sống".
+- Chưa sửa: làm đổi cách bot vào lệnh, chờ người dùng quyết.
+
 ### 2026-12-29 — EXE-03, EXE-07: đủ 100 lệnh tập; sửa lý do đóng ghi nhầm "bạn đóng trên trang demo"
 
 - **100 lệnh tập đã đóng**, từ 20:15 ngày 24/12 tới 23:30 ngày 28/12, đúng 100 giờ liền không sót giờ nào. 89 lệnh hết 30 phút giữ, 9 ghi "chạm SL", 2 ghi "bạn đóng trên trang demo". Đọc qua trang trên máy Windows lúc 15:38, chỉ xem.
